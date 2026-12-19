@@ -106,15 +106,12 @@ window.createExhibitWalls = function ({ photos, eye, visibleTo, visit, lookingAt
       const seen = v.visible(art) && [-.9, 0, .9].some(offset =>
         visibleTo({ dx: art.x - v.x + art.rx * offset, dy: eye - v.height,
           dz: art.z - v.z + art.rz * offset }, 1, .0001));
-      const full = seen && facing && dist < 1450 && prints.requestsFull(v, p);
-      if (full) closePrints.push(p.id);
-      if (!visit.active && facing && seen && (full || front <= closeDistance(p) + 10)
-          && (target ??= lookingAt()) === p.id) {
-        // When high detail or motion is unavailable, the close look itself
-        // is the cue. Otherwise the renderer calls reveal on the first ripple.
-        if (!prints.canShimmer(p.id)) reveal(p.id);
-        focused = item;
-      }
+      // A tap-to-approach stops here even on a phone. Keep the existing
+      // high-detail trigger for larger screens and oblique views as well.
+      if (!seen || !facing || dist >= 1450) continue;
+      if (dist > closeDistance(p) + 10 && !prints.requestsFull(v, p)) continue;
+      closePrints.push(p.id);
+      if (!visit.active && (target ??= lookingAt()) === p.id) focused = item;
     }
     if (focused) visit.warm(focused);
     return closePrints;

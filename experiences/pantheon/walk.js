@@ -735,16 +735,17 @@ function navigate(dx,dz){
  state.x=x;state.d=z;dirty=2
  return delta
 }
+const walkPace=1.4
 function step(dt){
  let key=(s)=>keys.has(s)?1:0
  let dx=key('KeyD')-key('KeyA')+key('ArrowRight')-key('ArrowLeft')+stick[0]
  let dz=key('KeyW')-key('KeyS')+key('ArrowUp')-key('ArrowDown')-stick[1]
- let len=max(1,hypot(dx,dz)),speed=(key('ShiftLeft')||key('ShiftRight'))?4.75:2.02
+ let len=max(1,hypot(dx,dz)),speed=(key('ShiftLeft')||key('ShiftRight'))?4.75:2.02*walkPace
  let c=cos(state.yaw),s=sin(state.yaw),vx=speed*(c*dx+s*dz)/len,vz=speed*(c*dz-s*dx)/len
  if(go){
  let a=go[0]-state.x,b=go[1]-state.d,r=hypot(a,b)
  if(r<.12){go=null}
- else{let rate=min(2.75,r*2.75);vx=rate*a/r;vz=rate*b/r}}
+ else{let rate=2.75*walkPace*min(1,r);vx=rate*a/r;vz=rate*b/r}}
  let f=1-Math.exp(-dt*12)
  vel=[mix(vel[0],vx,f),mix(vel[1],vz,f)]
  if(hypot(...vel)>.003){let step=navigate(vel[0]*dt,vel[1]*dt);if(go&&step<dt*.06)go=null}

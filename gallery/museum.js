@@ -537,7 +537,15 @@ const visit = createMuseumVisit({
     const aim = Math.atan2(print.x - x, z - print.z);
     yaw = pose.yaw + t * angleDelta(aim - pose.yaw);
     pitch = pose.pitch * (1 - t);
-    printZoom = 1 + 1.12 * t * t;
+    // A landscape print takes up much less of a phone held upright. Push
+    // through its height on entry, keeping the normal lens for the return.
+    let endZoom = 2.12;
+    if (primaryTouch() && innerHeight > innerWidth) {
+      const distance = Math.hypot(print.x - x, print.z - z) - 20;
+      const fill = innerHeight * distance / ((print.height - 42) * (focalLength() / printZoom));
+      endZoom = Math.max(endZoom, Math.min(5.5, fill));
+    }
+    printZoom = 1 + (endZoom - 1) * t * t;
     schedule();
   },
   restore(pose) {
@@ -680,8 +688,8 @@ function frame(now) {
   then = now;
   if (entrance) stepEntrance(now);
   if (look?.pad) {
-    yaw += look.s * dt * 1.72;
-    pitch = Math.max(-1.3, Math.min(1.3, pitch + look.f * dt * 1.17));
+    yaw += look.s * dt * 1.2;
+    pitch = Math.max(-1.3, Math.min(1.3, pitch + look.f * dt * .8));
   }
   const f = keys.has('w') - keys.has('s') + (stick?.f || 0);
   const s = keys.has('d') - keys.has('a') + (stick?.s || 0);
@@ -725,12 +733,21 @@ window.onkeyup = (e)=>{
 };
 let lastTap = null, joysticks = true;
 const primaryTouch = ()=>matchMedia('(pointer: coarse)').matches;
+const touchSlop = 7, padRadius = 42;
 
-function padPosition(node, touch) {
+// Start turning from rest just outside the tap zone. Apply the curve to
+// distance, so diagonal nudges keep their direction and never turn faster.
+function lookGain(r) {
+  if (r <= touchSlop) return 0;
+  const travel = Math.min(1, (r - touchSlop) / (padRadius - touchSlop));
+  return travel * (.6 + .4 * travel) / r;
+}
+
+function padPosition(node, touch, x = 0, y = 0) {
   node.hidden = false;
   node.style.left = touch.startX + 'px';
   node.style.top = touch.startY + 'px';
-  node.firstElementChild.style.transform = 'translate(' + touch.s * 36 + 'px,' + -touch.f * 36 + 'px)';
+  node.firstElementChild.style.transform = 'translate(' + x * 36 + 'px,' + y * 36 + 'px)';
 }
 
 function stopInput() {
@@ -776,13 +793,15 @@ view.onpointermove = (e)=>{
     return;
   }
   const dx = e.clientX - p.startX, dy = e.clientY - p.startY, r = Math.hypot(dx, dy);
-  if (!p.moved && r < (p.touch ? 7 : 4)) return;
+  if (!p.moved && r < (p.touch ? touchSlop : 4)) return;
   p.moved = true;
   route = [];
   if (p.pad) {
-    p.s = dx / Math.max(42, r);
-    p.f = -dy / Math.max(42, r);
-    padPosition(p === stick ? $('stick') : $('lookStick'), p);
+    const radius = Math.max(padRadius, r);
+    padPosition(p === stick ? $('stick') : $('lookStick'), p, dx / radius, dy / radius);
+    const gain = p === look ? lookGain(r) : 1 / radius;
+    p.s = dx * gain;
+    p.f = -dy * gain;
   } else {
     yaw += (e.clientX - p.x) * .004;
     pitch = Math.max(-1.3, Math.min(1.3, pitch - (e.clientY - p.y) * .002));
@@ -1567,7 +1586,7 @@ void main(){
   // The atlas and the detail share a single surface and mat.
   vec3 image;
   vec3 glint = vec3(0.);
-  if (wave.y > 0. && blendDetail >= 1.) {
+  if (wave.y > 0.) {
     coords += wave.y * wetGlass(coords, size - 42., wave.z, glint);
     glint *= wave.y;
   }
@@ -2113,13 +2132,14 @@ function throughDoors(box) {
 
 function adaptivePrints(gl, texture, mobile) {
   const cache = new Map(), failed = new Set();
+  const standardSize = 1560;
   const limit = mobile ? 3 : 8, budget = (mobile ? 27 : 102) * 1048576;
   const maxSize = gl.getParameter(gl.MAX_TEXTURE_SIZE);
   const pause = mobile ? 240 : 100, fade = 185;
   let queue = [], keep = new Set(), loading = false, disposed = false;
   let epoch = 0, timer = 0, quietAfter = 0, planned = false, dirty = false;
   const busy = ()=>visit.active || document.hidden || viewer.open || index.open || guide.open ||
-    route.length || jumpStart !== null || look?.moved || stick?.moved ||
+    route.length || jumpStart !== null || (look?.pad ? look.s || look.f : look?.moved) || stick?.s || stick?.f ||
     keys.has('w') || keys.has('a') || keys.has('s') || keys.has('d');
 
   function cancel() {
@@ -2204,8 +2224,10 @@ function adaptivePrints(gl, texture, mobile) {
       const old = cache.get(id);
       if (old) releasePrior(old);
       const now = performance.now();
-      const full = size > 1560 && size === Math.max(...displaySizes[id]);
-      cache.set(id, { id, tex, size, full, bytes, prior: old?.tex, priorBytes: old?.bytes || 0, start: now, used: now });
+      // Wait for the first detail texture to replace the atlas. An upgrade
+      // from 1,560 px to the original can keep an existing ripple running.
+      const readyAt = old?.readyAt ?? now + fade;
+      cache.set(id, { id, tex, size, readyAt, bytes, prior: old?.tex, priorBytes: old?.bytes || 0, start: now, used: now });
       dirty = true;
     } catch (err) {
       if (!stale()) {
@@ -2220,22 +2242,14 @@ function adaptivePrints(gl, texture, mobile) {
     }
   }
 
-  // Use exactly the same lens and detail threshold for uploads and shimmer.
-  // Rechecking the live view matters when a full print stays cached at a distance.
+  // Measure the print in actual drawing-buffer pixels for texture selection.
   function projectedLength(v, p, facing, ahead) {
     const pixels = v.F * view.width / innerWidth;
     const depth = Math.max(24, ahead * v.cp + (eye - v.height) * v.sp);
     return pixels * Math.max(p.height - 42, (p.width - 42) * Math.min(1, facing / depth)) / depth;
   }
 
-  const supportsDetail = () => !mobile && $('quality').value !== 'light';
-  const highDetail = projected => supportsDetail() && projected > 1560;
-
-  function canShimmer(id) {
-    if (!supportsDetail() || reducedMotion.matches || failed.has(id)) return false;
-    const [w, h] = displaySizes[id], size = Math.max(w, h);
-    return size > 1560 && size <= Math.min(maxSize, 4300) && Math.ceil(w * h * 5.34) <= budget;
-  }
+  const highDetail = projected => !mobile && $('quality').value !== 'light' && projected > standardSize;
 
   function requestsFull(v, p) {
     const dx = p.x + p.n[0] * 20 - v.x, dz = p.z + p.n[2] * 20 - v.z;
@@ -2256,7 +2270,8 @@ function adaptivePrints(gl, texture, mobile) {
       if (dist > (mobile ? 2850 : 4350)) continue;
       const ahead = dx * v.s - dz * v.c;
       const projected = projectedLength(v, p, facing, ahead);
-      if (projected < 445 && !(dist < 975 && projected > 210)) continue;
+      const atExhibit = v.closePrints.includes(p.id);
+      if (!atExhibit && projected < 445 && !(dist < 975 && projected > 210)) continue;
       // Use the real door jambs, both ends of each divider and the foyer columns.
       // An edge may be visible through a passage even if the center is hidden.
       const clear = [0, -.96, .96].some(k=>{
@@ -2266,24 +2281,24 @@ function adaptivePrints(gl, texture, mobile) {
       if (!clear) continue;
       const angle = Math.abs(Math.atan2(dx * v.c + dz * v.s, ahead));
       const score = angle + dist / 2400 + (p.row === room ? 0 : .4) - Math.min(projected, 4300) / 12000;
-      wanted.push({ p, projected, score });
+      wanted.push({ p, projected, score, atExhibit });
     }
-    wanted.sort((a, b)=>a.score - b.score);
+    wanted.sort((a, b)=>b.atExhibit - a.atExhibit || a.score - b.score);
     keep = new Set();
     let remaining = budget;
     for (const { p, projected } of wanted) {
       if (keep.size >= limit) break;
       const [sw, sh] = displaySizes[p.id], source = Math.max(sw, sh);
       const full = highDetail(projected);
-      let size = Math.min(maxSize, source, full ? 4300 : 1560);
+      let size = Math.min(maxSize, source, full ? 4300 : standardSize);
       const old = cache.get(p.id);
       const job = ()=>{
         const w = Math.round(sw * size / source), h = Math.round(sh * size / source);
         return { id: p.id, size, w, h, bytes: Math.ceil(w * h * 5.34) };
       };
       let next = job();
-      if (next.bytes > remaining && size > 1560) {
-        size = 1560;
+      if (next.bytes > remaining && size > standardSize) {
+        size = standardSize;
         next = job();
       }
       const cached = old && old.size >= size;
@@ -2329,12 +2344,7 @@ function adaptivePrints(gl, texture, mobile) {
     return t * t * (3 - 2 * t);
   }
   return {
-    update, cache, blend, requestsFull, canShimmer, fade,
-    // The full image must have finished fading in. A resized fallback never qualifies.
-    hasFull(id, now) {
-      const slot = cache.get(id);
-      return slot?.full && now - slot.start >= fade;
-    },
+    update, cache, blend, requestsFull,
     get settled() { return planned && !loading && !queue.length && !dirty; },
     dispose: ()=>{ disposed = true; cancel(); cache.clear(); }
   };
@@ -2520,8 +2530,18 @@ function makeInterior() {
     const repaint = prints.update(v, changed, now);
     // The wave clock wakes only for a visible, unoccluded moving print.
     // Leave the museum's idle multisample pass and cached reflections intact.
-    const movingPrints = !reducedMotion.matches && !viewer.open && !index.open && !guide.open
-      ? v.closePrints.filter(id => prints.hasFull(id, now)) : [];
+    const movingPrints = [];
+    if (!viewer.open && !index.open && !guide.open) {
+      for (const id of v.closePrints) {
+        const slot = prints.cache.get(id);
+        if (reducedMotion.matches || (!slot && prints.settled)) walls.reveal(id);
+        else if (slot && now >= slot.readyAt) movingPrints.push(id);
+      }
+      // A discovered sign stays clickable after backing up. Carry the ripple
+      // through the camera push even beyond the normal discovery distance.
+      if (!reducedMotion.matches && visit.progress > 0 && !movingPrints.includes(visit.print)
+          && now >= prints.cache.get(visit.print)?.readyAt) movingPrints.push(visit.print);
+    }
     const animate = movingPrints.length > 0;
     clearTimeout(waveTimer);
     if (animate && !visit.active) waveTimer = setTimeout(schedule, 24);
@@ -2560,14 +2580,14 @@ function makeInterior() {
           gl.uniform1f(u.blendDetail, slot.prior ? -blend : blend);
           const ripple = animate && movingPrints.includes(slot.id);
           if (ripple) {
-            const strength = Math.min(1, (now - slot.start - prints.fade) / 450);
+            const strength = Math.min(1, (now - slot.readyAt) / 450);
             gl.uniform3f(u.wave, now / 1000, strength, visit.print === slot.id ? visit.progress : 0);
           }
           drawRange(g.first, g.first + g.count);
           if (ripple) {
             gl.uniform3f(u.wave, 0, 0, 0);
             // A rendered wave unlocks the sign, even for an off-centre view.
-            if (now > slot.start + prints.fade) walls.reveal(slot.id);
+            if (now > slot.readyAt) walls.reveal(slot.id);
           }
           gl.uniform1f(u.blendDetail, 0);
           start = g.first + g.count;
