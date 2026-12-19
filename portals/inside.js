@@ -6,7 +6,7 @@ window.MuseumVisit = (() => {
   const embedded = parent !== window && location.hash === '#museum';
   const origin = location.protocol === 'file:' ? '*' : location.origin;
   const send = event => parent.postMessage({ museumVisit: event }, origin);
-  let started = false;
+  let started = false, motion = true;
 
   function leave() {
     if (embedded) send('return');
@@ -34,6 +34,9 @@ window.MuseumVisit = (() => {
       if (event.source !== parent || (location.protocol !== 'file:' && event.origin !== location.origin) ||
           event.data?.museumVisit !== 'start' || started) return;
       started = true;
+      // Read this at entry because the guide may have changed since preload.
+      motion = event.data.motion !== false;
+      document.documentElement.classList.toggle('motion-off', !motion);
       try {
         await start();
         send('live');
@@ -44,5 +47,5 @@ window.MuseumVisit = (() => {
     });
     send('ready');
   }
-  return { connect, leave, embedded };
+  return { connect, leave, embedded, get motionEnabled() { return motion; } };
 })();

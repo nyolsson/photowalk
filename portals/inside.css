@@ -26,10 +26,8 @@
 #returnToMuseum:hover { color: #1f2022; background: #fff7e8; }
 #returnToMuseum:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
 body.clean #returnToMuseum, body.opening #returnToMuseum { visibility: hidden; }
-@media (prefers-reduced-motion: no-preference) {
-  body.arriving #returnToMuseum { animation: museumReturn .4s 1.25s ease-out both; }
-  @keyframes museumReturn { from { opacity: 0 } to { opacity: 1 } }
-}
+body.arriving #returnToMuseum { animation: museumReturn .4s 1.25s ease-out both; }
+@keyframes museumReturn { from { opacity: 0 } to { opacity: 1 } }
 @media (max-width: 730px) {
   #returnToMuseum { left: max(12px,env(safe-area-inset-left)); top: max(12px,calc(env(safe-area-inset-top) + 8px)); }
   body:has(#returnToMuseum) #orientation { top: max(66px,calc(env(safe-area-inset-top) + 62px)); }

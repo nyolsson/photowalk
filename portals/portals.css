@@ -69,11 +69,6 @@
   font: 16px/1.5 -apple-system,BlinkMacSystemFont,Arial,sans-serif;
 }
 #progress { max-width: 400px; }
-@media (prefers-reduced-motion: reduce) {
-  #museum header, #museum footer, #plaques { transition: none; }
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .portalSign.revealed { animation: revealPlaque .52s ease-out both; }
-  @keyframes revealPlaque { from { opacity: 0; } to { opacity: 1; } }
-}
+.motion-off #museum header, .motion-off #museum footer, .motion-off #plaques { transition: none; }
+html:not(.motion-off) .portalSign.revealed { animation: revealPlaque .52s ease-out both; }
+@keyframes revealPlaque { from { opacity: 0; } to { opacity: 1; } }

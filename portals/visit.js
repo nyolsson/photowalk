@@ -1,7 +1,7 @@
 'use strict';
 // The gallery owns one child at a time. Scripts can download on approach,
 // but only a deliberate click starts the walk's WebGL context and intro.
-window.createMuseumVisit = function ({ stop, savePose, focusPrint, restore, redraw, reduced }) {
+window.createMuseumVisit = function ({ stop, savePose, focusPrint, restore, redraw, motionEnabled }) {
   const museum = document.getElementById('museum');
   const stage = document.getElementById('crossing');
   const target = document.getElementById('destination');
@@ -41,7 +41,7 @@ window.createMuseumVisit = function ({ stop, savePose, focusPrint, restore, redr
     frame.allowFullscreen = true;
     frame.tabIndex = -1;
     frame.inert = true;
-    frame.src = 'experiences/' + next.entry.id + '/index.html#museum';
+    frame.src = 'experiences/' + next.entry.id + '/index.html?v=2#museum';
     preloaded = next;
     child = frame;
     target.append(frame);
@@ -50,7 +50,7 @@ window.createMuseumVisit = function ({ stop, savePose, focusPrint, restore, redr
   function tween(ms, tick, done) {
     const start = performance.now();
     function step(now) {
-      const t = reduced.matches ? 1 : Math.max(0, Math.min(1, (now - start) / ms));
+      const t = motionEnabled() ? Math.max(0, Math.min(1, (now - start) / ms)) : 1;
       tick(t);
       if (t < 1) animation = requestAnimationFrame(step);
       else done();
@@ -74,7 +74,7 @@ window.createMuseumVisit = function ({ stop, savePose, focusPrint, restore, redr
   function launch() {
     if (!ready || mode !== 'waiting') return;
     mode = 'starting';
-    child.contentWindow.postMessage({ museumVisit: 'start' }, onDisk ? '*' : location.origin);
+    child.contentWindow.postMessage({ museumVisit: 'start', motion: motionEnabled() }, onDisk ? '*' : location.origin);
   }
 
   function start(next, keyboard) {
@@ -89,7 +89,7 @@ window.createMuseumVisit = function ({ stop, savePose, focusPrint, restore, redr
     load(next);
     tween(850, t => {
       progress = ease(t);
-      if (!reduced.matches) focusPrint(pose, item.p, progress);
+      if (motionEnabled()) focusPrint(pose, item.p, progress);
       curtain.style.opacity = ease(Math.max(0, (t - .24) / .76));
     }, () => {
       mode = 'waiting';

@@ -186,4 +186,4 @@ dialog b{color:#fcfaf1;font-weight:600}
  h1{font-size:25px}
  #joy{width:80px;height:80px}
 }
-@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+.motion-off *{transition:none!important;animation:none!important}

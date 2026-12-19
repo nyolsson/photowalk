@@ -631,7 +631,6 @@ const originalPose=()=>({x:0,d:0,yaw:0,pitch:0,zoom:1})
 let state=originalPose(),walking=false,entrance=null,go=null
 let stick=[0,0],drag=null,joy=null,vel=[0,0],lastTap=null,hintTimer,clean=false,frame=0,dtAvg=0,prevDraw=0,walkStart=0,clock=0,quality=1,dirty=1,mp=0
 let vw=innerWidth,vh=innerHeight,density=1
-const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
 const tip=$('orientation')
 let portrait=false,dismissed=false,tipTimer,hideTimer
 function hideTip(){
@@ -708,7 +707,7 @@ function enter(initial=false){
  if(!ready){want='walk';return}
  if(walking)return
  clearMotion();toggleClean(false);walking=true;state=originalPose()
- entrance=initial&&!reduced?{start:null,remaining:1}:null
+ entrance=initial&&MuseumVisit.motionEnabled?{start:null,remaining:1}:null
  body.classList.toggle('arriving',!!entrance)
  body.classList.add('walk')
  size();draw();walkStart=performance.now();prevDraw=0

@@ -179,9 +179,7 @@ header .round:hover,header .pill:hover {
   fill: #ffdea6;
   stroke: #ffdea6;
 }
-@media (prefers-reduced-motion: reduce) {
-  #hint kbd { transition: none; }
-}
+.motion-off #hint kbd { transition: none; }
 #hint .keys kbd {
   padding: 0;
 }
@@ -711,6 +709,41 @@ dialog::backdrop {
     #guide #moreGuide p {
       margin: 0 0 10px;
     }
+    #guide .motionSetting {
+      float: right;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-height: 44px;
+      color: var(--copy);
+      font-size: 14px;
+      cursor: pointer;
+    }
+    #guide #motionEffects {
+      -webkit-appearance: none;
+      appearance: none;
+      margin: 0;
+      padding: 3px;
+      width: 38px;
+      height: 22px;
+      border: 0;
+      border-radius: 20px;
+      background: #626262;
+      cursor: pointer;
+    }
+    #guide #motionEffects::before {
+      content: "";
+      display: block;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: var(--ink);
+    }
+    #guide #motionEffects:checked { background: var(--ink); }
+    #guide #motionEffects:checked::before {
+      transform: translateX(16px);
+      background: #171717;
+    }
     #guide #stickSetting {
       font: 500 13px var(--guide-font);
       padding: 7px 9px;
@@ -718,6 +751,7 @@ dialog::backdrop {
       border: 1px solid #919191;
     }
     #guide .guideActions {
+      clear: both;
       display: flex;
       gap: 12px;
       margin-top: 4px;

@@ -525,7 +525,20 @@ function pathTo(destination) {
   return route;
 }
 let route = [], selectedPhoto = -1;
-const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+// One visitor preference controls the gallery, the crossing and the walk.
+// Storage can be unavailable for local files or private browsing.
+const motionEffects = $('motionEffects');
+const motionKey = 'photowalk.motion';
+try { motionEffects.checked = localStorage.getItem(motionKey) !== 'off'; } catch {}
+const motionEnabled = () => motionEffects.checked;
+function syncMotion() {
+  document.documentElement.classList.toggle('motion-off', !motionEnabled());
+}
+syncMotion();
+motionEffects.addEventListener('change', () => {
+  syncMotion();
+  try { localStorage.setItem(motionKey, motionEnabled() ? 'on' : 'off'); } catch {}
+});
 const angleDelta = (a)=>Math.atan2(Math.sin(a), Math.cos(a));
 
 // Only the view turns and pushes in. Restore the precise camera on return,
@@ -554,7 +567,7 @@ const visit = createMuseumVisit({
     printZoom = 1;
   },
   redraw: schedule,
-  reduced: reducedMotion
+  motionEnabled
 });
 const walls = createExhibitWalls({
   photos, eye, visibleTo, visit,
@@ -585,7 +598,7 @@ function travel(point, heading, quick = false) {
 function followPath(dt) {
   if (!route.length) return;
   const p = route[0], dx = p.x - x, dz = p.z - z;
-  if (reducedMotion.matches) {
+  if (!motionEnabled()) {
     const end = route[route.length - 1];
     x = end.x;
     z = end.z;
@@ -2448,7 +2461,7 @@ function makeInterior() {
   const still = stillRenderer(gl, mobileGPU);
   let polished = false, waveTimer = 0;
   const onMotionChange = () => { lastView = null; schedule(); };
-  reducedMotion.addEventListener('change', onMotionChange);
+  motionEffects.addEventListener('change', onMotionChange);
   model.faces.length = 0;
   gl.enable(gl.DEPTH_TEST);
   gl.depthFunc(gl.LEQUAL);
@@ -2534,12 +2547,12 @@ function makeInterior() {
     if (!viewer.open && !index.open && !guide.open) {
       for (const id of v.closePrints) {
         const slot = prints.cache.get(id);
-        if (reducedMotion.matches || (!slot && prints.settled)) walls.reveal(id);
+        if (!motionEnabled() || (!slot && prints.settled)) walls.reveal(id);
         else if (slot && now >= slot.readyAt) movingPrints.push(id);
       }
       // A discovered sign stays clickable after backing up. Carry the ripple
       // through the camera push even beyond the normal discovery distance.
-      if (!reducedMotion.matches && visit.progress > 0 && !movingPrints.includes(visit.print)
+      if (motionEnabled() && visit.progress > 0 && !movingPrints.includes(visit.print)
           && now >= prints.cache.get(visit.print)?.readyAt) movingPrints.push(visit.print);
     }
     const animate = movingPrints.length > 0;
@@ -2634,7 +2647,7 @@ function makeInterior() {
   render.ready = ready;
   render.dispose = ()=>{
     clearTimeout(waveTimer);
-    reducedMotion.removeEventListener('change', onMotionChange);
+    motionEffects.removeEventListener('change', onMotionChange);
     still.dispose();
     prints.dispose();
     dispose();
@@ -2719,7 +2732,7 @@ function finishEntrance() {
 }
 
 function stepEntrance(now) {
-  if (!guide.open || reducedMotion.matches) {
+  if (!guide.open || !motionEnabled()) {
     finishEntrance();
     if (guide.open) guide.close();
     return;
@@ -2744,7 +2757,7 @@ function stepEntrance(now) {
 }
 $('closeGuide').onclick = ()=>guide.close();
 $('done').onclick = ()=>{
-  if (!guide.classList.contains('welcome') || reducedMotion.matches || !render.ready) {
+  if (!guide.classList.contains('welcome') || !motionEnabled() || !render.ready) {
     guide.close();
     return;
   }

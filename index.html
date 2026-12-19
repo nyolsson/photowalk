@@ -6,8 +6,8 @@
 
 <title>Interactive Photography Exhibition · Nathan Olsson</title>
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="gallery/museum.css">
-<link rel="stylesheet" href="portals/portals.css">
+<link rel="stylesheet" href="gallery/museum.css?v=2">
+<link rel="stylesheet" href="portals/portals.css?v=2">
 </head>
 <body>
 <main id="museum">
@@ -166,6 +166,10 @@
           </select>
           <output id="resolution" for="quality"></output>
         </div>
+        <label class="motionSetting">
+          Motion effects
+          <input type="checkbox" id="motionEffects" role="switch" checked autocomplete="off">
+        </label>
         <details id="moreGuide">
           <summary>More controls</summary>
           <p id="shortcuts">Double-click a room on the map to go there quickly. Use ← and → to walk between prints, Enter to open one, and Esc to return.</p>
@@ -199,10 +203,10 @@
 <script src="experiences/registry.js"></script>
 <script src="portals/shimmer.js"></script>
 <script src="portals/walls.js"></script>
-<script src="portals/visit.js"></script>
+<script src="portals/visit.js?v=2"></script>
 <script src="gallery/collection.js"></script>
 <script src="gallery/materials.js"></script>
 <script src="gallery/art.js"></script>
-<script src="gallery/museum.js"></script>
+<script src="gallery/museum.js?v=2"></script>
 </body>
 </html>
