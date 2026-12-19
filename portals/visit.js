@@ -1,0 +1,169 @@
+'use strict';
+// The gallery owns one child at a time. Scripts can download on approach,
+// but only a deliberate click starts the walk's WebGL context and intro.
+window.createMuseumVisit = function ({ stop, savePose, focusPrint, restore, redraw, reduced }) {
+  const museum = document.getElementById('museum');
+  const stage = document.getElementById('crossing');
+  const target = document.getElementById('destination');
+  const curtain = document.getElementById('curtain');
+  const waiting = document.getElementById('waiting');
+  const status = document.getElementById('progress');
+  const cancel = document.getElementById('cancelWalk');
+  const onDisk = location.protocol === 'file:';
+  const ease = t => t * t * (3 - 2 * t);
+  let mode = 'gallery', item = null, child = null, ready = false;
+  let progress = 0, pose, timer, deadline, animation;
+  let preloaded = null, restoreButton = false;
+
+  function clearTimers() {
+    clearTimeout(timer);
+    clearTimeout(deadline);
+    cancelAnimationFrame(animation);
+  }
+
+  function unload() {
+    if (child) child.remove();
+    child = null;
+    preloaded = null;
+    ready = false;
+  }
+
+  function warm(next) {
+    if (mode !== 'gallery' || preloaded === next || navigator.connection?.saveData) return;
+    load(next);
+  }
+
+  function load(next) {
+    if (preloaded === next) return;
+    unload();
+    const frame = document.createElement('iframe');
+    frame.title = next.p.title;
+    frame.allowFullscreen = true;
+    frame.tabIndex = -1;
+    frame.inert = true;
+    frame.src = 'experiences/' + next.entry.id + '/index.html#museum';
+    preloaded = next;
+    child = frame;
+    target.append(frame);
+  }
+
+  function tween(ms, tick, done) {
+    const start = performance.now();
+    function step(now) {
+      const t = reduced.matches ? 1 : Math.max(0, Math.min(1, (now - start) / ms));
+      tick(t);
+      if (t < 1) animation = requestAnimationFrame(step);
+      else done();
+    }
+    animation = requestAnimationFrame(step);
+  }
+
+  function showStatus(message) {
+    status.textContent = message;
+    waiting.hidden = false;
+    cancel.focus({ preventScroll: true });
+  }
+
+  function fail() {
+    clearTimers();
+    mode = 'error';
+    showStatus('Couldn’t open “' + item.p.title + '”. Check that the walk folder is available, then try again.');
+    unload();
+  }
+
+  function launch() {
+    if (!ready || mode !== 'waiting') return;
+    mode = 'starting';
+    child.contentWindow.postMessage({ museumVisit: 'start' }, onDisk ? '*' : location.origin);
+  }
+
+  function start(next, keyboard) {
+    if (mode !== 'gallery') return;
+    stop();
+    item = next;
+    restoreButton = keyboard;
+    pose = savePose();
+    mode = 'entering';
+    museum.inert = true;
+    stage.hidden = false;
+    load(next);
+    tween(850, t => {
+      progress = ease(t);
+      if (!reduced.matches) focusPrint(pose, item.p, progress);
+      curtain.style.opacity = ease(Math.max(0, (t - .24) / .76));
+    }, () => {
+      mode = 'waiting';
+      timer = setTimeout(() => showStatus('Opening “' + item.p.title + '”…'), 720);
+      deadline = setTimeout(fail, 45000);
+      launch();
+    });
+  }
+
+  function leave() {
+    if (mode === 'gallery' || mode === 'leaving') return;
+    clearTimers();
+    const wasLive = mode === 'inside';
+    mode = 'leaving';
+    if (child) child.inert = true;
+    const opacity = Number(curtain.style.opacity);
+    tween(wasLive ? 400 : 130, t => {
+      curtain.style.opacity = opacity + (1 - opacity) * ease(t);
+    }, () => {
+      target.classList.remove('live');
+      waiting.hidden = true;
+      unload();
+      progress = 0;
+      restore(pose);
+      redraw();
+      tween(460, t => {
+        curtain.style.opacity = 1 - ease(t);
+      }, () => {
+        mode = 'gallery';
+        stage.hidden = true;
+        museum.inert = false;
+        const focus = restoreButton && !item.button.hidden ? item.button : document.getElementById('view');
+        focus.focus({ preventScroll: true });
+        item = null;
+        redraw();
+      });
+    });
+  }
+
+  cancel.onclick = leave;
+  window.addEventListener('keydown', e => {
+    if (mode !== 'gallery' && e.key === 'Escape') {
+      e.preventDefault();
+      leave();
+    }
+  });
+
+  window.addEventListener('message', e => {
+    // file:// pages have opaque origins. Always require our exact child window.
+    if (!child || e.source !== child.contentWindow || (!onDisk && e.origin !== location.origin)) return;
+    const message = e.data?.museumVisit;
+    if (message === 'ready') {
+      ready = true;
+      launch();
+    } else if (message === 'live' && mode === 'starting') {
+      clearTimers();
+      waiting.hidden = true;
+      target.classList.add('live');
+      mode = 'inside';
+      curtain.style.opacity = 0;
+      child.inert = false;
+      child.focus({ preventScroll: true });
+      child.contentWindow.focus();
+    } else if (message === 'failed' && mode === 'starting') {
+      fail();
+    } else if (message === 'return' && mode === 'inside') {
+      leave();
+    }
+  });
+  return {
+    warm, start,
+    get active() { return mode !== 'gallery'; },
+    get paused() { return ['waiting', 'starting', 'inside', 'error'].includes(mode); },
+    get print() { return item?.p.id; },
+    get progress() { return progress; }
+  };
+};

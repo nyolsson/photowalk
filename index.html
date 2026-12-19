@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+
+<title>Interactive Photography Exhibition · Nathan Olsson</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="gallery/museum.css">
+<link rel="stylesheet" href="portals/portals.css">
+</head>
+<body>
+<main id="museum">
+<canvas id="view" tabindex="-1" aria-label="Photography exhibition. Walk with WASD or the left joystick. Click and drag to look."></canvas>
+<div id="plaques"></div>
+<header>
+  <div class="row">
+      <button class="pill" id="openIndex">
+        <svg width="15" height="15" fill="currentColor">
+          <path d="M0 0h6v6H0zm9 0h6v6H9zM0 9h6v6H0zm9 0h6v6H9z"/>
+        </svg>Index</button>
+      <button class="round" id="stickToggle" hidden aria-label="Toggle joysticks" aria-controls="stick lookStick">
+        <svg width="22" height="22" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.6" fill="none">
+          <circle cx="12" cy="12" r="10"/>
+          <circle cx="12" cy="12" r="4" fill="currentColor"/>
+          <path d="M12 2v3m0 14v3M2 12h3m14 0h3"/>
+        </svg>
+      </button>
+      <button id="help" class="round" aria-label="How to explore" aria-haspopup="dialog" aria-controls="guide" aria-keyshortcuts="?">?</button>
+  </div>
+</header>
+<footer>
+  <div id="walkControls">
+    <div id="hint">
+      <div class="walk">
+        <span class="keys"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></span>
+        Walk
+      </div>
+      <div class="bindings">
+        <span class="binding"><kbd>Shift</kbd>Sprint</span>
+        <span class="binding"><kbd>Space</kbd>Jump</span>
+      </div>
+      <span class="mouse">
+        <svg width="22" height="18" viewBox="0 0 22 18" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="1" y="1" width="10.5" height="16" rx="5.25"/>
+          <path d="M6.25 1v6H1.1M15 9h6m-2.7-2.7L21 9l-2.7 2.7"/>
+          <path d="M2 6q0-3.4 3.4-4v4Z" stroke="none" fill="currentColor"/>
+        </svg>
+        Click and drag to look
+      </span>
+    </div>
+    <div id="pace">
+      <label for="speed">Walk speed</label>
+      <input id="speed" type="range" min="10" max="100" step="5" value="50">
+      <output id="rate" for="speed">50%</output>
+    </div>
+  </div>
+  <div id="legend">
+    <div id="planLayer">
+      <canvas id="plan" width="520" height="760" aria-label="Gallery map and current position" title="Double-click or tap a room to visit"></canvas>
+      <svg id="compass" viewBox="-36 -36 72 72" aria-hidden="true">
+        <path d="M0 -27 18.5 17.5 0 10.5 -18.5 17.5Z" fill="#17171b" stroke="#fff" stroke-width="3.8"/>
+      </svg>
+    </div>
+  </div>
+</footer>
+<div class="thumbpad" id="stick" hidden aria-hidden="true"><span></span></div>
+<div class="thumbpad" id="lookStick" hidden aria-hidden="true"><span></span></div>
+<dialog id="index" aria-labelledby="indexHeading">
+  <div class="row indexBar">
+    <h2 id="indexHeading"><span class="longTitle">Photograph </span>Index</h2>
+    <div class="row">
+      <button class="pill" id="slideshow">Play slideshow</button>
+      <button class="round" id="exitIndex" aria-label="Close index">×</button>
+    </div>
+  </div>
+  <div id="list"></div>
+</dialog>
+<dialog id="viewer" aria-labelledby="caption">
+  <div class="row">
+    <button class="round" id="back" aria-label="Close photograph">×</button>
+    <span id="caption" aria-live="polite"></span>
+    <button class="pill" id="zoom">Actual size</button>
+  </div>
+  <div id="stage"><img id="big" draggable="false" alt=""></div>
+  <div class="row bottom">
+    <button class="round" id="left" aria-label="Previous photograph">←</button>
+    <button class="pill" id="play">Play</button>
+    <button class="round" id="right" aria-label="Next photograph">→</button>
+    <small id="res"></small>
+  </div>
+</dialog>
+  <dialog id="guide" aria-labelledby="guideTitle">
+    <div class="guideSpread">
+      <figure id="guidePlate">
+        <img id="guidePrint" loading="lazy" alt="A view down a spiral staircase" draggable="false">
+        <figcaption><strong><span id="plateName"></span></strong> <span><span id="plateRoom"></span></span></figcaption>
+      </figure>
+      <div class="guidePage">
+        <div class="guideHead">
+          <h2 id="guideTitle">Interactive Photography Exhibition</h2>
+          <button id="closeGuide" aria-label="Close guide">
+            <svg width="19" height="19" viewBox="0 0 20 20" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M4 4l12 12M4 16L16 4"/></svg>
+          </button>
+        </div>
+        <div id="keyboardGuide">
+          <div class="lesson">
+            <div class="keyGroup" aria-hidden="true"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></div>
+            <div><h3>Walk</h3>W and S move you forward and back. A and D step sideways. Double-click the floor to glide there.</div>
+          </div>
+          <div class="lesson">
+            <svg class="diagram" viewBox="0 0 70 40" aria-hidden="true">
+              <rect x="6" y="5" width="20" height="30" rx="10"/><path d="M6 17h20M16 5v12"/><path d="M7 16v-1a9 9 0 0 1 8-9v10Z" fill="currentColor"/>
+              <path d="M31 24C41 4 50 35 65 11" stroke-dasharray="2 3.2"/><path d="m57 13 8-3-1 8"/>
+            </svg>
+            <div><h3>Grab the air</h3>Click and hold an empty spot, then drag your mouse to look around.</div>
+          </div>
+        </div>
+        <div id="touchGuide" hidden>
+          <div id="joystickGuide">
+            <div class="lesson">
+              <svg class="diagram" viewBox="0 0 70 40" aria-hidden="true">
+                <rect x="3" y="3" width="64" height="34" rx="6"/><path d="M35 4v32" stroke-dasharray="2 4" opacity=".5"/>
+                <circle cx="19" cy="23" r="10" opacity=".45"/><circle cx="19" cy="19" r="4" fill="currentColor"/><path d="M19 15V7m-4 4 4-4 4 4"/>
+              </svg>
+              <div><h3>Left thumb · Walk</h3>Touch the left half to bring up a joystick. Slide in any direction to walk.</div>
+            </div>
+            <div class="lesson">
+              <svg class="diagram" viewBox="0 0 70 40" aria-hidden="true">
+                <rect x="3" y="3" width="64" height="34" rx="6"/><path d="M35 4v32" stroke-dasharray="2 4" opacity=".5"/>
+                <circle cx="48" cy="20" r="10" opacity=".45"/><circle cx="52" cy="20" r="4" fill="currentColor"/><path d="M56 20h7m-4-4 4 4-4 4"/>
+              </svg>
+              <div><h3>Right thumb · Look</h3>Drag on the right half to look around. Double-tap the floor to glide there.</div>
+            </div>
+          </div>
+          <div class="lesson" id="swipeGuide" hidden>
+            <svg class="diagram" viewBox="0 0 70 40" aria-hidden="true"><path d="M9 19h52m-8-8 8 8-8 8M17 11l-8 8 8 8"/></svg>
+            <div><h3>Swipe to look</h3>Drag anywhere to turn. Double-tap the floor to walk there, or turn on joysticks below.</div>
+          </div>
+        </div>
+        <div class="lesson">
+          <svg class="diagram" viewBox="0 0 70 40" aria-hidden="true">
+            <rect x="16" y="5" width="35" height="27" rx="1"/><path d="M20 26l10-11 7 8 4-5 6 7M20 9h27v19H20Z"/><circle cx="40" cy="13" r="1.6" fill="currentColor"/>
+            <path d="M45 22l16 6-7 2-3 7Z" fill="#000"/>
+          </svg>
+          <div><h3>View photographs</h3><span id="photoGesture"></span></div>
+        </div>
+        <div class="lesson" id="sprintGuide">
+          <kbd>Shift</kbd>
+          <div><h3>Sprint and jump</h3>Hold Shift to sprint at twice your pace, with a minimum of 100%. Press Space to jump for no reason.</div>
+        </div>
+        <div class="lesson" id="resetGuide">
+          <kbd>R</kbd>
+          <div><h3>Reset the camera</h3>Feeling dizzy? Press R to face forward and level your view.</div>
+        </div>
+        <div class="guideTools">
+          <div id="guidePace"></div>
+          <button id="stickSetting" hidden>Joysticks on</button>
+        </div>
+        <div id="renderSettings">
+          <label for="quality">Render quality</label>
+          <select id="quality">
+            <option value="auto">Auto</option>
+            <option value="high">High</option>
+            <option value="light">Performance</option>
+          </select>
+          <output id="resolution" for="quality"></output>
+        </div>
+        <details id="moreGuide">
+          <summary>More controls</summary>
+          <p id="shortcuts">Double-click a room on the map to go there quickly. Use ← and → to walk between prints, Enter to open one, and Esc to return.</p>
+          <p id="touchTips" hidden>Tap a room on the map to go there. Use both joysticks together and lift to stop. Swipe between photos in the slideshow.</p>
+          <p>Open the photo index to browse by title or play the slideshow without walking.</p>
+        </details>
+        <div class="guideActions">
+          <button id="done" autofocus><span id="guideAction">Enter gallery</span>
+            <svg width="20" height="16" viewBox="0 0 20 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M1 8h17m-7-7 7 7-7 7"/></svg>
+          </button>
+          <button id="guideIndex">
+            <svg width="14" height="14" viewBox="0 0 14 14" fill="currentColor" aria-hidden="true"><path d="M0 0h6v6H0zm8 0h6v6H8zM0 8h6v6H0zm8 0h6v6H8z"/></svg>
+            Photo index
+          </button>
+        </div>
+        <div class="guideReminder">Use <b>?</b> to reopen this guide</div>
+      </div>
+    </div>
+  </dialog>
+</main>
+
+<section id="crossing" aria-label="Inside the photograph" hidden>
+  <div id="destination"></div>
+  <div id="curtain"></div>
+  <div id="waiting" hidden>
+    <span id="progress" role="status"></span>
+    <button id="cancelWalk" type="button" class="pill">Back to museum</button>
+  </div>
+</section>
+
+<script src="experiences/registry.js"></script>
+<script src="portals/shimmer.js"></script>
+<script src="portals/walls.js"></script>
+<script src="portals/visit.js"></script>
+<script src="gallery/collection.js"></script>
+<script src="gallery/materials.js"></script>
+<script src="gallery/art.js"></script>
+<script src="gallery/museum.js"></script>
+</body>
+</html>
