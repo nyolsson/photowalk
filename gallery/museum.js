@@ -52,33 +52,31 @@ function hang(row, wall, numbers, x0,z0, x1,z1, maxSize=535, maxHeight=368) {
   });
 }
 const a=left+door, b=right-door, c=right+door;
-const B=2*(run+thick);
-hang(2,'Spiral and Stone',[1,2,3],0,depth-205,0,B+205,649,449);
-hang(2,'Built for Speed',[4,5,6],a+55,B,b-55,B,603,396);
-hang(2,'Built for Speed',[7,8,9],c+120,B,width-240,B,603,396);
-hang(2,'Lines of Flight',[10,11,12],width,B+177,width,depth-177,590,464);
-hang(2,'City Light',[13,14,15,16,17,19,20],width-190,depth,a+115,depth,620,415);
-const M=run+thick, E=M+run;
-hang(1,'On the Wing',[24,25,26,27,28,29],0,E-110,0,M+110,448,340);
-hang(1,'In Good Company',[33],0,M,left-door,M,440,330);
-hang(1,'In Good Company',[34,35,36,37],a,M,b,M,480,338);
-hang(1,'In Good Company',[38],c,M,middleWidth,M,440,330);
-hang(1,'Over the Rooftops',[31],middleWidth,M+170,middleWidth,M+1260,640,447);
-hang(1,'Over the Rooftops',[32],middleWidth,E-1260,middleWidth,E-170,608,415);
-hang(1,'Last Light',[21,41,40,39],b,E,a,E,500,346);
-hang(0,'Weather in Silver',[43,44,45],0,run-180,0,180,642,420);
-hang(0,'The High Road',[47,48,49,50,51,52,53,54],236,0,width-236,0,640,416);
-hang(0,'Last Light on Water',[55,56,57],width,180,width,run-180,640,425);
-hang(0,'Along the Tide Line',[58,59,60],width-220,run,c+120,run,615,399);
-hang(0,'Along the Tide Line',[61,62,63],b-66,run,a+66,run,615,399);
-for (let i=0;i<2;i++){
-  const x=width*(i+1)/3, z=run/2;
-  panels.push({row:0,x,z,length:panelLength});
-  for (const s of [-1,1]) {
-    const number=64+i*2+(s===1?1:0);
-    place(number,0,i===0?'The Sierra':'Pacific Dusk',x+s*panelWidth/2,z+s*62,[s,0,0],705,455);
-  }
-}
+const B=2*(run+thick), M=run+thick, E=M+run;
+// Studio [{"row":2,"name":"Spiral and Stone","ids":[1,2,3],"x":0,"z":12675,"X":0,"Z":9085,"w":649,"h":449,"scale":1},{"row":2,"name":"Built for Speed","ids":[5,4,6],"x":1675,"z":8880,"X":4625,"Z":8880,"w":603,"h":396,"scale":1},{"row":2,"name":"Built for Speed","ids":[7,8,9],"x":5640,"z":8880,"X":9360,"Z":8880,"w":603,"h":396,"scale":1},{"row":2,"name":"Lines of Flight","ids":[10,11,12],"x":9600,"z":9057,"X":9600,"Z":12703,"w":590,"h":464,"scale":1},{"row":2,"name":"City Light","ids":[13,14,15,16,17,19,20],"x":9410,"z":12880,"X":1735,"Z":12880,"w":620,"h":415,"scale":1},{"row":1,"name":"On the Wing","ids":[24,25,26,27,28,29],"x":0,"z":8330,"X":0,"Z":4550,"w":448,"h":340,"scale":1},{"row":1,"name":"In Good Company","ids":[33],"x":0,"z":4440,"X":780,"Z":4440,"w":440,"h":330,"scale":1},{"row":1,"name":"In Good Company","ids":[34,35,36,37],"x":1620,"z":4440,"X":4680,"Z":4440,"w":480,"h":338,"scale":1},{"row":1,"name":"In Good Company","ids":[38],"x":5520,"z":4440,"X":6300,"Z":4440,"w":440,"h":330,"scale":1},{"row":1,"name":"Over the Rooftops","ids":[31],"x":6300,"z":4610,"X":6300,"Z":5700,"w":640,"h":447,"scale":1},{"row":1,"name":"Over the Rooftops","ids":[32],"x":6300,"z":7180,"X":6300,"Z":8270,"w":608,"h":415,"scale":1},{"row":1,"name":"Last Light","ids":[21,41,40,39],"x":4680,"z":8440,"X":1620,"Z":8440,"w":500,"h":346,"scale":1},{"row":0,"name":"Weather in Silver","ids":[43,45,44],"x":0,"z":3820,"X":0,"Z":180,"w":642,"h":420,"scale":1},{"row":0,"name":"The High Road","ids":[47,48,49,50,51,52,53,54],"x":236,"z":0,"X":9364,"Z":0,"w":640,"h":416,"scale":1},{"row":0,"name":"Last Light on Water","ids":[55,56,57],"x":9600,"z":180,"X":9600,"Z":3820,"w":640,"h":425,"scale":1},{"row":0,"name":"Along the Tide Line","ids":[58,59,60],"x":9380,"z":4000,"X":5640,"Z":4000,"w":615,"h":399,"scale":1},{"row":0,"name":"Along the Tide Line","ids":[61,62,63],"x":4614,"z":4000,"X":1686,"Z":4000,"w":615,"h":399,"scale":1},{"row":0,"name":"The Sierra","ids":[64],"x":3200,"z":2000,"s":-1,"w":705,"h":455,"scale":1},{"row":0,"name":"The Sierra","ids":[65],"x":3200,"z":2000,"s":1,"w":705,"h":455,"scale":1},{"row":0,"name":"Pacific Dusk","ids":[66],"x":6400,"z":2000,"s":-1,"w":705,"h":455,"scale":1},{"row":0,"name":"Pacific Dusk","ids":[67],"x":6400,"z":2000,"s":1,"w":705,"h":455,"scale":1}]
+hang(2,"Spiral and Stone",[1,2,3],0,12675,0,9085,649,449);
+hang(2,"Built for Speed",[5,4,6],1675,8880,4625,8880,603,396);
+hang(2,"Built for Speed",[7,8,9],5640,8880,9360,8880,603,396);
+hang(2,"Lines of Flight",[10,11,12],9600,9057,9600,12703,590,464);
+hang(2,"City Light",[13,14,15,16,17,19,20],9410,12880,1735,12880,620,415);
+hang(1,"On the Wing",[24,25,26,27,28,29],0,8330,0,4550,448,340);
+hang(1,"In Good Company",[33],0,4440,780,4440,440,330);
+hang(1,"In Good Company",[34,35,36,37],1620,4440,4680,4440,480,338);
+hang(1,"In Good Company",[38],5520,4440,6300,4440,440,330);
+hang(1,"Over the Rooftops",[31],6300,4610,6300,5700,640,447);
+hang(1,"Over the Rooftops",[32],6300,7180,6300,8270,608,415);
+hang(1,"Last Light",[21,41,40,39],4680,8440,1620,8440,500,346);
+hang(0,"Weather in Silver",[43,45,44],0,3820,0,180,642,420);
+hang(0,"The High Road",[47,48,49,50,51,52,53,54],236,0,9364,0,640,416);
+hang(0,"Last Light on Water",[55,56,57],9600,180,9600,3820,640,425);
+hang(0,"Along the Tide Line",[58,59,60],9380,4000,5640,4000,615,399);
+hang(0,"Along the Tide Line",[61,62,63],4614,4000,1686,4000,615,399);
+panels.push({row:0,x:3200,z:2000,length:panelLength});
+hang(0,"The Sierra",[64],3130,1250,3130,2750,705,455);
+hang(0,"The Sierra",[65],3270,2750,3270,1250,705,455);
+panels.push({row:0,x:6400,z:2000,length:panelLength});
+hang(0,"Pacific Dusk",[66],6330,1250,6330,2750,705,455);
+hang(0,"Pacific Dusk",[67],6470,2750,6470,1250,705,455);
 const mainSequence=hangings.slice();
 const interactive=window.createInteractiveGallery({photos,place,exhibits:window.exhibits,kit:finishKit,displaySizes,x0:middleWidth,z0:M+run/2,thick,width,run});
 if (hangings.length!==photos.length || photos.some(p=>!p.n)) throw Error('Incomplete exhibition');
@@ -1312,11 +1310,13 @@ function architecture() {
     letters([390,390,titleZ+titleN[2]*2],titleN,650,313,{chapter:row});
     for(const p of panels){
       if(p.row!==row)continue;
+      const panelStart=faces.length;
       for(const s of [-1,1]){
         wall([p.x+s*panelWidth/2,panelHeight/2,p.z],scale(east,s),p.length,panelHeight);
         face([p.x,panelHeight/2,p.z+s*p.length/2],scale(south,s),panelWidth,panelHeight,front,1,9);
       }
       block([p.x,panelHeight+1.5,p.z],panelWidth+2,3,p.length+2,dark,0,-1);
+      if(row===2)for(const q of faces.slice(panelStart))q.bake=0;
     }
     // Flush brass inlays turn the corners, leaving all doorways clear.
     const line=(x,z,w,d)=>flat([x,1.05,z],w,d,true,finishKit.metal,13);
