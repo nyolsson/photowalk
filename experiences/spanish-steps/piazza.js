@@ -11,7 +11,7 @@ const pool={cx:-1.91,cz:9.83,c:cos(.132),s:sin(.132)}
 const maps={
   print:[2048,1366],wide:[1024,683],night:[1024,683],south:[1024,683],steps:[1024,683],
   frontage:[1123,1110],flank:[2048,1366],column:[820,480],monument:[510,1260],condotti:[2098,750],north:[1942,809],west:[1860,845],
-  stone:[1,1],motif:[1,1],iron:[1,1],light:[1,1],treads:[1,1],leaf:[1053,585],cypress:[2048,1366],church:[2048,1366],shops:[2048,1366]
+  stone:[1,1],motif:[1,1],iron:[1,1],light:[1,1],treads:[1,1],leaf:[1053,585],cypress:[2048,1366],church:[2048,1366]
 }
 const v=(x,h,d,u=0,w=0,l=1,q=1)=>[x,h,d,u,w,l,q]
 const p=(u,w,d,tu=u,tw=w,l=1)=>v(X(u,d),H(w,d),d,tu,tw,l,d)
@@ -22,7 +22,7 @@ function curve(rows,x,k=1){
  return mix(a[k],b[k],clamp((x-a[0])/(b[0]-a[0])))
 }
 function surface(k){
- const img=({treads:'relief',flank:'print',leaf:'azaleas',cypress:'print',church:'print',shops:'print',stone:'relief',motif:'relief',iron:'relief',light:'relief'})[k]||k
+ const img=({treads:'relief',flank:'print',leaf:'azaleas',cypress:'print',church:'print',stone:'relief',motif:'relief',iron:'relief',light:'relief'})[k]||k
  const mat=new T.ShaderMaterial({side:T.DoubleSide,uniforms:{base:{value:tex[img]},wide:{value:tex.wide},night:{value:tex.night}},
  defines:{['MAP_'+k]:1},
  vertexShader:`attribute vec3 uvq,light; varying vec3 q,l,world;
@@ -37,7 +37,7 @@ function surface(k){
  void main(){
   vec2 t=q.xy/q.z;
   vec3 rgb=texture2D(base,t).rgb;
-  #if defined(MAP_print) || defined(MAP_church) || defined(MAP_shops) || defined(MAP_flank)
+  #if defined(MAP_print) || defined(MAP_church) || defined(MAP_flank)
     vec2 st=vec2(t.x,1.-t.y)*vec2(2048.,1366.);
     vec2 raw=(st-vec2(1050.,850.))*.403+vec2(512.,341.);
     vec3 extension=warm(texture2D(wide,vec2(raw.x/1024.,1.-raw.y/683.)).rgb);
@@ -58,14 +58,6 @@ function surface(k){
      float cut=1.-smoothstep(.47,1.,length((st-vec2(797.,687.))/vec2(31.,41.)));
      vec3 shutter=texture2D(base,vec2((st.x-35.)/2048.,1.-(st.y-12.)/1366.)).rgb;
      rgb=mix(rgb,shutter+vec3(.1,.073,.021),cut*.94);
-    #endif
-    #ifdef MAP_shops
-     // Behind the boat the earlier exposure sees this portion of the facade.
-     if(st.y>867.&&st.x>86.&&st.x<385.){
-       vec2 pos=vec2(157.+st.x*.306,359.+(st.y-956.)*.326);
-       vec3 b=texture2D(night,vec2(pos.x/1024.,1.-pos.y/683.)).rgb;
-       rgb=mix(rgb,warm(pow(b,vec3(.85))*1.23),smoothstep(867.,896.,st.y));
-     }
     #endif
   #elif defined(MAP_cypress)
     // Retain the branches without the church that was behind them.
@@ -151,16 +143,6 @@ function surface(k){
 }
 function wall(k,x1,d1,x2,d2,a,b,top,bottom,h,shade=1,base=0){
  quad(k,v(x1,base,d1,a,bottom,shade),v(x2,base,d2,b,bottom,shade),v(x2,h,d2,b,top,shade),v(x1,h,d1,a,top,shade))
-}
-// Vertical strips have independent rooflines, corners and distance from the
-// tripod. Drop the last few centimetres below the paving to seal the join.
-function elevation(rows,k='print'){
- grid(k,rows.length-1,3,(s,t,i,j)=>{
-  const [u,y,d,end=950,tu=u,shade=1]=rows[i]
-  if(j===3)return v(X(u,d),-.12,d,tu,end,shade,d)
-  const low=min(end,V(0,d)-3),a=mix(y,low,j*.5)
-  return p(u,a,d,tu,mix(y,end,j*.5),shade)
- })
 }
 function silhouette(k,rows,z0,v0,l=1){
  grid(k,rows.length-1,1,(t,r,i)=>{
@@ -571,10 +553,17 @@ function frontage(k,A,B,rows,exposure,belts=[],ends={}){
  // triangles, even in the oblique view down the street.
  for(let i=1;i<rows.length;i++){
   const [yt,x0,y0,x1,y1]=rows[i-1], [yb,x3,y3,x2,y2]=rows[i]
+  if(k==='print'){
+   // Both wall panels were photographed from the origin. Share the exact
+   // camera depths at each floor line to keep the projective UVs continuous.
+   quad(k,v(...pos(0,yt),x0,y0,exposure,d),v(...pos(1,yt),x1,y1,exposure,B[1]),
+          v(...pos(1,yb),x2,y2,exposure,B[1]),v(...pos(0,yb),x3,y3,exposure,d))
+   continue
+  }
   const ax=x2-x0,ay=y2-y0,bx=x3-x1,by=y3-y1
   const det=ax*by-bx*ay
   const s=((x1-x0)*by-(y1-y0)*bx)/det,t=((x1-x0)*ay-(y1-y0)*ax)/det
-  const l=i===rows.length-1?exposure*.86:exposure
+  const l=yb<=0?exposure*.86:exposure
   quad(k,v(...pos(0,yt),x0,y0,exposure,1-s),v(...pos(1,yt),x1,y1,exposure,1-t),
          v(...pos(1,yb),x2,y2,l,s),v(...pos(0,yb),x3,y3,l,t))
  }
@@ -605,7 +594,7 @@ function frontage(k,A,B,rows,exposure,belts=[],ends={}){
   // Only the taller wall needs an exposed return above its neighbour.
   for(const s of [0,1]){
    if(!(s?stepEnd:stepStart))continue
-   grid('treads',1,1,(a,b)=>v(...pos(s,mix(h-3.8,h,b),-a*2.32),a,b,[.58,.37,.33]))
+   grid('treads',1,1,(a,b)=>v(...pos(s,mix(h-4.6,h,b),-a*2.32),a,b,[.58,.37,.33]))
   }
  }
 }
@@ -664,20 +653,199 @@ function piazzaFronts(){
  frontage('frontage',join,near,[[18.45,118,461,414,119],[-.12,171,1044,533,1094]],1.23,[7.92],{stepStart:true})
 }
 
+// Whole bays cut from the existing evening elevations. Keep the cornice
+// inside the photographed masonry so no patch of night sky moves with a wall.
+function house(k,a,b,h,left,right,top,bottom,light,bands=[],ends={}){
+ frontage(k,a,b,[[h,left,top,right,top],[-.12,left,bottom,right,bottom]],light,
+  bands.map(y=>mix(h,-.12,(y-top)/(bottom-top))),ends)
+}
+
+// The terrace parapets have open ironwork. Posts and finials interrupt the
+// skyline, with the same silhouette in the reflection on the paving.
+function balustrade(a,b,h,count){
+ const span=hypot(a[0]-b[0],a[1]-b[1])
+ for(const y of [.14,.87,.96])wall('iron',...a,...b,0,1,0,1,h+y,1.25,h+y-.042)
+ const n=count*Math.ceil(span/count/.175)
+ for(let i=0;i<=n;i++){
+  const t=i/n,x=mix(a[0],b[0],t),d=mix(a[1],b[1],t)
+  if(i%(n/count)===0){
+   pillar(x,d,[[h-.04,.19],[h+.98,.18],[h+1.02,.23],[h+1.1,.23],[h+1.12,.07],
+    [h+1.27,.18],[h+1.33,.15],[h+1.38,0]],'stone',8,1,.54)
+  }else{
+   const u=.016/span
+   wall('iron',mix(a[0],b[0],t-u),mix(a[1],b[1],t-u),mix(a[0],b[0],t+u),mix(a[1],b[1],t+u),0,1,0,1,h+.93,1.08,h+.13)
+  }
+ }
+}
+
+function northEnd(){
+ // Looking north across the square, from Via dei Condotti toward the
+ // teahouse. Each pair shares a common edge, including the lane returns.
+ const corner=[-39.65,-14.5],rust=[-39.65,-6.83],lamp=[-39.65,1.37],left=[-39.65,9.54]
+ house('west',corner,rust,14.64,1794,1507,246,787,1.08,[523],{miterStart:true})
+ house('west',rust,lamp,18.87,1500,1208,91,787,1.11,[481],{stepStart:true,stepEnd:true})
+ house('west',lamp,left,15.65,1201,891,209,787,1.05,[546],{miterEnd:true})
+ balustrade([-39.9,-6.68],[-39.9,1.24],19.03,3)
+ glow(-39.15,7.48,-2.77,5.6,[1,.56,.25],.49)
+
+ // Leave a real opening down the side street. The short distant elevation
+ // is only visible between its two returns, never through the houses.
+ const right=[-37.9,15.35],bend=[-37.9,27.8],end=[-30.84,27.8]
+ const farLeft=[-61,10.28],farRight=[-61,15.78]
+ house('west',left,farLeft,15.65,1200,533,238,787,.80,[],{miterStart:true})
+ house('north',farLeft,farRight,15.3,977,1203,252,761,.83)
+ const mid=[-49.45,15.565]
+ house('west',farRight,mid,16.37,891,1200,216,787,.75)
+ house('west',mid,right,16.37,179,517,173,787,.84,[],{miterEnd:true})
+ house('north',right,bend,16.37,629,973,185,755,1.12,[377],{miterStart:true})
+ house('north',bend,end,14.83,984,1200,251,759,1.13,[561])
+ house('north',end,[-24.6,27.8],17.35,1213,1430,118,761,1.12,[193],{stepStart:true,stepEnd:true})
+ balustrade([-30.65,28.08],[-24.8,28.08],17.51,3)
+ glow(-29.45,7.98,27.43,5.7,[1,.58,.25],.46)
+ for(const [x,d,h] of [[-39.57,-6.77,14.4],[-39.56,1.42,15.43],[-37.81,27.69,14.51],[-30.87,27.68,14.48]]){
+  pillar(x,d,[[0,.067],[h,.067]],'iron',8)
+ }
+}
+
+// The lower bays sit behind the boat and the café furniture in 0573.
+// Set the glass and doors behind real jambs. Use the unobstructed light
+// boxes and lettering from the two exposures at their own scale.
+function shopfront(a,b,height,tint){
+ const dx=b[0]-a[0],dz=b[1]-a[1],width=hypot(dx,dz)
+ const pos=(x,y,z=0)=>[a[0]+(dx*x+dz*z)/width,y,a[1]+(dz*x-dx*z)/width]
+ function panel(k,l,r,lo,hi,z,rect,light=1){
+  const [u,w,U,W]=rect
+  quad(k,v(...pos(l,lo,z),u,W,light),v(...pos(r,lo,z),U,W,light),
+   v(...pos(r,hi,z),U,w,light),v(...pos(l,hi,z),u,w,light))
+ }
+ function pier(l,r,lo,hi){
+  if(r<=l||hi<=lo)return
+  const n=Math.ceil((hi-lo)/.35)
+  grid('treads',1,n*2,(s,t,i,j)=>{
+   const x=mix(l,r,s),y=mix(lo,hi,Math.floor(j/2)/n)
+   const shadow=(.71+.29*smooth(0,.48,y))*(1-.27*smooth(height-.24,height,y))
+   return v(...pos(x,j%2?y+.011:y),.66*x,y,tint.map(c=>c*shadow*(j%2?.93:1)))
+  })
+ }
+ function lintel(l,r,y,h,overhang){
+  const color=tint.map(c=>1.24*c)
+  panel('treads',l,r,y,y+h,overhang,[.1,0,r-l,.1],color)
+  for(const [a,m] of [[y,.32],[y+h,1.1]]){
+   const pt=(x,z)=>v(...pos(x,a,z),x,z,tint.map(c=>c*m))
+   quad('treads',pt(l,0),pt(l,overhang),pt(r,overhang),pt(r,0))
+  }
+  for(const x of [l,r]){
+   const pt=(a,z)=>v(...pos(x,a,z),a,z,tint)
+   quad('treads',pt(y,0),pt(y,overhang),pt(y+h,overhang),pt(y+h,0))
+  }
+ }
+ function bay(l,r,lo,hi,k,rect,light,depth=.14){
+  pier(l,r,0,lo)
+  pier(l,r,hi,height)
+  panel(k,l,r,lo,hi,-depth,rect,light)
+  const frame=(x,y,z,m)=>v(...pos(x,y,z),x,y,tint.map(c=>c*m))
+  for(const x of [l,r]){
+   const e=x===l?-.083:.083
+   quad('treads',frame(x,lo,0,.58),frame(x,hi,0,.76),frame(x,hi,-depth,.31),frame(x,lo,-depth,.37))
+   panel('treads',x,x+e,lo,hi,.012,[.4,0,.45,1],tint.map(c=>c*1.26))
+  }
+  if(lo>0){
+   // The transom separates the lit display from the narrow upper pane.
+   panel('iron',l,r,hi-.406,hi-.368,-depth+.02,[0,0,1,1],1.62)
+   for(const x of [l,r])panel('iron',x-.025,x+.025,lo,hi,-.009,[0,0,1,1],1.63)
+   lintel(l-.14,r+.14,hi,.076,.09)
+  }
+  for(const y of [lo,hi]){
+   const m=y===hi?.48:1.36
+   quad('treads',frame(l,y,-depth,m*.7),frame(r,y,-depth,m*.7),frame(r,y,.057,m),frame(l,y,.057,m))
+   panel('treads',l-.1,r+.1,y-.047,y,.057,[0,0,r-l,.08],tint)
+  }
+ }
+ return {panel,pier,bay,lintel,width,pos}
+}
+
+function teaRooms(left,join,corner){
+ const pink=shopfront(left,join,2.84,[.68,.502,.53])
+ const w=pink.width
+ pink.lintel(0,w,2.83,.105,.12)
+ pink.pier(0,.6,0,2.84)
+ pink.bay(.6,2.21,.31,2.46,'condotti',[145,575,61,700],.93)
+ pink.pier(2.21,3.35,0,2.84)
+ pink.bay(3.35,5.02,0,2.79,'north',[1291,646,1366,759],.84,.26)
+ pink.pier(5.02,w-2.29,0,2.84)
+ pink.bay(w-2.29,w-.71,.31,2.46,'condotti',[548,570,604,695],.89)
+ pink.pier(w-.71,w,0,2.84)
+
+ // Turn at the tea rooms. Preserve the shop entrance and illuminated sign
+ // as a single view above the three stone steps.
+ const tea=shopfront(join,corner,2.92,[.69,.443,.342])
+ const u=x=>tea.width*(x-59)/(592-59)
+ tea.pier(0,u(79),0,2.92)
+ tea.bay(u(79),u(117),.6,2.32,'night',[223,307,234,336],.62)
+ tea.pier(u(117),u(183),0,2.92)
+ tea.bay(u(183),u(223),.6,2.32,'print',[186,816,218,892],.83)
+ tea.pier(u(223),u(258),0,2.92)
+ tea.bay(u(258),u(321),0,2.71,'west',[1248,681,1303,784],.77,.23)
+ tea.pier(u(321),u(339),0,2.92)
+ tea.lintel(0,u(341),2.896,.057,.072)
+ tea.lintel(u(244),u(334),2.714,.146,.19)
+ tea.lintel(u(241),u(337),2.863,.065,.24)
+ tea.panel('print',u(339),tea.width,0,2.92,0,[339,775,591,934])
+ tea.panel('print',u(430),u(473),1.24,2.69,.075,[430,783,473,865])
+ // Little canopy above the entrance.
+ const awning=(x,z)=>v(...tea.pos(u(x),2.04-.13*z,z),x,824+11*z,.92)
+ quad('print',awning(481,0),awning(549,0),awning(549,.62),awning(481,.62))
+ // Brass stanchions and the low sweep of each velvet rope.
+ const n=5
+ for(let i=0;i<=n;i++){
+  const [x,,d]=pink.pos(.31+i*1.93,0,1.26)
+  pillar(x,d,[[0,.143],[.035,.143],[.075,.025],[.863,.022],[.889,.06],[.962,.047],[.973,0]],'stone',8,.16,.63)
+  if(i===n)break
+  grid('iron',10,1,(s,t)=>v(...pink.pos(.31+(i+s)*1.93,.873-.21*sin(PI*s)+.043*t,1.26),s,t,[4.34,1.32,1.6]))
+ }
+}
+
+function babington(){
+ // The pink palazzo is visible in both 0561 and the uncropped 0573.
+ // Trace it once, following the balcony ledges all the way to the corner.
+ const left=[-24.6,27.8],join=[-16.65,23.95],corner=[X(594,21.35),21.35]
+ frontage('print',left,join,[
+  [13.24,-178,283,83,199],[10.82,-184,389,73,325],
+  [8.74,-192,511,71,454],[6.29,-199,634,65,602],
+  [3.26,-203,786,60,766],[2.84,-203,798,60,787]
+ ],1,[10.82,6.29],{roof:false})
+ balustrade([-24.49,27.82],[-16.7,24.07],13.21,3)
+ // The party wall sits behind the lower eaves of the teahouse.
+ wall('wide',...join,-16.65,31.7,132,161,94,116,13.25,.87,10.12)
+ frontage('print',join,corner,[
+  [11.94,78,319,593,177],[8.75,70,444,593,350],
+  [6.08,64,613,593,538],[3.24,58,774,592,748],[2.92,58,794,592,774]
+ ],1,[6.29],{miterEnd:true})
+ teaRooms(left,join,corner)
+ glow(X(424,21),H(457,21),20.32,3.6,[1,.53,.19],.44)
+}
+
 function streets(){
- // Babington's corner. These stitched elevations retain the full 0573 frame
- // beyond the crop in the print. The return into the stairs has its own depth.
- elevation([[-203,290,27.9,949,-193],[-200,272,27.9,951,-195],[-5,213,27,953],[78,151,26.7,950],[289,256,23.9,951],[593,177,21.68,948]],'shops')
- elevation([[-208,389,28,959,-191],[63,313,26.4,955],[594,177,21.35,951]],'shops')
+ northEnd()
+ babington()
  // Carry masonry into the foot of the stairs without dragging the flower beds down.
  const flank=[[594,177,21.35,847],[819,308,27.4,764],[847,303,27.84,763],[886,332,29,741],[948,417,32.5,700]]
  grid('flank',flank.length-1,8,(s,t,i)=>{
   const [u,y,d,b]=flank[i],a=mix(y,V(-.2,d),t)
-  return p(u,a,d,u,a>b?b+8*(a-b)/(V(-.2,d)-b):a,a<b?1:.69)
+  return p(u,a,d,min(u,944),a>b?b+8*(a-b)/(V(-.2,d)-b):a,a<b?1:.69)
  })
- silhouette('print',[[559,202,22.1],[579,151,22.2],[587,140,22.3],[595,156,22.4],[640,137,23],[708,153,24.8],[800,236,27.4],[844,275,29.2],[832,292,29.2],[829,326,29.2]],23.2,420)
- wall('print',X(948,32.5),32.5,-1.88,42,859,942,443,690,11.82,.74)
- wall('print',-1.88,42,2,44,940,874,436,724,8.6,.74)
+ silhouette('print',[[562,191,22.1],[576,173,22.2],[579,158,22.2],[587,149,22.3],
+  [602,170,22.4],[642,142,23],[712,162,24.8],[800,246,27.4],[824,268,28.1]],23.2,420)
+ // Turn up the stairs at the last drainpipe. Both shutter heads and sills
+ // recede sharply in the exposure, so trace the two ends independently.
+ const turn=[-1.88,42]
+ frontage('flank',[X(948,32.5),32.5],turn,[
+  [11.82,857,316,945,417],[8.6,856,460,945,515],
+  [5.21,853,604,945,640],[-.12,852,760,945,703]
+ ],.81,[8.6],{stepEnd:true})
+ frontage('flank',turn,[2,44],[
+  [8.6,945,516,854,461],[5.21,945,640,853,604],[-.12,945,703,852,760]
+ ],.67)
  keatsHouse()
  // Far houses on the hill appear through the gap to the right of the church.
  frontage('steps',[21.25,51.5],[18.57,36],[
@@ -700,84 +868,68 @@ function streets(){
    wall('treads',x1+dx*1.42,d1,x2+dx*1.42,d2,j*.51,j*.51+5,0,.02,b,light*.414,b-.015)
   }
  }
- // Small recessed porch and iron sign at the teahouse.
- for(let [a,b,top,bottom] of [[365,416,804,920],[488,551,790,921],[266,312,801,932],[180,222,810,912]]){
-  grid('print',4,4,(s,t,i,j)=>{
-   let u=mix(a,b,s),w=mix(top,bottom,t)
-   let d=1/mix(1/26.4,1/21.35,(u-63)/531)
-   return p(u,w,d-.055-.27*max(abs(s-.5),abs(t-.5))*2)
-  })
- }
- glow(X(424,21),H(457,21),20.32,3.6,[1,.53,.19],.44)
-
- // Wider exposure looking along the left side of the square.
  const facade=(k,columns)=>{
   grid(k,columns.length-1,3,(s,t,i,j)=>{
    let [x,d,u,w,b,y,ex=1,q=1]=columns[i]
    return v(x,mix(y,-.12,t),d,u,mix(w,b,t),ex*(j===3?.89:1),q)
   })
  }
- facade('night',[[-40,28.7,4,139,359,15.5,.85],[-32,28.7,68,137,358,16.3,.87],[-31.9,28.6,80,122,359,17.3,.88],[-22,27.8,175,111,360,17.25,.88],[-20.6,27.8,187,161,357,12,.9]])
- wall('night',-40,28.55,-40,13,174,87,119,357,15.55,.78)
-  // Narrow lane leaving the north end. Each side of the lane extends beyond
- // the corner so that turning the camera does not expose a flat backdrop.
- wall('north',-56,-23,-56,40,9,1920,177,767,20.3,1.22)
- wall('west',-39,10,-51,10,14,508,160,793,16.7,1.2)
- wall('condotti',-39,28.3,-39,11,1596,2090,54,710,18.9,.85)
- wall('condotti',-41,13,-40,-16,22,626,25,706,17.1,.73)
- wall('west',-40,3,-39,-18,1061,1837,111,794,17.7,1.01)
- wall('north',-42,-15,-19,-13.6,351,1133,184,757,18.4,1.28)
  // Piazza Mignanelli and the column from frames 0576 and 0572.
  piazzaFronts()
  mignanelli(facade)
- // West side of the piazza. The gap between the short palazzo and the
- // rounded balcony is open all the way down Via dei Condotti.
- const rear=(a,b,x,z,X,Z,y,top,br=1)=>wall('condotti',x,z,X,Z,a,b,top,707,y,br)
- rear(15,646,19,-12.12,2.85,-12.8,18.45,28,.94)
- rear(649,978,2.94,-12.75,-6.45,-13.25,15.42,96,.98)
- rear(1118,1599,-14.77,-13.22,-26.67,-14.08,17.25,36,.94)
- rear(1602,2095,-26.66,-14.08,-39.65,-14.5,17.87,42,.91)
- // Rounded corner with three carved balconies and a projecting cornice.
- grid('condotti',24,20,(s,t)=>{
-  const a=s*PI/2,u=1191-74*sin(a),w=mix(33,707,t)
-  let bal=0
-  for(let y of [194,338,488])bal=max(bal,.46*smooth(y-19,y-11,w)*(1-smooth(y+14,y+26,w)))
-  let r=2.17+bal
-  return v(-14.8+sin(a)*r,17.38*(1-t),-15.4+cos(a)*r,u,w,.91)
- })
- // Street returns and cornices at the rear. Recess window glass behind the
- // architraves to keep the bright display bays distinct on oblique views.
- for(const [l,r,x1,x2,z1,z2,h,top] of [[15,646,19,2.85,-12.12,-12.8,18.45,28],[649,978,2.94,-6.45,-12.75,-13.25,15.42,96],[1120,1599,-14.77,-26.67,-13.22,-14.08,17.25,36],[1602,2095,-26.66,-39.65,-14.08,-14.5,17.87,42]]){
-  let base=(u,w,dist,s=1)=>v(mix(x1,x2,(u-l)/(r-l)),h*(707-w)/(707-top),mix(z1,z2,(u-l)/(r-l))+dist,u,w,s)
-  for(let w of [top+19,533,696]){
-   let b=w===top+19?.41:.093
-   quad('condotti',base(l,w-6,b),base(r,w-6,b),base(r,w+6,b),base(l,w+6,b))
-   quad('condotti',base(l,w+6,b,.64),base(r,w+6,b,.64),base(r,w+8,0,.48),base(l,w+8,0,.48))
-  }
-  for(let [a,b] of [[58,143],[220,314],[391,463],[531,609],[678,738],[772,838],[870,934],[1163,1221],[1293,1357],[1401,1466],[1506,1573],[1683,1740],[1822,1883],[1954,2016]]){
-   if(a<l||b>r)continue
-   for(let u of [a,b]){
-    const e=u===a?-7:7
-    quad('condotti',base(u,564,.115),base(u+e,564,.117),base(u+e,705,.117),base(u,705,.115))
-    quad('condotti',base(u,564,.115,.59),base(u,564,0,.58),base(u,705,0,.55),base(u,705,.115,.71))
-   }
+ condotti()
+}
+
+// Via dei Condotti. The three balconies wrap a quarter cylinder. Each
+// projecting slab returns to the wall at either end of the arc.
+function condotti(){
+ const a=[19,-12.12],b=[2.85,-12.8],c=[-6.45,-13.25]
+ const round=[-14.8,-13.23],turn=[-12.63,-15.4],joint=[-26.67,-14.08]
+ house('condotti',a,b,18.45,15,645,39,707,.94,[304,164],{stepEnd:true})
+ house('condotti',b,c,15.42,650,978,106,707,.98,[379,252],{miterEnd:true})
+ house('condotti',round,joint,17.25,1264,1594,49,707,.94,[511])
+ house('condotti',joint,[-39.65,-14.5],17.87,1606,2090,46,707,.91,[521,328,188],{miterEnd:true})
+
+ const levels=[[707,0]]
+ for(const y of [484,333,193]){
+  levels.push([y+62,0],[y+41,.12],[y+33,.42],[y+24,.45],[y-14,.45],[y-15,0])
+ }
+ levels.push([80,0],[70,.1],[62,.36],[49,.38],[48,0])
+ const arc=(s,w,r)=>{
+  const angle=s*PI/2
+  return v(-14.8+sin(angle)*(2.17+r),17.25*(707-w)/658,-15.4+cos(angle)*(2.17+r),1264-s*128,w,.94-.13*s)
+ }
+ grid('condotti',20,levels.length-1,(s,t,i,j)=>arc(s,...levels[j]))
+ for(let j=1;j<levels.length;j++){
+  const [y0,r0]=levels[j-1],[y1,r1]=levels[j]
+  if(!r0&&!r1)continue
+  for(const s of [0,1]){
+   const pt=(y,r)=>{const [x,h,d]=arc(s,y,r);return v(x,h,d,r,h,.53)}
+   quad('treads',pt(y0,0),pt(y0,r0),pt(y1,r1),pt(y1,0))
   }
  }
- wall('south',-6.46,-13.22,-6.7,-35.8,918,759,175,508,15.5,1.17)
- wall('south',-6.7,-35.8,-7.2,-58,773,740,252,509,16.3,1.1)
- wall('condotti',-12.6,-15,-12.2,-32.6,2,646,32,708,17.2,.85)
- wall('west',-12.2,-32.6,-12.3,-58,310,1130,148,794,18,1.08)
- wall('north',-18,-57,-4,-57,680,1211,220,762,16,1.13)
- wall('north',-60,-62,72,-62,15,1928,201,760,16.2,1.09)
- for(const [x,z] of [[3.11,-12.32],[-18.74,-13],[-6.9,-16.2],[-12.1,-24]]){
+
+ // A separate return follows the perspective of the shutters in 0576.
+ const shop=[-6.7,-35.8],side=[-12.2,-32.6]
+ frontage('south',c,shop,[
+  [15.42,917,125,766,236],[10.92,932,235,776,316],
+  [6.8,948,346,789,392],[4.15,958,417,795,441],[-.12,973,545,801,519]
+ ],1.18,[6.8],{miterStart:true})
+ house('west',shop,[-7.2,-58],16.3,664,1198,217,788,.93,[546])
+ house('condotti',side,turn,17.25,644,14,49,707,.82,[304,164])
+ house('west',[-12.3,-58],side,18,177,811,241,786,.94,[572])
+ house('north',[-7.18,-57],[-12.31,-57],14.6,629,974,193,755,1)
+ for(const [x,z] of [[3.11,-12.32],[-15.26,-13],[-6.9,-16.2],[-12.1,-24]]){
   glow(x,6.6,z,4.26,[1,.52,.15],.53)
  }
- // Stone kerb and cornice at the foot of the shops.
- for(const [a,b,d,e] of [[-38,-13,-14.42,-13.06],[-6.5,18.8,-13.04,-12]]){
-  for(let i=0;i<24;i++){
-   let x1=mix(a,b,i/24),x2=mix(a,b,(i+1)/24)-.012,z1=mix(d,e,i/24),z2=mix(d,e,(i+1)/24)
-   quad('stone',v(x1,.036,z1+1.12,0,0,.51),v(x2,.036,z2+1.12,1,0,.51),v(x2,.036,z2-.45,1,1,.36),v(x1,.036,z1-.45,0,1,.36))
-   wall('stone',x1,z1+1.12,x2,z2+1.12,0,1,0,.1,.036,.28)
+ // Continuous stone kerbs leave a gap across the mouth of the street.
+ for(const [start,finish] of [[a,b],[b,c],[round,joint],[joint,[-39.65,-14.5]]]){
+  const n=Math.ceil(hypot(start[0]-finish[0],start[1]-finish[1])/1.08)
+  for(let i=0;i<n;i++){
+   const x=mix(start[0],finish[0],i/n),d=mix(start[1],finish[1],i/n)
+   const X=mix(start[0],finish[0],(i+1)/n)+.008,D=mix(start[1],finish[1],(i+1)/n)
+   quad('stone',v(x,.036,d+1.12,0,0,.51),v(X,.036,D+1.12,1,0,.51),v(X,.036,D,1,1,.36),v(x,.036,d,0,1,.36))
+   wall('stone',x,d+1.12,X,D+1.12,0,1,0,.1,.036,.28)
   }
  }
 }
@@ -860,6 +1012,14 @@ function environment(){
             +.45*bulb(vec3(-20.,4.7,-25.),view,n,.034)+.42*bulb(vec3(27.,3.5,-5.),view,n,.029);
    float shade=.37+.63*smoothstep(1.,1.46,edge);
    vec3 glow=(ref*ref*(.18+.62*fres)*fade+vec3(1.,.63,.33)*hot*shade)*wet;
+   // Occlusion under the north shopfronts. Leave the side lane open.
+   float edgeX=abs(p.x+39.65);
+   if(p.y>9.54)edgeX=p.y<15.35?5.:abs(p.x+37.9);
+   float row=min(edgeX,abs(p.y-27.8));
+   float depth=dot(p-vec2(-24.6,27.8),vec2(-.436,-.9));
+   if(p.x> -24.6)row=abs(depth);
+   if(p.x> -16.65)row=abs(dot(p-vec2(-16.65,23.95),vec2(-.258,-.966)));
+   if(p.x< -6.89&&p.x> -40.)base*=.47+.53*smoothstep(.0,.88,row);
    vec3 col=base+glow+vec3(.02,.015,.041)*wet;
    // Reproject the paving revealed by 0573 outside the museum crop.
    vec2 st=vec2(1050.,864.)+vec2(1410.*p.x,2171.4)/max(.01,p.y);
