@@ -146,7 +146,7 @@ window.createNavigation = function (view, {
 };
 
 // Keep the mobile welcome page and the in-photo guide in sync.
-window.describeTouch = function (node, joystick) {
+window.describeTouch = function (node, joystick, brief = false) {
   node.innerHTML = joystick ? `
     <div class="gestures">
       <div>
@@ -155,7 +155,7 @@ window.describeTouch = function (node, joystick) {
           <path d="M48 25V3m-5 5 5-5 5 5"/>
           <circle cx="48" cy="25" r="7" fill="currentColor"/>
         </svg>
-        <strong>Walk</strong>Touch the left side, then slide the joystick. Lift to stop.
+        <strong>Walk</strong>${brief ? 'Slide on the left' : 'Touch the left side, then slide the joystick. Lift to stop.'}
       </div>
       <div>
         <svg viewBox="0 0 96 56" aria-hidden="true">
@@ -163,8 +163,8 @@ window.describeTouch = function (node, joystick) {
           <path d="m72 8 7 6-7 6"/>
           <circle cx="17" cy="40" r="6" fill="currentColor"/>
         </svg>
-        <strong>Look around</strong>Drag on the right to turn. The view stops when your thumb stops.
+        <strong>Look around</strong>${brief ? 'Drag on the right' : 'Drag on the right to turn. The view stops when your thumb stops.'}
       </div>
     </div>` : `
-    <div class="gestures"><div><strong>Look around</strong>Drag anywhere to turn. The walking joystick is off.</div></div>`;
+    <div class="gestures"><div><strong>Look around</strong>${brief ? 'Drag anywhere' : 'Drag anywhere to turn. The walking joystick is off.'}</div></div>`;
 };

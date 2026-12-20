@@ -6,7 +6,7 @@
 
 <title>An Interactive Photography Exhibition by Nathan Olsson</title>
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="gallery/museum.css?v=11">
+<link rel="stylesheet" href="gallery/museum.css?v=12">
 <link rel="stylesheet" href="portals/portals.css?v=7">
 <link rel="stylesheet" href="portals/navigation.css?v=1">
 </head>
@@ -14,6 +14,12 @@
 <main id="museum">
 <canvas id="view" tabindex="-1" aria-label="An Interactive Photography Exhibition. Walk with WASD or the left joystick. Drag to look around."></canvas>
 <div id="plaques"></div>
+<aside id="edgeTip" role="status" hidden>
+  <svg width="20" height="30" viewBox="0 0 20 30" aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7">
+    <path d="M10 20V3M4 9l6-6 6 6"/><circle cx="10" cy="25" r="2.5" fill="currentColor"/>
+  </svg>
+  <span>Swipe up on the black strip<br>to hide browser tabs.</span>
+</aside>
 <header>
   <div class="row">
       <button class="pill" id="openWalks" aria-label="Visit Through the Frame, six photo walks">
@@ -106,74 +112,70 @@
         <figcaption><strong><span id="plateName"></span></strong> <span><span id="plateRoom"></span></span></figcaption>
       </figure>
       <div class="guidePage">
+        <div id="byline">Nathan Olsson</div>
         <div class="guideHead">
           <h2 id="guideTitle">An Interactive Photography Exhibition</h2>
           <button id="closeGuide" aria-label="Close guide">
             <svg width="19" height="19" viewBox="0 0 20 20" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M4 4l12 12M4 16L16 4"/></svg>
           </button>
         </div>
-        <div id="landscapeTip">
-          <svg width="26" height="22" viewBox="0 0 26 22" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <rect x="3" y="9" width="20" height="12" rx="2.5"/>
-            <path d="M20 14v2M6 6a9 9 0 0 1 15 0m-5-1 5 1 1-5"/>
-          </svg>
-          Best in landscape
-        </div>
         <div id="keyboardGuide">
           <div class="lesson">
             <div class="keyGroup" aria-hidden="true"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></div>
-            <div><h3>Walk</h3>W and S move you forward and back. A and D step sideways. Double-click the floor to glide there.</div>
+            <div><h3>Walk</h3><span>W and S move forward and back. A and D step sideways. Double-click the floor to glide there.</span></div>
           </div>
           <div class="lesson">
             <svg class="diagram" viewBox="0 0 70 40" aria-hidden="true">
               <rect x="6" y="5" width="20" height="30" rx="10"/><path d="M6 17h20M16 5v12"/><path d="M7 16v-1a9 9 0 0 1 8-9v10Z" fill="currentColor"/>
               <path d="M31 24C41 4 50 35 65 11" stroke-dasharray="2 3.2"/><path d="m57 13 8-3-1 8"/>
             </svg>
-            <div><h3>Grab the air</h3>Click and hold an empty spot, then drag your mouse to look around.</div>
+            <div><h3>Drag to look</h3><span>Click and drag anywhere to turn.</span></div>
           </div>
         </div>
         <div id="touchGuide" hidden></div>
-        <div id="touchFloor" hidden>Double-tap the floor to glide there. These controls also work inside photos.</div>
-        <div class="lesson">
-          <svg class="diagram" viewBox="0 0 70 40" aria-hidden="true">
-            <rect x="16" y="5" width="35" height="27" rx="1"/><path d="M20 26l10-11 7 8 4-5 6 7M20 9h27v19H20Z"/><circle cx="40" cy="13" r="1.6" fill="currentColor"/>
-            <path d="M45 22l16 6-7 2-3 7Z" fill="#000"/>
-          </svg>
-          <div><h3>View photographs</h3><span id="photoGesture"></span></div>
+        <div id="controlDetails">
+          <div id="touchFloor" hidden>Double-tap the floor to glide there. These controls also work inside photos.</div>
+          <div class="lesson">
+            <svg class="diagram" viewBox="0 0 70 40" aria-hidden="true">
+              <rect x="16" y="5" width="35" height="27" rx="1"/><path d="M20 26l10-11 7 8 4-5 6 7M20 9h27v19H20Z"/><circle cx="40" cy="13" r="1.6" fill="currentColor"/>
+              <path d="M45 22l16 6-7 2-3 7Z" fill="#000"/>
+            </svg>
+            <div><h3>View photographs</h3><span id="photoGesture"></span></div>
+          </div>
+          <div class="lesson" id="sprintGuide">
+            <kbd>Shift</kbd>
+            <div><h3>Sprint and jump</h3>Hold Shift to sprint. Press Space to jump.</div>
+          </div>
+          <div class="lesson" id="resetGuide">
+            <kbd>R</kbd>
+            <div><h3>Reset the camera</h3>Press R to face forward and level your view.</div>
+          </div>
+          <div class="guideTools">
+            <div id="guidePace"></div>
+            <button id="stickSetting" hidden>Joystick on</button>
+          </div>
+          <div id="renderSettings">
+            <label for="quality">Render quality</label>
+            <select id="quality">
+              <option value="auto">Auto</option>
+              <option value="high">High</option>
+              <option value="light">Performance</option>
+            </select>
+            <output id="resolution" for="quality"></output>
+          </div>
+          <label class="motionSetting">
+            Motion effects
+            <input type="checkbox" id="motionEffects" role="switch" checked autocomplete="off">
+          </label>
+          <details id="moreGuide">
+            <summary>More controls</summary>
+            <p id="shortcuts">Double-click a room on the map to go there quickly. Use ← and → to walk between prints, Enter to open one, and Esc to return.</p>
+            <button id="screenMode" class="pill" hidden>Enter full screen</button>
+            <p id="toolbarHint" hidden>If browser bars are in the way, try swiping up on the <b>Walk speed</b> label in the gallery.</p>
+            <p id="touchTips" hidden>Tap a room on the map to go there. Swipe between photos in the slideshow.</p>
+            <p>Visit <b>Through the Frame</b> and choose <b>Step inside the photo</b> beside any of the six prints.</p>
+          </details>
         </div>
-        <div class="lesson" id="sprintGuide">
-          <kbd>Shift</kbd>
-          <div><h3>Sprint and jump</h3>Hold Shift to sprint at twice your pace, with a minimum of 100%. Press Space to jump for no reason.</div>
-        </div>
-        <div class="lesson" id="resetGuide">
-          <kbd>R</kbd>
-          <div><h3>Reset the camera</h3>Feeling dizzy? Press R to face forward and level your view.</div>
-        </div>
-        <div class="guideTools">
-          <div id="guidePace"></div>
-          <button id="stickSetting" hidden>Joystick on</button>
-        </div>
-        <div id="renderSettings">
-          <label for="quality">Render quality</label>
-          <select id="quality">
-            <option value="auto">Auto</option>
-            <option value="high">High</option>
-            <option value="light">Performance</option>
-          </select>
-          <output id="resolution" for="quality"></output>
-        </div>
-        <label class="motionSetting">
-          Motion effects
-          <input type="checkbox" id="motionEffects" role="switch" checked autocomplete="off">
-        </label>
-        <details id="moreGuide">
-          <summary>More controls</summary>
-          <p id="shortcuts">Double-click a room on the map to go there quickly. Use ← and → to walk between prints, Enter to open one, and Esc to return.</p>
-          <button id="screenMode" class="pill" hidden>Enter full screen</button>
-          <p id="toolbarHint" hidden>If browser bars are in the way, try swiping up on the <b>Walk speed</b> label in the gallery.</p>
-          <p id="touchTips" hidden>Tap a room on the map to go there. Swipe between photos in the slideshow.</p>
-          <p>Follow the birds across <b>In Passing</b> to <b>Through the Frame</b>. Each of the six prints opens into a walk. Choose <b>Step inside the photo</b> beside a print.</p>
-        </details>
         <div class="guideActions">
           <button id="done" autofocus><span id="guideAction">Enter gallery</span>
             <svg width="20" height="16" viewBox="0 0 20 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M1 8h17m-7-7 7 7-7 7"/></svg>
@@ -187,6 +189,20 @@
             <svg width="14" height="14" viewBox="0 0 14 14" fill="currentColor" aria-hidden="true"><path d="M0 0h6v6H0zm8 0h6v6H8zM0 8h6v6H0zm8 0h6v6H8z"/></svg>
             Photo index
           </button>
+        </div>
+        <div id="welcomeFoot">
+          <button id="showControls" aria-controls="controlDetails">
+            <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" aria-hidden="true">
+              <path d="M2 6h3m5 0h8M2 14h8m5 0h3"/><circle cx="7.5" cy="6" r="2.5"/><circle cx="12.5" cy="14" r="2.5"/>
+            </svg>More controls
+          </button>
+          <div id="landscapeTip">
+            <svg width="26" height="22" viewBox="0 0 26 22" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="3" y="9" width="20" height="12" rx="2.5"/>
+              <path d="M20 14v2M6 6a9 9 0 0 1 15 0m-5-1 5 1 1-5"/>
+            </svg>
+            Best in landscape
+          </div>
         </div>
         <div class="guideReminder">Use <b>?</b> to reopen this guide</div>
       </div>
@@ -214,7 +230,7 @@
 <script src="gallery/light-afterlight.js?v=8"></script>
 <script src="gallery/afterlight-bloom.js?v=8"></script>
 <script src="gallery/interactive.js?v=8"></script>
-<script src="portals/navigation.js?v=1"></script>
-<script src="gallery/museum.js?v=mobile2"></script>
+<script src="portals/navigation.js?v=2"></script>
+<script src="gallery/museum.js?v=mobile3"></script>
 </body>
 </html>

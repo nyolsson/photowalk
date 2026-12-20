@@ -1155,3 +1155,175 @@ html:has(body.scrollRoom)::-webkit-scrollbar { display: none; }
 }
 #guide.welcome #screenMode { display: none; }
 #guide #screenMode { margin-bottom: 12px; }
+
+/* Point into the iPhone's side margin without taking a touch from the scene. */
+#edgeTip {
+  position: fixed;
+  top: 56%;
+  left: 13px;
+  transform: translateY(-50%);
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 11px 16px 11px 12px;
+  border-radius: 13px;
+  color: #faf8f2;
+  background: #19191bf2;
+  box-shadow: 0 3px 20px #0003, inset 0 0 0 1px #ffffff24;
+  font: 500 14px/1.32 -apple-system,system-ui,sans-serif;
+  letter-spacing: -.015em;
+  pointer-events: none;
+}
+#edgeTip::before {
+  content: "";
+  position: absolute;
+  left: -9px;
+  border-block: 8px solid transparent;
+  border-right: 10px solid #19191bf2;
+}
+#edgeTip svg { color: #f0c789; }
+@media (prefers-reduced-motion: no-preference) {
+  html:not(.motion-off) #edgeTip:not([hidden]) { animation: edgeReveal .28s ease-out; }
+  @keyframes edgeReveal { from { opacity: 0; transform: translate(8px,-50%); } }
+}
+
+/* The opening spread keeps instructions short. More controls and the
+   in-gallery help button share the full visitor guide. */
+#byline, #welcomeFoot, #guide.cover :is(#closeGuide,#controlDetails,.guideReminder),
+#guide.cover #keyboardGuide .lesson span { display: none; }
+#guide.cover {
+  --brass: #efca93;
+  --line: #ffffff30;
+  width: min(1010px,94vw);
+  max-width: 100vw;
+  max-height: 100dvh;
+}
+#guide.cover .guideSpread {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 40% minmax(0,1fr);
+  gap: clamp(26px,6vw,94px);
+  padding: 22px;
+}
+#guide.cover #guidePlate { display: flex; padding: 0; }
+#guide.cover #guidePrint { max-height: min(72dvh,590px); }
+#guide.cover #guidePlate figcaption { margin-top: 12px; }
+#guide.cover #guidePlate strong, #guide.cover #plateRoom { font-size: 13px; font-weight: 400; color: #b7b5b1; }
+#guide.cover .guidePage { padding: 0; }
+#guide.cover #byline {
+  display: block;
+  color: var(--brass);
+  font: 550 12px/1.4 var(--guide-font);
+  letter-spacing: .22em;
+  text-transform: uppercase;
+  margin-bottom: 19px;
+}
+#guide.cover #guideTitle {
+  margin: 0;
+  color: #faf8f1;
+  font: 400 clamp(38px,4.1vw,55px)/1.04 Georgia,'Times New Roman',serif;
+  letter-spacing: -.043em;
+  text-wrap: balance;
+}
+#guide.cover .gestures, #guide.cover #keyboardGuide {
+  display: flex;
+  align-items: center;
+  margin: 32px 0;
+  padding: 22px 0;
+  border-block: 1px solid var(--line);
+}
+#guide.cover .lesson {
+  display: flex;
+  padding: 0;
+  flex: 1;
+  gap: 14px;
+  justify-content: center;
+}
+#guide.cover .lesson + .lesson, #guide.cover .gestures > div + div {
+  border-left: 1px solid var(--line);
+}
+#guide.cover .lesson h3 { margin: 0; font-size: 16px; font-weight: 500; }
+#guide.cover .diagram { width: 62px; color: var(--brass); stroke: var(--brass); }
+#guide.cover kbd { color: var(--brass); border-color: #efca9388; box-shadow: none; }
+#guide.cover .gestures > div { text-align: center; padding: 0; }
+#guide.cover .gestures svg { float: none; margin: 0 auto 10px; height: 43px; }
+#guide.cover .gestures strong { font-size: 16px; font-weight: 580; }
+#guide.cover .guideActions { position: static; box-shadow: none; margin: 0; padding: 0; }
+#guide.cover .guideActions button { min-height: 50px; border-radius: 28px; }
+#guide.cover #guideIndex { border-color: #ffffff50; font-weight: 450; }
+#guide.cover #done:focus-visible:not(:hover) { outline-color: var(--brass); outline-width: 1px; }
+#guide.cover #welcomeFoot {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  margin-top: 12px;
+  font-size: 13px;
+}
+#guide.cover #showControls {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  gap: 8px;
+  color: #c2c0bc;
+  border-radius: 12px;
+}
+#guide.cover #showControls:hover { color: var(--ink); }
+#guide.cover #landscapeTip { font-size: inherit; font-weight: 450; gap: 6px; }
+#guide.cover #landscapeTip svg { width: 20px; height: 18px; }
+#guide.cover #welcomeFoot:has(#landscapeTip) { column-gap: 22px; }
+@media (max-width: 960px) {
+  #guide.cover .guideSpread { grid-template-columns: 35% minmax(0,1fr); gap: 4vw; padding: 14px; }
+  #guide.cover #guideTitle { font-size: clamp(30px,4.6vw,42px); }
+  #guide.cover .lesson { gap: 9px; }
+}
+@media (max-width: 660px), (orientation: portrait) and (max-width: 920px) {
+  #guide.cover { width: min(100vw,500px); }
+  #guide.cover .guideSpread { display: block; padding: 0; }
+  #guide.cover #guidePlate figcaption { display: none; }
+  #guide.cover #guidePrint {
+    height: clamp(100px,35dvh,340px);
+    object-fit: cover;
+    object-position: 50% 48%;
+    mask-image: linear-gradient(black 62%,transparent);
+    -webkit-mask-image: linear-gradient(black 62%,transparent);
+  }
+  #guide.cover .guidePage { position: relative; padding: 0 6vw 12px; margin-top: -22px; }
+  #guide.cover #byline { font-size: 11px; margin-bottom: 13px; }
+  #guide.cover #guideTitle { font-size: clamp(33px,9.6vw,46px); }
+  #guide.cover .gestures, #guide.cover #keyboardGuide { margin: 23px 0; padding: 16px 0; }
+  #guide.cover .gestures { font-size: 14px; }
+  #guide.cover .gestures svg { height: 38px; margin-bottom: 6px; }
+  #guide.cover .gestures strong { margin: 0 0 2px; }
+  #guide.cover .guideActions button { font-size: 14px; min-height: 47px; }
+  #guide.cover #welcomeFoot { margin-top: 6px; }
+}
+@media (max-height:660px) and (orientation:portrait) {
+  #guide.cover #guidePrint { height: 28dvh; }
+  #guide.cover .gestures, #guide.cover #keyboardGuide { margin: 16px 0; padding: 12px 0; }
+  #guide.cover #welcomeFoot { font-size: 12px; }
+}
+@media (orientation:landscape) and (max-height: 520px) {
+  #guide.cover { width: min(100vw,820px); }
+  #guide.cover .guideSpread {
+    display: grid;
+    grid-template-columns: min(57dvh,31vw) minmax(0,1fr);
+    gap: clamp(16px,5vw,44px);
+    padding: 12px 4vw;
+  }
+  #guide.cover #guidePlate figcaption { display: none; }
+  #guide.cover #guidePrint { max-height: 88dvh; height: auto; object-fit: contain; mask-image: none; }
+  #guide.cover .guidePage { margin: 0; padding: 0; }
+  #guide.cover #byline { font-size: 10px; margin-bottom: 7px; }
+  #guide.cover #guideTitle { font-size: clamp(23px,min(4.2vw,10dvh),37px); line-height: 1.04; }
+  #guide.cover .gestures, #guide.cover #keyboardGuide { margin: 13px 0; padding: 10px 0; }
+  #guide.cover .gestures > div { display: grid; grid-template-columns: 50px auto; align-items: center; column-gap: 7px; text-align: left; justify-content: center; font-size: 13px; }
+  #guide.cover .gestures svg { grid-row: 1/3; margin: 0; width: 50px; height: 38px; }
+  #guide.cover .gestures strong { font-size: 15px; margin: 0; }
+  #guide.cover .guideActions button { font-size: 14px; min-height: 44px; }
+  #guide.cover #welcomeFoot { margin: 0; }
+  #guide.cover #showControls { min-height: 38px; }
+}
+@media (orientation:landscape) and (max-height:310px) {
+  #guide.cover .guideSpread { padding-block: 6px; }
+  #guide.cover .gestures, #guide.cover #keyboardGuide { margin: 10px 0; padding: 8px 0; }
+}

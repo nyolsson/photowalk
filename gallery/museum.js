@@ -726,6 +726,11 @@ function frame(now) {
   if (dz && clear(x, z + dz)) z += dz;
   cameraHeight = eye + jumpOffset(now);
   draw(cameraHeight);
+  if (iphone && !leftFoyer && z < depth) {
+    leftFoyer = true;
+    // Check again beyond the doorway, including arrivals by map or glide.
+    if (edgeTipShown) setTimeout(() => updateEdgeTip(true), 900);
+  }
   if (x !== oldX || z !== oldZ || route.length || navigation.pending || jumpStart !== null) schedule();
 }
 window.onkeydown = (e)=>{
@@ -2826,7 +2831,7 @@ let current = 0, playing = false, slideTimer = 0;
 function describeControls(touch) {
   $('keyboardGuide').hidden = $('resetGuide').hidden = $('sprintGuide').hidden = $('shortcuts').hidden = touch;
   $('touchGuide').hidden = $('touchTips').hidden = $('stickSetting').hidden = !touch;
-  if (touch) describeTouch($('touchGuide'), joystickEnabled);
+  if (touch) describeTouch($('touchGuide'), joystickEnabled, guide.classList.contains('cover'));
   $('stickToggle').hidden = !touch;
   $('stickSetting').textContent = joystickEnabled ? 'Joystick on' : 'Joystick off';
   for (const id of ['stickSetting', 'stickToggle'])$(id).setAttribute('aria-pressed', String(joystickEnabled));
@@ -2849,11 +2854,37 @@ const supportsFullscreen = () => !!(
   (screenRoot.webkitRequestFullscreen && document.webkitFullscreenEnabled !== false)
 );
 let useScroll = false;
+// The black side gutters belong to the browser. Point to one from
+// inside the page, leaving all canvas gestures and taps untouched.
+const edgeTip = $('edgeTip');
+const iphone = /iPhone|iPod/.test(navigator.userAgent);
+let edgeTipShown = false, leftFoyer = false, edgeTimer;
+function hideEdgeTip() {
+  clearTimeout(edgeTimer);
+  edgeTip.hidden = true;
+}
+function updateEdgeTip(reminder = false) {
+  if (!iphone || !useScroll || standalone() || inFullscreen() || guide.open ||
+      index.open || viewer.open || visit.active || innerHeight >= innerWidth ||
+      Math.min(screen.width, screen.height) - innerHeight < 40 ||
+      Math.max(screen.width, screen.height) - innerWidth < 32) {
+    hideEdgeTip();
+    return;
+  }
+  if (edgeTipShown && !reminder) return;
+  edgeTipShown = true;
+  edgeTip.hidden = false;
+  clearTimeout(edgeTimer);
+  edgeTimer = setTimeout(hideEdgeTip, reminder ? 5000 : 6500);
+}
+window.addEventListener('resize', () => updateEdgeTip());
+document.addEventListener('pointerdown', hideEdgeTip, {passive:true});
 function updateScreenControl() {
   const full = inFullscreen();
   $('screenMode').hidden = !primaryTouch() || (!full && (standalone() || !supportsFullscreen()));
   $('screenMode').textContent = full ? 'Exit full screen' : 'Enter full screen';
   $('toolbarHint').hidden = !useScroll || full;
+  if (iphone) $('toolbarHint').textContent = 'In landscape, swipe up on the black strip beside the gallery to hide browser tabs.';
 }
 function makeScrollRoom() {
   if (!useScroll || inFullscreen() || standalone() || guide.open || index.open || viewer.open || visit.active) return;
@@ -2862,6 +2893,7 @@ function makeScrollRoom() {
   document.body.classList.add('scrollRoom');
   requestAnimationFrame(() => {
     if (!guide.open && !inFullscreen() && scrollY < 1) window.scrollTo(0, 80);
+    updateEdgeTip();
   });
 }
 function fallbackScreen() {
@@ -2884,6 +2916,7 @@ function screenChanged() {
   if (inFullscreen()) {
     useScroll = false;
     document.body.classList.remove('scrollRoom');
+    hideEdgeTip();
   }
   updateScreenControl();
   schedule();
@@ -2904,6 +2937,9 @@ $('screenMode').onclick = async () => {
 
 function showGuide(welcome = false, touch = primaryTouch()) {
   stopInput();
+  guide.classList.toggle('cover', welcome);
+  $('closeGuide').setAttribute('aria-label', 'Close guide');
+  $('moreGuide').querySelector('summary').textContent = welcome ? 'More tips' : 'More controls';
   describeControls(touch);
   $('moreGuide').open = false;
   $('guideWalks').hidden=welcome;
@@ -2966,7 +3002,22 @@ function stepEntrance(now) {
     guide.close();
   }
 }
-$('closeGuide').onclick = ()=>guide.close();
+$('showControls').onclick = () => {
+  guide.classList.remove('cover');
+  describeControls(!$('touchGuide').hidden);
+  $('closeGuide').setAttribute('aria-label', 'Back to welcome');
+  guide.scrollTop = 0;
+  $('closeGuide').focus({preventScroll:true});
+};
+$('closeGuide').onclick = () => {
+  if (guide.classList.contains('welcome') && !guide.classList.contains('cover')) {
+    guide.classList.add('cover');
+    $('moreGuide').open = false;
+    describeControls(!$('touchGuide').hidden);
+    guide.scrollTop = 0;
+    $('showControls').focus({preventScroll:true});
+  } else guide.close();
+};
 $('done').onclick = (e)=>{
   if (guide.classList.contains('welcome') && (primaryTouch() || e.pointerType === 'touch')) enterScreen();
   if (!guide.classList.contains('welcome') || !motionEnabled() || !render.ready) {
