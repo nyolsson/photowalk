@@ -528,7 +528,7 @@ function air(){
     vec2 st=vec2(590.,423.)+vec2(814.,-814.)*r.xy/max(.01,-r.z);
     float u=st.x+1.45*sin(tm*.08);
     float edge=124.+.19*clamp(abs(u-556.),0.,298.)-65.*smoothstep(780.,895.,u);
-    float f=smoothstep(123.,374.,u)*(1.-smoothstep(780.,888.,u))*(1.-smoothstep(edge-48.,edge,st.y))*smoothstep(-60.,18.,st.y);
+    float f=smoothstep(123.,374.,u)*(1.-smoothstep(780.,888.,u))*(1.-smoothstep(edge-48.,edge,st.y))*smoothstep(2.,39.,st.y);
     vec2 q=vec2(clamp(u,270.,818.),clamp(st.y,3.,edge));
     float cloud=max(0.,sin(5.*r.x+tm*.006))*smoothstep(.1,.42,r.y)*(1.-smoothstep(.37,.68,r.y));
     vec2 uv=vec2(727.+96.*sin(r.x*5.+r.z+tm*.004),56.+53.*sin(4.*r.z+11.*r.y));

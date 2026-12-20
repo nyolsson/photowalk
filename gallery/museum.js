@@ -746,7 +746,16 @@ window.onkeyup = (e)=>{
 };
 let lastTap = null, joysticks = true;
 const primaryTouch = ()=>matchMedia('(pointer: coarse)').matches;
-const touchSlop = 7, padRadius = 42;
+const touchSlop = 7, padRadius = 42, maxTapMs = 350;
+
+// A close-up can fill the walking pad. Reserve the left thumb for walking
+// over the print, including a tiny nudge that ends before a move event.
+function overClosePrint(X, Y) {
+  const id = pickPhoto(rayAt(X, Y));
+  if (id < 0) return false;
+  const p = photos[id];
+  return Math.hypot(x - p.x, z - p.z) < 1000;
+}
 
 // Start turning from rest just outside the tap zone. Apply the curve to
 // distance, so diagonal nudges keep their direction and never turn faster.
@@ -779,6 +788,12 @@ view.onpointerdown = (e)=>{
   if (e.button !== 0) return;
   const touch = e.pointerType === 'touch';
   const move = touch && joysticks && e.clientX < innerWidth / 2;
+  const twoThumbs = touch && !!(stick || look);
+  if (twoThumbs) {
+    if (stick) stick.canTap = false;
+    if (look) look.canTap = false;
+    lastTap = null;
+  }
   if (move ? stick : look) return;
   view.setPointerCapture(e.pointerId);
   if (!touch) mouseHint.classList.add('pressed');
@@ -790,6 +805,8 @@ view.onpointerdown = (e)=>{
     y: e.clientY,
     touch,
     pad: touch && joysticks,
+    started: e.timeStamp,
+    canTap: !twoThumbs && !(move && overClosePrint(e.clientX, e.clientY)),
     moved: false,
     s: 0,
     f: 0
@@ -806,7 +823,8 @@ view.onpointermove = (e)=>{
     return;
   }
   const dx = e.clientX - p.startX, dy = e.clientY - p.startY, r = Math.hypot(dx, dy);
-  if (!p.moved && r < (p.touch ? touchSlop : 4)) return;
+  const slop = p === stick && !p.canTap ? 3 : p.touch ? touchSlop : 4;
+  if (!p.moved && r < slop) return;
   p.moved = true;
   route = [];
   if (p.pad) {
@@ -828,7 +846,8 @@ view.onpointermove = (e)=>{
 function release(e) {
   const p = e.pointerId === look?.id ? look : e.pointerId === stick?.id ? stick : null;
   if (!p) return;
-  if (p === stick) {
+  const walking = p === stick;
+  if (walking) {
     stick = null;
     $('stick').hidden = true;
   } else {
@@ -838,8 +857,15 @@ function release(e) {
   }
   view.style.cursor = 'grab';
   schedule();
-  if (p.moved) lastTap = null;
-  if (p.moved || e.type !== 'pointerup' || stick || look) return;
+  // Both thumbs belong to the same gesture, whichever one comes up last.
+  // Some phones deliver a final displacement only on pointerup.
+  if (!p.canTap || p.moved || e.type !== 'pointerup' || stick || look ||
+      (p.touch && (e.timeStamp - p.started > maxTapMs ||
+        Math.hypot(e.clientX - p.startX, e.clientY - p.startY) >= touchSlop)) ||
+      (walking && overClosePrint(e.clientX, e.clientY))) {
+    lastTap = null;
+    return;
+  }
   const ray = rayAt(e.clientX, e.clientY);
   const now = performance.now();
   const repeat = lastTap && p.touch === lastTap.touch && now - lastTap.time < 400 && Math.hypot(e.clientX - lastTap.x, e.clientY - lastTap.y) < (p.touch ? 34 : 10);
@@ -2695,7 +2721,9 @@ function describeControls(touch) {
   for (const id of ['stickSetting', 'stickToggle'])$(id).setAttribute('aria-pressed', String(joysticks));
   const action = touch ? 'Tap' : 'Click';
   const approachHint = action + ' any photo from any distance to glide up to it. ';
-  $('photoGesture').textContent = approachHint + action + ' it again to open the slideshow.';
+  $('photoGesture').textContent = touch && joysticks
+    ? 'Tap a photo to approach. Up close, use the left half to walk and tap the photo on the right half to open the slideshow.'
+    : approachHint + action + ' it again to open the slideshow.';
 }
 
 function showGuide(welcome = false, touch = primaryTouch()) {
