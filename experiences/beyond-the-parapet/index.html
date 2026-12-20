@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<title>Beyond the Parapet · Monte Sant’Angelo</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="walk.css?v=2">
+<link rel="stylesheet" href="../../portals/inside.css?v=2">
+</head>
+<body class="opening">
+<main id="stage">
+  <canvas id="view" tabindex="-1" aria-label="Walk to a limestone parapet above the valley in Monte Sant’Angelo"></canvas>
+  <div id="cover">
+    <img id="wash" alt="">
+    <img id="print" data-map="print" alt="Beyond the Parapet. A traveler with a flowered backpack leans over a pale stone wall under a blue sky.">
+  </div>
+</main>
+<img hidden alt="" data-map="fields">
+<img hidden alt="" data-map="cliff">
+<img hidden alt="" data-map="roof">
+<img hidden alt="" data-map="street">
+<img hidden alt="" data-map="bell">
+<img hidden alt="" data-map="town">
+<img hidden alt="" data-map="homes">
+<div id="shade"></div>
+<aside id="orientation" hidden>
+  <svg viewBox="0 0 28 28" aria-hidden="true"><path d="M3 21h22M4 25h20M14 17V3M8 9l6-6 6 6"/></svg>
+  <span role="status">Double-click the wall to walk to the overlook.</span>
+  <button id="dismiss" aria-label="Dismiss orientation tip"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></svg></button>
+</aside>
+<header id="title"><small>Puglia <span></span> Monte Sant’Angelo</small><h1>Beyond the Parapet</h1></header>
+<div id="hint" role="status"></div>
+<div id="joy" aria-label="Drag to walk"><div id="knob"></div></div>
+<nav id="dock" aria-label="Walk controls">
+    <div id="instructions" aria-label="How to move">
+      <div class="keyCluster">
+        <span class="keys"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></span>
+        Walk
+      </div>
+      <div class="bindings">
+        <span class="binding"><kbd>Shift</kbd>Sprint</span>
+        <span class="binding"><kbd>H</kbd>Hide</span>
+      </div>
+      <span class="mouse">
+        <svg width="22" height="18" viewBox="0 0 22 18" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="1" y="1" width="10.5" height="16" rx="5.25"/>
+          <path d="M6.25 1v6H1.1M15 9h6m-2.7-2.7L21 9l-2.7 2.7"/>
+          <path d="M2 6q0-3.4 3.4-4v4Z" stroke="none" fill="currentColor"/>
+        </svg>
+        Click and drag to look
+      </span>
+    </div>
+  <div class="actions">
+  <button id="home" title="Original frame (R)" aria-label="Return to the original photograph"><svg viewBox="0 0 24 24"><path d="M3 8h4l2-3h6l2 3h4v12H3z"/><circle cx="12" cy="13.5" r="3.6"/></svg><span>Original frame</span></button>
+  <button id="enter" title="Explore on foot (Enter)" aria-label="Explore on foot"><svg viewBox="0 0 24 24"><path d="M3 12h17m-7-7 7 7-7 7"/></svg><span id="enterText">Explore</span></button>
+  <button id="rain" title="Toggle rain (T)" aria-label="Toggle rain" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M6 14a4 4 0 0 1 0-8 6 6 0 0 1 11.6 1A3.5 3.5 0 0 1 18 14zM8 17l-1 3m6-3-1 4m6-4-1 3"/></svg><span>Rain</span></button>
+  <span class="divide" aria-hidden="true"></span>
+  <button id="clean" aria-label="Hide controls" title="Hide controls (H). Tap to restore."><svg viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button>
+  <button id="help" aria-label="About this photograph and controls" title="About & controls (?)"><svg viewBox="0 0 24 24"><path d="M10 10h2v8m-2 0h4"/><circle cx="12" cy="6" r=".75" fill="currentColor"/><circle cx="12" cy="12" r="9"/></svg></button>
+  <button id="fs" aria-label="Toggle full screen" title="Full screen (F)"><svg viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5M9 20H4v-5"/></svg><svg viewBox="0 0 24 24"><path d="M9 4v5H4m11-5v5h5M9 20v-5H4m11 5v-5h5"/></svg></button>
+  </div>
+</nav>
+<div id="notice" role="alert"></div>
+<dialog id="info" aria-labelledby="aboutTitle">
+  <button id="close" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M6 18 18 6"/></svg></button>
+  <small>Puglia &nbsp; · &nbsp; 26 April 2025</small><h2 id="aboutTitle">Beyond the Parapet</h2>
+  <div class="meta">Canon EOS R5 &nbsp; · &nbsp; 56 mm &nbsp; · &nbsp; ƒ/2.8 &nbsp; · &nbsp; 1/5000 s &nbsp; · &nbsp; ISO 125</div>
+  <p><b>Look around</b> by clicking and dragging. On a touchscreen, drag anywhere outside the controls. The camera button or <b>R</b> returns to the original photograph.</p>
+  <p><b>Move</b> with WASD, the arrow keys or the touch stick. Double-click or double-tap the paving or the parapet to walk there. Hold Shift to move faster. Q and E turn. Scroll to zoom.</p>
+  <p><b>T</b> toggles rain. <b>F</b> toggles full screen. <b>H</b> hides the controls. Tap to restore them.</p>
+  <p>Follow the line in the paving to stand where the traveler stood. At the wall, look down over the rooftops or turn left along the rim of the valley.</p>
+  <p>Nathan Olsson photographed this view seven minutes after <i>Around the Bend</i>, print 22. The traveler fades as you leave the original frame. The hillside, lower terrace and surrounding buildings draw on photographs from the same visit.</p>
+  <p>The plaza dimensions, sightlines and streets behind you are reconstructed.</p>
+  <div class="meta" id="dist">Camera position</div>
+</dialog>
+<script src="../../portals/inside.js?v=2"></script>
+<script src="../../vendor/three.min.js"></script>
+<script src="textures.js"></script>
+<script src="terrace.js"></script>
+<script src="village.js"></script>
+<script src="walk.js"></script>
+</body>
+</html>
