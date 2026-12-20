@@ -36,6 +36,7 @@ function makeRain(){
 const coarse=matchMedia('(pointer: coarse)').matches,keys=new Set(),info=$('info'),hint=$('hint')
 const originalPose=()=>({x:0,d:0,yaw:0,pitch:0,zoom:1})
 let state=originalPose(),walking=false,entrance=null,go=null
+let lookX=0,lookY=0
 let stick=[0,0],drag=null,joy=null,vel=[0,0],lastTap=null,hintTimer,clean=false,frame=0,dtAvg=0,prevDraw=0,walkStart=0,clock=0,quality=1,dirty=1,mp=0
 let vw=innerWidth,vh=innerHeight,density=1
 const tip=$('orientation')
@@ -107,7 +108,7 @@ function showKeys(){
  const k=cap.textContent
  cap.classList.toggle('pressed',k==='Shift'?(keys.has('ShiftLeft')||keys.has('ShiftRight')):keys.has('Key'+k))
  }}
-function clearMotion(){keys.clear();showKeys();vel=[0,0];stick=[0,0];joy=null;drag=null;lastTap=null;go=null;$('knob').style.transform='';dirty=2}
+function clearMotion(){keys.clear();showKeys();vel=[0,0];stick=[0,0];joy=null;drag=null;lookX=lookY=0;lastTap=null;go=null;$('knob').style.transform='';dirty=2}
 function interrupt(){hideTip();go=null;message('');dirty=2}
 function enter(initial=false){
  if(failed){showError();return}
@@ -233,11 +234,24 @@ function draw(){
  let text=distance<.06?'Camera position':where+distance.toFixed(1)+' m from camera'
  if($('dist').textContent!==text)$('dist').textContent=text
 }
+function look(dx,dy){
+ state.yaw+=dx*.004
+ state.pitch=clamp(state.pitch-dy*.002,-1.54,1.04)
+ dirty=2
+}
+function stepLook(dt,t){
+ if((!lookX&&!lookY)||(drag&&t<drag.holdUntil))return
+ // Consume touch movement in CSS pixels at the display rate. Stop
+ // exactly at the requested angle even when the last event was a flick.
+ const f=hypot(lookX,lookY)<.05?1:1-Math.exp(-dt*24)
+ look(lookX*f,lookY*f)
+ lookX*=1-f;lookY*=1-f
+}
 function animate(t){
  frame=requestAnimationFrame(animate)
  let dt=clamp((t-clock)*.001,0,.06);clock=t
  if(!ready||!walking||info.open||document.hidden)return
- stepEntrance(t);step(dt);time.value+=dt
+ stepEntrance(t);stepLook(dt,t);step(dt);time.value+=dt
  let moving=dirty>0||scene.userData.rain.visible
  if(!moving&&(!MuseumVisit.motionEnabled||t-prevDraw<44))return
  if(!MuseumVisit.motionEnabled&&!scene.userData.rain.visible)time.value=0
@@ -290,23 +304,39 @@ can.onpointerdown=e=>{
 }
 can.onpointermove=e=>{
  if(drag?.id!==e.pointerId)return
- let dx=e.clientX-drag.x,dy=e.clientY-drag.y
- // Match the museum's drag thresholds and rotation per CSS pixel.
- if(!drag.moved&&hypot(dx,dy)<(drag.touch?7:4))return
+ const dx=e.clientX-drag.x,dy=e.clientY-drag.y,r=hypot(dx,dy)
+ if(!drag.moved&&r<(drag.touch?7:4))return
+ if(drag.touch){
+  // Spend the tap threshold once. Keep a little play on each axis so
+  // small reversals don't shake the view or swallow a slow turn.
+  if(!drag.moved){drag.x+=dx*7/r;drag.y+=dy*7/r}
+  const x=clamp(drag.x,e.clientX-1.5,e.clientX+1.5)
+  const y=clamp(drag.y,e.clientY-1.5,e.clientY+1.5)
+  // A resting thumb can roll just before lift-off while using the
+  // stick. Wait briefly for a second sample only when already still.
+  drag.holdUntil=joy!==null&&!lookX&&!lookY&&r<16?performance.now()+24:0
+  lookX+=x-drag.x;lookY+=y-drag.y
+  drag.x=x;drag.y=y
+ }else{
+  look(dx,dy)
+  drag.x=e.clientX;drag.y=e.clientY
+ }
  drag.moved=true;lastTap=null
  if(go)interrupt()
- state.yaw+=dx*.004;state.pitch=clamp(state.pitch-dy*.002,-1.54,1.04)
- dirty=2;message('')
- drag.x=e.clientX;drag.y=e.clientY}
+ message('')
+}
 can.onpointerup=e=>{
  if(drag?.id!==e.pointerId)return
+ if(performance.now()<drag.holdUntil)lookX=lookY=0
  if(!drag.moved){
  if(clean){toggleClean(false);drag=null;return}
  if(lastTap&&performance.now()-lastTap.t<345&&hypot(lastTap.x-e.clientX,lastTap.y-e.clientY)<26){
  target(e.clientX,e.clientY);lastTap=null}
  else lastTap={t:performance.now(),x:e.clientX,y:e.clientY}}
  drag=null}
-can.onpointercancel=can.onlostpointercapture=e=>{if(e.pointerId===drag?.id)drag=null}
+can.onpointercancel=can.onlostpointercapture=e=>{
+ if(e.pointerId===drag?.id){drag=null;lookX=lookY=0}
+}
 can.onwheel=e=>{if(!walking||e.ctrlKey)return;e.preventDefault();interrupt();state.zoom=clamp(state.zoom*Math.exp(-e.deltaY*.0012),.8,1.6);dirty=3}
 function rain(){
  if(!ready)return

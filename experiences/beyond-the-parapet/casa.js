@@ -67,11 +67,15 @@ window.addCasa=function({v,quad,wall,plane,box,bar,lathe,shadow,tint,D,obstacles
   const lo=start?1.19:.074
   face(a,b,lo,rim)
   if(start)detail(a,b,front,.074,lo,[343,522,361,569])
-  block('lime',a,b,front+.012,deep,0,rim,shade)
+  // The photo closes the front. At the last pier the continuous side
+  // wall closes the right too. A second face there flickers as we pass.
+  wall('lime',a,deep,b,deep,0,rim,tint(shade,.89))
+  wall('lime',a,front+.012,a,deep,0,rim,tint(shade,.8))
+  if(b!==right)wall('lime',b,front+.012,b,deep,0,rim,tint(shade,.91))
   block('lime',a-.012,b+.012,front-.018,deep+.015,-.018,.083,sand)
   const l=start?b-.234:a,r=b===right?a+.272:b,top=cap
   face(l,r,lo,top,front-.023,1.012)
-  block('lime',l,r,front-.021,front+.029,.084,top,sand)
+  block('lime',l,r,front-.021,front+.012,.084,top,sand)
   block('lime',l-.036,r+.036,front-.064,front+.018,top-.073,top,tint(sand,.82))
   block('lime',l-.046,r+.046,front-.087,front+.022,top,top+.042,cream)
  }
@@ -111,7 +115,7 @@ window.addCasa=function({v,quad,wall,plane,box,bar,lathe,shadow,tint,D,obstacles
  wall('lime',right-.012,back+.4,left,back+.4,-19,H,shade)
  wall('lime',right,front,right,back+.4,.02,rim,[.71,.611,.538])
  const badge=front+1.387
- block('lime',right,right+.041,badge-.24,badge+.24,2.17,2.727,[.807,.697,.59])
+ block('lime',right-.01,right+.041,badge-.24,badge+.24,2.17,2.727,[.807,.697,.59])
  quad('casa',v(right+.045,2.708,badge-.223,1015,451),v(right+.045,2.708,badge+.223,1039,451),
    v(right+.045,2.183,badge+.223,1039,489),v(right+.045,2.183,badge-.223,1015,489))
  bar([right+.06,0,back-.47],[right+.06,H,back-.47],.057,iron,12)
