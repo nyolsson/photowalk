@@ -1,0 +1,71 @@
+name: Deploy Photowalk to Cloudflare
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: photowalk-production
+  queue: max
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: cloudflare-production
+      url: https://nathanolsson.com/
+    defaults:
+      run:
+        shell: bash
+        working-directory: .github/cloudflare
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24
+          package-manager-cache: false
+
+      - name: Prepare public files from this commit
+        run: |
+          mkdir public
+          git -C "$GITHUB_WORKSPACE" archive "$GITHUB_SHA" -- index.html experiences films gallery portals vendor | tar -x -C public
+          test -s public/index.html
+          if find public \( -type l -o -name '.*' -o -iname '*.cr3' -o -iname '*.xmp' -o -iname '*.lrcat' \) -print -quit | grep -q .; then
+            echo "::error::The public files contain a link, hidden file or photo source."
+            exit 1
+          fi
+          npm ci --ignore-scripts --no-fund --no-audit
+
+      - name: Publish to the photowalk Worker
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          : "${CLOUDFLARE_ACCOUNT_ID:?Missing account ID in cloudflare-production}"
+          : "${CLOUDFLARE_API_TOKEN:?Missing API token in cloudflare-production}"
+          ./node_modules/.bin/cf deploy ./public --message "Photowalk $GITHUB_SHA"
+
+      - name: Verify both public addresses
+        run: |
+          for host in nathanolsson.com www.nathanolsson.com; do
+            for attempt in {1..12}; do
+              if curl --fail --silent --show-error --max-time 10 "https://$host/?deploy=$GITHUB_SHA" | cmp -s - public/index.html; then
+                echo "Verified https://$host/"
+                break
+              fi
+              if [[ $attempt == 12 ]]; then
+                echo "::error::$host did not serve the deployed homepage."
+                exit 1
+              fi
+              sleep 5
+            done
+          done

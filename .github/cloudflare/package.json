@@ -1,0 +1,8 @@
+{
+  "name": "photowalk-deploy",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "cf": "1.2.0"
+  }
+}
