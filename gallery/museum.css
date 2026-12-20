@@ -1133,3 +1133,25 @@ dialog::backdrop {
     font-weight: 500;
   }
 }
+
+/* A native vertical pan can collapse mobile browser bars. Keep the page
+   scrollable behind the fixed scene without stealing either thumb. */
+body.scrollRoom {
+  overflow-x: hidden;
+  overflow-y: auto;
+  min-height: calc(100vh + 300px);
+  min-height: calc(100lvh + 300px);
+  scrollbar-width: none;
+}
+html:has(body.scrollRoom) { scrollbar-width: none; }
+html:has(body.scrollRoom)::-webkit-scrollbar { display: none; }
+.scrollRoom footer #pace label {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+}
+#guide.welcome #screenMode { display: none; }
+#guide #screenMode { margin-bottom: 12px; }

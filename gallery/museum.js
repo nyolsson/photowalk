@@ -2838,12 +2838,77 @@ function describeControls(touch) {
     : approachHint + action + ' it again to open the slideshow.';
 }
 
+// Request fullscreen in the tap handler, while the browser still grants
+// user activation. Never wait for a permission result to start the visit.
+const screenRoot = document.documentElement;
+const standalone = () => navigator.standalone ||
+  matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches;
+const inFullscreen = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
+const supportsFullscreen = () => !!(
+  (screenRoot.requestFullscreen && document.fullscreenEnabled !== false) ||
+  (screenRoot.webkitRequestFullscreen && document.webkitFullscreenEnabled !== false)
+);
+let useScroll = false;
+function updateScreenControl() {
+  const full = inFullscreen();
+  $('screenMode').hidden = !primaryTouch() || (!full && (standalone() || !supportsFullscreen()));
+  $('screenMode').textContent = full ? 'Exit full screen' : 'Enter full screen';
+  $('toolbarHint').hidden = !useScroll || full;
+}
+function makeScrollRoom() {
+  if (!useScroll || inFullscreen() || standalone() || guide.open || index.open || viewer.open || visit.active) return;
+  // Only the document moves. The 3D view and controls stay fixed. Some
+  // browsers collapse their bars only on a real pan over the pace label.
+  document.body.classList.add('scrollRoom');
+  requestAnimationFrame(() => {
+    if (!guide.open && !inFullscreen() && scrollY < 1) window.scrollTo(0, 80);
+  });
+}
+function fallbackScreen() {
+  if (inFullscreen() || standalone()) return;
+  useScroll = true;
+  updateScreenControl();
+  makeScrollRoom();
+}
+function enterScreen() {
+  if (inFullscreen() || standalone() || window.top !== window) return;
+  if (!supportsFullscreen()) return fallbackScreen();
+  try {
+    const result = screenRoot.requestFullscreen && document.fullscreenEnabled !== false
+      ? screenRoot.requestFullscreen({navigationUI: 'hide'})
+      : screenRoot.webkitRequestFullscreen();
+    result?.catch(fallbackScreen);
+  } catch { fallbackScreen(); }
+}
+function screenChanged() {
+  if (inFullscreen()) {
+    useScroll = false;
+    document.body.classList.remove('scrollRoom');
+  }
+  updateScreenControl();
+  schedule();
+}
+document.addEventListener('fullscreenchange', screenChanged);
+document.addEventListener('webkitfullscreenchange', screenChanged);
+document.addEventListener('webkitfullscreenerror', fallbackScreen);
+$('screenMode').onclick = async () => {
+  if (!inFullscreen()) {
+    enterScreen();
+    guide.close();
+    return;
+  }
+  try {
+    await (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+  } catch { updateScreenControl(); }
+};
+
 function showGuide(welcome = false, touch = primaryTouch()) {
   stopInput();
   describeControls(touch);
   $('moreGuide').open = false;
   $('guideWalks').hidden=welcome;
   guide.classList.toggle('welcome', welcome);
+  updateScreenControl();
   $('guideAction').textContent = welcome ? 'Enter gallery' : 'Resume visit';
   $('guidePace').hidden = welcome;
   $('guidePace').parentElement.hidden = welcome && $('stickSetting').hidden;
@@ -2902,7 +2967,8 @@ function stepEntrance(now) {
   }
 }
 $('closeGuide').onclick = ()=>guide.close();
-$('done').onclick = ()=>{
+$('done').onclick = (e)=>{
+  if (guide.classList.contains('welcome') && (primaryTouch() || e.pointerType === 'touch')) enterScreen();
   if (!guide.classList.contains('welcome') || !motionEnabled() || !render.ready) {
     guide.close();
     return;
@@ -2913,6 +2979,7 @@ $('done').onclick = ()=>{
 guide.onclose = ()=>{
   finishEntrance();
   if (!guide.open) $('walkControls').append($('pace'));
+  makeScrollRoom();
   schedule();
 };
 $('moreGuide').ontoggle = ()=>{
