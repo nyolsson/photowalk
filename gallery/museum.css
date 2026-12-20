@@ -362,6 +362,13 @@ dialog::backdrop {
 }
 #viewer[open] {
   display: grid;
+  position: fixed;
+  inset: 0;
+  margin: 0;
+  width: auto;
+  height: auto;
+  max-height: none;
+  grid-template-columns: minmax(0,1fr);
   grid-template-rows: auto minmax(0,1fr) auto;
   background: #070707;
   overflow: hidden;
@@ -479,6 +486,37 @@ dialog::backdrop {
 @media(max-width:380px){#res,.longTitle {
   display: none;
 }}
+/* Short screens need the full height of the frame. Keep both rails
+   equal so changing the title or zoom state never shifts the print. */
+@media (orientation: landscape) and (max-height: 540px) {
+  #viewer[open] {
+    --rail: clamp(80px, 12vw, 108px);
+    grid-template-columns: var(--rail) minmax(0,1fr) var(--rail);
+    grid-template-rows: minmax(0,1fr);
+  }
+  #viewer .row {
+    flex-direction: column;
+    padding: 8px 4px;
+    gap: 6px;
+    min-height: 0;
+    overflow: auto;
+  }
+  #viewer .bottom { justify-content: safe center; }
+  #viewer button { flex: none; }
+  #viewer .pill {
+    width: 100%;
+    min-width: 0;
+    padding: 0;
+    font-size: 12px;
+  }
+  #caption {
+    font-size: clamp(10px,1.4vw,13px);
+    letter-spacing: .015em;
+    line-height: 1.45;
+    overflow: auto;
+  }
+  #res { position: static; margin-top: 6px; }
+}
 @media(max-height:480px){#plan {
   width: 75px;
 }#hint .walk,#hint .bindings {
