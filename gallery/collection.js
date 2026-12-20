@@ -23,7 +23,7 @@ window.museumCollection = {
     "A Ceiling of Light",
     "Out of the Shadows",
     "Around the Bend",
-    "Through the Arch",
+    "Split Decision",
     "One Eye Open",
     "White in the Reeds",
     "An Egret in Gold",

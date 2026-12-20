@@ -3,188 +3,88 @@
 const { photoTitles, previews, displaySizes } = window.museumCollection;
 const view = document.querySelector('#view'), plan = document.querySelector('#plan').getContext('2d');
 const $ = (id)=>document.getElementById(id);
-// Three clear spans, separated by two low walls with a passage at either end.
-const width = 8400, run = 3400, thick = 440, depth = 3 * run + 2 * thick, entry = depth + thick, end = entry + 2500;
-const partitionHeight = 795, eye = 330, door = 420, left = 1200, right = width - left;
-
+// Three linked halls and a chamber nested within the middle bay.
+// One coordinate system drives the floor, the shelves, the map and movement.
+const width = 9600, run = 4000, thick = 440, depth = 3 * run + 2 * thick, entry = depth + thick, end = entry + 2500;
+const partitionHeight = 795, eye = 330, door = 420, left = 1200, middleWidth = 6300, right = middleWidth - left;
 const bands = [run, run * 2 + thick, depth];
-// Define each wall once in the same order as the room folders and CSV.
-// Geometry uses the actual image proportions on each print.
-
-
-const photos = [];
-
-function series(title, ...sizes) {
-  return sizes.map(([w, h], i)=>{
-    const k = Math.min(438 / w, 310 / h);
-    const label = photoTitles[photos.length];
-    const id = photos.length;
-    photos.push({
-      id,
-      width: w * k + 42,
-      height: h * k + 42,
-      title: label,
-      wall: title
-    });
-    return id;
-  });
-}
-const foyer = {
-  front: '#e0dfda'
+const finishKit = {
+  paints:['#384c62','#554454','#756657','#615754'], plaster:'#51505a', stone:'#766d66', walk:'#1f2a3a', metal:'#c5a576', cove:'#ffd395'
 };
-
-const rooms = [
-  {
-    name: "Human Geometry",
-    front: '#c9bda9',
-    leftWall: series("Spiral and Stone", [3335, 5000], [5000, 3335], [4284, 5712]),
-    farWall: series(
-      "Built for Speed",
-      [8192, 5464], [8192, 5464], [8192, 5464], [8192, 5464], [7072, 4715],
-      [3000, 2000]
-    ),
-    rightWall: series("Lines of Flight", [1667, 2500], [3335, 5000], [2133, 3200]),
-    nearWall: series(
-      "City Light",
-      [5464, 8192], [3440, 4300], [3440, 4300], [4300, 2972], [4000, 2668],
-      [2048, 1366], [4000, 2668], [3668, 5500]
-    )
-  },
-  {
-    name: "In Passing",
-    front: '#726171',
-    leftWall: series("Sun and Shadow", [3335, 5000], [3200, 2134], [2201, 3300]),
-    farWall: series(
-      "On the Wing",
-      [5774, 3849], [4000, 2668], [2668, 4000], [4559, 4559], [7380, 4922],
-      [3439, 4300]
-    ),
-    rightWall: series("Over the Rooftops", [3200, 2134], [1667, 2500], [8192, 5464]),
-    nearWall: series(
-      "In Good Company",
-      [5427, 3632], [4503, 3546], [2868, 4300], [2868, 4300], [4300, 2868],
-      [4300, 2868]
-    ),
-    leftOuter: series("Valley Afterglow", [5828, 3885]),
-    leftInner: series("Castle Above the Trees", [3668, 2751]),
-    rightInner: series("Colosseum at Blue Hour", [4300, 2867]),
-    rightOuter: series("Rain at the Pantheon", [4000, 2667])
-  },
-  {
-    name: "Land and Tide",
-    front: '#607487',
-    leftWall: series("Weather in Silver", [5059, 2915], [5382, 3588], [3423, 2282]),
-    farWall: series(
-      "The High Road",
-      [4300, 2867], [4854, 3236], [5380, 3566], [6382, 4256], [8192, 5464],
-      [8192, 5464], [8181, 5457], [3000, 2000], [3000, 2001]
-    ),
-    rightWall: series("Last Light on Water", [4500, 3002], [1910, 1074], [6603, 4404]),
-    nearWall: series(
-      "Along the Tide Line",
-      [4300, 2868], [5351, 3567], [4300, 2868], [4500, 3001], [4096, 2731],
-      [4808, 3237]
-    ),
-    leftOuter: series("Valley in Reflection", [5902, 3934]),
-    leftInner: series("Folded Gold", [8140, 5429]),
-    rightInner: series("The Keyhole", [8140, 5389]),
-    rightOuter: series("Headlights Under Stars", [6543, 5144])
-  }
-];
-// World coordinates start at the far end, opposite the visitor's route.
-rooms.reverse();
-const sculpture = {
-  x: width / 2,
-  z: depth - run / 2,
-  r: 460,
-  base: 68
-};
-const panelWidth = 140, panelHeight = 690, panelLength = 1400;
-const aisle = (width - 2 * panelWidth) / 3;
-const panels = [];
-
-function spans(z) {
-  if (z === depth) return [
-    [0, left - door],
-    [left + door, 2400]
-  ];
-  return [
-    [0, left - door],
-    [left + door, right - door],
-    [right + door, width]
-  ];
-}
-
-function frameAt(id, row, x, z, nx, nz) {
-  Object.assign(photos[id], {
-    row,
-    x,
-    z,
-    n: [nx, 0, nz]
-  });
-}
-// Traverse each wall left to right as viewed from inside the room.
-function hang(ids, row, x0, z0, x1, z1, margin) {
-  const length = Math.hypot(x1 - x0, z1 - z0);
-  const dx = (x1 - x0) / length, dz = (z1 - z0) / length;
-  const inset = margin ?? length / (2 * ids.length);
-  const step = (length - 2 * inset) / Math.max(1, ids.length - 1);
-  ids.forEach((id, i)=>{
-    const t = inset + i * step;
-    frameAt(id, row, x0 + t * dx, z0 + t * dz, -dz, dx);
-  });
-}
-
-function placeDivider(row, column, [west], [east]) {
-  const x = aisle + panelWidth / 2 + column * (aisle + panelWidth);
-  const z = run / 2 + row * (run + thick);
-  panels.push({
-    row,
-    x,
-    z,
-    length: panelLength,
-    west,
-    east
-  });
-  frameAt(west, row, x - panelWidth / 2, z, -1, 0);
-  frameAt(east, row, x + panelWidth / 2, z, 1, 0);
-}
-rooms.forEach((room, row)=>{
-  const start = row * (run + thick), finish = start + run;
-  const a = left + door, b = right - door;
-  if (row === 0) hang(room.farWall, row, 0, start, width, start, left);
-  else hang(room.farWall, row, a, start, b, start);
-  hang(room.rightWall, row, width, start, width, finish);
-  hang(room.nearWall, row, row === 2 ? width : b, finish, a, finish);
-  hang(room.leftWall, row, 0, finish, 0, start);
-  if (room.leftOuter) {
-    placeDivider(row, 0, room.leftOuter, room.leftInner);
-    placeDivider(row, 1, room.rightInner, room.rightOuter);
-  }
-});
-// Keep the rooftops sequence on its original wall, framing the new doorway.
-const eastPrints = rooms[1].rightWall;
-photos[eastPrints[0]].z = run + thick + 340;
-photos[eastPrints[1]].z = run + thick + 896;
-const interactive = window.createInteractiveGallery(photos, window.exhibits, width, run * 1.5 + thick);
-const hangings = [...photos, ...interactive.prints];
-hangings.forEach((p, i) => { p.slot = i; });
-// The two smaller works are surfaces of revolution. They use the same
-// grain texture, static vertex buffer and reflection pass as the trefoil.
+const foyer = { front: finishKit.paints[3] };
+const rooms = ['Land and Tide','In Passing','Human Geometry'].map((name,row)=>({
+  name, front: finishKit.paints[row], span: row === 1 ? middleWidth : width
+}));
+const photos = photoTitles.map((title,id)=>({title,id,slot:id}));
+const panels = [], panelWidth = 140, panelHeight = 690, panelLength = 1500;
+const sculpture = { x:width/2, z:depth-run/2, r:460, base:68 };
 const smallWorks = [
-  {
-    x: width / 2,
-    z: run / 2 + run + thick,
-    r: 146,
-    angle: -.52
-  },
-  {
-    x: width / 2,
-    z: run / 2,
-    r: 146,
-    angle: .55
-  }
+  { x: middleWidth/2, z: run*1.5+thick, r:146, angle:-.52 },
+  { x: width/2, z:run/2, r:146, angle:-.38 }
 ];
+const furnishings = [];
+function spans(z){
+  return z === depth ? [[0,left-door],[left+door,2400]] :
+    [[0,left-door],[left+door,right-door],[right+door,width]];
+}
+const hangings = [];
+function place(number, row, wall, x, z, n, bound, high) {
+  const p = photos[number - 1];
+  if (!p || p.n) throw Error('Check unique place of print '+number);
+  const [w,h] = displaySizes[p.id], k = Math.min(bound/w, high/h);
+  Object.assign(p, {row,wall,x,z,n,width:w*k+42,height:h*k+42});
+  hangings.push(p);
+  return p;
+}
+// A wall is spaced for the actual formats and their captions. A portrait
+// consumes less frontage than a landscape. The outside margins stay equal.
+function hang(row, wall, numbers, x0,z0, x1,z1, maxSize=535, maxHeight=368) {
+  const L = Math.hypot(x1-x0,z1-z0), ux=(x1-x0)/L, uz=(z1-z0)/L;
+  const sizes=numbers.map(i=>{const [w,h]=displaySizes[i-1];return Math.min(maxSize,w*maxHeight/h);});
+  const sum=sizes.reduce((a,b)=>a+b,0);
+  const stretch=Math.min(1,(L-(42+136+52)*numbers.length)/sum);
+  const gap=(L-stretch*sum)/numbers.length;
+  let start=0;
+  numbers.forEach((num,i)=>{
+    const span=sizes[i]*stretch+gap, t=start+span/2-58;
+    place(num,row,wall,x0+t*ux,z0+t*uz,[-uz,0,ux],maxSize*stretch,maxHeight*stretch);
+    start+=span;
+  });
+}
+const a=left+door, b=right-door, c=right+door;
+const B=2*(run+thick);
+hang(2,'Spiral and Stone',[1,2,3],0,depth-205,0,B+205,649,449);
+hang(2,'Built for Speed',[4,5,6],a+55,B,b-55,B,603,396);
+hang(2,'Built for Speed',[7,8,9],c+120,B,width-240,B,603,396);
+hang(2,'Lines of Flight',[10,11,12],width,B+177,width,depth-177,590,464);
+hang(2,'City Light',[13,14,15,16,17,19,20],width-190,depth,a+115,depth,620,415);
+const M=run+thick, E=M+run;
+hang(1,'On the Wing',[24,25,26,27,28,29],0,E-110,0,M+110,448,340);
+hang(1,'In Good Company',[33],0,M,left-door,M,440,330);
+hang(1,'In Good Company',[34,35,36,37],a,M,b,M,480,338);
+hang(1,'In Good Company',[38],c,M,middleWidth,M,440,330);
+hang(1,'Over the Rooftops',[31],middleWidth,M+170,middleWidth,M+1260,640,447);
+hang(1,'Over the Rooftops',[32],middleWidth,E-1260,middleWidth,E-170,608,415);
+hang(1,'Last Light',[21,41,40,39],b,E,a,E,500,346);
+hang(0,'Weather in Silver',[43,44,45],0,run-180,0,180,642,420);
+hang(0,'The High Road',[47,48,49,50,51,52,53,54],236,0,width-236,0,640,416);
+hang(0,'Last Light on Water',[55,56,57],width,180,width,run-180,640,425);
+hang(0,'Along the Tide Line',[58,59,60],width-220,run,c+120,run,615,399);
+hang(0,'Along the Tide Line',[61,62,63],b-66,run,a+66,run,615,399);
+for (let i=0;i<2;i++){
+  const x=width*(i+1)/3, z=run/2;
+  panels.push({row:0,x,z,length:panelLength});
+  for (const s of [-1,1]) {
+    const number=64+i*2+(s===1?1:0);
+    place(number,0,i===0?'The Sierra':'Pacific Dusk',x+s*panelWidth/2,z+s*62,[s,0,0],705,455);
+  }
+}
+const mainSequence=hangings.slice();
+const interactive=window.createInteractiveGallery({photos,place,exhibits:window.exhibits,kit:finishKit,displaySizes,x0:middleWidth,z0:M+run/2,thick,width,run});
+if (hangings.length!==photos.length || photos.some(p=>!p.n)) throw Error('Incomplete exhibition');
+const routeOrder=hangings.slice();
+hangings.sort((p,q)=>p.slot-q.slot);
+
 
 function smallSculptures(write, startWork) {
   const { sin, cos, PI, hypot } = Math;
@@ -325,17 +225,17 @@ const obstacles = [sculpture, ...smallWorks];
 let x = left, z = end - 470, yaw = 0, pitch = 0;
 
 function inGallery() {
-  return x >= width || (x >= width - 1040 && Math.abs(z - interactive.z0) < 310 && Math.sin(yaw) > .92);
+  return x >= middleWidth && Math.abs(z-interactive.z0) < run/2;
 }
-
-function mountedPhoto(id) {
-  return (inGallery() && interactive.byId.get(id)) || photos[id];
-}
-
 function clear(X, Z) {
   const r = 100;
   if (X < r || Z < r || Z > end - r) return false;
-  if (X >= width - r - 30 && !interactive.clear(X, Z, r)) return false;
+  if (X>width-r || !interactive.clear(X,Z,r))return false;
+  for(const o of furnishings){
+    if (Math.abs(X-o.x)>r+o.rx || Math.abs(Z-o.z)>r+(o.rz??o.rx))continue;
+    if(o.rz==null ? Math.hypot(X-o.x,Z-o.z) < r+o.rx :
+       Math.hypot(Math.max(0,Math.abs(X-o.x)-o.rx),Math.max(0,Math.abs(Z-o.z)-o.rz)) < r) return false;
+  }
   if (Z > depth - r && X > 2400 - r) return false;
   if (Z > entry && Math.abs(X - left) > 865) for (const offset of [450, 1250, 2050]){
     if (Math.abs(Z - entry - offset) < 205) return false;
@@ -410,8 +310,20 @@ function jumpOffset(now) {
 let stick = null, look = null, raf = 0, then = 0;
 const blockers = [];
 // Convert the screen position to a ray using the same lens as WebGL.
+function normalLens() {
+  return Math.min(innerHeight * .9, innerWidth * (innerWidth < 760 ? .92 : .61));
+}
+let walkOverview = false;
 function focalLength() {
-  const lens = Math.min(innerHeight * .9, innerWidth * (innerWidth < 760 ? .92 : .61));
+  let lens = normalLens();
+  // Only the overview shortcut uses a wide lens. Ease back to the visitor's
+  // ordinary view when leaving the threshold. Portrait phones keep their lens.
+  if (walkOverview) {
+    const d = Math.hypot(x - roomStart(), z - interactive.z0) / 715;
+    const q = Math.min(1, Math.max(0, (innerWidth / innerHeight - 1.04) / .49));
+    if (d >= 1) walkOverview = false;
+    else lens -= Math.max(0, lens - innerWidth * .34) * q*q*(3-2*q) * (1-d*d*(3-2*d));
+  }
   return lens * (entrance?.zoom ?? printZoom);
 }
 let cameraHeight = eye, entrance = null, printZoom = 1;
@@ -430,7 +342,7 @@ function rayAt(X, Y) {
 function visibleTo(ray, depth, epsilon = 1) {
   for (const q of blockers){
     // Intersect the wall plane, then test along its own tangent. The
-    // returns of the Interactive Gallery meet at oblique angles.
+    // returns of the six-walk room meet at oblique angles.
     const tx = q.r[0], tz = q.r[2];
     const velocity = ray.dz * tx - ray.dx * tz;
     if (Math.abs(velocity) < 1e-6) continue;
@@ -461,14 +373,60 @@ function pickPhoto(ray) {
   return id >= 0 && visibleTo(ray, nearest) ? id : -1;
 }
 
-function clearSegment(a, b) {
-  const dx = b.x - a.x, dz = b.z - a.z;
-  const samples = Math.max(1, Math.ceil(Math.hypot(dx, dz) / 18));
-  for(let i = 1; i <= samples; i++){
-    if (!clear(a.x + dx * i / samples, a.z + dz * i / samples)) return false;
+// Swept collision against masonry, round sculpture bases and bench ends.
+// Checking entire line segments also protects the inside corners of doorways.
+function clearSegment(a,b) {
+  const dx=b.x-a.x,dz=b.z-a.z,r=100, length2=dx*dx+dz*dz;
+  function hit(x1,x2,z1,z2) {
+    let lo=0,hi=1;
+    if(!dx){if(a.x<=x1||a.x>=x2)return false;}
+    else {
+      lo=Math.max(lo,((dx>0?x1:x2)-a.x)/dx);
+      hi=Math.min(hi,((dx>0?x2:x1)-a.x)/dx);
+    }
+    if(lo>=hi)return false;
+    if(!dz)return a.z>z1&&a.z<z2;
+    lo=Math.max(lo,((dz>0?z1:z2)-a.z)/dz);
+    hi=Math.min(hi,((dz>0?z2:z1)-a.z)/dz);
+    return lo+1e-9<hi;
+  }
+  function disc(x,z,R) {
+    const u=length2?Math.max(0,Math.min(1,((x-a.x)*dx+(z-a.z)*dz)/length2)):0;
+    return (a.x+dx*u-x)**2+(a.z+dz*u-z)**2<R*R-1e-5;
+  }
+  for(const band of bands){
+    const z1=band-r,z2=band+thick+r+(band===depth?60:0);
+    if(Math.max(a.z,b.z)<=z1||Math.min(a.z,b.z)>=z2)continue;
+    if(hit(0,left-door+r,z1,z2) ||
+      hit(left+door-r,band===depth?width:right-door+r,z1,z2) ||
+      hit(right+door-r,width,z1,z2))return false;
+  }
+  if(Math.max(a.x,b.x)>middleWidth-r-16){
+    const {z0,cut,start}=interactive;
+    for (const s of [-1,1]){
+      const z1=z0+s*(cut-r-12), z2=z0+s*(run/2+r);
+      if(hit(middleWidth-r-16,start+r+16,Math.min(z1,z2),Math.max(z1,z2)))return false;
+    }
+  }
+  if(Math.max(a.z,b.z)>depth-r){
+    if(hit(2400-r,width,depth-r,end))return false;
+    for(const h of [450,1250,2050]){
+      const z1=entry+h-205;
+      if(hit(0,left-865,z1,z1+410)||hit(left+865,2400,z1,z1+410))return false;
+    }
+  }
+  for(const p of panels)if(hit(p.x-panelWidth/2-r,p.x+panelWidth/2+r,p.z-p.length/2-r,p.z+p.length/2+r))return false;
+  for(const p of obstacles)if(disc(p.x,p.z,p.r+r))return false;
+  for(const p of furnishings){
+    if(p.rz==null){if(disc(p.x,p.z,p.rx+r))return false;continue;}
+    const x1=p.x-p.rx,x2=p.x+p.rx,z1=p.z-p.rz,z2=p.z+p.rz;
+    if(!hit(x1-r,x2+r,z1-r,z2+r))continue;
+    if(hit(x1,x2,z1-r,z2+r)||hit(x1-r,x2+r,z1,z2)||
+      disc(x1,z1,r)||disc(x1,z2,r)||disc(x2,z1,r)||disc(x2,z2,r))return false;
   }
   return true;
 }
+
 // Most clicks are direct. Only build a walkability grid for a detour.
 let walkGrid;
 
@@ -484,7 +442,7 @@ function buildGrid() {
     } : null;
   });
   return {
-    points,
+    points, links: new Map(),
     cols
   };
 }
@@ -496,7 +454,7 @@ function pathTo(destination) {
   };
   if (!clear(destination.x, destination.z)) return [];
   if (clearSegment(start, destination)) return [destination];
-  const { points, cols } = walkGrid ??= buildGrid();
+  const { points, cols, links } = walkGrid ??= buildGrid();
 
   function closest(pos) {
     let best = -1, range = 160 * 160;
@@ -518,11 +476,10 @@ function pathTo(destination) {
   const offsets = [1, -1, cols, -cols];
   for(let i = 0; i < queue.length && from[goal] === -1; i++){
     const here = queue[i];
-    for (const step of offsets){
-      const id = here + step;
-      if (!points[id] || from[id] !== -1) continue;
-      if (Math.abs(points[id].x - points[here].x) > 80) continue;
-      if (!clearSegment(points[here], points[id])) continue;
+    if(!links.has(here))links.set(here,offsets.map(step=>here+step).filter(id=>points[id]&&
+      Math.abs(points[id].x-points[here].x)<=80 && clearSegment(points[here],points[id])));
+    for(const id of links.get(here)){
+      if(from[id]!==-1)continue;
       from[id] = here;
       queue.push(id);
     }
@@ -592,7 +549,7 @@ const visit = createMuseumVisit({
   motionEnabled
 });
 const walls = createExhibitWalls({
-  photos, eye, visibleTo, visit, mountedPhoto,
+  photos, eye, visibleTo, visit,
   lookingAt: () => hangings[pickPhoto(rayAt(innerWidth / 2, innerHeight / 2))]?.id,
   closeDistance: p => viewingSpot(p).distance
 });
@@ -643,7 +600,7 @@ function followPath(dt) {
 
 function viewingSpot(p) {
   // Leave the identifying card clear of both the frame and the map.
-  const lens = focalLength(), wide = innerWidth > 760;
+  const lens = normalLens(), wide = innerWidth > 760;
   const hasWalk = walls.has(p.id);
   const offset = hasWalk ? 68 : wide ? 0 : 64;
   const side = innerWidth / 2;
@@ -670,7 +627,7 @@ function approach(id, quick = false) {
 function selectPhoto(id) {
   const p = hangings[id];
   const angle = Math.atan2(-p.n[0], p.n[2]);
-  const close = Math.hypot(x - p.x, z - p.z) < 1000 && Math.abs(angleDelta(yaw - angle)) < .85;
+  const close = Math.hypot(x - p.x, z - p.z) < 1170 && Math.abs(angleDelta(yaw - angle)) < .85;
   if (close && id === selectedPhoto) showPhoto(p.id);
   else approach(id);
 }
@@ -699,27 +656,24 @@ function walkToFloor(ray) {
 
 function mapRoom(e) {
   const rect = plan.canvas.getBoundingClientRect();
-  const X = ((e.clientX - rect.left) / rect.width * plan.canvas.width - 50) / .05;
-  const Z = ((e.clientY - rect.top) / rect.height * 760 - 16) / .05;
-  if (X >= width - 30 && Math.abs(Z - interactive.z0) < 1600) return visitGallery();
+  const X = ((e.clientX - rect.left) / rect.width * plan.canvas.width - 37) / .06;
+  const Z = ((e.clientY - rect.top) / rect.height * plan.canvas.height - 15) / .06;
+  const onKey = X >= 5000 && X <= width && Z >= entry && Z <= end;
+  if (onKey || (X >= middleWidth && Math.abs(Z - interactive.z0) < run/2)) return visitGallery();
   if (X < 0 || X > width || Z < 0 || Z > end || Z > depth && X > 2400) return;
   stopInput();
   selectedPhoto = -1;
-  x = Z > depth ? left : X < width / 2 ? left : right;
+  x = Z > depth ? left : X < (Math.abs(Z-interactive.z0)<run/2 ? middleWidth : width)/2 ? left : right;
   z = Z > depth ? end - 470 : Math.min(2, Math.floor((Z + thick / 2) / (run + thick))) * (run + thick) + run - 540;
   yaw = 0;
   pitch = 0;
   schedule();
 }
 
-// Frame both returns of the alcove, including the extra distance needed
-// for the narrower lens of a phone held upright.
-function roomStart() {
-  return width + Math.min(110, 1560 - 2690 * focalLength() / innerWidth);
-}
+function roomStart(){return interactive.x0+80;}
 function atDoor() {
   return Math.abs(x - roomStart()) < 20 && Math.abs(z - interactive.z0) < 24 &&
-    Math.abs(angleDelta(yaw - Math.PI / 2)) < .09 && Math.abs(pitch) < .12;
+    Math.abs(angleDelta(yaw - Math.PI / 2)) < .09 && Math.abs(pitch) < .19;
 }
 function visitGallery() {
   if (guide.open) guide.close();
@@ -728,15 +682,17 @@ function visitGallery() {
   selectedPhoto = -1;
   z = interactive.z0;
   x = roomStart();
+  walkOverview = true;
   yaw = Math.PI / 2;
-  pitch = .047;
+  pitch = .102;
   view.focus({preventScroll:true});
   schedule();
 }
 function returnToHall() {
   stopInput();
+  walkOverview = false;
   selectedPhoto = -1;
-  x = right;
+  x = middleWidth-1750;
   z = interactive.z0;
   yaw = Math.PI / 2;
   pitch = .08;
@@ -951,7 +907,7 @@ plan.canvas.onclick = (e)=>{
 const compass = $('compass');
 let mappedX, mappedZ, mappedYaw, mappedAction;
 function map() {
-  const action = atDoor() ? 'In Passing' : inGallery() ? 'All walks' : 'Walks';
+  const action = atDoor() ? 'In Passing' : inGallery() ? 'All walks' : interactive.name;
   if (x === mappedX && z === mappedZ && yaw === mappedYaw && action === mappedAction) return;
   mappedX = x;
   mappedZ = z;
@@ -960,9 +916,13 @@ function map() {
   if (mappedAction !== action) {
     mappedAction = action;
     link.lastElementChild.textContent = action;
-    link.setAttribute('aria-label', action === 'In Passing' ? 'Return to In Passing' : 'Visit the Interactive Gallery');
+    const label = action === 'In Passing' ? 'Return to In Passing' :
+      action === 'All walks' ? 'See all walks in ' + interactive.name :
+      'Visit ' + interactive.name + ', six photo walks';
+    link.setAttribute('aria-label',label);
+    link.title=label;
   }
-  const px = 50 + x * .05, py = 16 + z * .05;
+  const px=37+x*.06, py=15+z*.06;
   const tx = (px - 36) * 100 / 72, ty = (py - 36) * 100 / 72;
   compass.style.transform = 'translate(' + tx + '%,' + ty + '%) rotate(' + yaw + 'rad)';
 }
@@ -971,13 +931,13 @@ function paintPlan() {
   const c = plan;
   c.setTransform(1, 0, 0, 1, 0, 0);
   c.clearRect(0, 0, c.canvas.width, c.canvas.height);
-  c.setTransform(.05, 0, 0, .05, 50, 16);
+  c.setTransform(.06,0,0,.06,37,15);
   c.fillStyle = '#e5e5e6';
   c.fillRect(0, 0, width, depth);
   c.fillRect(0, depth, 2400, end - depth);
   for (const [i, room] of rooms.entries()){
     c.fillStyle = room.front + 'db';
-    c.fillRect(0, i * (run + thick), width, run);
+    c.fillRect(0, i * (run + thick), room.span, run);
   }
   c.fillStyle = '#232429';
   for (const edge of bands){
@@ -1007,14 +967,18 @@ function paintPlan() {
   c.closePath();
   c.stroke();
   c.fillStyle = '#f8f9fc';
-  c.font = '710px Arial';
-  c.fillText('Foyer', 2850, entry + 1570);
+  c.font = '650px Arial';
+  c.fillText('Foyer', 2740, entry + 1480, 1770);
   interactive.paintPlan(c);
+  c.fillStyle='#29283290';
+  for(const item of furnishings){
+    if(item.rz==null){c.beginPath();c.arc(item.x,item.z,item.rx,0,Math.PI*2);c.fill();}
+    else c.fillRect(item.x-item.rx,item.z-item.rz,item.rx*2,item.rz*2);
+  }
 }
-paintPlan();
 
 function architecture() {
-  const stone = '#adada9';
+  const stone = finishKit.stone;
   const H = 1400, W = 2400, faces = [];
   const rgb = (h)=>typeof h === 'string' ? [1, 3, 5].map((k)=>parseInt(h.slice(k, k + 2), 16) / 255) : h;
   const scale = (p, s)=>p.map((n)=>n * s);
@@ -1060,12 +1024,13 @@ function architecture() {
     for (const s of [-1, 1]){
       face(add(c, n, s * d / 2), scale(n, s), w, h, color, type, bake);
       face(add(c, u, s * w / 2), scale(u, s), d, h, color, type, bake);
-      flat(add(c, vert, s * h / 2), ...size, s === 1, color, type, bake);
+      if(n[0]&&n[2]) quad(add(c,vert,s*h/2),scale(u,w),scale(n,s*d),color,type,bake);
+      else flat(add(c, vert, s * h / 2), ...size, s === 1, color, type, bake);
     }
   }
   const dark = '#272729';
 
-  function wall(c, n, w, h, col = paintColor, type = 1, step = 8.3) {
+  function wall(c, n, w, h, col = paintColor, type = 1, step = 9.3) {
     const q = face(c, n, w, h, col, type, step);
     q.n = n;
     if (c[1] - h / 2 < 1) {
@@ -1083,7 +1048,7 @@ function architecture() {
   // Each gallery has one continuous ceiling. Its openings follow the exhibits.
 
   function roof(X, Z, length, T) {
-    const plaster = '#eeefeb', trim = '#a09f9a';
+    const plaster = finishKit.plaster, trim = finishKit.metal;
 
     function well(x, span, w, d, rise, gain) {
       const edges = [];
@@ -1095,7 +1060,7 @@ function architecture() {
         block([x + s * (w / 2 - 6), T + rise - 10, Z], 12, 18, d, trim);
         block([x, T + rise - 10, Z + s * (d / 2 - 6)], w - 24, 18, 12, trim);
       }
-      flat([x, T + rise, Z], w, d, false, '#fbfcff', 6, -1);
+      flat([x, T + rise, Z], w, d, false, '#fbfcff', 6, -1).emission=[gain,gain*.978,gain*.95];
       return edges;
     }
     if (roomId === 3) {
@@ -1115,15 +1080,15 @@ function architecture() {
       const edges = well(X, 3200, 2350, 2350, 218, 3.12);
       oculus(X, Z, T, 1175, edges);
       for (const s of [-1, 1]){
-        const x = X + s * 2900;
-        well(x, 2600, 675, 1930, 164, 3.55);
+        const x = X + s * 3200;
+        well(x, 3200, 675, 1930, 164, 3.55);
         for (const dz of [-450, 450])block([x, T + 128, Z + dz], 675, 66, 21, trim);
       }
     } else {
       // Broad splayed reveals straddle the two rows of photographs.
       for (const s of [-1, 1]){
-        const x = X + s * width / 4;
-        well(x, width / 2, 1740, 2240, 234, 3.15);
+        const x = X + s * middleWidth / 4;
+        well(x, middleWidth / 2, 1740, 2240, 234, 3.15);
         for (const k of [-1, 1]){
           quad([x + k * 736, T + 88, Z], [268, -176 * k, 0], [0, 0, -2240], plaster, 18);
           block([x + k * 870, T - 6, Z], 15, 12, 2240, trim);
@@ -1153,7 +1118,7 @@ function architecture() {
         ]){
           const f = quad(p, east, north, col, type);
           // Continue the adjoining plaster and its baked light up to the rim.
-          if (square) {
+          if (square && edges) {
             const dx = q[0] + u[0] - 2 * x, dz = q[2] + u[2] - 2 * z;
             const alongX = Math.abs(dx) > Math.abs(dz);
             const side = alongX ? dx < 0 ? 0 : 2 : dz < 0 ? 1 : 3;
@@ -1164,12 +1129,12 @@ function architecture() {
         }
       }
     }
-    ring(r - 89, r, 0, '#eeefeb', 1, true);
-    ring(r - 110, r - 89, 0, '#b1b1af', 0);
-    ring(r - 134, r - 110, 0, '#fffcf2', 5);
+    ring(r - 89, r, 0, edges ? finishKit.plaster : finishKit.walk, 1, true);
+    ring(r - 110, r - 89, 0, finishKit.metal, 27);
+    ring(r - 134, r - 110, 0, finishKit.cove, 5);
     for(let i = 0; i < count; i++){
       const p = point(i, r - 134, 104), q = point(i + 1, r - 134, 104);
-      quad(scale(add(p, q), .5), add(q, p, -1), [0, -212, 0], '#eeece6', 18);
+      quad(scale(add(p, q), .5), add(q, p, -1), [0, -212, 0], finishKit.plaster, 18);
     }
   }
   // Cylinders, including angled gallery luminaires. R, axis and S form a local basis.
@@ -1214,13 +1179,13 @@ function architecture() {
     const edge = '#232324';
     for (const sign of [-1, 1]){
       face(atFrame(sign * w / 2, 0, 10), scale(u, sign), 20, h, edge, 0);
-      flat(atFrame(0, sign * h / 2, 10), n[0] ? 20 : w, n[0] ? w : 20, sign === 1, edge, 0);
+      quad(atFrame(0,sign*h/2,10),scale(u,w),scale(n,20*sign),edge,0);
     }
     const q = face(atFrame(0, 0, 20), n, w, h, '#ffffff', 10);
     q.index = i;
     q.hanging = p;
     const a = w / 2 + 78, b = -h / 2 + 24;
-    block(atFrame(a, b, 2.1), 116, 48, 4, '#f3f1ea', 0, 0, n);
+    block(atFrame(a,b,2.1),116,48,4,'#f3f1ea',0,0,n);
     letters(atFrame(a, b, 4.5), n, 116, 48, {
       label: i
     });
@@ -1299,118 +1264,115 @@ function architecture() {
   // have separate painted faces and one shared top, with no overlapping walls.
   // One continuous stone field under the three galleries.
   flat([width / 2, 0, depth / 2], width, depth, true, stone, 7, 14);
-  let eastPanel;
-  const replaced = new Set();
-  for(let row = 0; row < rooms.length; row++)gallery(row);
 
-  function gallery(row) {
-    roomId = row;
-    finish = rooms[row];
-    paintColor = finish.front;
-    const B = row * (run + thick), E = B + run, Z = B + run / 2;
-    const far = B - (row > 0 ? thick / 2 : 0), near = E + (row < 2 ? thick / 2 : 0);
-    roof(width / 2, (far + near) / 2, near - far, H);
-    for (const s of [-1, 1]){
-      const start = faces.length;
-      const panel = wall([s < 0 ? 0 : width, H / 2, (near + far) / 2], scale(east, -s), near - far, H);
-      if (row === 1 && s > 0) {
-        eastPanel = panel;
-        faces.slice(start).forEach(q => replaced.add(q));
-      }
-    }
-    const panel = (a, b, z, n, h)=>wall([(a + b) / 2, h / 2, z], n, b - a, h);
-    if (row === 0) panel(0, width, 0, south, H);
+  const roomCenter=run*1.5+thick;
+  const galleryWall=(x1,x2,z,n,h=partitionHeight)=>wall([(x1+x2)/2,h/2,z],n,x2-x1,h);
+  function gallery(row){
+    roomId=row;
+    const {span,front}=rooms[row];
+    paintColor=front;
+    const B=row*(run+thick), E=B+run, Z=B+run/2;
+    const far=B-(row>0?thick/2:0), near=E+(row<2?thick/2:0);
+    roof(span/2,(far+near)/2,near-far,H);
+    wall([0,H/2,(near+far)/2],east,near-far,H);
+    if(row!==1) wall([width,H/2,(near+far)/2],west,near-far,H);
     else {
-      for (const [a, b] of spans(B - thick)){
-        panel(a, b, B, south, partitionHeight);
+      const {cut,top}=interactive;
+      const wallLength=(near-far)/2-cut;
+      for (const s of [-1,1]){
+        wall([span,H/2,Z+s*(cut+wallLength/2)],west,wallLength,H);
+        wall([span+thick/2,top/2,Z+s*cut],[0,0,-s],thick,top,front,17,10);
+        const faceZ=Z+s*(near-far)/2;
+        face([(width+span)/2,(partitionHeight+H)/2,faceZ],[0,0,s],
+             width-span,H-partitionHeight,front,1,10);
       }
+      wall([span,(top+H)/2,Z],west,cut*2,H-top);
+      flat([span+thick/2,top+1,Z],thick,2*cut,false,finishKit.stone,18,16);
+      flat([span+thick/2,top+224,Z],thick,2*cut,false,finishKit.stone,18,-1);
     }
-    if (row === 2) {
-      panel(0, left - door, E, north, H);
-      panel(left + door, width, E, north, H);
-      wall([left, (740 + H) / 2, E], north, 2 * door, H - 740);
-    } else {
-      for (const [a, b] of spans(E)){
-        panel(a, b, E, north, partitionHeight);
-        flat([(a + b) / 2, partitionHeight, E + thick / 2], b - a, thick, true, '#c6b7a4', 2, 12);
-        for (const [end, normal] of [
-          [a, west],
-          [b, east]
-        ]){
-          if (end === 0 || end === width) continue;
-          wall([end, partitionHeight / 2, E + thick / 2], normal, thick, partitionHeight, '#d5d2cb', 17, 10);
+    if(row===0)galleryWall(0,width,B,south,H);
+    else for (const [lo,hi] of spans(B-thick))galleryWall(lo,Math.min(hi,span),B,south);
+    if(row===2){
+      galleryWall(0,left-door,E,north,H);
+      galleryWall(left+door,width,E,north,H);
+      wall([left,(740+H)/2,E],north,2*door,H-740);
+    }else{
+      for (const [lo,hi] of spans(E)){
+        galleryWall(lo,Math.min(hi,span),E,north);
+        flat([(lo+hi)/2,partitionHeight,E+thick/2],hi-lo,thick,true,finishKit.stone,2,12);
+        for(const [side,normal] of [[lo,west],[hi,east]]){
+          if(side===0||side===width)continue;
+          wall([side,partitionHeight/2,E+thick/2],normal,thick,partitionHeight,'#574f50',17,10);
         }
       }
     }
-    // The short return by the left doorway carries the room title.
-    const titleZ = row === 0 ? E : B;
-    const titleN = row === 0 ? north : south;
-    letters([
-      390,
-      390,
-      titleZ + titleN[2] * 2
-    ], titleN, 630, 304, {
-      chapter: row
-    });
-    for (const p of panels){
-      if (p.row !== row) continue;
-      for (const s of [-1, 1]){
-        wall([p.x + s * panelWidth / 2, panelHeight / 2, p.z], scale(east, s), p.length, panelHeight);
-        face([p.x, panelHeight / 2, p.z + s * p.length / 2], scale(south, s), panelWidth, panelHeight, paintColor, 1, 9);
+    const titleZ=row===2?B:E,titleN=row===2?south:north;
+    letters([390,390,titleZ+titleN[2]*2],titleN,650,313,{chapter:row});
+    for(const p of panels){
+      if(p.row!==row)continue;
+      for(const s of [-1,1]){
+        wall([p.x+s*panelWidth/2,panelHeight/2,p.z],scale(east,s),p.length,panelHeight);
+        face([p.x,panelHeight/2,p.z+s*p.length/2],scale(south,s),panelWidth,panelHeight,front,1,9);
       }
-      block([p.x, panelHeight + 1.5, p.z], panelWidth + 2, 3, p.length + 2, dark, 0, -1);
+      block([p.x,panelHeight+1.5,p.z],panelWidth+2,3,p.length+2,dark,0,-1);
     }
-    // Leave both paths clear at the ends of the stand-back inlays.
-    const line = (x, z, w, d)=>flat([x, 1.05, z], w, d, true, '#aa2822', 13);
-    line(210, Z, 8, run - 428);
-    if (row === 1) {
-      const l = run / 2 - 214 - interactive.cut;
-      for (const s of [-1, 1]) line(width - 210, Z + s * (interactive.cut + l / 2), 8, l);
-    } else line(width - 210, Z, 8, run - 428);
-    if (row === 0) line(width / 2, B + 210, width - 412, 8);
-    else line(width / 2, B + 210, right - left - 2 * door, 8);
-    if (row === 2) line((left + door + width - 206) / 2, E - 210, width - 206 - left - door, 8);
-    else line(width / 2, E - 210, right - left - 2 * door, 8);
-    // The end halls share the same perimeter lighting. Mirror it across the
-    // middle hall so the paired doors and their fixtures stay aligned.
-    const lightingRow = row === 0 ? 2 : row;
-    for (const p of photos) {
-      if (p.row !== lightingRow) continue;
-      const [nx, , nz] = p.n;
-      const divider = nx && p.x !== 0 && p.x !== width;
-      const c = [p.x, eye, row === 0 ? depth - p.z : p.z];
-      lamp(c, [nx, 0, row === 0 ? -nz : nz], divider ? 480 : nx ? 457 : 378);
-    }
-    for (const s of [-1, 1]){
-      block([width / 2 + s * (width / 2 - 457), H - 12, Z], 14, 23, run - 770, dark, 12);
-      block([width / 2, H - 12, Z + s * (run / 2 - 378)], width - 820, 23, 14, dark, 12);
-      for (const p of panels){
-        if (p.row !== lightingRow) continue;
-        const rail = p.x + s * (panelWidth / 2 + 480);
-        block([rail, H - 12, Z], 14, 23, 1660, dark, 12);
-        for (const sign of [-1, 1]){
-          block([rail, H + 7, Z + sign * 800], 10, 17, 10, dark, 12);
-        }
+    // Flush brass inlays turn the corners, leaving all doorways clear.
+    const line=(x,z,w,d)=>flat([x,1.05,z],w,d,true,finishKit.metal,13);
+    line(210,Z,5,run-420);
+    if(row===1){
+      const l=run/2-210-interactive.cut;
+      for(const s of [-1,1])line(span-210,Z+s*(interactive.cut+l/2),5,l);
+    }else line(span-210,Z,5,run-420);
+    for(const [edge,sign] of [[B,1],[E,-1]]){
+      const pieces=edge===0?[[0,span]]:edge===depth?[[0,left-door],[left+door,width]]:spans(edge);
+      for(let [lo,hi] of pieces){
+        if(lo===0)lo+=210;
+        hi=Math.min(hi,span-210);
+        line((lo+hi)/2,edge+210*sign,hi-lo,5);
       }
     }
-    photos.forEach((p, i)=>{
-      if (p.row === row) picture(p, i);
-    });
+    // Keep the spotlights on the plaster, clear of the rim of the skylight.
+    const dividerOffset = 255;
+    for(const p of photos){
+      if(p.row!==row)continue;
+      const divider=p.n[0]&&p.x!==0&&p.x!==span;
+      lamp([p.x,eye,p.z],p.n,divider?dividerOffset:p.n[0]?457:378);
+      picture(p,p.id);
+    }
+    for(const s of [-1,1]){
+      block([span/2+s*(span/2-457),H-12,Z],14,23,run-740,dark,12);
+      block([span/2,H-12,Z+s*(run/2-378)],span-900,23,14,dark,12);
+      for(const p of panels)if(p.row===row)block([p.x+s*(panelWidth/2+dividerOffset),H-12,Z],14,23,1620,dark,12);
+    }
   }
-  // Pack the intact wall first. The three pieces around the doorway read
-  // their original patch of the lightmap without shifting any other room.
-  const model = packLighting(faces);
-  roomId = 1;
-  const { z0, cut, top } = interactive, span = eastPanel.r[2] / 2;
-  for (const s of [-1, 1]) {
-    wall([width, H / 2, z0 + s * (span + cut) / 2], west, span - cut, H, rooms[1].front, 1, 0).lightPanel = eastPanel;
+  for(let r=0;r<rooms.length;r++)gallery(r);
+  roomId=4;
+  interactive.build({face,flat,block,lamp,picture,letters,add,rt,scale,east,west,vert,eye,quad,oculus,triangle});
+  const room=id=>{roomId=id;};
+  const obstacle=(x,z,rx,rz)=>furnishings.push({x,z,rx,rz,room:roomId});
+  const cross=([x,y,z],[X,Y,Z])=>[y*Z-z*Y,z*X-x*Z,x*Y-y*X];
+  const unit=v=>scale(v,1/Math.max(1e-8,Math.hypot(...v)));
+  function triangle(a,b,c,color,type=0,normal){
+    const q=quad(a,east,north,color,type);
+    q.tri=[a,b,c];
+    if(Array.isArray(normal?.[0]))q.vertexNormals=normal;
+    q.norm=q.vertexNormals?.[0]||normal||unit(cross(add(b,a,-1),add(c,a,-1)));
+    return q;
   }
-  wall([width, (H + top) / 2, z0], west, cut * 2, H - top, rooms[1].front, 1, 0).lightPanel = eastPanel;
-  roomId = 4;
-  interactive.build({ face, flat, block, lamp, picture, letters, add, rt, east, west, vert, eye });
-  model.faces = faces.filter(q => !replaced.has(q));
-  return model;
+  function rod(a,b,r,color,type=0,count=12){
+    const delta=add(b,a,-1),l=Math.hypot(...delta);
+    if(l<.0001)return;
+    const axis=unit(delta),R=unit(cross(axis,Math.abs(axis[1])>.8?east:vert));
+    const S=cross(R,axis);
+    tube(scale(add(a,b),.5),axis,R,S,l,r,color,type,count);
+  }
+  furnishings.length=0;
+  const mark=faces.length;
+  window.buildAfterlight({room,obstacle,add,rt,scale,neg,vert,east,west,north,south,face,block,quad,flat,triangle,rod,tube});
+  for(let i=mark;i<faces.length;i++)faces[i].decoration=true;
+  return packLighting(faces);
 }
+
 // Match the embedded light map by packing its faces in decreasing height.
 function packLighting(faces) {
   let ax = 0, ay = 0, line = 0;
@@ -1514,6 +1476,47 @@ uniform highp sampler3D carving;
 float stroke(float d,float width,float aa){
  return 1.-smoothstep(width-aa,width+aa,abs(d));
 }
+uniform float lightPhase;
+uniform vec3 sunAngle;
+const bool afterDark = true;
+vec3 material(int type){
+ vec3 n=normalize(N);
+ vec3 v=normalize(vec3(eyePos.x,eyePos.y*mirror,eyePos.z)-P);
+ float h=abs(n.y),l=max(0.,dot(n,normalize(vec3(-.54,.91,-.59))));
+ float grazing=pow(1.-clamp(dot(n,v),0.,1.),3.);
+ vec3 r=reflect(-v,n);
+ float radius=abs(r.y-.56);
+ float softbox=.37*exp(-26.*radius*radius)+.58*exp(-125.*r.z*r.z-18.*radius*radius);
+ vec3 cloud=texture(carving,P/410.).rgb-.5;
+ vec3 grain=texture(carving,P/34.).rgb-.5;
+ float m=.83+.24*n.y+.25*l+cloud.g*.066+grain.r*.051;
+ vec3 tint=C;
+ if(type==25||type==31){
+   vec2 plane=h>.8?P.xz:vec2(dot(P.xz,vec2(n.z,-n.x)),P.y);
+   vec2 wood= M.w>M.z?plane.yx:plane;
+   float warp=.075*sin(wood.x*.057+cloud.y)+cloud.x*.17;
+   vec2 q=wood*vec2(.0065,.075)+vec2(0.,warp);
+   float stripe=texture(plaster,q*.09).r-.5;
+   float thread=sin(wood.y*.66+7.*warp+4.*stripe);
+   tint*=.989+.17*cloud.x+stripe*1.72+.059*thread+.085*grain.z;
+   if(type==31)tint*=.94+.20*sin(dot(P.xz,vec2(.8,.32))+cloud.g*4.)+.37*grain.r;
+   tint+=vec3(.92,.74,.58)*(.11*grazing+.08*softbox);
+ }else if(type==26||type==30){
+   tint*=.965+.22*grain.b+.064*cloud.r;
+   tint+=vec3(.96,.78,.66)*(.17*grazing+.12*softbox+.045*max(0.,r.y));
+ }else if(type==27){
+   float sparkle=.25*cos(9.*r.y+4.*r.x)+.1*sin(19.*r.z);
+   tint=tint*(.93+.3*r.y+.13*r.x+sparkle+.068*grain.g)+
+     vec3(1.,.88,.65)*(grazing*.23+softbox*.55);
+ }else if(type==28||type==29){
+   m=.83+.14*n.y+.36*l+.21*cloud.b+.18*grain.r;
+   tint+=vec3(.07,.084,.019)*grazing;
+ }
+ vec3 sun=afterDark?vec3(.89,.84,.87):vec3(1.04,1.,.966);
+ return film(tint*m*sun*(.54+.46*smoothstep(-2.,90.,P.y)));
+}
+
+
 vec3 relic(){
  // World-space carving stays fixed as the viewer circles the object.
  vec4 cloud=texture(carving,P/2600.)-.5;
@@ -1685,6 +1688,26 @@ vec3 paving(vec2 p, out float relief, out float seam) {
 vec3 floorFinish(vec3 illumination,float theta){
  float relief,seam;
  vec3 stone=paving(P.xz,relief,seam)*illumination;
+ if(P.z<12880.){
+   vec2 center=vec2(4800.,P.z<4220.?2000.:10880.);
+   bool middle=P.z>4220.&&P.z<8660.;
+   if(middle)center=vec2(P.x<3150.?1575.:4725.,6440.);
+   vec2 delta=P.xz-center;
+   vec2 offset=vec2(705.*sunAngle.x,300.-430.*sunAngle.y);
+   vec2 p=(delta-offset)*vec2(1.,.89);
+   float dist=length(p);
+   float disc=1.-smoothstep(865.,1245.,dist);
+   if(middle)disc=1.-smoothstep(725.,1060.,max(abs(p.x),abs(p.y)));
+   float well=1.-smoothstep(183.,315.,abs(abs(delta.x)-3200.));
+   if(!middle)well*=1.-smoothstep(680.,1050.,abs(p.y));
+   if(afterDark){
+     float arc=exp(-abs(dist-925.)/106.);
+     stone+=vec3(.087,.06,.043)*arc+vec3(.074,.061,.086)*disc;
+   }else{
+     vec3 hue=mix(vec3(1.,.8,.64),vec3(1.,.976,.936),sunAngle.z);
+     stone*=(vec3(.89,.90,.927)+.236*disc*hue+well*.12*hue);
+   }
+ }
  float radius=length(P.xz-plinth.xy);
  stone*=.65+.35*smoothstep(plinth.z-25.,plinth.z+95.,radius);
  float base=min(length(P.xz-works.xy),length(P.xz-works.zw));
@@ -1699,6 +1722,7 @@ vec3 floorFinish(vec3 illumination,float theta){
 
 void main(){
  int type=int(M.x+.5);
+ if(type>=25){outputColor=vec4(material(type),1.);return;}
  if(type>=21){outputColor=vec4(objectFinish(type),1.);return;}
  if(type==19||type==20){sculpture(type-16);return;}
  if(type==10){
@@ -1726,7 +1750,7 @@ void main(){
   vec3 rim=vec3(.106,.111,.117)+.036*UV.y;
   vec3 paper=vec3(.99,.985,.967)*(.985-.21*exp(-max(d-4.,0.)/5.));
   vec3 mount=mix(rim,paper,smoothstep(4.4-aa,4.4+aa,d));
-  outputColor=vec4(mix(mount,image,smoothstep(21.-aa,21.+aa,d)),1.);
+  outputColor=vec4(mix(mount,image,smoothstep(21.-aa,21.+aa,d)),afterDark?0.:1.);
   return;
  }else if(type==11){
   vec4 t=texture(lettering,UV);
@@ -1758,19 +1782,20 @@ void main(){
   float fine=texture(plaster,plan.yx/125.).r-.5;
   col*=.995+.71*grit+.41*fine;
   col+=vec3(.009,.007,.004)*(1.-theta);
-  if(M.y>=1.){
-   // Each plane has a directional wash, a narrow cove and a soft frame shadow.
+  if(M.y>=1024.){
+   // Each photo has a directional wash and a recessed lighting track.
    float along=(UV.x-.5)*M.z+58.;
-   float radius=222.+.125*(840.-P.y);
-   vec2 beam=vec2(along/radius,(P.y-487.)/365.);
+   float radius=294.+.167*(840.-P.y);
+   vec2 beam=vec2(along/radius,(P.y-568.)/368.);
    float spot=exp(-dot(beam,beam));
-   float cove=exp(-abs(P.y-928.)/66.);
-   float joint=M.y>1.5?1.:.83+.17*smoothstep(0.,111.,M.z*min(UV.x,1.-UV.x));
-   vec2 extent=M.z<800.&&normal.z<-.1?vec2(152.,218.):vec2(272.,189.);
-   vec2 delta=abs(vec2(along-3.,P.y-318.))-extent;
-   float shadow=1.-.45*exp(-length(max(delta,vec2(0.)))/15.);
-   vec3 wash=vec3(.71+.19*smoothstep(0.,250.,P.y))+vec3(1.,.88,.72)*(.72*spot+.52*cove);
-   col=C*wash*joint*shadow*(.99+.66*grit+.35*fine);
+   float cove=exp(-abs(P.y-1004.)/80.)+.38*exp(-abs(P.y-48.)/38.);
+   float joint=.66+.34*smoothstep(0.,125.,M.z*min(UV.x,1.-UV.x));
+   vec2 extent=vec2(floor(M.y/1024.),mod(M.y,1024.))*.5;
+   vec2 delta=abs(vec2(along-2.,P.y-311.))-extent;
+   float shadow=1.-.52*exp(-length(max(delta,vec2(0.)))/23.);
+   vec3 wash=vec3(.66+.16*smoothstep(0.,230.,P.y))+vec3(1.,.88,.72)*(.76*spot+.92*cove);
+   col=(C*wash+vec3(1.,.66,.34)*cove*.052)*joint*shadow*(.99+.66*grit+.35*fine);
+   if(afterDark)col*=.82;
   }
  }else if(type==2){
   vec2 st=plan/vec2(464.,315.);
@@ -1785,28 +1810,41 @@ void main(){
  }else if(type==5||type==6||type==15){
   float fall=type==6?min(1.,edge(.5-abs(UV-.5))*6.):theta;
   col=C*(.92+fall*.14);
-  if(type==6)col=mix(vec3(.96,.944,.90),vec3(1.,1.,.99),fall);
+  if(type==6){
+    vec2 p=(UV-.5)*M.zw;
+    float sky=texture(plaster,p/2100.).x-.5;
+    col=afterDark?mix(vec3(.38,.39,.50),vec3(.57,.64,.79),fall):mix(vec3(.872,.868,.838),vec3(1.,.998,.987),fall);
+    col+=vec3(sky*.27);
+    if(afterDark)col*=vec3(.77,.79,.86);
+    else col-=vec3(.003,.042,.068)*(1.-sunAngle.z);
+   }
+   if(type==5&&M.y>=100.)col*=.94+.06*sin(lightPhase+M.y);
+   if(type==5&&afterDark&&M.y<1.)col*=vec3(.92,.89,.83);
   outputColor=vec4(col,1.);
   return;
  }else if(type==7){
-  if(M.y>.5){
+  if(P.x>6300. && abs(P.z-6440.)<2000.){
    // Cut stone and a soft pool of light under the gallery skylight.
-   vec2 p=P.xz-vec2(${width.toFixed(1)},${interactive.z0.toFixed(1)});
-   vec2 tile=p/vec2(355.,310.)+vec2(.0,.5);
-   float seam=groove(tile,vec2(355.,310.),1.25);
+   vec2 p=P.xz-vec2(8160.,6440.);
+   float radius=length(p);
+   vec2 tile=p/vec2(390.,390.)+.5;
+   float seam=groove(tile,vec2(390.),1.0);
    float vein=texture(limestone,p/429.).r-.5;
-   float edgeDist=min(1240.-abs(p.y),min(2990.-p.x,(2990.-p.x)*.52+(761.-abs(p.y))*.85));
-   vec2 well=(p-vec2(1430.,0.))/vec2(1570.,795.);
-   float brightness=(.706+.205*exp(-dot(well,well))+.046*(hash(floor(tile))-.5)+vein-.14*seam);
-   brightness*=.58+.42*smoothstep(0.,193.,edgeDist);
+   float edgeDist=min(1700.-abs(p.y),min(1380.-abs(p.x),(2090.-abs(p.x))*.61+(780.-abs(p.y))*.85));
+   float a=exp(-pow(radius/855.,2.));
+   float brightness=.64+.30*a+.036*(hash(floor(tile))-.5)+vein-.14*seam;
+   brightness*=.66+.34*smoothstep(-45.,165.,edgeDist);
    float fresnel=pow(1.-theta,3.);
    vec2 screen=clamp((gl_FragCoord.xy+vec2(0.,pixel.z))*pixel.xy+vec2(vein)*.014,.002,.998);
-   vec3 ref=textureLod(pool,screen,3.15+reflectionBias+vein*3.-fresnel).rgb;
-   col=mix(C*brightness,ref,(.125+.36*fresnel)*(1.-.76*seam));
-  }else col=floorFinish(light,theta);
+   vec3 ref=textureLod(pool,screen,2.95+reflectionBias+vein*4.-fresnel).rgb;
+   vec3 tint=afterDark?vec3(.25,.25,.29):vec3(.64,.54,.46);
+   float poolLight=.11*exp(-abs(radius-545.)/136.);
+   col=mix(tint*brightness+poolLight*vec3(.9,.81,.62),ref,(.16+.38*fresnel)*(1.-.76*seam));
+  }else {col=floorFinish(light,theta); if(afterDark)col*=vec3(.73,.75,.82);}
  }else if(type==13){
   col=C*.91;
  }
+ if(afterDark&&type!=7&&type!=13&&type!=1)col*=vec3(.79,.78,.83);
  vec2 edgePos=(gl_FragCoord.xy+vec2(0.,pixel.z))*pixel.xy-.5;
  col*=1.0-.16*dot(edgePos,edgePos);
  outputColor=vec4(film(max(col,vec3(0)))+grain*.009,1.);
@@ -1815,7 +1853,7 @@ void main(){
   if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(program));
   gl.useProgram(program);
   const u = {};
-  const names = ['eyePos', 'turn', 'focal', 'mirror', 'pixel', 'reflectionBias', 'blendDetail', 'wave'];
+  const names = ['lightPhase','sunAngle','eyePos', 'turn', 'focal', 'mirror', 'pixel', 'reflectionBias', 'blendDetail', 'wave'];
   for (const name of names)u[name] = gl.getUniformLocation(program, name);
   const units = ['lightmap', 'detailArt', 'plaster', 'limestone', 'art', 'lettering', 'pool'];
   units.forEach((name, i)=>{
@@ -1952,8 +1990,7 @@ function uploadSigns(gl, texture, model) {
       ctx.letterSpacing = spacing + 'px';
       ctx.fillText(str.toUpperCase(), x, y, max);
     }
-    const light = q.roomId > 1;
-    const ink = light ? '#302d2b' : '#fffdf7';
+    const ink = '#fffdf7';
     if (t.gallerySign) {
       ctx.lineWidth = 4;
       ctx.strokeStyle = '#edc889';
@@ -1963,7 +2000,7 @@ function uploadSigns(gl, texture, model) {
         for (let j = -66; j <= 66; j++) ctx.lineTo(w / 2 + j, 48 + i * 14 + 4.5 * Math.sin(j * .125));
         ctx.stroke();
       }
-      line('Interactive Gallery', 160, '500 74px Arial, sans-serif', '#fff6e4', 9);
+      line(interactive.name, 158, '500 77px Arial, sans-serif', '#fff6e4', 10);
     } else if (t.guideSign) {
       line('Return to', 53, '500 26px Arial', '#edc889', 4);
       line(rooms[1].name, 118, '500 53px Arial', '#fff8e6', 6);
@@ -1972,9 +2009,9 @@ function uploadSigns(gl, texture, model) {
       ctx.shadowOffsetY = 5;
       ctx.shadowOffsetX = 1;
       ctx.shadowColor = '#2825214a';
-      line('Interactive Photography Exhibition', 231, '500 86px Arial, sans-serif', '#222427', 6);
+      line('Interactive Photography Exhibition', 231, '500 86px Arial, sans-serif', ink, 6);
       ctx.shadowColor = 'transparent';
-      line('Nathan Olsson', 390, '500 52px Arial', '#303133', 12);
+      line('Nathan Olsson', 390, '500 52px Arial', ink, 12);
     } else if (t.label != null) {
       // Balance two short lines instead of squeezing long titles into one.
       const title = photos[t.label].title.toUpperCase();
@@ -2196,7 +2233,7 @@ function uploadGeometry(gl, model, sculptureMesh) {
       const lv = light === q ? b : clampUV((p[vAxis] - light.c[vAxis]) / light.d[vAxis] + .5);
       const s = light.w ? (light.x + .5 + lu * (light.w - 1)) / model.width : -1;
       const t = light.w ? (light.y + .5 + lv * (light.h - 1)) / model.height : -1;
-      const dir = q.smooth ? q.smooth[a] : n;
+      const dir = q.vertexNormals ? q.vertexNormals[corner] : q.smooth ? q.smooth[a] : n;
       // On prints the lightmap attribute holds the padded preview UV instead.
       const su = tile ? (tile[0] + .5 + (.5 + (a - .5) * w / (w - 42)) * (tile[2] - 1)) / previews.width : s;
       const tv = tile ? (tile[1] + .5 + (.5 + (b - .5) * h / (h - 42)) * (tile[3] - 1)) / previews.height : t;
@@ -2256,6 +2293,13 @@ function uploadGeometry(gl, model, sculptureMesh) {
     count: (sculptureMesh.starts[i + 1] ?? sculptureMesh.data.length / stride) - start
   }));
   const scene = { halls, floor, works };
+  // The offline mesh occlusion is keyed by this exact vertex stream.
+  const shade=window.furnitureShade ? atob(window.furnitureShade) : '';
+  if(shade.length===vertices.length/stride)for(let i=0;i<at;i+=stride) {
+    const k=shade.charCodeAt(i/stride)/255;
+    if(k===1)continue;
+    for(let channel=6;channel<9;channel++)vertices[i+channel]*=k;
+  }
   gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
   gl.bufferData(gl.ARRAY_BUFFER, vertices, gl.STATIC_DRAW);
   let byte = 0;
@@ -2447,7 +2491,7 @@ function adaptivePrints(gl, texture, mobile) {
       if (dist > (mobile ? 2850 : 4350)) continue;
       const ahead = dx * v.s - dz * v.c;
       const projected = projectedLength(v, p, facing, ahead);
-      const atExhibit = mountedPhoto(p.id) === p && v.closePrints.includes(p.id);
+      const atExhibit = v.closePrints.includes(p.id);
       if (!atExhibit && projected < 445 && !(dist < 975 && projected > 210)) continue;
       // Use the real door jambs, both ends of each divider and the foyer columns.
       // An edge may be visible through a passage even if the center is hidden.
@@ -2545,7 +2589,7 @@ function stillRenderer(gl, mobile) {
     gl.framebufferRenderbuffer(gl.FRAMEBUFFER, point, gl.RENDERBUFFER, buffer);
   }
 
-  function paint(draw, w, h) {
+  function paint(draw, w, h, target=null) {
     if (!samples || !frame || !color || !depth || !resolved || !strip) return false;
     const parts = Math.ceil(w * h / limit);
     // Even offsets keep derivative quads, texture LOD and stipple aligned.
@@ -2576,7 +2620,7 @@ function stillRenderer(gl, mobile) {
         gl.blitFramebuffer(0, 0, w, n, 0, 0, w, n, gl.COLOR_BUFFER_BIT, gl.NEAREST);
         gl.invalidateFramebuffer(gl.READ_FRAMEBUFFER, [gl.COLOR_ATTACHMENT0]);
         gl.bindFramebuffer(gl.READ_FRAMEBUFFER, resolved);
-        gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, null);
+        gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, target);
         gl.blitFramebuffer(0, 0, w, n, 0, y, w, y + n, gl.COLOR_BUFFER_BIT, gl.NEAREST);
         gl.invalidateFramebuffer(gl.READ_FRAMEBUFFER, [gl.COLOR_ATTACHMENT0]);
       }
@@ -2616,6 +2660,7 @@ function makeInterior() {
   const { program, u } = createProgram(gl);
   const { bind, texture, neutral, ready, dispose } = loadMaterials(gl);
   const model = architecture();
+  paintPlan();
   blockers.length = 0;
   for (const q of model.faces){
     if ((q.type === 1 || q.type === 2 || q.type === 17) && q.d[1] < 0) blockers.push(q);
@@ -2624,6 +2669,7 @@ function makeInterior() {
   const scene = uploadGeometry(gl, model, sculptureGeometry(gl, program));
   const prints = adaptivePrints(gl, texture, mobileGPU);
   const still = stillRenderer(gl, mobileGPU);
+  const glow=!mobileGPU && window.bloomPass ? window.bloomPass(gl) : null;
   let polished = false, waveTimer = 0;
   const onMotionChange = () => { lastView = null; schedule(); };
   motionEffects.addEventListener('change', onMotionChange);
@@ -2700,7 +2746,12 @@ function makeInterior() {
       v.halls = scene.halls.filter(g=>v.visible(g));
       v.works = scene.works.filter(throughDoors);
       v.closePrints = walls.update(v, prints);
-      gl.uniform3f(u.eyePos, x, eyeHeight, z);
+      gl.uniform3f(u.eyePos,x,eyeHeight,z);
+      // Each visit takes its light from the local hour. Lighting never touches a print.
+      const hour=new Date().getHours();
+      const position=(hour-12)*Math.PI/12;
+      gl.uniform3f(u.sunAngle,Math.sin(position),Math.cos(position),.5+.5*Math.cos(position));
+      gl.uniform1f(u.lightPhase,motionEnabled()?(x+z)*.0009:0);
       gl.uniform4f(u.turn, v.s, v.c, v.sp, v.cp);
       gl.uniform2f(u.focal, 1 / v.w, 1 / v.h);
     }
@@ -2712,8 +2763,7 @@ function makeInterior() {
     if (!viewer.open && !index.open && !guide.open) {
       for (const id of v.closePrints) {
         const slot = prints.cache.get(id);
-        if (!motionEnabled() || (!slot && prints.settled)) walls.reveal(id);
-        else if (slot && now >= slot.readyAt) movingPrints.push(id);
+        if (motionEnabled() && slot && now >= slot.readyAt) movingPrints.push(id);
       }
       // A discovered sign stays clickable after backing up. Carry the ripple
       // through the camera push even beyond the normal discovery distance.
@@ -2756,7 +2806,7 @@ function makeInterior() {
           bind(1, slot.tex);
           if (slot.prior) bind(8, slot.prior);
           gl.uniform1f(u.blendDetail, slot.prior ? -blend : blend);
-          const ripple = animate && movingPrints.includes(slot.id) && g.p === mountedPhoto(slot.id);
+          const ripple = animate && movingPrints.includes(slot.id);
           if (ripple) {
             const strength = Math.min(1, (now - slot.readyAt) / 450);
             gl.uniform3f(u.wave, now / 1000, strength, visit.print === slot.id ? visit.progress : 0);
@@ -2764,8 +2814,6 @@ function makeInterior() {
           drawRange(g.first, g.first + g.count);
           if (ripple) {
             gl.uniform3f(u.wave, 0, 0, 0);
-            // A rendered wave unlocks the sign, even for an off-centre view.
-            if (now > slot.readyAt) walls.reveal(slot.id);
           }
           gl.uniform1f(u.blendDetail, 0);
           start = g.first + g.count;
@@ -2804,8 +2852,10 @@ function makeInterior() {
     // Keep all screen pixels in motion. Only resolve extra edge samples once,
     // after both the camera and any incoming photographs have settled.
     polished = finish;
-    if (finish && still.paint(drawPass, canvas.width, canvas.height)) return;
-    drawPass(false, canvas.width, canvas.height);
+    const dest=quality.value!=='light'&&canvas.width*canvas.height<=5800000?glow?.begin(canvas.width,canvas.height):null;
+    const resolved=finish&&still.paint(drawPass,canvas.width,canvas.height,dest||null);
+    if(!resolved){gl.bindFramebuffer(gl.FRAMEBUFFER,dest||null); drawPass(false,canvas.width,canvas.height);}
+    if(dest)glow.end();
     gl.invalidateFramebuffer(gl.FRAMEBUFFER, [gl.DEPTH]);
     if (repaint && prints.settled) schedule();
   }
@@ -2813,6 +2863,7 @@ function makeInterior() {
   render.dispose = ()=>{
     clearTimeout(waveTimer);
     motionEffects.removeEventListener('change', onMotionChange);
+    glow?.dispose();
     still.dispose();
     prints.dispose();
     dispose();
@@ -2870,6 +2921,7 @@ function showGuide(welcome = false, touch = primaryTouch()) {
   stopInput();
   describeControls(touch);
   $('moreGuide').open = false;
+  $('guideWalks').hidden=welcome;
   guide.classList.toggle('welcome', welcome);
   $('guideAction').textContent = welcome ? 'Enter gallery' : 'Resume visit';
   $('guidePace').hidden = welcome;
@@ -2892,6 +2944,7 @@ function aimGuideAtHelp() {
 function finishEntrance() {
   if (!entrance) return;
   z = entrance.endZ;
+  pitch = entrance.endPitch;
   entrance = null;
   guide.classList.remove('entering');
   guide.style.transformOrigin = '';
@@ -2917,6 +2970,10 @@ function stepEntrance(now) {
   const remaining = t < .9 ? 1 - t * t / .9 : 10 * (1 - t) ** 2;
   z = entrance.endZ + 360 * remaining;
   entrance.zoom = 1 - .19 * remaining;
+  // The opening view takes in the ceiling before settling on the first doorway.
+  const reveal = Math.min(1, Math.max(0, (innerWidth / innerHeight - .84) / .78));
+  const pan = Math.min(1, Math.max(0, (t - .28) / .72));
+  pitch = entrance.endPitch + .34 * reveal * (1 - pan*pan*(3-2*pan));
   if (t < 1) schedule();
   else {
     finishEntrance();
@@ -2929,7 +2986,7 @@ $('done').onclick = ()=>{
     guide.close();
     return;
   }
-  if (!entrance) entrance = { start: 0, zoom: 1, endZ: z };
+  if (!entrance) entrance = { start: 0, zoom: 1, endZ: z, endPitch: pitch };
   schedule();
 };
 guide.onclose = ()=>{
@@ -2971,18 +3028,19 @@ function buildList() {
   if (list.firstElementChild) return;
   for (const p of interactive.prints) {
     const tile = document.createElement('button');
-    tile.setAttribute('aria-label', 'Approach ' + p.title + ' in the Interactive Gallery');
+    tile.setAttribute('aria-label', 'Approach ' + p.title + ' in ' + interactive.name);
     const title = document.createElement('span');
     title.textContent = p.title;
     tile.append(thumbnail(p), title);
     tile.onclick = () => {
-      visitGallery();
-      approach(p.slot, true);
+      index.close();
+      if (inGallery()) approach(p.slot, true);
+      else {visitGallery();approach(p.slot,true);}
     };
     $('walkStrip').append(tile);
   }
   let last = -1;
-  for (const p of photos){
+  for (const p of mainSequence){
     if (p.row !== last) {
       const header = document.createElement('h3');
       header.textContent = rooms[p.row].name;
@@ -3059,7 +3117,8 @@ function showPhoto(id, play = false) {
 }
 
 function stepPhoto(direction, play = false) {
-  showPhoto((current + direction + photos.length) % photos.length, play);
+  const at=routeOrder.findIndex(p=>p.id===current);
+  showPhoto(routeOrder[(at+direction+routeOrder.length)%routeOrder.length].id, play);
 }
 $('left').onclick = ()=>stepPhoto(-1);
 $('right').onclick = ()=>stepPhoto(1);
@@ -3121,18 +3180,13 @@ function shortcuts(e) {
   if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return false;
   e.preventDefault();
   const step = e.key === 'ArrowRight' ? 1 : -1;
-  const sequence = inGallery() ? interactive.prints : photos;
+  const sequence = inGallery() ? interactive.prints : mainSequence;
   const current = sequence.findIndex(p => p.slot === selectedPhoto);
   const start = current < 0 ? step === 1 ? -1 : 0 : current;
   if (sequence.length) approach(sequence[(start + step + sequence.length) % sequence.length].slot);
   return true;
 }
-window.addEventListener('hashchange', () => {
-  if (location.hash === '#interactive' && !visit.active && !viewer.open) visitGallery();
-});
-if (location.hash === '#interactive') {
-  describeControls(primaryTouch());
-  visitGallery();
-} else showGuide(true);
+// All entrances, including bookmarked URLs, begin with the original foyer.
+showGuide(true);
 schedule();
 })();

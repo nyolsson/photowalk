@@ -4,7 +4,7 @@ window.exhibits = [
   { id: 'pantheon', photo: 'Rain at the Pantheon' },
   { id: 'spanish-steps', photo: 'Spanish Steps at Dusk' },
   { id: 'around-the-bend', photo: 'Around the Bend' },
-  { id: 'through-the-arch', photo: 'Through the Arch' },
+  { id: 'through-the-arch', photo: 'Split Decision' },
   { id: 'the-golden-path', photo: 'The Golden Path' },
   { id: 'beyond-the-parapet', photo: 'Beyond the Parapet' }
 ];

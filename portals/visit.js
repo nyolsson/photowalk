@@ -41,7 +41,7 @@ window.createMuseumVisit = function ({ stop, savePose, focusPrint, restore, redr
     frame.allowFullscreen = true;
     frame.tabIndex = -1;
     frame.inert = true;
-    frame.src = 'experiences/' + next.entry.id + '/index.html?v=2#museum';
+    frame.src = 'experiences/' + next.entry.id + '/index.html?v=3#museum';
     preloaded = next;
     child = frame;
     target.append(frame);

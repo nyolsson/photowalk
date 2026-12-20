@@ -1,7 +1,7 @@
 'use strict';
 // World-space controls for the prints listed in experiences/registry.js.
 // Each is a real button in the exact perspective of its caption card.
-window.createExhibitWalls = function ({ photos, eye, visibleTo, visit, lookingAt, closeDistance, mountedPhoto }) {
+window.createExhibitWalls = function ({ photos, eye, visibleTo, visit, lookingAt, closeDistance }) {
   const entries = new Map();
   const folders = new Set();
   const signs = document.getElementById('plaques');
@@ -29,7 +29,7 @@ window.createExhibitWalls = function ({ photos, eye, visibleTo, visit, lookingAt
         <path d="M90 17 104 3M92 3h12v12" stroke-width="2.2"/>
       </svg>
       <span>Step inside<br>the photo</span>`;
-    const item = { entry, p, button, inView: false, pending: false, discovered: false };
+    const item = { entry, p, button, inView: false };
     button.onclick = event => visit.start(item, event.detail === 0);
     signs.append(button);
     entries.set(p.id, item);
@@ -66,31 +66,13 @@ window.createExhibitWalls = function ({ photos, eye, visibleTo, visit, lookingAt
     return true;
   }
 
-  // One real ripple is enough. Keep the reveal queued if the visitor turns
-  // or steps away. Use the most recent wall projection when the delay ends.
-  const revealDelay = 320;
-  function reveal(id) {
-    const item = entries.get(id);
-    if (!item || item.p !== photos[id] || item.discovered || item.pending || visit.active) return;
-    item.pending = true;
-    setTimeout(() => {
-      item.pending = false;
-      item.discovered = true;
-      if (item.p !== photos[id]) return;
-      item.button.hidden = !item.inView;
-      item.button.classList.add('revealed');
-    }, revealDelay);
-  }
-
   function update(v, prints) {
     const closePrints = [];
     let focused;
     let target;
     for (const [id, item] of entries) {
-      // Keep the selected hanging fixed as the camera turns into the print.
-      if (!visit.active) item.p = mountedPhoto(id);
       const { p, button } = item;
-      const featured = p !== photos[id];
+
       const [nx, , nz] = p.n;
       const dx = p.x - v.x, dz = p.z - v.z;
       const dist = Math.hypot(dx, dz);
@@ -103,7 +85,7 @@ window.createExhibitWalls = function ({ photos, eye, visibleTo, visit, lookingAt
         rx: Math.abs(nz) * signWidth / 2, ry: signHeight / 2, rz: Math.abs(nx) * signWidth / 2 };
       const facing = canSeeWall && front / dist > .28;
       item.inView = facing && v.visible(sign) && mount(item, v, dx, dz);
-      button.hidden = (!featured && !item.discovered) || !item.inView;
+      button.hidden = !item.inView;
       if (!canSeeWall) continue;
       const art = { x: p.x + 20 * nx, z: p.z + 20 * nz, y: eye,
         rx: Math.abs(nz) * (p.width / 2 - 21), ry: p.height / 2 - 21, rz: Math.abs(nx) * (p.width / 2 - 21) };
@@ -121,5 +103,5 @@ window.createExhibitWalls = function ({ photos, eye, visibleTo, visit, lookingAt
     return closePrints;
   }
 
-  return { has: id => entries.has(id), update, reveal };
+  return { has: id => entries.has(id), update };
 };

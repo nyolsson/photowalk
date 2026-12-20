@@ -1083,7 +1083,7 @@ dialog::backdrop {
 
 /* The same brass wave marks the entrance and the walkable prints. */
 #openWalks svg,#guideWalks svg { color:#f0c789; flex:none; }
-#openWalks { background:rgba(19,36,40,.85); border-color:#e5c5916b; }
+#openWalks { background:rgba(38,33,35,.86); border-color:#e5c5916b; }
 #walkSection { max-width:920px; margin:12px auto 0; padding:0 18px; }
 #indexWalks {
   display:flex; align-items:center; justify-content:space-between; width:100%;
@@ -1111,4 +1111,25 @@ dialog::backdrop {
 @media(max-width:350px) {
   #openIndex svg,#openWalks svg { display:none; }
   #indexWalks span+span { font-size:12px; }
+}
+
+#plan{width:clamp(98px,min(16.5vw,17.75vh),145px)}
+@media(max-width:760px){#plan{width:92px}}
+#walkStrip .thumb{object-fit:contain;background:#1a1a1e;}
+
+
+
+@media (max-width: 459px) {
+  header .row { gap:6px }
+  header .pill { padding:0 11px; gap:6px; font-size:13px }
+}
+@media (max-width: 389px) {
+  #openIndex svg { display:none }
+  header .row { gap:5px }
+  header .pill { padding:0 9px; gap:5px }
+}
+@media (max-width: 344px) {
+  header { right:max(10px,env(safe-area-inset-right)) }
+  header .pill { padding:0 7px; font-size:12px }
+  #roomName { font-size:14px; letter-spacing:.035em }
 }
