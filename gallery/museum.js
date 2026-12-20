@@ -726,10 +726,11 @@ function frame(now) {
   if (dz && clear(x, z + dz)) z += dz;
   cameraHeight = eye + jumpOffset(now);
   draw(cameraHeight);
-  if (iphone && !leftFoyer && z < depth) {
+  if (edgePhone && !leftFoyer && z < depth) {
     leftFoyer = true;
     // Check again beyond the doorway, including arrivals by map or glide.
-    if (edgeTipShown) setTimeout(() => updateEdgeTip(true), 900);
+    hideEdgeTip();
+    setTimeout(() => updateEdgeTip(true), 900);
   }
   if (x !== oldX || z !== oldZ || route.length || navigation.pending || jumpStart !== null) schedule();
 }
@@ -2857,34 +2858,45 @@ let useScroll = false;
 // The black side gutters belong to the browser. Point to one from
 // inside the page, leaving all canvas gestures and taps untouched.
 const edgeTip = $('edgeTip');
-const iphone = /iPhone|iPod/.test(navigator.userAgent);
-let edgeTipShown = false, leftFoyer = false, edgeTimer;
+const edgePhone = /iPhone|iPod/.test(navigator.userAgent) ||
+  (navigator.maxTouchPoints > 0 && /Macintosh/.test(navigator.userAgent) &&
+    Math.min(screen.width, screen.height) <= 500);
+let tipHeight = 0, leftFoyer = false, edgeTimer;
 function hideEdgeTip() {
   clearTimeout(edgeTimer);
   edgeTip.hidden = true;
 }
 function updateEdgeTip(reminder = false) {
-  if (!iphone || !useScroll || standalone() || inFullscreen() || guide.open ||
-      index.open || viewer.open || visit.active || innerHeight >= innerWidth ||
-      Math.min(screen.width, screen.height) - innerHeight < 40 ||
-      Math.max(screen.width, screen.height) - innerWidth < 32) {
+  if (!edgePhone || standalone() || inFullscreen() || guide.open || index.open ||
+      viewer.open || visit.active || document.hidden || innerHeight >= innerWidth) {
     hideEdgeTip();
     return;
   }
-  if (edgeTipShown && !reminder) return;
-  edgeTipShown = true;
+  // Safari can report the page dimensions as the screen dimensions. Always
+  // offer the first tip, then watch the usable height grow as the bars recede.
+  const height = window.visualViewport?.height || innerHeight;
+  if (tipHeight && height >= tipHeight + 32) {
+    hideEdgeTip();
+    return;
+  }
+  if (tipHeight && !reminder) return;
+  tipHeight = height;
   edgeTip.hidden = false;
   clearTimeout(edgeTimer);
-  edgeTimer = setTimeout(hideEdgeTip, reminder ? 5000 : 6500);
+  edgeTimer = setTimeout(hideEdgeTip, 5000);
 }
-window.addEventListener('resize', () => updateEdgeTip());
-document.addEventListener('pointerdown', hideEdgeTip, {passive:true});
+if (edgePhone) {
+  // Do not dismiss on pointerdown: visitors often start walking immediately.
+  const checkViewport = () => updateEdgeTip();
+  window.addEventListener('resize', checkViewport);
+  window.visualViewport?.addEventListener('resize', checkViewport);
+}
 function updateScreenControl() {
   const full = inFullscreen();
   $('screenMode').hidden = !primaryTouch() || (!full && (standalone() || !supportsFullscreen()));
   $('screenMode').textContent = full ? 'Exit full screen' : 'Enter full screen';
   $('toolbarHint').hidden = !useScroll || full;
-  if (iphone) $('toolbarHint').textContent = 'In landscape, swipe up on the black strip beside the gallery to hide browser tabs.';
+  if (edgePhone) $('toolbarHint').textContent = 'In landscape, swipe up on the black strip beside the gallery to hide browser tabs.';
 }
 function makeScrollRoom() {
   if (!useScroll || inFullscreen() || standalone() || guide.open || index.open || viewer.open || visit.active) return;
@@ -2893,7 +2905,6 @@ function makeScrollRoom() {
   document.body.classList.add('scrollRoom');
   requestAnimationFrame(() => {
     if (!guide.open && !inFullscreen() && scrollY < 1) window.scrollTo(0, 80);
-    updateEdgeTip();
   });
 }
 function fallbackScreen() {
@@ -3030,6 +3041,11 @@ $('done').onclick = (e)=>{
 guide.onclose = ()=>{
   finishEntrance();
   if (!guide.open) $('walkControls').append($('pace'));
+  // Some WebKit builds expose a fullscreen method but never emit a result.
+  if (edgePhone && !inFullscreen() && !standalone()) {
+    useScroll = true;
+    updateEdgeTip();
+  }
   makeScrollRoom();
   schedule();
 };
