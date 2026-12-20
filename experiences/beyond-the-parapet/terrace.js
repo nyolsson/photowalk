@@ -68,6 +68,7 @@ function shadow(x,d,rx,rz,h=0,amount=.52){
 let seed=1760
 const random=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}
 const away={value:0},t=1.30
+const casa=window.addCasa({v,quad,wall,plane,box,bar,lathe,shadow,tint,D,obstacles})
 const vertex=`
 attribute vec3 uvq,light;
 varying vec3 q,l,pt;
@@ -83,6 +84,9 @@ const fragment=`
 uniform sampler2D photoMap,base,cliff,roof;
 uniform float tm,rain,away;
 varying vec3 q,l,pt;
+const vec2 corner=vec2(${casa.right},${casa.front});
+const vec2 passage=vec2(${casa.aisle},${casa.end});
+const float rear=${casa.back};
 float hash(vec2 p){
  vec3 a=fract(p.xyx*vec3(.1329,.1433,.1527));a+=dot(a,a.yzx+33.33);return fract((a.x+a.y)*a.z);
 }
@@ -132,10 +136,19 @@ vec3 ground(vec2 p){
  else if(band>1.888)c=stone(pos.yx,vec2(.445,.224),.85)*vec3(.928,.933,.95);
  float dust=(noise(p*6.)-.45)*.024+(noise(p*121.)-.4)*.024;
  c+=dust;
- float edge=min(min(12.34-p.y,8.19-p.x),min(p.x+9.06,p.y+6.6));
+ float edge=min(min(12.34-p.y,8.19-p.x),min(p.x-(${casa.left}),p.y+7.2));
+ edge=min(edge,length(max((p-corner)*vec2(1.,-1.),0.)));
  c*=.88+.12*smoothstep(-.015,.34,edge);
- float light=smoothstep(-.09,.09,p.y+.78*p.x+9.6);
+ float wing=min(p.x+20.3,1.82-p.y);
+ float gable=min(wing,-9.3-p.x+.71*p.y);
+ float light=smoothstep(-.09,.09,min(p.y+4.9,min(p.y+.36*p.x+9.6,-gable)));
  c*=mix(vec3(.62,.69,.8),vec3(1.),light);
+ // The loggia casts a short shadow across its own return.
+ vec2 delta=p-corner;
+ if(delta.x>-.005&&delta.y>-.005){
+  float sun=smoothstep(-.024,.024,delta.x-delta.y*.71);
+  c*=mix(vec3(.69,.686,.722),vec3(1.),sun);
+ }
  return c;
 }
 vec3 clouds(vec2 p){
@@ -152,6 +165,19 @@ vec3 clouds(vec2 p){
  vec3 zenith=mix(vec3(.014,.442,.623),vec3(.019,.245,.46),smoothstep(.28,1.36,alt));
  c=mix(c,zenith,up);
  c=mix(c,vec3(.62,.728,.797),1.-smoothstep(-.075,.02,alt));
+ #if defined(MAT_sky)
+  // The cloud bank above Casa stays at infinity as you approach the arches.
+  // Fade inside the clear sky above its sloping roofline.
+  float cx=(a+1.69)/1.59+drift*.36;
+  float cy=468.-alt*865.;
+  float crest=396.-87.*cx;
+  float fade=smoothstep(.02,.21,cx)*(1.-smoothstep(.77,.99,cx))
+             *smoothstep(4.,106.,cy)*(1.-smoothstep(crest-72.,crest,cy));
+  if(fade>0.){
+   vec3 bank=texture2D(base,inv(vec2(cx,cy/853.))).rgb;
+   c=mix(c,bank,fade*.94);
+  }
+ #endif
  return c+vec3(.36,.29,.18)*pow(max(0.,dot(normalize(pt),normalize(vec3(-.86,1.,.54)))),7.);
 }
 void main(){
@@ -183,15 +209,30 @@ void main(){
  #elif defined(MAT_belfry)
   rgb=texture2D(base,inv(uv)).rgb;
   if(rgb.b-rgb.r>.115)discard;
+ #elif defined(MAT_casa)
+  // Perspective-correct samples of the entrance, in the supplied frame's pixels.
+  vec2 st=inv(uv/vec2(1280.,853.));
+  rgb=texture2D(base,st).rgb;
+  vec2 dx=vec2(.82/1280.,0.),dy=vec2(0.,.82/853.);
+  vec3 soft=(texture2D(base,st+dx).rgb+texture2D(base,st-dx).rgb+
+             texture2D(base,st+dy).rgb+texture2D(base,st-dy).rgb)*.25;
+  rgb+=.47*(rgb-soft)+.033*(noise(p*152.)-.5)+.011*(noise(p*46.)-.5);
  #elif defined(MAT_ledge)
-  rgb=wallSurface(vec2(world.x+(world.x< -9.05?world.z:0.),world.y-.002));
+  rgb=wallSurface(vec2(world.x,world.y-.002));
+  rgb*=mix(vec3(.72,.719,.772),vec3(1.),smoothstep(1.566,1.638,world.x-corner.x));
  #elif defined(MAT_cap)
   rgb=stone(uv,vec2(.771,.402),.85)*vec3(1.065,1.064,1.061);
+  rgb*=mix(vec3(.72,.719,.772),vec3(1.),smoothstep(-.036,.036,world.x-corner.x-(world.z-corner.y)*.71));
  #elif defined(MAT_ground)
   rgb=ground(uv);
   if(rain>.1)rgb=mix(rgb,vec3(.54,.61,.68),.22+.06*sin(4.*tm+noise(p*106.)*6.));
  #elif defined(MAT_lime)
-  rgb=chip(p*.84)*(1.008+.074*(noise(p*1.86)-.47)+.025*noise(p*61.));
+  if(world.x<corner.x+.03){
+   // Fine plaster grain on the shaded walls. Using the elevation for
+   // both texture axes here would stretch a diagonal streak up each pier.
+   vec2 grain=vec2(world.x+.69*world.z,world.y+.138*world.z);
+   rgb=vec3(.934,.863,.82)+.042*(noise(grain*2.1)-.5)+.028*(noise(grain*136.)-.5);
+  }else rgb=chip(p*.84)*(1.008+.074*(noise(p*1.86)-.47)+.025*noise(p*61.));
   rgb*=.981+.04*noise(p*19.)+.044*(noise(p*.71)-.55);
   if(world.z>19.){
     float side=world.x*.948+world.z*.319-9.507;
@@ -228,6 +269,24 @@ void main(){
   rgb=texture2D(base,inv(uv)).rgb;
  #endif
  rgb*=l;
+ #if defined(MAT_lime) || defined(MAT_casa) || defined(MAT_paint)
+  // Falloff in the arcade, with daylight reaching the two open ends.
+  vec2 bay=world.xz-corner;
+  if(world.x>=passage.x-.01&&world.x<=passage.y+.01&&bay.y>0.){
+   float endWall=min(world.x-passage.x,passage.y-world.x);
+   float depth=smoothstep(.1,1.64,bay.y);
+   float edge=min(min(endWall,rear-world.z),4.06-world.y);
+   float spill=1.-smoothstep(.24,.36,abs(world.x+6.82-.68*bay.y)-.73);
+   float daylight=(1.-smoothstep(.55,1.45,bay.y))*spill;
+   float occlusion=.8+.2*smoothstep(-.06,.55,edge);
+   rgb*=mix(vec3(1.),vec3(.89,.846,.82)*occlusion,depth);
+   rgb*=1.-.22*(1.-smoothstep(.04,.48,world.y))*smoothstep(.24,.55,bay.y);
+   rgb+=vec3(.19,.163,.136)*daylight*(1.-smoothstep(.12,.42,world.y));
+  }
+  if(world.x>corner.x-.02&&world.x<corner.x+.025&&bay.y>.001){
+   rgb*=.81+.19*smoothstep(0.,.6,world.y);
+  }
+ #endif
  // Project the finished print along its original camera rays. The
  // return to the photograph is exact, independent of viewport ratio.
  if(away<1. && world.z>1.){
@@ -275,19 +334,21 @@ hillside('gorge',-PI,PI,288,(s,b,a)=>{
  return [u,y,-.022+.011*sin(a*13)+.002*sin(a*95)-.97*b,280-212*b+.61*sin(a*43)*b,.96]
 })
 function foldAngle(s){return Math.abs((s+2)%2-1)}
-hillside('fields',-1.36,1.26,270,(s,b,a)=>{
- const u=foldAngle((a+1.36)/1.86+1)
+// Run the ridge behind both buildings. Ease the left end of the photograph
+// around the corner without changing the forward view or exposing a cut edge.
+hillside('fields',-1.87,1.62,360,(s,b,a)=>{
+ const u=foldAngle((a+1.36+.57*clamp((-a-.72)/1.15)**2)/1.86+1)
  const start=(interpolate(skyline,u*900)+.85)/600
- const y=mix(start,1.13,b),edge=clamp(min(s,1-s)*12)
- const h=(.393-y)*1.035-.013*(1+sin(6*a))+.00072*sin(155*a)+.0013*sin(a*47.)-.041*(1-edge)**2
+ const y=mix(start,1.13,b)
+ const h=(.393-y)*1.035-.013*(1+sin(6*a))+.00072*sin(155*a)+.0013*sin(a*47.)
  const r=222-175*b+8*sin(4*a)*(1-b)
  return [u,y,h,r,1]
 })
 // Edge of the limestone square. Each coping slab has a bevel and a
 // separate return at the back. The line of paving meets the print.
-plane('ground',-9.2,8.26,-7.1,D+.01,0)
-wall('ledge',-9.17,D,8.22,D,-.02,t-.097)
-wall('ledge',-9.17,D+.376,8.22,D+.376,-19,t-.08,.74)
+plane('ground',casa.left-.04,8.26,-7.1,D+.01,0)
+wall('ledge',casa.join,D,8.22,D,-.02,t-.093)
+wall('ledge',casa.join,D+.376,8.22,D+.376,-19,t-.08,.74)
 function coping(x,d,X,Z){
  const w=hypot(X-x,Z-d),c=(X-x)/w,s=(Z-d)/w
  const slab=(a,b,h)=>v(x+c*a-s*b,h,d+s*a+c*b,a,b+.01)
@@ -297,10 +358,7 @@ function coping(x,d,X,Z){
   quad(j===4?'cap':'lime',slab(0,a,b),slab(w,a,b),slab(w,m,n),slab(0,m,n))
  }
 }
-coping(-9.43,D,8.22,D)
-wall('ledge',-9.06,-7.1,-9.06,D,-.02,t-.091,[.77,.8,.87])
-coping(-9.06,D,-9.06,-7.15)
-wall('lime',-9.42,D+.37,-9.42,-7.1,-18,t-.08,.62)
+coping(casa.join,D,8.22,D)
 // The traveler's head projects above the coping. Keep this portion at
 // the same depth as the wall until the viewer takes their place.
 wall('head',X(704,D-.02),D-.02,X(875,D-.02),D-.02,H(664,D-.02),H(558,D-.02),1,[704,558,875,664])
@@ -392,7 +450,7 @@ function roofWalk(){
  side('lime',W-.41,1.05,W-.41,4.17,h,1.3,.77)
 }
 roofWalk()
-window.addVillage({v,quad,tri,grid,wall,plane,box,bar,lathe,shadow,obstacles,tint,random,coarse,T,interpolate})
+window.addVillage({v,quad,tri,grid,wall,plane,box,bar,lathe,shadow,obstacles,tint,random,coarse,casa})
 // Batch per surface. All materials share clocks and the original camera.
 for(const [name,b] of Object.entries(batch)){
  const geom=new T.BufferGeometry()
@@ -401,7 +459,7 @@ for(const [name,b] of Object.entries(batch)){
  const mat=new T.ShaderMaterial({
   side:T.DoubleSide,transparent:overlay,depthWrite:!overlay,
   defines:{['MAT_'+name]:1},
-  uniforms:{photoMap:{value:tex.print},base:{value:tex[name]||(name==='belfry'?tex.bell:tex.print)},cliff:{value:tex.cliff},roof:{value:tex.roof},tm:time,rain:raining,away},
+  uniforms:{photoMap:{value:tex.print},base:{value:tex[name]||(name==='sky'?tex.casa:name==='belfry'?tex.bell:tex.print)},cliff:{value:tex.cliff},roof:{value:tex.roof},tm:time,rain:raining,away},
   vertexShader:vertex,fragmentShader:fragment
  })
  const mesh=new T.Mesh(geom,mat)
@@ -409,5 +467,5 @@ for(const [name,b] of Object.entries(batch)){
  mesh.name=name
  scene.add(mesh)
 }
-return {raining,obstacles,update(camera,travel){away.value=travel}}
+return {raining,obstacles,casa,update(camera,travel){away.value=travel}}
 }

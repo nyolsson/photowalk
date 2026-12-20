@@ -1,7 +1,7 @@
 'use strict'
 // Off-camera architecture is an interpretation of the adjacent frames.
 // NR5_1773 supplies the pointed windows, NR5_1776 the plaster and bell.
-window.addVillage=function({v,quad,tri,grid,wall,plane,box,bar,lathe,shadow,obstacles,tint,random,coarse,T,interpolate}){
+window.addVillage=function({v,quad,tri,grid,wall,plane,box,bar,lathe,shadow,obstacles,tint,random,coarse,casa}){
  const {PI,sin,cos,sqrt,abs,min,max,pow}=Math,TAU=2*PI,mix=(a,b,t)=>a+(b-a)*t
  const iron=[.174,.179,.19],metal=[.416,.39,.355],wood=[.28,.164,.101],dark=[.079,.091,.103]
  const plaster=[.98,1.,1.024],cool=[.756,.79,.86]
@@ -62,7 +62,9 @@ window.addVillage=function({v,quad,tri,grid,wall,plane,box,bar,lathe,shadow,obst
  // Back side of the square. A narrow lane continues between the chapel
  // and the warm eastern facade. Balcony supports cast short shadows.
  const B=-7.056
- plane('ground',-18,9,-23.96,-6.98,-.009)
+ // Keep the paving within the lane. Its old western edge hung over the valley.
+ plane('ground',6.02,8.21,-23.96,-6.98,-.009)
+ plane('ground',casa.left-.08,6.04,B-.60,-6.98,-.009)
  wall('lime',6.03,B,6.03,-23.9,0,7.871,cool)
  wall('street',8.202,-7.12,8.202,-24,0,12,.81,[.044,.153,.981,.803])
  wall('homes',8.5,-23.91,1.19,-23.91,-1.75,7.58,1.26,[.005,.467,.495,.913])
@@ -119,13 +121,27 @@ window.addVillage=function({v,quad,tri,grid,wall,plane,box,bar,lathe,shadow,obst
   wall('street',x+.71,B-.543,x-.71,B-.543,.921,2.815,.96,[.44,.648,.577,.767])
   box('lime',x,.831,B-.477,1.627,.101,.324,.857)
  }
- // A photographic strip of white hillside houses across the ravine.
- const limits=[[0,197],[37,197],[37.2,228],[139,232],[147,212],[195,211],[201,236],[244,247],[281,262],[305,265],[319,262],[437,264],[482,278],[485,287],[520,294],[530,322],[571,322],[586,299],[656,300],[687,313],[711,314],[715,321],[772,319],[791,351],[900,387]]
- grid('town',262,13,(s,b)=>{
-  let u=s*.963+.026,a=-2.529+1.296*s,y=interpolate(limits,u*900)/600+.006
-  let f=mix(y,.99,b),r=98-57*b+2.5*sin(12*a)
-  return v(r*sin(a),1.62+r*((.402-f)*.86-.46*b**4-.135*Math.abs(s*2-1)**9),r*cos(a),u,f,1.129)
- })
+ // The square continues in front of Casa. Close its west and south edges
+ // with the neighbouring plaster and tile buildings, away from the drop.
+ const west=casa.left,back=B-.57,span=-9.54-west
+ wall('lime',west,back,-9.54,back,-.06,7.12,.93)
+ box('tile',west+span/2,7.1,back,span+.061,.089,.31,.987)
+ box('lime',west+span/2,0,back,span,.408,.226,.82)
+ box('lime',west+span/2,.39,back,span,.07,.33,.946)
+ jambs(west+6.31,back,.862,2.46)
+ for(const x of [west+2.03,west+6.31,west+10.67]){
+  wall('bell',x+.87,back+.029,x-.87,back+.029,4.14,6.31,.956,[.19,.503,.345,.672])
+  box('lime',x,4.066,back+.076,1.83,.088,.298,.89)
+ }
+ wall('lime',west,back-.014,west,casa.front+.16,-.1,5.83,cool)
+ box('lime',west,.002,1.24,.22,.46,17.98,tint(cool,.92))
+ box('lime',west,5.62,1.24,.34,.176,17.98,cool)
+ box('tile',west,5.796,1.24,.363,.102,17.98,.83)
+ for(const d of [-5.36,-1.035,3.26,7.61]){
+  wall('street',west+.013,d-.838,west+.013,d+.838,2.067,4.173,.83,[.444,.312,.58,.426])
+  box('lime',west+.072,1.986,d,.29,.097,1.777,cool)
+ }
+ for(const d of [back+.155,9.737])pipe(west+.093,d,5.632)
  // Pale stone seats like the one in frame 1769, against the west wall.
  function seat(x,d,length){
   box('lime',x,.093,d,.527,.361,length,.965)
@@ -136,7 +152,7 @@ window.addVillage=function({v,quad,tri,grid,wall,plane,box,bar,lathe,shadow,obst
   const count=Math.ceil(length/.27)
   for(let i=0;i<=count;i++)obstacles.push([x,d-length/2+i*length/count,.584])
  }
- seat(-8.22,1.01,2.2);seat(7.183,6.71,2.144)
+ seat(west+.773,.82,2.2);seat(7.183,6.71,2.144)
  function lamp(x,d,h){
   lathe('paint',x,d,[[0,.158,.54],[.1,.158],[.127,.118],[.541,.083],[.552,.118],[.606,.102],[.623,.054],[h-.18,.046],[h-.156,.09],[h-.11,.09],[h,.052]],iron,10)
   lathe('paint',x,d,[[h,.089],[h+.07,.184],[h+.112,.162],[h+.54,.242],[h+.603,.277],[h+.83,.079],[h+.94,.01]],iron,6)
@@ -150,8 +166,8 @@ window.addVillage=function({v,quad,tri,grid,wall,plane,box,bar,lathe,shadow,obst
   quad('shadow',v(x-.082,.004,d,0,0,.298),v(x+.082,.004,d,0,0,.298),v(x+u+.062,.004,d+z,0,0,.298),v(x+u-.062,.004,d+z,0,0,.298))
   shadow(x+u+.21,d+z+.094,.422,.231,0,.38)
  }
- lamp(-8.36,7.42,3.465)
- lamp(-8.312,-3.13,3.465)
+ lamp(west+.817,5.99,3.465)
+ lamp(west+.817,-3.15,3.465)
 const chlorophyll=[[.105,.168,.087],[.093,.128,.109],[.116,.156,.101],[.172,.186,.086],[.066,.117,.084]]
 const blossom=[[.747,.213,.41],[.858,.32,.53],[.6,.094,.304],[.85,.762,.68],[.735,.547,.71]]
 const ruby=[[.625,.018,.144],[.427,.016,.164],[.758,.03,.15]]
@@ -194,7 +210,7 @@ function pot(x,d,r,h,flowers,scale=1,base=0,spike=false){
  shadow(x,d,r*1.48,r*1.47,base,.648)
  shadow(x-.195*r,d,r*2.02,r*1.74,base,.267)
 }
-for(const [x,z,r,h,f] of [[-8.27,9.72,.348,.588,ruby],[-8.145,9.11,.226,.352,blossom],[7.289,8.46,.294,.486,gold],[7.13,-.93,.317,.563,ruby],[-1.12,-5.611,.411,.667,blossom],[3.91,-5.731,.32,.576,ruby],[-7.96,-4.975,.47,.753,ruby]]){
+for(const [x,z,r,h,f] of [[west+.69,7.92,.348,.588,ruby],[west+1.06,7.35,.226,.352,blossom],[7.289,8.46,.294,.486,gold],[7.13,-.93,.317,.563,ruby],[-1.12,-5.611,.411,.667,blossom],[3.91,-5.731,.32,.576,ruby],[-8.13,-6.28,.47,.753,ruby]]){
  pot(x,z,r,h,f,.838);obstacles.push([x,z,r+.369])
  shadow(x+.369,z+.14,r*1.92,r*1.191,0,.479)
 }
@@ -215,9 +231,5 @@ function thicket(x,z,h,r){
 for(let i=0;i<71;i++){
  const x=-24+random()*28.7,d=15+10*random(),r=.79+random()*1.97
  thicket(x,d,-8.3-r-.28*(d-16)+3.61*random(),r)
-}
-for(let j=0;j<34;j++){
- let x=-13-4.2*random(),d=-12+random()*28,r=.86+random()*2.32
- thicket(x,d,-1.35-r-1.62*random(),r)
 }
 }

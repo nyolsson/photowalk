@@ -25,6 +25,8 @@ function makeRain(){
  p.y=mod(p.y-tm*6.,12.)-2.;
  float r=length(p);
  alpha=.124*smoothstep(.6,2.,r)*(1.-smoothstep(5.,12.,r))*smoothstep(-1.5,-.4,p.y);
+ vec3 where=p+o;
+ if(where.x<${world.casa.right}&&-where.z>${world.casa.front}&&where.y<${world.casa.H-eye})alpha=0.;
  gl_Position=projectionMatrix*viewMatrix*vec4(p+o,1.);}`,
  fragmentShader:`varying float alpha;void main(){gl_FragColor=vec4(.75,.81,.93,alpha);}`}))
  rain.frustumCulled=false;rain.visible=false;scene.add(rain);scene.userData.rain=rain
@@ -72,7 +74,7 @@ function cameraSetup(remaining=0){
  const {x,d,yaw,pitch,zoom}=state
  const dist=hypot(x,d),turn=abs(sin(yaw/2))*2+abs(pitch)
  const wide=sm(0,1,max(dist/5.35,turn/.54))
- const atWall=sm(D-3.3,D-.08,d)
+ const atWall=sm(D-3.3,D-.08,d)*(world?sm(world.casa.right,world.casa.right+1.65,x):1)
  const face=sm(.42,1,cos(yaw))*sm(.92,.15,abs(pitch))
  const lean=atWall*face
  const start=F*min(vh/FH*1.26,max(vw/1528,vh/FH*.695))
@@ -80,7 +82,7 @@ function cameraSetup(remaining=0){
  const f=mix(start,walk,wide)*zoom*(1-.149*remaining)
  const o=vw*.5,top=vh*.5+(CY-FH*.5)*f/F*(1-wide)
  const q=.04/f
- camera.position.set(x,.14*atWall,-d+remaining*2.7)
+ camera.position.set(x,.14*atWall+(world?.casa.elevation(x,d)||0),-d+remaining*2.7)
  camera.rotation.set(clamp(pitch-.192*lean-.047*wide,-1.53,1.27),-yaw+.248*lean,0,'YXZ')
  camera.projectionMatrix.makePerspective(-o*q,(vw-o)*q,top*q,(top-vh)*q,.04,890)
  camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert()
@@ -128,8 +130,21 @@ function home(){
  $('dist').textContent='Camera position'
  if(ready)draw()
 }
-// Camera clearances for the wall, benches, lamps and planters.
-function bounds(x,d){return [clamp(x,-8.51,7.48),clamp(d,-4.44,limit)]}
+// The walkable square wraps around the building and through the two
+// outer arches. Project each step back to the nearest clear side.
+function bounds(x,d){
+ x=clamp(x,world.casa.left+.56,7.48)
+ d=clamp(d,-4.44,limit)
+ for(const [a,b,c,e] of world.casa.solids){
+  if(x<=a||x>=b||d<=c||d>=e)continue
+  const nearest=min(x-a,b-x,d-c,e-d)
+  if(nearest===x-a)x=a
+  else if(nearest===b-x)x=b
+  else if(nearest===d-c)d=c
+  else d=e
+ }
+ return [x,d]
+}
 function constrain(x,d){
  ;[x,d]=bounds(x,d)
  for(const [u,w,r] of world.obstacles){
@@ -144,13 +159,19 @@ function navigate(dx,dz){
  state.x=x;state.d=d;dirty=2
  return delta
 }
-// Find a short unobstructed route past the freestanding planters.
+// Find a short unobstructed route past the pillars and planters.
 // Manual movement uses the same footprints and interrupts the route.
 function pathTo(x,d){
  const start=[state.x,state.d],end=constrain(x,d)
  const dist=(a,b)=>hypot(a[0]-b[0],a[1]-b[1])
  function clear(a,b){
   const dx=b[0]-a[0],dz=b[1]-a[1]
+  for(const [l,r,f,g] of world.casa.solids){
+   // Intersect the segment with both slabs. Travel along a face is valid.
+   const x0=(l+.001-a[0])/(dx||1e-9),x1=(r-.001-a[0])/(dx||1e-9)
+   const z0=(f+.001-a[1])/(dz||1e-9),z1=(g-.001-a[1])/(dz||1e-9)
+   if(max(0,min(x0,x1),min(z0,z1))<min(1,max(x0,x1),max(z0,z1)))return false
+  }
   for(let [u,w,r] of world.obstacles){
    let l=clamp(((u-a[0])*dx+(w-a[1])*dz)/max(.00001,dx*dx+dz*dz))
    if(hypot(a[0]+l*dx-u,a[1]+l*dz-w)<r-.003)return false
@@ -158,7 +179,7 @@ function pathTo(x,d){
   return true
  }
  if(clear(start,end))return [end]
- const nodes=[start,end]
+ const nodes=[start,end,...world.casa.corners]
  for(const [u,v,r] of world.obstacles){
   for(let i=0;i<16;i++){
    const a=TWO*i/16
@@ -208,7 +229,8 @@ function draw(){
  cameraSetup(entrance?.remaining)
  renderer.render(scene,camera);dirty--
  const distance=hypot(state.x,state.d)
- let text=state.d>limit-.24?'At the parapet · '+distance.toFixed(1)+' m from camera':distance<.06?'Camera position':distance.toFixed(1)+' m from camera'
+ const where=world.casa.inside(state.x,state.d)?'Casa del Pellegrino · ':state.d>limit-.24?'At the parapet · ':''
+ let text=distance<.06?'Camera position':where+distance.toFixed(1)+' m from camera'
  if($('dist').textContent!==text)$('dist').textContent=text
 }
 function animate(t){
@@ -231,6 +253,25 @@ function target(x,y){
  const dir=new T.Vector3(x/vw*2-1,1-y/vh*2,.3).unproject(camera).sub(camera.position).normalize()
  const plane=dir.y<-.002?-(eye+camera.position.y)/dir.y:Infinity
  const rim=dir.z<-.001?(D-state.d)/-dir.z:Infinity
+ const {casa}=world
+ if(dir.z<-.001&&state.d<casa.front){
+  const ahead=(casa.front-state.d)/-dir.z
+  const hit=state.x+dir.x*ahead,h=eye+camera.position.y+dir.y*ahead
+  if(ahead<=plane&&hit>=casa.left&&hit<=casa.right&&h<casa.H){
+   const bay=casa.openings.find(([a,b])=>hit>a&&hit<b&&h<2.91)
+   interrupt()
+   go=bay?pathTo((bay[0]+bay[1])/2,casa.front+1.5):pathTo(hit,casa.front-3.4)
+   return
+  }
+ }
+ if(dir.x<-.001&&state.x>casa.right){
+  const side=(casa.right-state.x)/dir.x
+  const depth=state.d-dir.z*side
+  if(side<=plane&&depth>=casa.front&&depth<=D&&eye+camera.position.y+dir.y*side<casa.H){
+   interrupt();go=pathTo(casa.right+.92,depth)
+   return
+  }
+ }
  let length=min(plane,rim)
  if(!Number.isFinite(length)||dir.y>.22){message('Choose the parapet or the paving.',1900);return}
  length=min(length,36)
