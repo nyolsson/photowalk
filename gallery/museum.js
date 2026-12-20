@@ -162,6 +162,13 @@ rooms.forEach((room, row)=>{
     placeDivider(row, 1, room.rightInner, room.rightOuter);
   }
 });
+// Keep the rooftops sequence on its original wall, framing the new doorway.
+const eastPrints = rooms[1].rightWall;
+photos[eastPrints[0]].z = run + thick + 340;
+photos[eastPrints[1]].z = run + thick + 896;
+const interactive = window.createInteractiveGallery(photos, window.exhibits, width, run * 1.5 + thick);
+const hangings = [...photos, ...interactive.prints];
+hangings.forEach((p, i) => { p.slot = i; });
 // The two smaller works are surfaces of revolution. They use the same
 // grain texture, static vertex buffer and reflection pass as the trefoil.
 const smallWorks = [
@@ -317,9 +324,18 @@ const obstacles = [sculpture, ...smallWorks];
 
 let x = left, z = end - 470, yaw = 0, pitch = 0;
 
+function inGallery() {
+  return x >= width || (x >= width - 1040 && Math.abs(z - interactive.z0) < 310 && Math.sin(yaw) > .92);
+}
+
+function mountedPhoto(id) {
+  return (inGallery() && interactive.byId.get(id)) || photos[id];
+}
+
 function clear(X, Z) {
   const r = 100;
-  if (X < r || X > width - r || Z < r || Z > end - r) return false;
+  if (X < r || Z < r || Z > end - r) return false;
+  if (X >= width - r - 30 && !interactive.clear(X, Z, r)) return false;
   if (Z > depth - r && X > 2400 - r) return false;
   if (Z > entry && Math.abs(X - left) > 865) for (const offset of [450, 1250, 2050]){
     if (Math.abs(Z - entry - offset) < 205) return false;
@@ -413,21 +429,23 @@ function rayAt(X, Y) {
 
 function visibleTo(ray, depth, epsilon = 1) {
   for (const q of blockers){
-    const axis = q.r[0] === 0;
-    const velocity = axis ? ray.dx : ray.dz;
+    // Intersect the wall plane, then test along its own tangent. The
+    // returns of the Interactive Gallery meet at oblique angles.
+    const tx = q.r[0], tz = q.r[2];
+    const velocity = ray.dz * tx - ray.dx * tz;
     if (Math.abs(velocity) < 1e-6) continue;
-    const t = axis ? (q.c[0] - x) / velocity : (q.c[2] - z) / velocity;
+    const t = ((q.c[2] - z) * tx - (q.c[0] - x) * tz) / velocity;
     if (t <= 0 || t > depth - epsilon) continue;
     if (Math.abs(cameraHeight + t * ray.dy - q.c[1]) > Math.abs(q.d[1]) / 2) continue;
-    const offset = axis ? z + t * ray.dz - q.c[2] : x + t * ray.dx - q.c[0];
-    if (Math.abs(offset) <= Math.abs(q.r[axis ? 2 : 0]) / 2) return false;
+    const offset = (x + t * ray.dx - q.c[0]) * tx + (z + t * ray.dz - q.c[2]) * tz;
+    if (Math.abs(offset) <= (tx * tx + tz * tz) / 2) return false;
   }
   return true;
 }
 
 function pickPhoto(ray) {
   let nearest = Infinity, id = -1;
-  for (const p of photos){
+  for (const p of hangings){
     const [nx, , nz] = p.n;
     const angle = ray.dx * nx + ray.dz * nz;
     if (angle >= -1e-5) continue;
@@ -438,7 +456,7 @@ function pickPhoto(ray) {
     const label = w > p.width / 2 + 18 && w < p.width / 2 + 138 && h >= -p.height / 2 && h <= -p.height / 2 + 50;
     if (!label && (Math.abs(h) > p.height / 2 || Math.abs(w) > p.width / 2)) continue;
     nearest = d;
-    id = p.id;
+    id = p.slot;
   }
   return id >= 0 && visibleTo(ray, nearest) ? id : -1;
 }
@@ -455,7 +473,7 @@ function clearSegment(a, b) {
 let walkGrid;
 
 function buildGrid() {
-  const cell = 80, cols = Math.ceil(width / cell), rows = Math.ceil(end / cell);
+  const cell = 80, cols = Math.ceil(interactive.far / cell), rows = Math.ceil(end / cell);
   const points = Array.from({
     length: cols * rows
   }, (_, i)=>{
@@ -553,10 +571,14 @@ const visit = createMuseumVisit({
     // A landscape print takes up much less of a phone held upright. Push
     // through its height on entry, keeping the normal lens for the return.
     let endZoom = 2.12;
+    if (print.row === 4) {
+      const distance = Math.hypot(print.x - x, print.z - z) - 20;
+      endZoom = Math.max(endZoom, Math.min(9, .84 * innerWidth * distance / ((print.width - 42) * (focalLength() / printZoom))));
+    }
     if (primaryTouch() && innerHeight > innerWidth) {
       const distance = Math.hypot(print.x - x, print.z - z) - 20;
       const fill = innerHeight * distance / ((print.height - 42) * (focalLength() / printZoom));
-      endZoom = Math.max(endZoom, Math.min(5.5, fill));
+      endZoom = Math.max(endZoom, Math.min(print.row === 4 ? 10 : 5.5, fill));
     }
     printZoom = 1 + (endZoom - 1) * t * t;
     schedule();
@@ -570,8 +592,8 @@ const visit = createMuseumVisit({
   motionEnabled
 });
 const walls = createExhibitWalls({
-  photos, eye, visibleTo, visit,
-  lookingAt: () => pickPhoto(rayAt(innerWidth / 2, innerHeight / 2)),
+  photos, eye, visibleTo, visit, mountedPhoto,
+  lookingAt: () => hangings[pickPhoto(rayAt(innerWidth / 2, innerHeight / 2))]?.id,
   closeDistance: p => viewingSpot(p).distance
 });
 
@@ -625,16 +647,16 @@ function viewingSpot(p) {
   const hasWalk = walls.has(p.id);
   const offset = hasWalk ? 68 : wide ? 0 : 64;
   const side = innerWidth / 2;
-  const mapWidth = Math.max(90, Math.min(132, innerWidth * .14, innerHeight * .17));
+  const mapWidth = Math.max(112, Math.min(165, innerWidth * .175, innerHeight * .2125));
   const inset = wide && innerHeight < 1020 ? mapWidth + 42 : 16;
   const labelFit = (p.width / 2 + 140 - offset) * lens / (side - inset);
   const pictureFit = Math.max(p.width / (innerWidth * .79), p.height / (innerHeight * .54)) * lens;
-  const distance = Math.min(915, Math.max(510, pictureFit, labelFit + 5));
+  const distance = Math.min(p.row === 4 ? 1010 : 915, Math.max(510, pictureFit, labelFit + 5));
   return { offset, distance };
 }
 
 function approach(id, quick = false) {
-  const p = photos[id];
+  const p = hangings[id];
   const { offset, distance } = viewingSpot(p);
   const [nx, , nz] = p.n;
   selectedPhoto = id;
@@ -646,10 +668,10 @@ function approach(id, quick = false) {
 }
 
 function selectPhoto(id) {
-  const p = photos[id];
+  const p = hangings[id];
   const angle = Math.atan2(-p.n[0], p.n[2]);
   const close = Math.hypot(x - p.x, z - p.z) < 1000 && Math.abs(angleDelta(yaw - angle)) < .85;
-  if (close && id === selectedPhoto) showPhoto(id);
+  if (close && id === selectedPhoto) showPhoto(p.id);
   else approach(id);
 }
 
@@ -677,15 +699,48 @@ function walkToFloor(ray) {
 
 function mapRoom(e) {
   const rect = plan.canvas.getBoundingClientRect();
-  const X = ((e.clientX - rect.left) / rect.width * 520 - 50) / .05;
+  const X = ((e.clientX - rect.left) / rect.width * plan.canvas.width - 50) / .05;
   const Z = ((e.clientY - rect.top) / rect.height * 760 - 16) / .05;
+  if (X >= width - 30 && Math.abs(Z - interactive.z0) < 1600) return visitGallery();
   if (X < 0 || X > width || Z < 0 || Z > end || Z > depth && X > 2400) return;
-  route = [];
+  stopInput();
   selectedPhoto = -1;
   x = Z > depth ? left : X < width / 2 ? left : right;
   z = Z > depth ? end - 470 : Math.min(2, Math.floor((Z + thick / 2) / (run + thick))) * (run + thick) + run - 540;
   yaw = 0;
   pitch = 0;
+  schedule();
+}
+
+// Frame both returns of the alcove, including the extra distance needed
+// for the narrower lens of a phone held upright.
+function roomStart() {
+  return width + Math.min(110, 1560 - 2690 * focalLength() / innerWidth);
+}
+function atDoor() {
+  return Math.abs(x - roomStart()) < 20 && Math.abs(z - interactive.z0) < 24 &&
+    Math.abs(angleDelta(yaw - Math.PI / 2)) < .09 && Math.abs(pitch) < .12;
+}
+function visitGallery() {
+  if (guide.open) guide.close();
+  if (index.open) index.close();
+  stopInput();
+  selectedPhoto = -1;
+  z = interactive.z0;
+  x = roomStart();
+  yaw = Math.PI / 2;
+  pitch = .047;
+  view.focus({preventScroll:true});
+  schedule();
+}
+function returnToHall() {
+  stopInput();
+  selectedPhoto = -1;
+  x = right;
+  z = interactive.z0;
+  yaw = Math.PI / 2;
+  pitch = .08;
+  view.focus({preventScroll:true});
   schedule();
 }
 
@@ -753,7 +808,7 @@ const touchSlop = 7, padRadius = 42, maxTapMs = 350;
 function overClosePrint(X, Y) {
   const id = pickPhoto(rayAt(X, Y));
   if (id < 0) return false;
-  const p = photos[id];
+  const p = hangings[id];
   return Math.hypot(x - p.x, z - p.z) < 1000;
 }
 
@@ -894,12 +949,19 @@ plan.canvas.onclick = (e)=>{
 // The museum plan is static. Move only its arrow, keeping the canvas
 // and the click coordinates unchanged as the visitor turns or walks.
 const compass = $('compass');
-let mappedX, mappedZ, mappedYaw;
+let mappedX, mappedZ, mappedYaw, mappedAction;
 function map() {
-  if (x === mappedX && z === mappedZ && yaw === mappedYaw) return;
+  const action = atDoor() ? 'In Passing' : inGallery() ? 'All walks' : 'Walks';
+  if (x === mappedX && z === mappedZ && yaw === mappedYaw && action === mappedAction) return;
   mappedX = x;
   mappedZ = z;
   mappedYaw = yaw;
+  const link = $('openWalks');
+  if (mappedAction !== action) {
+    mappedAction = action;
+    link.lastElementChild.textContent = action;
+    link.setAttribute('aria-label', action === 'In Passing' ? 'Return to In Passing' : 'Visit the Interactive Gallery');
+  }
   const px = 50 + x * .05, py = 16 + z * .05;
   const tx = (px - 36) * 100 / 72, ty = (py - 36) * 100 / 72;
   compass.style.transform = 'translate(' + tx + '%,' + ty + '%) rotate(' + yaw + 'rad)';
@@ -908,8 +970,8 @@ function map() {
 function paintPlan() {
   const c = plan;
   c.setTransform(1, 0, 0, 1, 0, 0);
-  c.clearRect(0, 0, 520, 760);
-  c.setTransform(.05, 0, 0, .05, (plan.canvas.width - width * .05) / 2, 16);
+  c.clearRect(0, 0, c.canvas.width, c.canvas.height);
+  c.setTransform(.05, 0, 0, .05, 50, 16);
   c.fillStyle = '#e5e5e6';
   c.fillRect(0, 0, width, depth);
   c.fillRect(0, depth, 2400, end - depth);
@@ -947,6 +1009,7 @@ function paintPlan() {
   c.fillStyle = '#f8f9fc';
   c.font = '710px Arial';
   c.fillText('Foyer', 2850, entry + 1570);
+  interactive.paintPlan(c);
 }
 paintPlan();
 
@@ -1129,13 +1192,13 @@ function architecture() {
     }
   }
 
-  function lamp(c, n, off = 418) {
+  function lamp(c, n, off = 418, ceiling = H) {
     const u = rt(n), mount = add([
       c[0],
-      H - 42,
+      ceiling - 42,
       c[2]
     ], n, off);
-    const sin = off / Math.hypot(off, H - eye - 62), cos = Math.sqrt(1 - sin * sin);
+    const sin = off / Math.hypot(off, ceiling - eye - 62), cos = Math.sqrt(1 - sin * sin);
     const axis = add(scale(vert, cos), n, sin);
     block(add(mount, vert, 16), 17, 38, 15, dark, 12, 0, n);
     const head = add(mount, vert, -16);
@@ -1155,6 +1218,7 @@ function architecture() {
     }
     const q = face(atFrame(0, 0, 20), n, w, h, '#ffffff', 10);
     q.index = i;
+    q.hanging = p;
     const a = w / 2 + 78, b = -h / 2 + 24;
     block(atFrame(a, b, 2.1), 116, 48, 4, '#f3f1ea', 0, 0, n);
     letters(atFrame(a, b, 4.5), n, 116, 48, {
@@ -1235,6 +1299,8 @@ function architecture() {
   // have separate painted faces and one shared top, with no overlapping walls.
   // One continuous stone field under the three galleries.
   flat([width / 2, 0, depth / 2], width, depth, true, stone, 7, 14);
+  let eastPanel;
+  const replaced = new Set();
   for(let row = 0; row < rooms.length; row++)gallery(row);
 
   function gallery(row) {
@@ -1245,7 +1311,12 @@ function architecture() {
     const far = B - (row > 0 ? thick / 2 : 0), near = E + (row < 2 ? thick / 2 : 0);
     roof(width / 2, (far + near) / 2, near - far, H);
     for (const s of [-1, 1]){
-      wall([s < 0 ? 0 : width, H / 2, (near + far) / 2], scale(east, -s), near - far, H);
+      const start = faces.length;
+      const panel = wall([s < 0 ? 0 : width, H / 2, (near + far) / 2], scale(east, -s), near - far, H);
+      if (row === 1 && s > 0) {
+        eastPanel = panel;
+        faces.slice(start).forEach(q => replaced.add(q));
+      }
     }
     const panel = (a, b, z, n, h)=>wall([(a + b) / 2, h / 2, z], n, b - a, h);
     if (row === 0) panel(0, width, 0, south, H);
@@ -1291,7 +1362,11 @@ function architecture() {
     }
     // Leave both paths clear at the ends of the stand-back inlays.
     const line = (x, z, w, d)=>flat([x, 1.05, z], w, d, true, '#aa2822', 13);
-    for (const x of [210, width - 210])line(x, Z, 8, run - 428);
+    line(210, Z, 8, run - 428);
+    if (row === 1) {
+      const l = run / 2 - 214 - interactive.cut;
+      for (const s of [-1, 1]) line(width - 210, Z + s * (interactive.cut + l / 2), 8, l);
+    } else line(width - 210, Z, 8, run - 428);
     if (row === 0) line(width / 2, B + 210, width - 412, 8);
     else line(width / 2, B + 210, right - left - 2 * door, 8);
     if (row === 2) line((left + door + width - 206) / 2, E - 210, width - 206 - left - door, 8);
@@ -1322,7 +1397,19 @@ function architecture() {
       if (p.row === row) picture(p, i);
     });
   }
-  return packLighting(faces);
+  // Pack the intact wall first. The three pieces around the doorway read
+  // their original patch of the lightmap without shifting any other room.
+  const model = packLighting(faces);
+  roomId = 1;
+  const { z0, cut, top } = interactive, span = eastPanel.r[2] / 2;
+  for (const s of [-1, 1]) {
+    wall([width, H / 2, z0 + s * (span + cut) / 2], west, span - cut, H, rooms[1].front, 1, 0).lightPanel = eastPanel;
+  }
+  wall([width, (H + top) / 2, z0], west, cut * 2, H - top, rooms[1].front, 1, 0).lightPanel = eastPanel;
+  roomId = 4;
+  interactive.build({ face, flat, block, lamp, picture, letters, add, rt, east, west, vert, eye });
+  model.faces = faces.filter(q => !replaced.has(q));
+  return model;
 }
 // Match the embedded light map by packing its faces in decreasing height.
 function packLighting(faces) {
@@ -1671,6 +1758,20 @@ void main(){
   float fine=texture(plaster,plan.yx/125.).r-.5;
   col*=.995+.71*grit+.41*fine;
   col+=vec3(.009,.007,.004)*(1.-theta);
+  if(M.y>=1.){
+   // Each plane has a directional wash, a narrow cove and a soft frame shadow.
+   float along=(UV.x-.5)*M.z+58.;
+   float radius=222.+.125*(840.-P.y);
+   vec2 beam=vec2(along/radius,(P.y-487.)/365.);
+   float spot=exp(-dot(beam,beam));
+   float cove=exp(-abs(P.y-928.)/66.);
+   float joint=M.y>1.5?1.:.83+.17*smoothstep(0.,111.,M.z*min(UV.x,1.-UV.x));
+   vec2 extent=M.z<800.&&normal.z<-.1?vec2(152.,218.):vec2(272.,189.);
+   vec2 delta=abs(vec2(along-3.,P.y-318.))-extent;
+   float shadow=1.-.45*exp(-length(max(delta,vec2(0.)))/15.);
+   vec3 wash=vec3(.71+.19*smoothstep(0.,250.,P.y))+vec3(1.,.88,.72)*(.72*spot+.52*cove);
+   col=C*wash*joint*shadow*(.99+.66*grit+.35*fine);
+  }
  }else if(type==2){
   vec2 st=plan/vec2(464.,315.);
   float gap=groove(st,vec2(464.,315.),1.9);
@@ -1688,7 +1789,21 @@ void main(){
   outputColor=vec4(col,1.);
   return;
  }else if(type==7){
-  col=floorFinish(light,theta);
+  if(M.y>.5){
+   // Cut stone and a soft pool of light under the gallery skylight.
+   vec2 p=P.xz-vec2(${width.toFixed(1)},${interactive.z0.toFixed(1)});
+   vec2 tile=p/vec2(355.,310.)+vec2(.0,.5);
+   float seam=groove(tile,vec2(355.,310.),1.25);
+   float vein=texture(limestone,p/429.).r-.5;
+   float edgeDist=min(1240.-abs(p.y),min(2990.-p.x,(2990.-p.x)*.52+(761.-abs(p.y))*.85));
+   vec2 well=(p-vec2(1430.,0.))/vec2(1570.,795.);
+   float brightness=(.706+.205*exp(-dot(well,well))+.046*(hash(floor(tile))-.5)+vein-.14*seam);
+   brightness*=.58+.42*smoothstep(0.,193.,edgeDist);
+   float fresnel=pow(1.-theta,3.);
+   vec2 screen=clamp((gl_FragCoord.xy+vec2(0.,pixel.z))*pixel.xy+vec2(vein)*.014,.002,.998);
+   vec3 ref=textureLod(pool,screen,3.15+reflectionBias+vein*3.-fresnel).rgb;
+   col=mix(C*brightness,ref,(.125+.36*fresnel)*(1.-.76*seam));
+  }else col=floorFinish(light,theta);
  }else if(type==13){
   col=C*.91;
  }
@@ -1789,7 +1904,7 @@ function loadMaterials(gl) {
   return { texture, neutral, bind, ready: ()=>!pending, dispose: ()=>{ disposed = true; } };
 }
 
-const atlasWidth = 2048, atlasHeight = 1824;
+const atlasWidth = 2048, atlasHeight = 2048;
 
 function uploadSigns(gl, texture, model) {
   // A single transparent atlas is used for all typesetting in the building.
@@ -1799,15 +1914,23 @@ function uploadSigns(gl, texture, model) {
   const ctx = atlas.getContext('2d');
   let sx = 0, sy = 0, rh = 0;
   const titles = model.faces.filter((q)=>q.text);
+  const alreadySet = new Map();
 
   function extent({ text }) {
     if (text.sign) return [2040, 574];
+    if (text.gallerySign) return [1290, 238];
+    if (text.guideSign) return [668, 180];
     if (text.chapter != null) return [560, 270];
     return [232, 96];
   }
   titles.sort((a, b)=>extent(b)[1] - extent(a)[1]);
   for (const q of titles){
     const t = q.text, [w, h] = extent(q);
+    const shared = t.gallerySign ? 'gallery' : t.label;
+    if (alreadySet.has(shared)) {
+      q.letter = alreadySet.get(shared);
+      continue;
+    }
     if (sx + w + 8 > atlasWidth) {
       sx = 0;
       sy += rh;
@@ -1815,6 +1938,7 @@ function uploadSigns(gl, texture, model) {
     }
     if (sy + h + 8 > atlasHeight) throw Error('Lettering atlas overflow');
     q.letter = [sx + 4, sy + 4, w, h];
+    if (shared != null) alreadySet.set(shared, q.letter);
     ctx.save();
     ctx.translate(sx + 4, sy + 4);
     sx += w + 8;
@@ -1830,7 +1954,20 @@ function uploadSigns(gl, texture, model) {
     }
     const light = q.roomId > 1;
     const ink = light ? '#302d2b' : '#fffdf7';
-    if (t.sign) {
+    if (t.gallerySign) {
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = '#edc889';
+      ctx.lineCap = 'round';
+      for (let i = -1; i <= 1; ++i) {
+        ctx.beginPath();
+        for (let j = -66; j <= 66; j++) ctx.lineTo(w / 2 + j, 48 + i * 14 + 4.5 * Math.sin(j * .125));
+        ctx.stroke();
+      }
+      line('Interactive Gallery', 160, '500 74px Arial, sans-serif', '#fff6e4', 9);
+    } else if (t.guideSign) {
+      line('Return to', 53, '500 26px Arial', '#edc889', 4);
+      line(rooms[1].name, 118, '500 53px Arial', '#fff8e6', 6);
+    } else if (t.sign) {
       ctx.shadowBlur = 6;
       ctx.shadowOffsetY = 5;
       ctx.shadowOffsetX = 1;
@@ -2053,9 +2190,10 @@ function uploadGeometry(gl, model, sculptureMesh) {
       const p = q.tri ? q.tri[corner] : q.c.map((v, k)=>v + q.r[k] * (a - .5) + q.d[k] * (b - .5));
       const u = q.letter ? (q.letter[0] + a * q.letter[2]) / atlasWidth : a;
       const v = q.letter ? (q.letter[1] + b * q.letter[3]) / atlasHeight : b;
-      const light = q.ceilingEdge || q;
-      const lu = q.ceilingEdge ? clampUV((p[0] - light.c[0]) / light.r[0] + .5) : a;
-      const lv = q.ceilingEdge ? clampUV((p[2] - light.c[2]) / light.d[2] + .5) : b;
+      const light = q.ceilingEdge || q.lightPanel || q;
+      const uAxis = q.lightPanel ? 2 : 0, vAxis = q.lightPanel ? 1 : 2;
+      const lu = light === q ? a : clampUV((p[uAxis] - light.c[uAxis]) / light.r[uAxis] + .5);
+      const lv = light === q ? b : clampUV((p[vAxis] - light.c[vAxis]) / light.d[vAxis] + .5);
       const s = light.w ? (light.x + .5 + lu * (light.w - 1)) / model.width : -1;
       const t = light.w ? (light.y + .5 + lv * (light.h - 1)) / model.height : -1;
       const dir = q.smooth ? q.smooth[a] : n;
@@ -2092,12 +2230,12 @@ function uploadGeometry(gl, model, sculptureMesh) {
       rx: (x1 - x0) / 2, ry: (y1 - y0) / 2, rz: (z1 - z0) / 2
     });
   }
-  const halls = [3, 2, 1, 0].map(id=>{
+  const halls = [4, 3, 2, 1, 0].map(id=>{
     const g = batch(walls.filter(q=>q.roomId === id));
     g.id = id;
     const prints = art.filter(q=>q.roomId === id);
     g.prints = prints.map(q=>{
-      const p = photos[q.index];
+      const p = q.hanging;
       const [nx, , nz] = p.n;
       const half = (p.width - 42) / 2;
       const print = {
@@ -2299,7 +2437,7 @@ function adaptivePrints(gl, texture, mobile) {
 
   function loadVisible(v, now) {
     const wanted = [];
-    const room = bands.findIndex(edge=>z < edge + thick / 2);
+    const room = inGallery() ? 4 : bands.findIndex(edge=>z < edge + thick / 2);
     for (const hall of v.halls) for (const g of hall.prints) {
       const { p } = g;
       const dx = g.x - x, dz = g.z - z;
@@ -2309,7 +2447,7 @@ function adaptivePrints(gl, texture, mobile) {
       if (dist > (mobile ? 2850 : 4350)) continue;
       const ahead = dx * v.s - dz * v.c;
       const projected = projectedLength(v, p, facing, ahead);
-      const atExhibit = v.closePrints.includes(p.id);
+      const atExhibit = mountedPhoto(p.id) === p && v.closePrints.includes(p.id);
       if (!atExhibit && projected < 445 && !(dist < 975 && projected > 210)) continue;
       // Use the real door jambs, both ends of each divider and the foyer columns.
       // An edge may be visible through a passage even if the center is hidden.
@@ -2326,6 +2464,7 @@ function adaptivePrints(gl, texture, mobile) {
     keep = new Set();
     let remaining = budget;
     for (const { p, projected } of wanted) {
+      if (keep.has(p.id)) continue;
       if (keep.size >= limit) break;
       const [sw, sh] = displaySizes[p.id], source = Math.max(sw, sh);
       const full = highDetail(projected);
@@ -2617,7 +2756,7 @@ function makeInterior() {
           bind(1, slot.tex);
           if (slot.prior) bind(8, slot.prior);
           gl.uniform1f(u.blendDetail, slot.prior ? -blend : blend);
-          const ripple = animate && movingPrints.includes(slot.id);
+          const ripple = animate && movingPrints.includes(slot.id) && g.p === mountedPhoto(slot.id);
           if (ripple) {
             const strength = Math.min(1, (now - slot.readyAt) / 450);
             gl.uniform3f(u.wave, now / 1000, strength, visit.print === slot.id ? visit.progress : 0);
@@ -2699,6 +2838,7 @@ function draw(eyeHeight) {
   render(eyeHeight);
 }
 window.onresize = ()=>{
+  if (mappedAction === 'In Passing' && !visit.active && !route.length) x = roomStart();
   if (entrance?.start) aimGuideAtHelp();
   schedule();
 };
@@ -2829,6 +2969,18 @@ function thumbnail(p) {
 function buildList() {
   const list = $('list');
   if (list.firstElementChild) return;
+  for (const p of interactive.prints) {
+    const tile = document.createElement('button');
+    tile.setAttribute('aria-label', 'Approach ' + p.title + ' in the Interactive Gallery');
+    const title = document.createElement('span');
+    title.textContent = p.title;
+    tile.append(thumbnail(p), title);
+    tile.onclick = () => {
+      visitGallery();
+      approach(p.slot, true);
+    };
+    $('walkStrip').append(tile);
+  }
   let last = -1;
   for (const p of photos){
     if (p.row !== last) {
@@ -2860,6 +3012,8 @@ function openList() {
   index.scrollTop = 0;
 }
 $('guideIndex').onclick = $('openIndex').onclick = openList;
+$('guideWalks').onclick = $('indexWalks').onclick = visitGallery;
+$('openWalks').onclick = () => atDoor() ? returnToHall() : visitGallery();
 $('exitIndex').onclick = ()=>index.close();
 index.onclose = schedule;
 $('slideshow').onclick = ()=>showPhoto(0, true);
@@ -2967,10 +3121,18 @@ function shortcuts(e) {
   if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return false;
   e.preventDefault();
   const step = e.key === 'ArrowRight' ? 1 : -1;
-  const start = selectedPhoto < 0 ? step === 1 ? -1 : 0 : selectedPhoto;
-  approach((start + step + photos.length) % photos.length);
+  const sequence = inGallery() ? interactive.prints : photos;
+  const current = sequence.findIndex(p => p.slot === selectedPhoto);
+  const start = current < 0 ? step === 1 ? -1 : 0 : current;
+  if (sequence.length) approach(sequence[(start + step + sequence.length) % sequence.length].slot);
   return true;
 }
-showGuide(true);
+window.addEventListener('hashchange', () => {
+  if (location.hash === '#interactive' && !visit.active && !viewer.open) visitGallery();
+});
+if (location.hash === '#interactive') {
+  describeControls(primaryTouch());
+  visitGallery();
+} else showGuide(true);
 schedule();
 })();

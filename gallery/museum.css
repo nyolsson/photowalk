@@ -271,12 +271,12 @@ footer #speed {
   position: absolute;
   left: 0;
   top: 0;
-  width: calc(100% * 72 / 520);
+  width: calc(100% * 72 / 650);
   pointer-events: none;
   will-change: transform;
 }
 #plan {
-  width: clamp(90px,min(14vw,17vh),132px);
+  width: clamp(112px,min(17.5vw,21.25vh),165px);
   display: block;
   cursor: pointer;
   touch-action: manipulation;
@@ -449,7 +449,7 @@ dialog::backdrop {
     padding: 4px 1px 0;
   }
   #plan {
-    width: 80px;
+    width: 100px;
   }
   .indexBar {
     padding: 10px;
@@ -499,7 +499,7 @@ dialog::backdrop {
   display: none;
 }}
 @media(max-height:480px){#plan {
-  width: 60px;
+  width: 75px;
 }#hint .walk,#hint .bindings {
   display: none;
 }#hint {
@@ -1080,3 +1080,35 @@ dialog::backdrop {
       #guide .guideActions { padding-block: 3px; }
       #guide .guideReminder { margin-top: 6px; }
     }
+
+/* The same brass wave marks the entrance and the walkable prints. */
+#openWalks svg,#guideWalks svg { color:#f0c789; flex:none; }
+#openWalks { background:rgba(19,36,40,.85); border-color:#e5c5916b; }
+#walkSection { max-width:920px; margin:12px auto 0; padding:0 18px; }
+#indexWalks {
+  display:flex; align-items:center; justify-content:space-between; width:100%;
+  min-height:48px; gap:10px; text-align:left;
+}
+#roomName { font:600 clamp(16px,4.6vw,22px)/1.25 Arial; letter-spacing:.055em; text-transform:uppercase; }
+#indexWalks span+span { font-size:14px; color:#f1d09c; white-space:nowrap; }
+#walkStrip { display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:12px; }
+#walkStrip button { display:grid; align-content:start; gap:8px; font-size:13px; line-height:1.32; text-align:left; }
+#walkStrip .thumb { width:100%; height:auto; aspect-ratio:3/2; object-fit:cover; border-radius:4px; }
+#walkStrip button:hover,#indexWalks:hover { color:#f1d09c; }
+#guide .guideActions #guideWalks { flex:1.45; background:#19292c; border-color:#b79b6e; color:#fff4dc; }
+#guide .guideActions #guideWalks:hover { background:#294246; }
+@media(max-width:630px){
+  #walkSection { padding:0 12px; margin-top:6px; }
+  #walkStrip { grid-template-columns:repeat(3,minmax(0,1fr)); gap:14px 9px; }
+  #walkStrip button { font-size:12px; gap:5px; }
+  #guide .guideActions { flex-wrap:wrap; }
+  #guide .guideActions #guideWalks { order:3; flex-basis:100%; }
+}
+@media(max-width:400px) {
+  header .row { gap:6px; }
+  header .pill { padding:0 10px; font-size:13px; gap:6px; }
+}
+@media(max-width:350px) {
+  #openIndex svg,#openWalks svg { display:none; }
+  #indexWalks span+span { font-size:12px; }
+}

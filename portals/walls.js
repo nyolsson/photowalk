@@ -1,7 +1,7 @@
 'use strict';
 // World-space controls for the prints listed in experiences/registry.js.
 // Each is a real button in the exact perspective of its caption card.
-window.createExhibitWalls = function ({ photos, eye, visibleTo, visit, lookingAt, closeDistance }) {
+window.createExhibitWalls = function ({ photos, eye, visibleTo, visit, lookingAt, closeDistance, mountedPhoto }) {
   const entries = new Map();
   const folders = new Set();
   const signs = document.getElementById('plaques');
@@ -71,11 +71,12 @@ window.createExhibitWalls = function ({ photos, eye, visibleTo, visit, lookingAt
   const revealDelay = 320;
   function reveal(id) {
     const item = entries.get(id);
-    if (!item || item.discovered || item.pending || visit.active) return;
+    if (!item || item.p !== photos[id] || item.discovered || item.pending || visit.active) return;
     item.pending = true;
     setTimeout(() => {
       item.pending = false;
       item.discovered = true;
+      if (item.p !== photos[id]) return;
       item.button.hidden = !item.inView;
       item.button.classList.add('revealed');
     }, revealDelay);
@@ -85,8 +86,11 @@ window.createExhibitWalls = function ({ photos, eye, visibleTo, visit, lookingAt
     const closePrints = [];
     let focused;
     let target;
-    for (const item of entries.values()) {
+    for (const [id, item] of entries) {
+      // Keep the selected hanging fixed as the camera turns into the print.
+      if (!visit.active) item.p = mountedPhoto(id);
       const { p, button } = item;
+      const featured = p !== photos[id];
       const [nx, , nz] = p.n;
       const dx = p.x - v.x, dz = p.z - v.z;
       const dist = Math.hypot(dx, dz);
@@ -99,7 +103,7 @@ window.createExhibitWalls = function ({ photos, eye, visibleTo, visit, lookingAt
         rx: Math.abs(nz) * signWidth / 2, ry: signHeight / 2, rz: Math.abs(nx) * signWidth / 2 };
       const facing = canSeeWall && front / dist > .28;
       item.inView = facing && v.visible(sign) && mount(item, v, dx, dz);
-      button.hidden = !item.discovered || !item.inView;
+      button.hidden = (!featured && !item.discovered) || !item.inView;
       if (!canSeeWall) continue;
       const art = { x: p.x + 20 * nx, z: p.z + 20 * nz, y: eye,
         rx: Math.abs(nz) * (p.width / 2 - 21), ry: p.height / 2 - 21, rz: Math.abs(nx) * (p.width / 2 - 21) };

@@ -6,7 +6,7 @@
 
 <title>Interactive Photography Exhibition · Nathan Olsson</title>
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="gallery/museum.css?v=2">
+<link rel="stylesheet" href="gallery/museum.css?v=3">
 <link rel="stylesheet" href="portals/portals.css?v=2">
 </head>
 <body>
@@ -15,6 +15,11 @@
 <div id="plaques"></div>
 <header>
   <div class="row">
+      <button class="pill" id="openWalks" aria-label="Visit the Interactive Gallery">
+        <svg width="20" height="18" viewBox="0 0 24 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true">
+          <path d="M1 5q3-3 5.5 0t5.5 0t5.5 0T23 5M1 10q3-3 5.5 0t5.5 0t5.5 0T23 10M1 15q3-3 5.5 0t5.5 0t5.5 0T23 15"/>
+        </svg><span>Walks</span>
+      </button>
       <button class="pill" id="openIndex">
         <svg width="15" height="15" fill="currentColor">
           <path d="M0 0h6v6H0zm9 0h6v6H9zM0 9h6v6H0zm9 0h6v6H9z"/>
@@ -57,7 +62,7 @@
   </div>
   <div id="legend">
     <div id="planLayer">
-      <canvas id="plan" width="520" height="760" aria-label="Gallery map and current position" title="Double-click or tap a room to visit"></canvas>
+      <canvas id="plan" width="650" height="760" aria-label="Museum map. The Interactive Gallery opens from the right of In Passing, the middle room." title="Double-click or tap a room to visit"></canvas>
       <svg id="compass" viewBox="-36 -36 72 72" aria-hidden="true">
         <path d="M0 -27 18.5 17.5 0 10.5 -18.5 17.5Z" fill="#17171b" stroke="#fff" stroke-width="3.8"/>
       </svg>
@@ -74,6 +79,10 @@
       <button class="round" id="exitIndex" aria-label="Close index">×</button>
     </div>
   </div>
+  <section id="walkSection" aria-labelledby="roomName">
+    <button id="indexWalks"><span id="roomName">Interactive Gallery</span><span>Visit room →</span></button>
+    <div id="walkStrip"></div>
+  </section>
   <div id="list"></div>
 </dialog>
 <dialog id="viewer" aria-labelledby="caption">
@@ -180,6 +189,11 @@
           <button id="done" autofocus><span id="guideAction">Enter gallery</span>
             <svg width="20" height="16" viewBox="0 0 20 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M1 8h17m-7-7 7 7-7 7"/></svg>
           </button>
+          <button id="guideWalks">
+            <svg width="20" height="18" viewBox="0 0 24 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true">
+              <path d="M1 5q3-3 5.5 0t5.5 0t5.5 0T23 5M1 10q3-3 5.5 0t5.5 0t5.5 0T23 10M1 15q3-3 5.5 0t5.5 0t5.5 0T23 15"/>
+            </svg>Interactive Gallery
+          </button>
           <button id="guideIndex">
             <svg width="14" height="14" viewBox="0 0 14 14" fill="currentColor" aria-hidden="true"><path d="M0 0h6v6H0zm8 0h6v6H8zM0 8h6v6H0zm8 0h6v6H8z"/></svg>
             Photo index
@@ -202,11 +216,12 @@
 
 <script src="experiences/registry.js?v=6"></script>
 <script src="portals/shimmer.js"></script>
-<script src="portals/walls.js"></script>
+<script src="portals/walls.js?v=2"></script>
 <script src="portals/visit.js?v=2"></script>
 <script src="gallery/collection.js"></script>
 <script src="gallery/materials.js"></script>
 <script src="gallery/art.js"></script>
-<script src="gallery/museum.js?v=3"></script>
+<script src="gallery/interactive.js"></script>
+<script src="gallery/museum.js?v=4"></script>
 </body>
 </html>
