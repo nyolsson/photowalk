@@ -68,26 +68,26 @@ function stepEntrance(now){
  entrance.remaining=t<.9?1-t*t/.9:10*(1-t)**2
  dirty=2
 }
-// Widen the field of view after the first steps. The camera can see
-// over the coping at the edge without ever crossing the parapet.
+// Keep the walking lens and horizon fixed from the first frame.
+// Lean over the coping only as the visitor reaches the overlook.
 function cameraSetup(remaining=0){
  const {x,d,yaw,pitch,zoom}=state
- const dist=hypot(x,d),turn=abs(sin(yaw/2))*2+abs(pitch)
- const wide=sm(0,1,max(dist/5.35,turn/.54))
  const atWall=sm(D-3.3,D-.08,d)*(world?sm(world.casa.right,world.casa.right+1.65,x):1)
  const face=sm(.42,1,cos(yaw))*sm(.92,.15,abs(pitch))
  const lean=atWall*face
- const start=F*min(vh/FH*1.26,max(vw/1528,vh/FH*.695))
- const walk=max(vh*.52,min(vw*.78,vh*1.095))
- const f=mix(start,walk,wide)*zoom*(1-.149*remaining)
- const o=vw*.5,top=vh*.5+(CY-FH*.5)*f/F*(1-wide)
+ const f=max(vh*.52,min(vw*.78,vh*1.095))*zoom
+ const o=vw*.5,top=vh*.5
  const q=.04/f
  camera.position.set(x,.14*atWall+(world?.casa.elevation(x,d)||0),-d+remaining*2.7)
- camera.rotation.set(clamp(pitch-.192*lean-.047*wide,-1.53,1.27),-yaw+.248*lean,0,'YXZ')
+ camera.rotation.set(clamp(pitch-.192*lean-.047,-1.53,1.27),-yaw+.248*lean,0,'YXZ')
  camera.projectionMatrix.makePerspective(-o*q,(vw-o)*q,top*q,(top-vh)*q,.04,890)
  camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert()
  camera.updateMatrixWorld()
- if(world)world.update(camera,sm(.05,1.65,max(dist,turn*5)))
+ // Distance and turning only fade the traveler and her shadow.
+ if(world){
+  const turn=abs(sin(yaw/2))*2+abs(pitch)
+  world.update(camera,sm(.05,1.65,max(hypot(x,d),turn*5)))
+ }
 }
 function size(){
  vw=innerWidth;vh=innerHeight

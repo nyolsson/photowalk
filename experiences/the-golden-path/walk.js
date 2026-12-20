@@ -69,18 +69,13 @@ function stepEntrance(now){
  dirty=2
 }
 function lens(){
- const ratio=vw/vh
- // Keep the long lens on arrival. Ease into a broader angle as the
- // photographer walks, retaining a little room on the left of the lamps.
- const open=sm(.08,4.6,hypot(state.x,state.d))
- const first=max(1.054,min(1.56,ratio/1.448))*vh/FH
- const normal=vh/FH*mix(.306,.472,sm(.55,1.7,ratio))
- return {scale:mix(first,normal,open),center:mix(mix(745,570,sm(.56,1.46,ratio)),774,open)}
+ // Use the established walking view even at the tripod. The 70 mm
+ // composition belongs to Original frame. Walking never changes the lens.
+ return {scale:vh/FH*mix(.306,.472,sm(.55,1.7,vw/vh)),center:774}
 }
 function cameraSetup(remaining=0){
  let {x,d,yaw,pitch,zoom}=state
  d-=3.78*remaining
- zoom*=1-.19*remaining
  camera.position.set(x,streetHeight(x,d),-d);camera.rotation.set(pitch,-yaw,0,'YXZ')
  const {scale,center}=lens(),f=F*scale*zoom
  let o=vw*.5-(center-CX)*f/F,top=vh*.5+(CY-FH/2)*f/F

@@ -253,6 +253,57 @@ void main(){
   vec3 c=texture2D(cliff,inv(b)).rgb;
   rgb=c*vec3(.75,.795,.57)+vec3(.041,.052,.046);
   rgb*=.54+n*.88;
+ #elif defined(MAT_stucco) || defined(MAT_room) || defined(MAT_coping) || defined(MAT_deck)
+  // Sample the sunlit plaster beside the roof door in NR5_1774. Map in
+  // metres on each face, with larger stains independent of the grain.
+  vec2 st=uv+vec2(.31*world.x,.21*world.z);
+  vec2 sampleUV=vec2(.928,.439)+vec2(.063,.118)*fold(st*vec2(.83,.67));
+  vec3 plaster=texture2D(roof,inv(sampleUV)).rgb;
+  float fleck=noise(st*27.);
+  float wash=noise(st*vec2(3.48,.79)+.24*fleck);
+  float patina=smoothstep(.59,.99,wash+.196*fleck);
+  rgb=mix(vec3(1.),plaster*vec3(1.139,1.209,1.274),.54);
+  rgb*=.961+.08*fleck-.075*patina;
+  #ifdef MAT_stucco
+   float height=world.y+1.51;
+   if(height<0.){
+    float below=mod(-height,3.74);
+    float eaves=1.-smoothstep(.18,.42,below);
+    rgb*=1.-.255*eaves-.082*patina*(1.-smoothstep(.28,1.07,below));
+   }else{
+    // Moisture and dirt along the deck, shade under the coping.
+    rgb*=1.-(.39+.31*wash)*(1.-smoothstep(.03,.172,height+.047*fleck));
+    rgb*=1.-.21*smoothstep(.88,1.017,height)*(1.-smoothstep(1.026,1.12,height));
+   }
+  #elif defined(MAT_room)
+   rgb*=.68+.32*smoothstep(-1.51,-1.26,world.y);
+   rgb*=1.-.19*smoothstep(2.02,2.25,world.y);
+  #elif defined(MAT_coping)
+   float seam=abs(fract(uv.x*1.43+.5)-.5);
+   rgb*=.802+.16*fleck+.123*noise(st*9.);
+   rgb*=1.-.24*(1.-smoothstep(.002,.021,seam));
+  #else
+   vec2 slab=abs(fract(uv*vec2(1.55,2.6))-.5);
+   rgb*=.91+.105*hash(floor(uv*vec2(1.55,2.6)));
+   rgb*=1.-.21*smoothstep(.471,.5,max(slab.x,slab.y));
+   float edge=min(min(uv.x,12.72-uv.x),min(uv.y,7.65-uv.y));
+   rgb*=.52+.48*smoothstep(.19,.78,edge);
+  #endif
+ #elif defined(MAT_pane)
+  // A reflection of the opposite ridgeline moves with the viewer.
+  vec3 normal=normalize(cross(dFdx(pt),dFdy(pt)));
+  vec3 dir=normalize(pt-cameraPosition);
+  vec3 reflection=reflect(dir,normal);
+  vec2 hills=vec2(.27+.46*reflection.x,.62-.78*reflection.y);
+  vec3 view=texture2D(base,inv(fold(hills))).rgb;
+  float fresnel=1.-abs(dot(dir,normal));
+  float curtain=.43+.36*sin(uv.x*37.)+.21*sin(uv.x*19.);
+  rgb=vec3(.054,.053,.053)+mix(vec3(dot(view,vec3(.3,.55,.15))),view,.22)*(.18+.32*fresnel)+.034*curtain;
+  rgb*=.63+.37*smoothstep(.0,.14,min(uv.x,1.-uv.x));
+ #elif defined(MAT_pantile)
+  float clay=hash(vec2(floor(uv.x),floor(world.y*2.+.45)));
+  rgb=mix(vec3(.558,.277,.177),vec3(.806,.478,.321),clay);
+  rgb*=.93+.134*noise(uv*vec2(4.,11.));
  #elif defined(MAT_tile)
   float tile=fract(uv.x*8.3);
   rgb=vec3(.71,.418,.283)*(.74+.36*sin(3.14159*tile)+.22*hash(vec2(floor(uv.x*8.3),floor(uv.y*2.5))));
@@ -263,7 +314,7 @@ void main(){
  #elif defined(MAT_head)
   if(away>=1.)discard;
   rgb=photo(uv);
-  alpha=(1.-away)*smoothstep(0.,13.,min(uv.x-704.,875.-uv.x))*smoothstep(558.,592.,uv.y);
+  alpha=(1.-away)*smoothstep(0.,32.,min(uv.x-704.,875.-uv.x))*smoothstep(558.,592.,uv.y);
   gl_FragColor=vec4(rgb,alpha);return;
  #else
   rgb=texture2D(base,inv(uv)).rgb;
@@ -287,19 +338,16 @@ void main(){
    rgb*=.81+.19*smoothstep(0.,.6,world.y);
   }
  #endif
- // Project the finished print along its original camera rays. The
- // return to the photograph is exact, independent of viewport ratio.
- if(away<1. && world.z>1.){
+ // Register the traveler and the cast shadow on the wall and paving.
+ // Keep the surrounding square and skyline continuous in the wide view.
+ #if defined(MAT_ground) || defined(MAT_ledge) || defined(MAT_cap) || defined(MAT_lime)
+ if(away<1. && world.z>11. && world.z<12.8){
   vec2 a=vec2(800.,594.)+vec2(pt.x,-pt.y)*2490./world.z;
-  float blend=smoothstep(0.,38.,min(a.x,1600.-a.x))*smoothstep(0.,55.,min(a.y,1066.67-a.y));
-  #if defined(MAT_sky) || defined(MAT_fields) || defined(MAT_gorge)
-   blend*=1.-smoothstep(654.,660.,a.y);
-   if(a.x>723.&&a.x<845.&&a.y>590.)blend=0.;
-
-
-  #endif
+  float edges=smoothstep(580.,730.,a.x)*(1.-smoothstep(1080.,1220.,a.x));
+  float blend=edges*(1.-smoothstep(936.,999.,a.y));
   rgb=mix(rgb,photo(a),blend*(1.-away));
  }
+ #endif
  if(rain>0.){
   float lum=dot(rgb,vec3(.27,.6,.13));
   rgb=mix(rgb,mix(rgb*.77,lum*vec3(.71,.78,.9),.54),rain);
@@ -364,91 +412,182 @@ coping(casa.join,D,8.22,D)
 wall('head',X(704,D-.02),D-.02,X(875,D-.02),D-.02,H(664,D-.02),H(558,D-.02),1,[704,558,875,664])
 
 
-// The lower roof, from NR5_1774. An orthogonal plan is rotated relative
-// to the camera. Recessed rails, eaves, pipes and windows have real depth.
+// Roof below the square, measured against NR5_1774. Local u runs along
+// a facade, y is elevation and z goes inward from its outside face.
 function roofWalk(){
  const angle=.325,c=cos(angle),s=sin(angle),W=12.72,L=7.65,h=-1.51
+ const iron=[.107,.111,.12],metal=[.33,.328,.336],wood=[.238,.136,.082]
+ const sun=[.974,.931,.866],front=[.563,.501,.474],west=[.254,.266,.306]
  const loc=(a,b)=>[2.62+c*a-s*b,22+s*a+c*b]
- function point(a,b,y){const [x,z]=loc(a,b);return [x,y,z]}
- function side(k,a,b,A,B,lo,hi,gain,rect){
-  wall(k,...loc(a,b),...loc(A,B),lo,hi,gain,rect)
- }
- function flat(k,a,b,A,B,y,gain=1){
-  const P=(x,z)=>v(...point(x,z,y),x,z,gain)
-  quad(k,P(a,b),P(A,b),P(A,B),P(a,B))
- }
- function block(a,b,A,B,y,z,l){
-  side('lime',a,b,A,b,y,z,tint(l,.753))
-  side('lime',a,b,a,B,y,z,l)
-  side('lime',A,B,a,B,y,z,l)
-  side('lime',A,b,A,B,y,z,tint(l,.58))
-  flat('lime',a,b,A,B,z,tint(l,1.04))
- }
- block(0,0,W,L,-19,h,[.935,.93,.93])
- flat('tile',-.095,-.095,W+.095,L+.095,h+.008)
- flat('lime',.11,.12,W-.12,L-.12,h+.018,[.86,.84,.79])
- // Cornices, terracotta courses and piers under the roof deck.
- for(let j=0;j<4;j++){
-  let y=h-j*3.74
-  block(-.089,-.086,W+.086,L+.086,y-.179,y-.025,[.94,.93,.93])
-  side('tile',-.09,-.09,W+.09,-.09,y-.078,y+.012,.75)
-  side('tile',-.09,-.09,-.09,L+.09,y-.078,y+.012,1)
-  for(let i=0;i<4;i++){
-   const u=.86+3.14*i,b=u+1.35
-   block(u-.062,-.052,b+.062,-.015,y-2.92,y-.88,[1,.963,.932])
-   side('street',u,-.055,b,-.055,y-2.84,y-.958,.746,[.46,.48,.565,.57])
-   block(u-.124,-.157,b+.124,-.037,y-2.95,y-2.85,[.94,.9,.86])
+ function face([x,d],dx,dz,sign=1){
+  const point=(u,y,z=0)=>[x+dx*u-sign*dz*z,y,d+dz*u+sign*dx*z]
+  function panel(k,a,b,lo,hi,z,light){
+   const P=(u,y)=>v(...point(u,y,z),u,y,light)
+   quad(k,P(a,lo),P(b,lo),P(b,hi),P(a,hi))
   }
-  for(let i=0;i<3;i++){
-   const a=.5+2.64*i
-   side('roof',-.024,a,-.024,a+1.12,y-2.848,y-.884,1.07,[.29,.824,.245,.957])
-   block(-.136,a-.08,-.02,a+1.22,y-2.99,y-2.834,[.64,.654,.69])
-  }
- }
- for(let a of [.57,7.01,12.32])bar(point(a,-.135,h),point(a,-.135,h-15),.065,[.458,.426,.424],10)
- const dark=[.148,.141,.146]
- function border(a,b,du,dv,N,len){
-  const P=(offset,y,across=0)=>point(a+du*offset-dv*across,b+dv*offset+du*across,h+y)
-  const slab=(u,z,lo,hi,pad=0)=>{
-   let x=a+du*u+dv*pad,y=b+dv*u-du*pad,X=a+du*z-dv*(.222+pad),Y=b+dv*z+du*(.222+pad)
-   block(min(x,X),min(y,Y),max(x,X),max(y,Y),h+lo,h+hi,[.946,.914,.876])
-  }
-  const span=len/N,slot=.895
-  for(let j=0;j<=N;j++){
-   const start=j*span,end=start+span
-   let x=j===0?0:start-span*.5+slot*.5,z=j===N?len:end-span*.5-slot*.5
-   slab(x,z,.018,1.014)
-   slab(x-.027,z+.027,1.014,1.086,.035)
-   for(const across of [-.034,.257]){
-    const U=(i,y)=>v(...P(i,y,across),i,y,.96)
-    quad('tile',U(x,.966),U(z,.966),U(z,1.016),U(x,1.016))
+  function slab(k,a,b,lo,hi,z,Z,light){
+   panel(k,a,b,lo,hi,z,light)
+   panel(k,a,b,lo,hi,Z,tint(light,.82))
+   for(const u of [a,b]){
+    const P=(y,t)=>v(...point(u,y,t),t,y,tint(light,u===b?.61:.83))
+    quad(k,P(lo,z),P(lo,Z),P(hi,Z),P(hi,z))
    }
-   if(j===N)break
-   const left=z,step=slot/6
-   for(let y of [.153,.814,.934])bar(P(left-.015,y,.1),P(left+slot+.015,y,.1),y>.9?.024:.014,dark,6)
-   for(let i=0;i<=6;i++)bar(P(left+i*step,.15,.1),P(left+i*step,.94,.1),.012,dark,6)
-   for(let i=0;i<6;i++){
-    let u=left+(i+.5)*step
-    for(const s of [-1,1]){
-     const A=P(u,.232,.098),B=P(u+s*.061,.539,.098),C=P(u,.807,.098)
-     bar(A,B,.009,dark,4);bar(B,C,.009,dark,4)
+   for(const y of [lo,hi]){
+    const P=(u,t)=>v(...point(u,y,t),u,t,tint(light,y===hi?1.23:.47))
+    quad(k,P(a,z),P(b,z),P(b,Z),P(a,Z))
+   }
+  }
+  function pipe(u,lo,hi,z,r){
+   const P=(y,t=z)=>point(u,y,t)
+   bar(P(lo),P(hi-.16),r,metal,10)
+   bar(P(hi-.175),P(hi,.002),r,metal,10)
+   for(let y=hi-.36;y>lo;y-=1.88){
+    bar(P(y-.031),P(y+.031),r*1.19,tint(metal,.73),10)
+    bar(P(y),P(y,.018),.022,iron,5)
+   }
+   panel('paint',u+.036,u+.127,lo,hi-.14,-.004,[.241,.227,.239])
+  }
+  // The curved tile ends, their dark underside and the sloping tops share
+  // the same profile. Let MSAA resolve the scallops at oblique angles.
+  function tiles(a,b,y,z,Z,light){
+   slab('paint',a,b,y-.034,y-.002,z+.004,Z,[.235,.132,.092])
+   const n=Math.max(1,Math.round((b-a)/.121)),width=(b-a)/n
+   for(let i=0;i<n;i++){
+    const x=a+i*width
+    grid('pantile',4,2,(t,q,j,k)=>{
+     const arch=.028*sin(PI*t),top=y+arch
+     const gain=k===0?.42:k===1?.77:1.17
+     return v(...point(x+width*t,k===0?y-.024:top+(k===2?.054:0),k===2?Z:z),
+       i+.002+.996*t,q,light*gain*(.67+.38*sin(t*PI+.19)))
+    })
+   }
+  }
+  function windowBay(a,b,lo,hi,light,id){
+   const trim=tint(light,1.17),dark=tint(light,.32)
+   // Set the wood and glass behind the opening. Both jambs and the
+   // underside of the lintel are visible from the adjacent overlook.
+   for(const u of [a,b]){
+    const P=(y,z)=>v(...point(u,y,z),z,y,tint(light,u===a?.51:.74))
+    quad('stucco',P(lo,0),P(hi,0),P(hi,.211),P(lo,.211))
+   }
+   slab('stucco',a-.077,a,lo,hi+.02,-.038,0,trim)
+   slab('stucco',b,b+.077,lo,hi+.02,-.038,0,trim)
+   slab('stucco',a-.099,b+.099,hi,hi+.09,-.071,.217,trim)
+   slab('coping',a-.126,b+.126,lo-.093,lo,-.164,.22,tint(trim,1.08))
+   panel('paint',a-.092,b+.092,lo-.137,lo-.093,-.003,tint(light,.56))
+   const glass=(u,t)=>v(...point(mix(a,b,u),mix(lo,hi,t),.208),u,t,(.84+.13*sin(id*4.31))*(.58+.42*t))
+   quad('pane',glass(0,0),glass(1,0),glass(1,1),glass(0,1))
+   const frame=tint(wood,.8+.149*cos(id))
+   for(const u of [a+.035,b-.035,(a+b)*.5]){
+    slab('paint',u-.035,u+.035,lo,hi,.135,.207,frame)
+   }
+   for(const y of [lo,hi-.082])slab('paint',a,b,y,y+.082,.131,.206,frame)
+   panel('paint',a,b,hi-.137,hi-.082,.141,dark)
+  }
+  function facade(n,w,offset,stride,width,light){
+   const bottom=-19
+   // Continuous masonry between the window openings avoids a second
+   // flush surface behind the glass.
+   for(let i=0;i<n;i++){
+    const a=offset+i*stride,b=a+width
+    panel('stucco',i?a-stride+width:0,a,bottom,h,0,light)
+    if(i===n-1)panel('stucco',b,w,bottom,h,0,light)
+    let highest=h
+    for(let j=0;j<4;j++){
+     const y=h-3.74*j,lo=y-2.856,hi=y-.942
+     panel('stucco',a,b,hi,highest,0,light)
+     windowBay(a,b,lo,hi,light,i+j*7)
+     highest=lo
+    }
+    panel('stucco',a,b,bottom,highest,0,light)
+   }
+   for(let j=0;j<4;j++){
+    const y=h-3.74*j
+    slab('stucco',-.079,w+.079,y-.206,y-.031,-.091,-.002,tint(light,1.08))
+    slab('paint',-.079,w+.079,y-.235,y-.206,-.087,-.001,tint(light,.61))
+    tiles(-.103,w+.103,y-.066,-.129,.018,j?.68:.88)
+   }
+  }
+  function border(n,w,endInset,light,litSide=false){
+   const slot=.905,span=w/n
+   for(let j=0;j<=n;j++){
+    const a=j?(j-.5)*span+slot*.5:endInset
+    const b=j===n?w-endInset:(j+.5)*span-slot*.5
+    slab('stucco',a,b,h+.002,h+1.016,0,.225,light)
+    const base=h+1.016
+    slab('coping',a-.023,b+.023,base,base+.084,-.048,.267,tint(light,1.41))
+    tiles(a-.031,b+.031,base-.047,-.056,.005,.8)
+    if(litSide){
+     // Triangle of sunlight across the valley-facing return.
+     const lightAt=(u,y)=>v(...point(u,h+y,-.002),u,y,
+       tint(sun,.965+.035*sin(u*4)))
+     quad('stucco',lightAt(a,.04+a*.134),lightAt(b,.04+b*.134),lightAt(b,.98),lightAt(a,.98))
+    }
+    if(j===n)break
+    const p=(u,y)=>point(b+u,h+y,.102)
+    const step=slot/6
+    slab('coping',b,b+slot,h,h+.081,-.008,.233,tint(light,.63))
+    for(const y of [.139,.809,.955])bar(p(-.01,y),p(slot+.01,y),y>.9?.021:.013,iron,7)
+    for(let k=0;k<=6;k++){
+     const u=k*step
+     bar(p(u,.097),p(u,.956),.012,iron,5)
+     bar(p(u,.739),p(u,.785),.024,metal,6)
+     if(k===6)break
+     for(let sign of [-1,1]){
+      const t=u+.5*step
+      const mid=p(t+sign*.066,.49)
+      bar(p(t,.173),mid,.0097,iron,4)
+      bar(mid,p(t,.806),.0097,iron,4)
+     }
     }
    }
   }
+  return {panel,slab,pipe,facade,border,point}
  }
- border(0,0,1,0,4,W);border(W,L,-1,0,4,W)
- border(0,L,0,-1,2,L);border(W,0,0,1,2,L)
- // The shallow service room at the right edge of the photograph.
- const z=27.66
- wall('roof',4.47,z,7.06,z-.46,h,2.27,1,[.867,.419,.998,.699])
- wall('lime',7.06,z-.46,12.63,29.3,h,2.27,[.742,.66,.614])
- box('lime',5.85,2.253,27.645,2.824,.089,1.532,[.929,.917,.89])
- block(W-.54,0,W,3.3,h,1.33,[.93,.914,.87])
- box('lime',7.12,-1.50,27.964,.21,3.712,1.75,.87)
- box('lime',7.24,2.14,28.19,.42,.11,2.36,.96)
- bar([7.11,-1.5,27.046],[7.11,2.26,27.046],.028,[.62,.618,.601],9)
- side('lime',W-.41,1.05,W-.41,4.17,h,1.3,.77)
+ const near=face(loc(0,0),c,s),side=face(loc(0,0),-s,c,-1)
+ const far=face(loc(W,L),-c,-s),end=face(loc(W,L),s,-c,-1)
+ near.facade(4,W,1.16,3.11,1.093,front)
+ side.facade(3,L,.855,2.55,1.04,west)
+ far.panel('stucco',0,W,-19,h,0,front)
+ end.panel('stucco',0,L,-19,h,0,west)
+ for(const u of [.67,6.78,12.42])near.pipe(u,h-15,h,-.136,.057)
+ // Vent covers and lamp between the front windows.
+ for(let [u,y,r] of [[3.31,-1.415,.061],[3.59,-1.74,.044],[3.82,-1.33,.092]]){
+  bar(near.point(u,h+y,0),near.point(u,h+y,-.09),r,metal,9)
+  near.slab('paint',u-r*.66,u+r*.66,h+y-r*.67,h+y+r*.67,-.105,-.091,[.284,.278,.271])
+ }
+ const deck=(u,z)=>v(...near.point(u,h,z),u,z,[.78,.72,.656])
+ quad('deck',deck(0,0),deck(W,0),deck(W,L),deck(0,L))
+ near.border(4,W,0,front)
+ side.border(2,L,.226,west,true)
+ far.border(4,W,0,[.805,.737,.661])
+ end.border(2,L,.226,west)
+ // A plaster utility room with its own roof slab, recessed door and
+ // downpipe. The lower railing in the source shot belongs in front of it.
+ // Keep the cap inside x=8.2 and clear of the rear parapet.
+ const room=face(loc(5.45,5.42),c,s)
+ const warm=[.943,.882,.798],cream=[.468,.451,.429]
+ room.slab('room',0,2.08,h,2.27,.69,1.82,warm)
+ room.slab('room',0,.184,h,2.27,0,.69,warm)
+ room.slab('room',1.233,2.08,h,2.27,0,.69,warm)
+ room.slab('room',.184,1.233,1.035,2.27,0,.69,warm)
+ const shade=tint(warm,.43)
+ room.slab('room',.183,.19,h,1.035,.003,.68,shade)
+ room.slab('room',1.227,1.234,h,1.035,.003,.68,shade)
+ room.slab('room',.184,1.233,1.03,1.036,.003,.68,shade)
+ room.slab('coping',-.074,2.164,2.27,2.392,-.12,1.89,[.804,.744,.685])
+ room.slab('paint',.184,1.233,h,1.035,.661,.686,[.154,.139,.129])
+ for(const u of [.208,.71]){
+  room.slab('paint',u,u+.487,h+.065,.974,.646,.66,cream)
+  room.slab('paint',u+.035,u+.456,h+.146,.91,.639,.645,tint(cream,.954))
+ }
+ room.slab('coping',.134,1.291,1.035,1.137,-.174,-.003,warm)
+ room.slab('coping',.084,1.322,h,h+.068,-.13,.68,shade)
+ bar(room.point(.74,h+1.1,.61),room.point(.854,h+1.1,.61),.017,metal)
+ room.pipe(1.935,h,2.27,-.092,.045)
+
 }
+
 roofWalk()
 window.addVillage({v,quad,tri,grid,wall,plane,box,bar,lathe,shadow,obstacles,tint,random,coarse,casa})
 // Batch per surface. All materials share clocks and the original camera.
@@ -459,7 +598,7 @@ for(const [name,b] of Object.entries(batch)){
  const mat=new T.ShaderMaterial({
   side:T.DoubleSide,transparent:overlay,depthWrite:!overlay,
   defines:{['MAT_'+name]:1},
-  uniforms:{photoMap:{value:tex.print},base:{value:tex[name]||(name==='sky'?tex.casa:name==='belfry'?tex.bell:tex.print)},cliff:{value:tex.cliff},roof:{value:tex.roof},tm:time,rain:raining,away},
+  uniforms:{photoMap:{value:tex.print},base:{value:tex[name]||(name==='sky'?tex.casa:name==='belfry'?tex.bell:name==='pane'?tex.fields:tex.print)},cliff:{value:tex.cliff},roof:{value:tex.roof},tm:time,rain:raining,away},
   vertexShader:vertex,fragmentShader:fragment
  })
  const mesh=new T.Mesh(geom,mat)

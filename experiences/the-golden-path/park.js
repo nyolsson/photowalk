@@ -470,21 +470,25 @@ function horizon(){
    }`
  }))
  sky.renderOrder=-5;scene.add(sky)
- const opacity={value:0}
- const overlay=new T.Mesh(new T.SphereGeometry(112,30,24),new T.ShaderMaterial({
-   side:T.BackSide,depthWrite:false,depthTest:false,transparent:true,
+ // The full print is available through Original frame. Place only the
+ // passerby at the depth of her feet so she stays behind the barrier
+ // as the camera approaches. A wide view would show the print's edges.
+ const opacity={value:0},depth=F*eye/(472-CY)
+ const overlay=new T.Mesh(new T.PlaneGeometry(308*depth/F,368*depth/F),new T.ShaderMaterial({
+   depthWrite:false,transparent:true,
    uniforms:{frame:{value:tex.print},amount:opacity},
-   vertexShader:`varying vec3 dir;void main(){dir=position;gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}`,
-   fragmentShader:`uniform sampler2D frame;uniform float amount;varying vec3 dir;
+   vertexShader:`varying vec2 st;void main(){
+    st=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+   }`,
+   fragmentShader:`uniform sampler2D frame;uniform float amount;varying vec2 st;
    void main(){
-    vec3 r=normalize(dir-cameraPosition);
-    if(r.z>-.17)discard;
-    vec2 p=vec2(840.,338.)+vec2(2217.,-2217.)*r.xy/(-r.z);
-    vec2 dif=min(p,vec2(1140.,760.1)-p);
-    float f=smoothstep(0.,18.,min(dif.x,dif.y));
-    gl_FragColor=vec4(texture2D(frame,vec2(p.x/1140.,1.-p.y/760.1)).rgb,amount*f);
+    vec2 p=vec2(194.,374.)+(st-.5)*vec2(308.,-368.);
+    vec2 border=abs(st-.5);
+    float mask=(1.-smoothstep(.14,.48,border.x))*(1.-smoothstep(.275,.49,border.y));
+    gl_FragColor=vec4(texture2D(frame,vec2(p.x/1140.,1.-p.y/760.1)).rgb,amount*mask);
    }`
  }))
+ overlay.position.set((194-CX)*depth/F,(CY-374)*depth/F,-depth)
  overlay.renderOrder=15;scene.add(overlay)
  return (camera,departure)=>{
   const f=clamp(hypot(camera.position.x,camera.position.z)/1.46)
