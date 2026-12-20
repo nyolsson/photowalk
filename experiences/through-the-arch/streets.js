@@ -126,8 +126,9 @@ vec3 blocks(vec2 p){
  return mix(r*value,r*.78+vec3(.176,.149,.121),mortar);
 }
 vec3 pave(vec2 p){
- vec2 u=fold(p*vec2(.41,.57)+.024*noise(p));
- vec2 a=vec2(.382+.351*u.x,.721+.136*u.y);
+ // Keep the drain cover in frame 2151 out of the tiling stone sample.
+ vec2 u=fold(p*vec2(.39,.47)+.018*noise(p));
+ vec2 a=vec2(.418+.316*u.x,.701+.164*u.y);
  vec3 s=texture2D(paving,vec2(a.x,1.-a.y)).rgb;
  float v=.76+.22*noise(p*.94)+.07*noise(12.*p);
  vec3 b=shot(vec2(405.+231.*fold(p*.36).x,954.+98.*fold(p*.64).y));
@@ -158,13 +159,20 @@ void main(){
   float wedge=1.-smoothstep(7.71,7.78,d+x*.424);
   wedge=max(wedge,smoothstep(11.92,12.05,d+.27*x)*smoothstep(-.5,-.41,x));
   sun=mix(sun,wedge,local);
-  float wall=min(x+3.244+.133*max(0.,d-13.55),4.03+.225*max(0.,d-13.55)-x);
-  if(d>13.55)wall=min(wall,abs(x+.135+.086*(d-13.55)+.078*max(0.,d-22.46)));
+  float fork=d-13.55;
+  float wall=min(x+3.244+.133*max(0.,fork)-.009*min(0.,fork),
+                 4.03+.225*max(0.,fork)+.036*min(0.,fork)-x);
+  float divider=-.135-.086*fork-.078*max(0.,d-22.46);
+  if(fork>0.)wall=min(wall,abs(x-divider));
+  if(d>22.46&&x>divider)wall=min(wall,x-2.90-.177*(d-22.46));
   float occlusion=.7+.30*smoothstep(.0,.536,wall);
   float shadeBand=step(.525,fract((d+.347*x+.27*noise(a*1.13))/9.21));
-  sun=mix(sun, x<0.?.10+.79*shadeBand:.05+.88*step(x-.196*d,-.271+.82*sin(.45*d)+.22*noise(a*2.)),smoothstep(17.,26.,d));
+  float eaves=.196*d-x-.24+.72*sin(.45*d)+.09*noise(a*2.);
+  float lightStrip=smoothstep(-.038,.038,eaves)*(1.-smoothstep(43.,43.21,d-.72*x));
+  sun=mix(sun,x<divider?.10+.79*shadeBand:.05+.88*lightStrip,smoothstep(17.,26.,d));
   sun=mix(sun,.14+.72*step(1.6,x+.433*d),1.-smoothstep(-.5,4.,d));
   rgb=cobbles*mix(vec3(.365,.46,.53),vec3(1.24,1.144,1.012),sun)*occlusion;
+  rgb*=1.-.33*smoothstep(43.,55.,d);
   // Reproject the exposed paving but let visitors and vehicles fade with
   // the print, keeping a clean, continuous path on the two slopes.
   float clearSide=smoothstep(12.,70.,c.x)*(1.-smoothstep(635.,707.,c.x));
@@ -196,10 +204,27 @@ void main(){
   rgb=vec3(.84+.18*noise(uv*7.));
  #elif defined(MAT_contact)
   rgb=vec3(.046,.023,.024);alpha=l.x*(1.-smoothstep(.18,1.,length(uv)));
+ #elif defined(MAT_vista) || defined(MAT_descent) || defined(MAT_returnLane)
+  // Fade the last few metres of photographed paving onto the road. At the
+  // rooftops let the same moving sky show through the pale, cool opening.
+  rgb=texture2D(base,vec2(uv.x,1.-uv.y)).rgb;
+  alpha=q.z;
+  float sky=smoothstep(.65,.83,rgb.b)*smoothstep(-.025,.033,rgb.b-rgb.r);
+  #if defined(MAT_vista)
+   float above=1.-smoothstep(.494,.578,uv.y);
+  #elif defined(MAT_descent)
+   float above=1.-smoothstep(.325,.353,uv.y);
+   sky=smoothstep(.78,.91,rgb.b);
+  #else
+   float above=1.-smoothstep(.38,.425,uv.y);
+  #endif
+  alpha*=1.-above*sky;
  #else
   rgb=texture2D(base,vec2(uv.x,1.-uv.y)).rgb;
   #ifdef MAT_fields
-   rgb=mix(pow(rgb,vec3(.84))*vec3(.82,1.06,1.03),vec3(.25,.68,.86),.27);
+   // Retain the actual tree line where the far ridge meets the sky.
+   if(uv.y<.36&&rgb.b>.64)discard;
+   rgb=mix(pow(rgb,vec3(.84))*vec3(.93,1.08,1.),vec3(.66,.738,.815),.21);
   #endif
  #endif
  rgb*=l;
@@ -216,9 +241,11 @@ void main(){
 function finish(k,b){
  const geo=new T.BufferGeometry()
  for(const [attr,arr] of Object.entries(b))geo.setAttribute(attr,new T.Float32BufferAttribute(arr,3))
- const transparent=k==='contact'
+ const vista={vista:'lane',descent:'alley',returnLane:'angle'}[k]
+ const transparent=k==='contact'||!!vista
+ const base=tex[vista||k]||tex.print
  const mat=new T.ShaderMaterial({side:T.DoubleSide,transparent,depthWrite:!transparent,
-  uniforms:{tm:time,base:{value:tex[k]||tex.print},frame:{value:tex.print},rocks:{value:tex.shutter},paving:{value:tex.lane},rain:raining},
+  uniforms:{tm:time,base:{value:base},frame:{value:tex.print},rocks:{value:tex.shutter},paving:{value:tex.lane},rain:raining},
   defines:{['MAT_'+k]:1},vertexShader:vertex,fragmentShader:fragment})
  scene.add(new T.Mesh(geo,mat))
 }
@@ -236,12 +263,14 @@ function patch(u,y,a,b,d,light=1,r=[u,y,a,b]){
  quad('photo',p(u,y,d,light,x,z),p(a,y,d,light,X,z),p(a,b,d,light,X,Z),p(u,b,d,light,x,Z))
 }
 function paving(){
- // The road meshes have a shared vertex row where the grades part.
- grid('ground',10,6,(t,s)=>{const d=mix(-40,split,s);return v(mix(-15,15,t),grade(d),d)})
+ // Both slopes share the fork. Follow each outer wall independently as the
+ // streets diverge, with exact rows at the turn and the change of grade.
+ grid('ground',10,6,(t,s)=>{const d=mix(-40,split,s);return v(mix(-16,16,t),grade(d),d)})
  for(const right of [false,true]){
-  grid('ground',7,98,(t,s)=>{
-   let d=mix(split,74,s)
-   const x=middle(d)+(right?14:-14)*t
+  for(const [a,b] of [[split,front],[front,35],[35,74]])grid('ground',7,Math.ceil((b-a)/.65),(t,s)=>{
+   const d=mix(a,b,s)
+   const outer=right?max(16,east(d)+1.25):min(-16,west(d)-1.25)
+   const x=mix(middle(d),outer,t)
    return v(x,grade(d,right),d)
   })
  }
@@ -258,7 +287,7 @@ function paving(){
  for(const [xx,dd,a,b] of [[-64,69,51,86],[56,-65,-62,-60]]){
   grid('fields',90,2,(s,t)=>{
    const x=mix(xx,a,s),d=mix(dd,b,s)
-   return v(x,mix(3.66+.58*sin(7*s)+.14*sin(38*s),-26,t),d,.03+.94*s,mix(.366,.94,t),1)
+   return v(x,mix(4.36+.58*sin(7*s)+.14*sin(38*s),-26,t),d,.03+.94*s,mix(.28,.94,t),1)
   })
  }
  // Hard edge on the low side. Its height grows as the two lanes diverge.

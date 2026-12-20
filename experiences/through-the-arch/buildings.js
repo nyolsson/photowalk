@@ -176,10 +176,22 @@ elevation(-15.6,8.33,west(8.33),8.33,-1,-.74,9.4,'tuff',.748,4,0)
 elevation(east(9.34),9.34,15.55,9.34,-1,-.89,9.14,'lime',.916,4,2)
 elevation(-15.58,8.32,-13.996,13.6,1,-.698,7.736,'lime',1.039,2,0)
 elevation(15.6,9.34,13.7,13.59,-1,-.802,9.916,'tuff',1.13,1,3)
-// Distant views beyond the movement limits, drawn from frames 2151 and 2130.
-wall('alley',west(54.5)-.24,54.5,middle(54.5)+.16,54.5,grade(54.5)-.41,grade(54.5)+8.27,[1.19,1.15,1.14],[.291,.438,.581,.65])
-wall('lane',house(60)-.12,60,east(60)+.21,60,grade(60,true)-.23,grade(60,true)+10.61,[1.27,1.19,1.11],[.425,.385,.699,.672])
-wall('lane',east(-33)+.23,-33,west(-33)-.12,-33,grade(-33)-.33,grade(-33)+11.21,[1.255,1.17,1.1],[.369,.287,.771,.675])
+// Carry each long view around the corner onto its own slope. The upright
+// and ground strips share one texture row, including the overlap at the kerbs.
+function streetEnd(k,end,left,right,up,h,light,[u,top,U,foot,near]){
+ const sign=Math.sign(end)
+ const start=d=>left(d)-sign*.16,finish=d=>right(d)+sign*.16
+ const base=grade(end,up)+.008
+ wall(k,start(end),end,finish(end),end,base-.04,base+h,light,[u,top,U,foot+.04*(foot-top)/h])
+ grid(k,1,16,(s,t)=>{
+  const d=end-sign*6*t
+  const weight=max(.001,1-t*t*(3-2*t))
+  return v(mix(start(d),finish(d),s),grade(d,up)+.008,d,mix(u,U,s),mix(foot,near,t),light,weight)
+ })
+}
+streetEnd('descent',54.5,west,middle,false,7.36,[1.06,1.04,1.03],[.291,.273,.581,.652,.70])
+streetEnd('vista',60,house,east,true,12.06,[1.12,1.095,1.05],[.452,.365,.604,.627,.663])
+streetEnd('returnLane',-33,east,west,false,12.96,[1.26,1.19,1.12],[.038,.084,.57,.884,.971])
 for(const [b,d,dir] of [[west,8.34,-1],[west,split,-1],[east,9.34,1],[east,split,1]]){
  const x=b(d)
  bar([x,.61,d],[x,8.54,d],.068,bronze,8)

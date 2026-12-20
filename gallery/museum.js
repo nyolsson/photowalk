@@ -614,6 +614,8 @@ function viewingSpot(p) {
 
 function approach(id, quick = false) {
   const p = hangings[id];
+  // Start the chosen print during the walk. GPU uploads still wait for rest.
+  if (!navigator.connection?.saveData) MuseumArt.url(p.id).catch(() => {});
   const { offset, distance } = viewingSpot(p);
   const [nx, , nz] = p.n;
   selectedPhoto = id;
@@ -2352,8 +2354,9 @@ function throughDoors(box) {
 }
 
 function adaptivePrints(gl, texture, mobile) {
-  const cache = new Map(), failed = new Set();
+  const cache = new Map(), retryAfter = new Map();
   const standardSize = 1560;
+  const closeSize = mobile ? 2048 : 4300;
   const limit = mobile ? 3 : 8, budget = (mobile ? 27 : 102) * 1048576;
   const maxSize = gl.getParameter(gl.MAX_TEXTURE_SIZE);
   const pause = mobile ? 240 : 100, fade = 185;
@@ -2446,13 +2449,15 @@ function adaptivePrints(gl, texture, mobile) {
       if (old) releasePrior(old);
       const now = performance.now();
       // Wait for the first detail texture to replace the atlas. An upgrade
-      // from 1,560 px to the original can keep an existing ripple running.
+      // from 1,560 px to a larger texture can keep an existing ripple running.
       const readyAt = old?.readyAt ?? now + fade;
       cache.set(id, { id, tex, size, readyAt, bytes, prior: old?.tex, priorBytes: old?.bytes || 0, start: now, used: now });
       dirty = true;
     } catch (err) {
       if (!stale()) {
-        failed.add(id);
+        // A dropped request must not leave the preview on the wall for the
+        // rest of this visit. Retry at the next stop after a short cooldown.
+        retryAfter.set(id, performance.now() + 5000);
         console.warn('Using cached preview for photograph', id + 1, err);
       }
     } finally {
@@ -2470,13 +2475,13 @@ function adaptivePrints(gl, texture, mobile) {
     return pixels * Math.max(p.height - 42, (p.width - 42) * Math.min(1, facing / depth)) / depth;
   }
 
-  const highDetail = projected => !mobile && $('quality').value !== 'light' && projected > standardSize;
+  const highDetail = projected => $('quality').value !== 'light' && projected > standardSize;
 
   function requestsFull(v, p) {
     const dx = p.x + p.n[0] * 20 - v.x, dz = p.z + p.n[2] * 20 - v.z;
     const facing = -dx * p.n[0] - dz * p.n[2];
     // The departure zoom must not switch on a cached shimmer after a retreat.
-    return highDetail(projectedLength(v, p, facing, dx * v.s - dz * v.c) / printZoom);
+    return !mobile && highDetail(projectedLength(v, p, facing, dx * v.s - dz * v.c) / printZoom);
   }
 
   function loadVisible(v, now) {
@@ -2486,7 +2491,7 @@ function adaptivePrints(gl, texture, mobile) {
       const { p } = g;
       const dx = g.x - x, dz = g.z - z;
       const facing = -dx * p.n[0] - dz * p.n[2];
-      if (facing <= 0 || failed.has(p.id) || !v.visible(g)) continue;
+      if (facing <= 0 || now < (retryAfter.get(p.id) || 0) || !v.visible(g)) continue;
       const dist = Math.hypot(dx, dz);
       if (dist > (mobile ? 2850 : 4350)) continue;
       const ahead = dx * v.s - dz * v.c;
@@ -2512,7 +2517,7 @@ function adaptivePrints(gl, texture, mobile) {
       if (keep.size >= limit) break;
       const [sw, sh] = displaySizes[p.id], source = Math.max(sw, sh);
       const full = highDetail(projected);
-      let size = Math.min(maxSize, source, full ? 4300 : standardSize);
+      let size = Math.min(maxSize, source, full ? closeSize : standardSize);
       const old = cache.get(p.id);
       const job = ()=>{
         const w = Math.round(sw * size / source), h = Math.round(sh * size / source);
@@ -3008,11 +3013,11 @@ $('guidePrint').src = asset('cover');
 // The index only needs small thumbnails. Read the same sheet used on the walls.
 const number = (i)=>String(i + 1).padStart(2, '0');
 
-function thumbnail(p) {
+function thumbnail(p, longEdge = 202) {
   const canvas = document.createElement('canvas');
   canvas.className = 'thumb';
   const width = p.width - 42, height = p.height - 42;
-  const scale = 202 / Math.max(width, height);
+  const scale = longEdge / Math.max(width, height);
   const w = canvas.width = Math.round(width * scale);
   const h = canvas.height = Math.round(height * scale);
   const paint = ()=>canvas.getContext('2d').drawImage(sheet, ...previews.tiles[p.id], 0, 0, w, h);
@@ -3103,17 +3108,23 @@ function showPhoto(id, play = false) {
   big.onload = ()=>{
     if (viewer.open && stage.classList.contains('zoom')) zoomPhoto(true);
   };
+  const [, , w, h] = previews.tiles[id];
+  const preview = thumbnail(photos[id], Math.max(w, h)).toDataURL();
   big.onerror = ()=>{
     big.onerror = null;
-    big.src = thumbnail(photos[id]).toDataURL();
+    big.src = preview;
   };
   // A fast swipe can beat the first download. Only the current print may
   // replace its preview, and a late request must never reopen a closed view.
-  big.src = thumbnail(photos[id]).toDataURL();
+  big.src = preview;
+  loadPrint(id);
+  autoplay(play);
+}
+
+function loadPrint(id) {
   MuseumArt.url(id).then(url => {
     if (viewer.open && current === id) big.src = url;
   }).catch(() => { /* the preview stays available offline */ });
-  autoplay(play);
 }
 
 function stepPhoto(direction, play = false) {
@@ -3134,6 +3145,7 @@ viewer.onclose = ()=>{
 };
 $('zoom').onclick = big.onclick = ()=>{
   autoplay(false);
+  if (big.src.startsWith('data:image/png')) loadPrint(current);
   zoomPhoto(!stage.classList.contains('zoom'));
 };
 let swipeStart = null;

@@ -11,7 +11,7 @@ const pool={cx:-1.91,cz:9.83,c:cos(.132),s:sin(.132)}
 const bat=Object.create(null)
 const maps={
   print:[2048,1366],wide:[1024,683],night:[1024,683],south:[1024,683],steps:[1024,683],
-  flank:[2048,1366],column:[493,740],condotti:[2098,750],north:[1942,809],west:[1860,845],
+  flank:[2048,1366],column:[820,480],monument:[510,1260],condotti:[2098,750],north:[1942,809],west:[1860,845],
   stone:[1,1],motif:[1,1],iron:[1,1],light:[1,1],treads:[1,1],leaf:[1053,585],church:[2048,1366],shops:[2048,1366]
 }
 const v=(x,h,d,u=0,w=0,l=1,q=1)=>[x,h,d,u,w,l,q]
@@ -115,6 +115,10 @@ function surface(k,buf){
     rgb=warm(rgb);
   #elif defined(MAP_south) || defined(MAP_column)
     rgb=warm(rgb)*vec3(1.06,.966,.955);
+  #elif defined(MAP_monument)
+    // Amber light at the foot of the column gives way to blue-hour bronze.
+    float bronze=smoothstep(17.9,21.5,world.y+1.54);
+    rgb=mix(rgb*vec3(1.15,1.01,.94),rgb*vec3(1.02,1.06,1.14),bronze);
   #elif defined(MAP_steps)
     rgb=warm(rgb)*vec3(1.075,.902,.818);
   #elif defined(MAP_condotti)
@@ -360,6 +364,100 @@ function scalinata(){
  }
 }
 
+function mignanelli(facade){
+ // Frame 0572. Separate the shop corner, the lane behind it and the
+ // palazzo. Each roof and cornice now has its own depth and perspective.
+ facade('column',[
+  [58.2,22.1,181,79,471,17.5,1.15],[63.2,20.2,228,121,469,17.3,1.21],
+  [67.5,19.8,246,143,459,17.1,1.26],[75,19.7,286,219,443,16.5,1.17]
+ ])
+ wall('column',75,19.7,86,19.6,268,294,239,437,15.8,1.02)
+ wall('north',87,26,87,-19,679,1478,207,764,15.6,.83)
+ const front=[[435,207,448,16.7],[510,200,453,10.43],[600,192,446,2.92],[672,184,444,-3.1]]
+ facade('column',front.map(([u,y,b,d])=>[75.6,d,u,y,b,17.25,1.05]))
+ facade('column',[[75.6,-3.08,673,186,444,17.25,.94],[80,-9.4,731,231,430,16.77,1.05],[84,-15,783,268,420,16.47,1.07]])
+ wall('column',75.6,16.7,81.5,17,397,430,221,267,16.92,.88)
+ wall('column',76.35,14,76.35,2.45,464,607,171,211,19.58,1.08,16.9)
+ wall('column',76.35,2.46,78.9,1.18,606,622,180,193,19.58,.66,16.89)
+ wall('column',76.6,8.5,76.6,7.85,534,539,154,188,20.06,.9,19.15)
+ for(const [y,height,depth] of [[.04,17.25,.42],[.29,12.96,.12],[.65,5.89,.2]]){
+  grid('column',front.length-1,3,(s,t,i,j)=>{
+   const [u,a,b,d]=front[i]
+   const x=75.6-(j===1||j===2?depth:0)
+   return v(x,height-[0,0,.18,.24][j],d,u,mix(a,b,y)+j*1.2,[1,1.1,.88,.53][j])
+  })
+ }
+ // Turn the shopfront around the corner where a banner hides the facade.
+ wall('condotti',61,-4.85,52.85,-14.12,648,979,99,707,18.17,.8,-.08)
+ wall('condotti',78,-5.01,61,-4.85,1118,1596,35,710,18.17,.71,-.08)
+ for(const [h,u,a] of [[18.12,99,.4],[13.68,251,.1],[5.13,535,.21],[.39,694,.12]]){
+  grid('condotti',1,3,(s,t,i,j)=>{
+   const e=j===1||j===2?a:0
+   return v(mix(61,52.85,s)-e,h-.23*t,mix(-4.85,-14.12,s)+e,mix(648,979,s),u+t*8,[.84,.98,.72,.43][j])
+  })
+ }
+ glow(75.1,6.33,2.6,4.8,[1,.63,.29],.57)
+ glow(61,8.4,19.8,3.3,[1,.64,.31],.38)
+ glow(59.4,4.45,-5.63,3.4,[1,.57,.17],.33)
+ immacolata()
+}
+
+function immacolata(){
+ // Frame 0566. The centre of the shaft drifts across this upward-looking
+ // photograph. Use the measured edges at each height, inset from the sky.
+ const x=55.4,d=6.5,unit=.0173,Y=y=>(1252-y)*.0199
+ function turn(rows,segments=32){
+  grid('monument',segments,rows.length-1,(s,t,i,j)=>{
+   const [y,left,right,offset=0,depth=1]=rows[j],r=(right-left)*.5
+   const a=TAU*s,u=(left+right)*.5+max(0,r-2)*sin(a)
+   return v(x-unit*r*depth*cos(a),Y(y),d-unit*(offset+r*sin(a)),u,y,
+            1.01+.073*cos(a)-.048*sin(a))
+  })
+ }
+ // Robes, wreath, globe and Corinthian capital.
+ turn([[40,300,304,5],[43,295,308,4],[53,298,312,5],[60,301,313,5],
+  [65,290,319,4],[80,284,326,3],[95,280,324,0],[122,278,319,0],
+  [138,282,319,1],[144,279,320,0],[153,272,314,-2],[174,271,321,0],
+  [190,273,319,0],[197,277,316],[205,273,320],[215,274,318],[227,280,314],
+  [237,258,319],[242,235,326,-4],[250,237,332,-4],[266,247,350,0],
+  [282,264,338],[300,269,321],[305,266,318],[311,265,320],[318,268,317]])
+ turn([[64,277,284,-18],[74,267,289,-24],[84,263,283,-27],[96,263,278,-27],[100,271,274,-26]],14)
+ // Marble and gilt lattice. Ring pairs preserve the ridges at the collars.
+ turn([[316,268,317],[357,267,316],[578,256,314],[586,257,315],
+  [593,252,318],[601,253,317],[608,256,314],[616,251,318],[623,252,316],
+  [631,254,314],[751,249,312],[759,247,313],[773,243,316],[788,239,319],
+  [800,232,323],[807,217,328],[815,212,342],[829,206,348],[840,197,355],[850,204,349],[855,206,348]])
+ // The stone pedestal has broad flat faces and chamfers. Each row follows
+ // a different moulding. The sculpted figures stand proud of its sides.
+ const base=[[847,205,350],[857,204,349],[960,202,346],[973,197,349],
+  [982,195,352],[1022,195,355],[1029,184,361],[1036,104,397],[1045,98,436],
+  [1058,106,425],[1109,102,432],[1116,96,439],[1125,86,445],[1135,82,448],
+  [1171,81,450]]
+ const ring=[[-1,.52],[-.83,.9],[-.53,1],[.53,1],[.83,.9],[1,.52],[1,-.5],[.78,-.9],[-.78,-.9],[-1,-.5],[-1,.52]]
+ grid('monument',ring.length-1,base.length-1,(s,t,i,j)=>{
+  const [y,a,b]=base[j],r=(b-a)*.5,[u,f]=ring[i]
+  return v(x-unit*r*f,Y(y),d-unit*r*u,(a+b)*.5+(r-3)*u,y,.86+.18*f)
+ })
+ // Recess the steps between the corner stones. Sample their clean faces
+ // separately so the street furniture in front stays off the marble.
+ const tiers=[[1168,188],[1173,202],[1219,202],[1226,225],[1255,225]]
+ grid('monument',ring.length-1,tiers.length-1,(s,t,i,j)=>{
+  const [y,r]=tiers[j],[u,f]=ring[i]
+  const face=[72,119,162,208,217,259,265,279,230,118,72]
+  const a=y>=1226?172+110*s:face[i]
+  return v(x-unit*r*f,Y(y),d-unit*r*u,a,y,.83+.16*f)
+ })
+ turn([[899,149,155,-121],[920,144,162,-123],[944,125,176,-125],[968,123,186,-124],
+  [985,114,190,-126],[1005,111,190,-126],[1026,110,194,-124],[1043,111,193,-120]],16)
+ turn([[912,391,399,121],[924,378,404,117],[952,363,398,114],[970,358,408,116],
+  [996,356,415,120],[1028,354,421,122],[1046,356,421,122]],16)
+ // Low stone posts set the scale and anchor the foot to the wet paving.
+ for(const [dx,dz] of [[-4.55,-3.8],[-4.55,-1.45],[-4.55,1.45],[-4.55,3.8],[-2,-4.52],[-2,4.52],[.7,-4.52],[.7,4.52]]){
+  pillar(x+dx,d+dz,[[0,.135],[.07,.15],[.68,.115],[.76,.11],[.818,.065],[.83,0]],'stone',12,1,.7)
+ }
+ glow(51.54,3.31,d,6.5,[1,.66,.34],.26)
+}
+
 function streets(){
  // Babington's corner. These stitched elevations retain the full 0573 frame
  // beyond the crop in the print. The return into the stairs has its own depth.
@@ -431,16 +529,7 @@ function streets(){
  // Piazza Mignanelli and the column from frames 0576 and 0572.
  facade('south',[[24.7,21.6,418,361,484,13.7,.98],[25.4,21.5,478,362,484,14.1,1.04],[25.7,21.4,484,334,487,17.6,.96],[35,21.7,518,350,487,17.5,1.04],[44,21.9,550,372,482,16.7,1.09],[58.25,22,578,389,481,15.9,1.07]])
  facade('south',[[53,-14,747,270,505,18.1,1.1],[43,-14,794,203,518,19.8,1.16],[34,-12.6,837,151,520,20.3,1.22],[26,-12.6,909,85,533,20.3,1.16],[18,-12.5,982,56,540,19.9,1.17],[15,-12.6,1015,62,547,20,1.16]])
- wall('column',75.6,-22,76,30,419,240,393,509,17.9,1.14)
- wall('south',58.24,22,77,22.05,538,576,367,481,15.9,1.04)
- wall('south',77,4,60,-9,737,696,316,493,19.4,.92)
- wall('condotti',60,-9,52,-14.1,2,301,32,704,18.3,.88)
- const statue=[[199,3],[202,8],[210,8],[221,6],[245,7],[253,13],[256,23],[267,24],[271,13],[385,12],[401,16],[410,22],[417,28],[449,25],[475,46],[492,49],[500,44],[512,52]]
- grid('column',24,statue.length-1,(s,t,i,j)=>{
-  let [y,rad]=statue[j],a=TAU*s
-  return v(55.4+cos(a)*rad*.081,(512-y)*.081,6.5+sin(a)*rad*.081,209+sin(a)*(rad-.9),y,.98-.092*cos(a))
- })
- glow(53.6,4.8,6.45,7,[1,.65,.23],.45)
+ mignanelli(facade)
  // West side of the piazza. The gap between the short palazzo and the
  // rounded balcony is open all the way down Via dei Condotti.
  const rear=(a,b,x,z,X,Z,y,top,br=1)=>wall('condotti',x,z,X,Z,a,b,top,707,y,br)
@@ -570,6 +659,8 @@ function environment(){
    float nearOrigin=1.-smoothstep(.38,6.,length(cameraPosition.xz));
    float visible=smoothstep(1.,4.,length(cameraPosition-pt));
    col=mix(col,orig+.22*glow,mask*(.2+.72*nearOrigin)*visible);
+   vec2 foot=abs(p-vec2(55.4,6.5));
+   col*=.48+.52*smoothstep(3.56,5.05,max(foot.x,foot.y));
    gl_FragColor=vec4(col,1.);
   }`}))
  scene.userData.surface=new T.Group()

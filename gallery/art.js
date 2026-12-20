@@ -5,6 +5,7 @@ window.MuseumArt = (() => {
   'use strict';
   const cache = new Map();
   const loading = new Map();
+  const revisions = { 66: 2 };
 
   function store(number, data) {
     cache.set(number - 1, data);
@@ -15,7 +16,9 @@ window.MuseumArt = (() => {
     if (!loading.has(id)) {
       const request = new Promise((resolve, reject) => {
         const script = document.createElement('script');
-        script.src = 'gallery/prints/' + String(id + 1).padStart(2, '0') + '.js';
+        const revision = revisions[id + 1];
+        script.src = 'gallery/prints/' + String(id + 1).padStart(2, '0') + '.js' +
+          (revision ? '?v=' + revision : '');
         script.onload = script.onerror = () => {
           script.remove();
           loading.delete(id);
