@@ -82,8 +82,9 @@ function cameraSetup(remaining=0){
  camera.position.set(x,streetHeight(x,d),-d);camera.rotation.set(pitch,-yaw,0,'YXZ')
  const {scale,center}=lens(),f=F*scale*zoom
  let o=vw*.5-(center-CX)*f/F,top=vh*.5+(CY-FH/2)*f/F
- const q=.047/f
- camera.projectionMatrix.makePerspective(-o*q,(vw-o)*q,top*q,(top-vh)*q,.047,330)
+ // Keep precision on the fine stonework and still enclose the 208 m sky.
+ const near=.1,q=near/f
+ camera.projectionMatrix.makePerspective(-o*q,(vw-o)*q,top*q,(top-vh)*q,near,240)
  camera.projectionMatrixInverse.copy(camera.projectionMatrix);camera.projectionMatrixInverse.invert()
  camera.updateMatrixWorld()
  if(world)world.update(camera,departure)
@@ -322,10 +323,11 @@ async function load(){
  const tmp=document.createElement('canvas');tmp.width=2460;tmp.height=Math.round(im.naturalHeight*2460/im.naturalWidth)
  tmp.getContext('2d').drawImage(im,0,0,tmp.width,tmp.height);bitmap=tmp}
  let map=tex[key]=new T.Texture(bitmap);map.needsUpdate=true
- map.anisotropy=coarse?2:5
+ map.anisotropy=coarse?4:5
  }))
  size()
- world=window.makeCourt({T,scene,tex,time,eye,F,CX,CY,FW,FH,coarse})
+ const msaa=renderer.getContext().getContextAttributes().antialias
+ world=window.makeCourt({T,scene,tex,time,eye,F,CX,CY,FW,FH,coarse,msaa})
  makeRain()
  ready=true
  can.addEventListener('webglcontextlost',e=>{e.preventDefault();ready=false;showError()})

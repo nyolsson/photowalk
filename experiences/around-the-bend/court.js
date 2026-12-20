@@ -1,7 +1,7 @@
 'use strict'
 // Monte Sant’Angelo, 26 April 2025. Measurements are an estimate based on
 // the paving intersections, the front doors and the corrected 24 mm frame.
-window.makeCourt=function({T,scene,tex,time,eye,F,CX,CY,FW,FH,coarse}){
+window.makeCourt=function({T,scene,tex,time,eye,F,CX,CY,FW,FH,coarse,msaa}){
 const {sin,cos,sqrt,pow,PI,min,max,abs,hypot}=Math,TAU=2*PI
 const mix=(a,b,t)=>a+(b-a)*t,clamp=(x,a=0,b=1)=>min(b,max(a,x))
 const X=(u,d)=>(u-CX)*d/F,H=(y,d)=>eye+(CY-y)*d/F,U=(x,d)=>CX+x*F/d,V=(h,d)=>CY+(eye-h)*F/d
@@ -67,8 +67,6 @@ function lathe(k,x,d,profile,l=1,n=28){
 function shadow(x,d,rx,rz,h=0,amount=.52){
  grid('contact',18,1,(s,t)=>v(x+rx*t*cos(TAU*s),h+.008,d+rz*t*sin(TAU*s),t*cos(TAU*s),t*sin(TAU*s),amount))
 }
-let seed=1754
-const random=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}
 const vertex=`
 attribute vec3 uvq,light;
 varying vec3 q,l,pt;
@@ -107,25 +105,55 @@ vec2 secondView(vec2 p){
  return vec2(591.7541+579.1707*x+11.8220*y+32.2755*x*x+15.1072*x*y+2.4374*y*y+1.3356*x*x*x+4.6860*x*x*y-11.8263*x*y*y+10.0980*y*y*y,
 384.5408-23.3435*x+602.8391*y+20.2397*x*x-14.6537*x*y+50.6068*y*y-8.7838*x*x*x+32.2843*x*x*y-24.0527*x*y*y-3.0008*y*y*y)/vec2(1180.,787.);
 }
+// Limit sharpening to frequencies that survive minification. A fixed
+// mip for the detail layer can put aliasing back onto oblique walls.
+float detailWeight(sampler2D map,vec2 uv){
+ vec2 footprint=fwidth(uv)*vec2(textureSize(map,0));
+ return 1.-smoothstep(1.35,3.45,max(footprint.x,footprint.y));
+}
 vec3 registered(vec2 a){
  vec3 b=photo(a);
  vec2 uv=firstView(a);uv.y=1.-uv.y;
  vec3 c=texture2D(shadeView,uv).rgb;
  vec3 low=textureLod(shadeView,uv,1.46).rgb;
  float nearView=1.-smoothstep(3.,17.,length(pt-cameraPosition));
- b+=(c-low)*nearView*.77;
+ b+=(c-low)*nearView*.77*detailWeight(shadeView,uv);
  if(a.x>788.){
   vec2 s=secondView(a);s.y=1.-s.y;
   vec3 sun=texture2D(sunView,s).rgb;
   vec3 sunLow=textureLod(sunView,s,1.85).rgb;
   float white=smoothstep(.84,1.,b.g)*smoothstep(788.,842.,a.x)*(1.-smoothstep(1150.,1180.,a.x));
-  b+=white*(sun-sunLow)*.37;
+  b+=white*(sun-sunLow)*.37*detailWeight(sunView,s);
  }
  return b;
 }
+// Fade sub-pixel grain before it can flash as the camera moves.
+float grain(vec2 p){
+ vec2 width=fwidth(p);
+ return mix(noise(p),.5,smoothstep(.43,1.5,max(width.x,width.y)));
+}
 vec3 limestone(vec2 p){
  vec3 c=photo(vec2(448.,646.)+fold(p*vec2(.86,1.32))*vec2(86.,59.));
- return c*(.89+.17*noise(p*3.)+.065*noise(p*80.));
+ return c*(.89+.17*noise(p*3.)+.065*grain(p*80.));
+}
+// Sample in metres along the face instead of shearing vertical material
+// up the wall. A second scale breaks up the repeated stone grain.
+vec2 surface(vec3 p){
+ vec3 n=abs(cross(dFdx(p),dFdy(p)));
+ if(n.y>max(n.x,n.z))return p.xz;
+ return n.x>n.z?p.zy:p.xy;
+}
+vec3 travertine(vec2 p){
+ float stain=noise(p*2.64+.33*noise(p*9.));
+ float grainy=grain(p*73.);
+ vec3 rock=photo(vec2(449.,646.)+fold(p*vec2(.67,1.11)+.08*stain)*vec2(81.,57.));
+ vec3 base=mix(vec3(.702,.661,.601),rock*vec3(1.32,1.29,1.245),.44);
+ float scale=.821+.181*stain+.12*grain(p*17.)+.14*grainy;
+ float pits=smoothstep(.69,.93,grain(p*51.))*.086;
+ return base*(scale-pits);
+}
+float joint(float dist,float w,float aa){
+ return 1.-smoothstep(max(0.,w-aa),w+aa,dist);
 }
 void main(){
  vec2 uv=q.xy/q.z;
@@ -161,7 +189,14 @@ void main(){
   }
   if(a.x>842.&&a.x<901.&&a.y>351.&&a.y<410.)rgb=mix(rgb,color*.886,1.-smoothstep(.71,1.,length((a-vec2(871.,383.))/vec2(31.,32.))));
   if(a.x>1021.&&a.x<1080.&&a.y>124.&&a.y<222.)rgb=mix(rgb,color,1.-smoothstep(.65,1.,length((a-vec2(1051.,168.))/vec2(34.,58.))));
-  if(a.x<800.&&a.y>380.&&a.y<446.)rgb=mix(rgb,color*.98,1.-smoothstep(.56,1.,length((a-vec2(773.,417.))/vec2(27.,31.))));
+  // This narrow strip of the print contains the *rear* door and pots.
+  // Continue the side plaster and its shadow around the real corner.
+  float sunlit=smoothstep(2.01,2.10,world.y+.026*(world.z-15.));
+  vec3 plaster=mix(vec3(.545,.55,.605),color,sunlit);
+  plaster*=.829+.134*smoothstep(.05,.55,world.y)+.037*noise(world.zy*1.51)+.036*grain(world.zy*59.);
+  float corner=smoothstep(785.,802.,a.x);
+  float contact=smoothstep(14.5,16.47,world.z);
+  rgb=mix(plaster*(1.-.074*contact*contact),rgb,corner);
  #elif defined(MAT_ground)
   vec2 a=world.xz;
   float d=max(.3,a.y);
@@ -183,44 +218,105 @@ void main(){
   rgb=mix(c,registered(p),vis*.94);
   rgb*=1.-.15*rain;
  #elif defined(MAT_stone)
-  rgb=limestone(st*1.3)*vec3(1.34,1.315,1.23);
+  rgb=travertine(surface(world));
+ #elif defined(MAT_step)
+  vec2 p=vec2(world.x,world.z+uv.y*.52);
+  float u=uv.x*.927;
+  float aa=max(.001,fwidth(u)*.59);
+  float gap=abs(fract(u+.5)-.5);
+  float seam=joint(gap,.0037,aa)*min(1.,.006/aa);
+  float worn=grain(p*32.);
+  float edge=smoothstep(.125,.161,fract(uv.y))*(1.-smoothstep(.164,.198,fract(uv.y)));
+  vec3 stone=travertine(p+vec2(0.,floor(uv.y)*.34));
+  stone*=.898+.119*hash(vec2(floor(u+.5),floor(uv.y)))+.078*worn;
+  stone*=1.-seam*.49-.092*(1.-smoothstep(.0,.04,gap))*worn;
+  // Runoff collects under the nose and in the two outside corners.
+  float end=min(world.x+.93,2.23-world.x);
+  float dirt=(1.-smoothstep(.015,.294,end))*step(world.z,-5.);
+  float damp=1.-smoothstep(.0,.075,fract(uv.y));
+  float wash=noise(vec2(world.x*9.,world.y*1.72)+.46*worn);
+  stone*=1.-(.21*dirt+.135*damp)*(.42+wash);
+  rgb=stone*(1.+edge*(worn-.37)*.21);
+ #elif defined(MAT_paving) || defined(MAT_ashlar) || defined(MAT_old)
+  vec2 p=surface(world);
+  #ifdef MAT_paving
+   vec2 tile=p*vec2(.832,1.68);
+  #else
+   vec2 tile=p*vec2(1.245,2.68);
+  #endif
+  vec2 aa=max(vec2(.001),fwidth(tile)*.56);
+  tile.y+=.02*noise(p*12.);
+  tile.x+=hash(vec2(floor(tile.y),2.34))*.64;
+  vec2 diff=abs(fract(tile)-.5);
+  float lines=max(joint(.5-diff.x,.005,aa.x)*min(1.,.009/aa.x),
+                  joint(.5-diff.y,.009,aa.y)*min(1.,.015/aa.y));
+  float aged=noise(p*2.8+.36*noise(p*11.));
+  rgb=travertine(p)*(.81+.21*hash(floor(tile))+.144*aged-.234*lines);
+  #ifdef MAT_old
+   rgb=mix(rgb,vec3(.679,.571,.492),.39);
+   float wash=grain(p*vec2(3.56,.85))+.26*grain(p*18.);
+   rgb*=.99-.52*smoothstep(.658,.995,wash)+.14*grain(p*48.);
+  #endif
+  #ifdef MAT_paving
+   // Contact at the bottom of the stairs and along the street walls.
+   float dist=min(world.z+5.11,min(world.x+5.29-.126*world.z,4.59-world.x));
+   rgb*=.65+.35*smoothstep(.0,.32,dist);
+  #else
+   float base=smoothstep(.87,1.31,world.y+.17*(aged-.5));
+   rgb*=.65+.35*base;
+   #ifdef MAT_ashlar
+    float stain=smoothstep(.477,.938,grain(p*vec2(4.7,1.4))+.21*grain(p*22.));
+    rgb*=1.-.19*stain-.18*smoothstep(1.81,2.025,world.y)*(1.-step(2.026,world.y));
+   #endif
+  #endif
  #elif defined(MAT_bark)
-  float g=noise(vec2(world.x+world.z*.701,world.y*.153)*34.);
-  rgb=vec3(.136,.098,.08)*(.64+.48*g+.67*noise(st*3.)+.18*noise(st*61.));
+  // A strip of bark from the leaning trunk in frame 1753, wrapped in
+  // metres, with ridges along the grain and pale patches of lichen.
+  vec2 b=fold(uv*vec2(2.35,.72));
+  vec2 sampleUV=vec2(.209+.072*b.x+.083*b.y,.035+.203*b.y);
+  vec3 bark=texture2D(base,sampleUV).rgb;
+  float grainY=grain(uv*vec2(33.,4.8)+.42*noise(uv*6.));
+  float g=grain(uv*vec2(73.,12.));
+  float moss=smoothstep(.84,1.26,grain(uv*9.)+.38*g+.28*grain(uv*36.));
+  rgb=mix(vec3(.197,.153,.119),min(bark,vec3(.34)),.34)*(.42+.58*grainY+.51*g);
+  rgb+=vec3(.117,.144,.105)*moss;
+  rgb*=.68+.32*smoothstep(2.18,2.66,world.y);
  #elif defined(MAT_chalk)
-  rgb=photo(vec2(557.,265.)+fold(st*.61)*vec2(25.,29.));
-  rgb*=1.05+.039*noise(uv*33.);
+  rgb=photo(vec2(557.,265.)+fold(surface(world)*.61)*vec2(25.,29.));
+  rgb*=1.05+.039*grain(uv*33.);
  #elif defined(MAT_brick)
-  rgb=photo(vec2(41.,271.)+fold(uv)*vec2(46.,92.));
- #elif defined(MAT_old)
-  rgb=photo(vec2(7.,420.)+fold(uv)*vec2(197.,140.));
+  vec2 p=surface(world);
+  vec2 brick=p*vec2(4.23,12.26);
+  vec2 aa=max(fwidth(brick)*.55,vec2(.001));
+  brick.y+=.049*grain(p*27.);
+  brick.x+=.5*mod(floor(brick.y),2.);
+  vec2 g=abs(fract(brick)-.5);
+  float mortar=max(joint(.5-g.x,.022,aa.x),joint(.5-g.y,.067,aa.y));
+  vec3 clay=mix(vec3(.48,.25,.157),vec3(.74,.418,.279),hash(floor(brick)));
+  rgb=mix(clay,vec3(.669,.60,.536),mortar)*(.82+.2*grain(p*18.)+.156*grain(p*80.));
  #elif defined(MAT_paint)
-  rgb=vec3(.98+.085*noise(st*58.));
+  rgb=vec3(.98+.085*grain(st*58.));
  #elif defined(MAT_clay)
-  rgb=vec3(.506,.231,.126)*(.88+.18*noise(st*8.)+.084*noise(st*92.));
+  rgb=vec3(.506,.231,.126)*(.88+.18*noise(st*8.)+.084*grain(st*92.));
  #elif defined(MAT_contact)
   rgb=vec3(.037,.021,.033);
   alpha=l.x*(1.-smoothstep(.28,1.,length(uv)));
  #elif defined(MAT_plant)
   float t=length(uv);
   if(t>1.)discard;
-  rgb=vec3((1.16-.43*t)*(.82+.29*noise(uv*7.)));
- #elif defined(MAT_park) || defined(MAT_town) || defined(MAT_ridge) || defined(MAT_coast)
-  #ifdef MAT_park
-   // Ragged canopy outline. Use the sunlit branches on the right of 1753.
-   vec2 leaves=vec2(.82,.49)+(uv-.5)*vec2(.338,.56);
-   float edge=length(uv*2.-1.)+.255*noise(uv*17.)+.099*noise(uv*67.);
-   if(edge>1.035)discard;
-   rgb=texture2D(base,vec2(leaves.x,1.-leaves.y)).rgb;
+  rgb=vec3((1.16-.43*t)*(.82+.29*grain(uv*7.)));
+ #elif defined(MAT_spray)
+  vec4 leaf=texture2D(base,uv);
+  // Alpha-to-coverage on multisampled targets, with a cutout fallback
+  // on devices which declined antialiasing. No sorted transparent faces.
+  #ifdef LEAF_MSAA
+   alpha=smoothstep(.085,.855,leaf.a);
   #else
-   rgb=texture2D(base,vec2(uv.x,1.-uv.y)).rgb;
+   if(leaf.a<.275)discard;
   #endif
-  #ifdef MAT_park
-   float blue=rgb.b-rgb.r;
-   if((blue>.047&&rgb.b>.3)||min(rgb.r,rgb.g)>.64||rgb.b>.87)discard;
-   rgb=rgb*vec3(.95,1.025,.923)+vec3(.014,.012,.016);
-  #endif
-  #if defined(MAT_town) || defined(MAT_ridge) || defined(MAT_coast)
+  rgb=leaf.rgb/max(leaf.a,.015);
+ #elif defined(MAT_town) || defined(MAT_ridge) || defined(MAT_coast)
+  rgb=texture2D(base,vec2(uv.x,1.-uv.y)).rgb;
    #ifdef MAT_town
     if(rgb.b-rgb.r>.088&&uv.y<.6)discard;
     rgb=pow(rgb,vec3(.788))*vec3(1.20,1.13,1.077);
@@ -231,12 +327,12 @@ void main(){
    #ifdef MAT_coast
     if(uv.y<.34&&uv.x>.38)discard;
    #endif
-  #endif
  #endif
- #if defined(MAT_chalk) || defined(MAT_stone) || defined(MAT_old) || defined(MAT_paint)
-   float tree=noise(st*1.1)+noise(st*2.7)*.44+noise(st*5.5)*.22+noise(st*24.)*.14;
-   float shade=(1.-smoothstep(-5.,3.,world.z))*.38*smoothstep(.76,1.14,tree);
-   rgb*=1.-shade;
+ #if defined(MAT_chalk) || defined(MAT_stone) || defined(MAT_old) || defined(MAT_paint) || defined(MAT_step) || defined(MAT_ashlar) || defined(MAT_paving) || defined(MAT_brick)
+   vec2 sun=world.xz+world.y*vec2(.46,-.32);
+   float leaves=noise(sun*1.08)+noise(sun*2.94)*.47+noise(sun*7.4)*.31+grain(sun*22.)*.2;
+   float shade=(1.-smoothstep(-5.,3.,world.z))*smoothstep(.851,1.13,leaves);
+   rgb*=mix(vec3(1.),vec3(.54,.573,.638),shade);
    if(world.z<4.7&&world.y<1.05)rgb*=.879+.124*noise(st*1.34);
   #endif
   gl_FragColor=vec4(rgb*l,alpha);
@@ -244,10 +340,13 @@ void main(){
 function finish(k,b){
  const geo=new T.BufferGeometry()
  for(const [attr,arr] of Object.entries(b))geo.setAttribute(attr,new T.Float32BufferAttribute(arr,3))
- const transparent=k==='contact'
- const mat=new T.ShaderMaterial({side:T.DoubleSide,transparent,depthWrite:!transparent,
-  uniforms:{tm:time,base:{value:tex[k]||tex.print},shadeView:{value:tex.shadeView},sunView:{value:tex.sunView},rain:raining},
-  defines:{['MAT_'+k]:1},vertexShader:vertex,fragmentShader:fragment})
+ const transparent=k==='contact',alphaToCoverage=k==='spray'&&msaa
+ // Cull the grass separately from the thousands of flowers behind us.
+ const defines={['MAT_'+(k==='grass'?'plant':k)]:1}
+ if(alphaToCoverage)defines.LEAF_MSAA=1
+ const mat=new T.ShaderMaterial({side:T.DoubleSide,transparent,depthWrite:!transparent,alphaToCoverage,
+  uniforms:{tm:time,base:{value:k==='bark'?tex.park:tex[k]||tex.print},shadeView:{value:tex.shadeView},sunView:{value:tex.sunView},rain:raining},
+  defines,vertexShader:vertex,fragmentShader:fragment})
  scene.add(new T.Mesh(geo,mat))
 }
 
@@ -287,8 +386,7 @@ function houses(){
  const roof=[[367,242],[401,222],[409,217],[455,195],[540,163],[658,208],[777,251],[789,268],[793,321]]
  facade(roof,()=>rear,(u,y)=>[u,min(y,536.5)],4)
  // The lower threshold sits behind the planters.
- box('stone',-.63,.0,16.83,4.84,.085,.83,1.13)
- wall('stone',-3.02,16.40,1.78,16.40,-.026,.093,.76)
+ box('stone',-.63,-.02,16.835,4.84,.105,.87,1.13)
  // Recesses, shutters, awning, sill, rail and the little pomp of wiring.
  for(let [u,y,w,b] of [[506,410,550,524],[694,466,736,537],[589,456,613,491],[502,267,557,364],[709,266,743,326],[444,501,470,537]]){
   const d=rear-.115
@@ -336,7 +434,10 @@ function houses(){
   const [u,top]=east[i],d=R(u),y=mix(top,V(-.09,d),t)
   return p(u,y,d,1,min(1178,u),max(3,y))
  })
- wall('chalk',right(17.6),17.6,right(16.38),16.38,-.08,3.27,1.058)
+ // The return ends at the first projected column. Extending either face
+ // past this joint puts both materials at exactly the same depth.
+ const join=R(east[0][0])
+ wall('chalk',right(rear),rear,right(join),join,-.09,H(east[0][1],join),.89)
  for(let [a,b,y,z] of [[1085,1179,394,692],[933,975,410,597],[841,882,420,583]]){
    let pos=u=>R(u)-.064
    grid('photo',4,2,(s,t)=>{
@@ -492,23 +593,15 @@ function extensions(){
   wall('old',left(d),d,left(e),e,-.1,2.807,.94,[.1,.036,1.03,1.115])
   wall('stone',left(d)+.018,d,left(e)+.018,e,2.78,2.925-.009*e,.837)
  }
- // Entry landing with shallow steps, then a gently offset kerb.
- plane('stone',-7,5,-6,.762,.87,.856)
- for(let i=0;i<6;i++){
-  let d=.745+i*.64,h=.87-.145*i
-  wall('stone',-6,d,5,d,h-.175,h,.79)
-  plane('stone',-6,5,d,d+.662,h-.145,.82+.028*sin(i*3))
-  box('stone',-.51,h-.035,d,10.55,.046,.073,1.06)
- }
- plane('ground',-6,5.21,4.46,18,0)
+ // The lower flight ends exactly where the courtyard begins.
+ plane('ground',-6,5.21,3.945,18,0)
+ // Kerb joints are gaps between adjacent slabs, with no decals on top.
  for(let j=0;j<17;j++){
-  const z=4.57+j*.76,d=z+.754,lip=u=>3.893-.119*u
+  const z=4.57+j*.76,d=z+.751,lip=u=>3.893-.119*u
   quad('stone',v(lip(z),.082,z),v(lip(d),.082,d),v(right(d)+.25,.082,d),v(right(z)+.25,.082,z))
-  wall('stone',lip(z),z,lip(d),d,0,.081,.599)
-  for(let n=0;n<5;n++){
-   let x=mix(lip(z),right(z),n/5)
-   box('paint',x,.081,z,.306,.002,.009,[.281,.254,.254])
-  }
+  wall('stone',lip(z),z,lip(d),d,0,.082,.599)
+  wall('stone',lip(z),z,right(z),z,0,.082,.56)
+  wall('stone',lip(d),d,right(d),d,0,.082,.56)
  }
  for(let z of [7.815,12.82,15.66]){
   const x=right(z)-.968
@@ -564,7 +657,10 @@ function air(){
 const update=air()
 houses()
 extensions()
-window.addGarden({v,p,grid,quad,tri,plane,lathe,box,wall,bar,shadow,tint,random,atGround,X,H,U,V,left,right,green,steel,dark,obstacles,coarse})
-for(const [k,b] of Object.entries(batch))finish(k,b)
+window.addGarden({T,tex,v,p,grid,quad,tri,plane,lathe,box,wall,bar,shadow,tint,atGround,X,H,U,V,left,right,green,steel,dark,obstacles,coarse})
+for(const k of Object.keys(batch)){
+ finish(k,batch[k])
+ delete batch[k]
+}
 return {update,obstacles,raining}
 }
