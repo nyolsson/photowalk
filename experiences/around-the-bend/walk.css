@@ -31,7 +31,7 @@ h1,h2{margin:8px 0 0;font:400 clamp(36px,3.55vw,60px)/1.11 Georgia,"Times New Ro
 @keyframes arrive{from{opacity:0}to{opacity:1}}
 .opening :is(#stage,#title,#shade,#dock,#cover){opacity:0;visibility:hidden;pointer-events:none;transition:none}
 .arriving #stage{animation:arrive .95s cubic-bezier(.3,0,.62,1) both}
-.arriving :is(#dock,#joy){animation:arrive .4s 1.25s ease-out both}
+.arriving #dock{animation:arrive .4s 1.25s ease-out both}
 .arriving #cover{transition:none}
 button{border:0;padding:0;display:inline-flex;align-items:center;justify-content:center;position:relative;flex:none;min-width:var(--control);height:var(--control);border-radius:40px;gap:9px;font:inherit;font-weight:500;letter-spacing:.005em;cursor:pointer;line-height:1;background:transparent;color:inherit;transition:background .22s,transform .18s,color .22s}
 button:focus-visible{outline:2px solid var(--champagne);outline-offset:1px}
@@ -127,15 +127,13 @@ body:not(.walk) #instructions,#fs svg+svg,.fullscreen #fs svg:first-child,.walk 
 @media(hover:hover){button:hover{background:#fff9ed20}}
 #hint{left:var(--left);bottom:calc(var(--bottom) + var(--bar) + 10px);padding:10px 16px;max-width:calc(100% - 2 * var(--left));border-radius:18px;font-size:13px;opacity:0;transition:opacity .35s;pointer-events:none}
 .walk #hint.visible{opacity:1}
-#joy{position:absolute;bottom:calc(var(--bottom) + var(--bar) + 20px);left:var(--left);display:none;border:1px solid #ffffff60;border-radius:50%;width:94px;height:94px;background:#0b101b55;align-items:center;justify-content:center;touch-action:none}
-#knob{width:39px;height:39px;border-radius:50%;box-shadow:0 1px 9px #0005;background:#fff9efcf}
 #orientation{top:max(16px,calc(env(safe-area-inset-top) + 12px));left:50%;transform:translateX(-50%);width:max-content;max-width:calc(100% - 32px);padding:5px 5px 5px 16px;gap:11px;border-radius:24px;font-size:13px;line-height:1.34;animation:arrive .45s both;transition:opacity .35s}
 #orientation>svg{width:26px;height:26px;color:var(--champagne);flex:none}
 #orientation span{text-wrap:balance}
 #orientation button{min-width:36px;height:36px}
 #orientation button svg{width:17px;height:17px}
 #orientation.closing{opacity:0!important;pointer-events:none}
-.clean :is(#dock,#title,#shade,#hint,#orientation,#joy){visibility:hidden!important;opacity:0!important;pointer-events:none}
+.clean :is(#dock,#title,#shade,#hint,#orientation){visibility:hidden!important;opacity:0!important;pointer-events:none}
 #notice{display:none;left:50%;top:45%;transform:translate(-50%,-50%);border-radius:14px;padding:16px;width:min(84vw,400px)}
 dialog{background:#101720f5;color:#faf7ef;padding:28px 30px 24px;width:min(92vw,465px);max-height:86vh;overflow:auto;border:1px solid #ffffff26;border-radius:18px;box-shadow:0 24px 60px #0005;user-select:text;touch-action:pan-y}
 dialog::backdrop{background:#0007;backdrop-filter:blur(7px);-webkit-backdrop-filter:blur(7px)}
@@ -149,7 +147,6 @@ dialog b{color:#fcfaf1;font-weight:600}
 #close{float:right;min-width:35px;height:35px;border:var(--line)}
 @media(pointer:coarse){
  :root{--bar:54px}
- .walk:not(.clean) #joy{display:flex}
  .walk #hint{bottom:calc(var(--bottom) + var(--bar) + 124px)}
  #instructions{display:none}
  #dock{transform:none;max-width:calc(100% - var(--left) - 12px);width:308px;font-size:12px}
@@ -184,6 +181,5 @@ dialog b{color:#fcfaf1;font-weight:600}
 @media(max-height:440px) and (orientation:landscape){
  #title{bottom:calc(var(--bottom) + var(--bar) + 12px)}
  h1{font-size:25px}
- #joy{width:80px;height:80px}
 }
 .motion-off *{transition:none!important;animation:none!important}

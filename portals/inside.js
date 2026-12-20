@@ -6,14 +6,50 @@ window.MuseumVisit = (() => {
   const embedded = parent !== window && location.hash === '#museum';
   const origin = location.protocol === 'file:' ? '*' : location.origin;
   const send = event => parent.postMessage({ museumVisit: event }, origin);
-  let started = false, motion = true;
+  let started = false, motion = true, joystick = true;
+
+  let walkPercent = 50;
+
+  function walkSpeed(sprint) {
+    return WalkPace.metresPerSecond(WalkPace.percent(walkPercent, sprint));
+  }
+
+  // Match the museum's immediate start and stop. Subdivide long strides
+  // so even a 200% sprint still checks narrow posts and wall edges.
+  function walk(dt, keys, pad, yaw, navigate) {
+    const right = keys.has('KeyD') - keys.has('KeyA') + keys.has('ArrowRight') - keys.has('ArrowLeft') + pad.right;
+    const forward = keys.has('KeyW') - keys.has('KeyS') + keys.has('ArrowUp') - keys.has('ArrowDown') + pad.forward;
+    if (!right && !forward) return;
+    const speed = walkSpeed(keys.has('ShiftLeft') || keys.has('ShiftRight'));
+    const steps = Math.max(1, Math.ceil(speed * dt / .12));
+    const distance = speed * dt / (steps * Math.max(1, Math.hypot(right, forward)));
+    const c = Math.cos(yaw), s = Math.sin(yaw);
+    for (let i = 0; i < steps; i++) {
+      navigate(distance * (c * right + s * forward), distance * (c * forward - s * right));
+    }
+  }
+
+  function controls(view, { active, change, rotate, tap, target }) {
+    return createNavigation(view, {
+      active, change, rotate, tap, doubleTap: target,
+      joystick: () => joystick,
+      mouseInterval: 345, mouseRadius: 26
+    });
+  }
+
+  function showControls() {
+    const mobile = matchMedia('(pointer: coarse)').matches;
+    document.getElementById('desktopHelp').hidden = mobile;
+    document.getElementById('mobileHelp').hidden = !mobile;
+    if (mobile) describeTouch(document.getElementById('touchGuide'), joystick);
+  }
 
   function leave() {
     if (embedded) send('return');
   }
 
   function connect(start) {
-    if (!embedded) { start(); return; }
+    if (!embedded) { showControls(); start(); return; }
     const button = document.createElement('button');
     button.id = 'returnToMuseum';
     button.type = 'button';
@@ -36,6 +72,10 @@ window.MuseumVisit = (() => {
       started = true;
       // Read this at entry because the guide may have changed since preload.
       motion = event.data.motion !== false;
+      joystick = event.data.joystick !== false;
+      const selected = event.data.walkPercent;
+      if (Number.isFinite(selected) && selected >= 10 && selected <= 100) walkPercent = selected;
+      showControls();
       document.documentElement.classList.toggle('motion-off', !motion);
       try {
         await start();
@@ -47,5 +87,5 @@ window.MuseumVisit = (() => {
     });
     send('ready');
   }
-  return { connect, leave, embedded, get motionEnabled() { return motion; } };
+  return { connect, leave, controls, walk, embedded, get motionEnabled() { return motion; } };
 })();

@@ -1,0 +1,63 @@
+/* The pad appears under the walking thumb. It never intercepts a tap. */
+.thumbpad:not([hidden]) {
+  box-sizing: border-box;
+  width: 102px;
+  height: 102px;
+  border: 1px solid #ffffffa8;
+  border-radius: 50%;
+  background: #12131666;
+  position: fixed;
+  transform: translate(-50%,-50%);
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+.thumbpad span {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: #f9f9f9;
+  box-shadow: 0 2px 9px #0003;
+}
+.clean .thumbpad { visibility: hidden; }
+
+.gestures {
+  display: flex;
+  margin-block: 16px;
+  font: 400 14px/1.38 -apple-system,BlinkMacSystemFont,system-ui,sans-serif;
+  letter-spacing: -.01em;
+  color: #d7d6d3;
+  text-wrap: pretty;
+}
+.gestures > div { flex: 1; }
+.gestures > div + div { border-left: 1px dashed #666; padding-left: 18px; }
+.gestures > div:has(+ div) { padding-right: 16px; }
+.gestures strong {
+  display: block;
+  color: #faf9f6;
+  font-size: 17px;
+  letter-spacing: -.025em;
+  margin: 5px 0 3px;
+}
+.gestures svg {
+  display: block;
+  width: 96px;
+  height: 56px;
+  margin: 0 auto 8px;
+  color: #f0c789;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+@media(max-height:740px),(max-width:360px) {
+  .gestures { margin-block: 10px; font-size: 13px; }
+  .gestures svg { height: 42px; margin-bottom: 4px; }
+  .gestures > div + div { padding-left: 12px; }
+  .gestures > div:has(+ div) { padding-right: 10px; }
+}
+@media(max-height:500px) and (min-width:600px) {
+  .gestures svg { float: left; width: 68px; margin: 8px 8px 0 0; }
+  .gestures strong { margin-top: 0; }
+}

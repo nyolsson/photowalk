@@ -1,7 +1,7 @@
 'use strict';
 // The gallery owns one child at a time. Scripts can download on approach,
 // but only a deliberate click starts the walk's WebGL context and intro.
-window.createMuseumVisit = function ({ stop, savePose, focusPrint, restore, redraw, motionEnabled }) {
+window.createMuseumVisit = function ({ stop, savePose, focusPrint, restore, redraw, motionEnabled, joystick, walkPercent }) {
   const museum = document.getElementById('museum');
   const stage = document.getElementById('crossing');
   const target = document.getElementById('destination');
@@ -41,7 +41,7 @@ window.createMuseumVisit = function ({ stop, savePose, focusPrint, restore, redr
     frame.allowFullscreen = true;
     frame.tabIndex = -1;
     frame.inert = true;
-    frame.src = 'experiences/' + next.entry.id + '/index.html?v=7#museum';
+    frame.src = 'experiences/' + next.entry.id + '/index.html?v=8#museum';
     preloaded = next;
     child = frame;
     target.append(frame);
@@ -74,7 +74,10 @@ window.createMuseumVisit = function ({ stop, savePose, focusPrint, restore, redr
   function launch() {
     if (!ready || mode !== 'waiting') return;
     mode = 'starting';
-    child.contentWindow.postMessage({ museumVisit: 'start', motion: motionEnabled() }, onDisk ? '*' : location.origin);
+    child.contentWindow.postMessage({
+      museumVisit: 'start', motion: motionEnabled(),
+      joystick: joystick(), walkPercent: walkPercent()
+    }, onDisk ? '*' : location.origin);
   }
 
   function start(next, keyboard) {

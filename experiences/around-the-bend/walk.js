@@ -35,7 +35,7 @@ function makeRain(){
 const coarse=matchMedia('(pointer: coarse)').matches,keys=new Set(),info=$('info'),hint=$('hint')
 const originalPose=()=>({x:0,d:0,yaw:0,pitch:0,zoom:1})
 let departure=0,state=originalPose(),walking=false,entrance=null,go=null
-let stick=[0,0],drag=null,joy=null,vel=[0,0],lastTap=null,hintTimer,clean=false,frame=0,dtAvg=0,prevDraw=0,walkStart=0,clock=0,quality=1,dirty=1,mp=0
+let vel=[0,0],hintTimer,clean=false,frame=0,dtAvg=0,prevDraw=0,walkStart=0,clock=0,quality=1,dirty=1,mp=0
 let vw=innerWidth,vh=innerHeight,density=1
 const tip=$('orientation')
 let portrait=false,dismissed=false,tipTimer,hideTimer
@@ -106,8 +106,8 @@ function showKeys(){
  const k=cap.textContent
  cap.classList.toggle('pressed',k==='Shift'?(keys.has('ShiftLeft')||keys.has('ShiftRight')):keys.has('Key'+k))
  }}
-function clearMotion(){keys.clear();showKeys();vel=[0,0];stick=[0,0];joy=null;drag=null;lastTap=null;go=null;$('knob').style.transform='';dirty=2}
-function interrupt(){go=null;message('');dirty=2}
+function clearMotion(){keys.clear();showKeys();vel=[0,0];navigation.reset();go=null;dirty=2}
+function interrupt(){if(go)vel=[0,0];go=null;message('');dirty=2}
 function enter(initial=false){
  if(failed){showError();return}
  if(!ready){want='walk';return}
@@ -188,25 +188,26 @@ function pathTo(x,d){
  for(let i=1;i>0;i=prev[i])out.unshift(nodes[i])
  return out
 }
-const walkPace=1.4
 function step(dt){
- let key=(s)=>keys.has(s)?1:0
- let dx=key('KeyD')-key('KeyA')+key('ArrowRight')-key('ArrowLeft')+stick[0]
- let dz=key('KeyW')-key('KeyS')+key('ArrowUp')-key('ArrowDown')-stick[1]
- let len=max(1,hypot(dx,dz)),speed=(key('ShiftLeft')||key('ShiftRight'))?4.75:2.02*walkPace
- let c=cos(state.yaw),s=sin(state.yaw),vx=speed*(c*dx+s*dz)/len,vz=speed*(c*dz-s*dx)/len
- if(go){
- let a=go[0][0]-state.x,b=go[0][1]-state.d,r=hypot(a,b)
- if(r<(go.length>1?.24:.1)){
-  go.shift()
-  if(!go.length)go=null
+ const key=s=>keys.has(s)?1:0
+ if(!go){
+  MuseumVisit.walk(dt,keys,navigation,state.yaw,navigate)
  }else{
-  let rate=2.75*walkPace*(go.length>1?1:min(1,r))
-  vx=rate*a/r;vz=rate*b/r
- }}
- let f=1-Math.exp(-dt*12)
- vel=[mix(vel[0],vx,f),mix(vel[1],vz,f)]
- if(hypot(...vel)>.003){let step=navigate(vel[0]*dt,vel[1]*dt);if(go&&step<dt*.06)go=null}
+  // Double-tap travel has its own eased approach, like the museum.
+  let vx=0,vz=0
+  let a=go[0][0]-state.x,b=go[0][1]-state.d,r=hypot(a,b)
+  if(r<(go.length>1?.24:.1)){
+   go.shift()
+   if(!go.length)go=null
+  }else{
+   let rate=3.85*(go.length>1?1:min(1,r))
+   vx=rate*a/r;vz=rate*b/r
+  }
+  const f=1-Math.exp(-dt*12)
+  vel=[mix(vel[0],vx,f),mix(vel[1],vz,f)]
+  if(hypot(...vel)>.003&&navigate(vel[0]*dt,vel[1]*dt)<dt*.06)go=null
+  if(!go)vel=[0,0]
+ }
  let turn=key('KeyE')-key('KeyQ'),up=key('PageUp')-key('PageDown')
  if(turn||up){state.yaw+=turn*dt*1.16;state.pitch=clamp(state.pitch+up*dt,-1.54,1.03);dirty=2}
 }
@@ -221,7 +222,7 @@ function animate(t){
  frame=requestAnimationFrame(animate)
  let dt=clamp((t-clock)*.001,0,.06);clock=t
  if(!ready||!walking||info.open||document.hidden)return
- stepEntrance(t);step(dt);time.value+=dt
+ stepEntrance(t);navigation.step(dt,t);step(dt);time.value+=dt
  // Finish the handoff even after a short tap. Stopping mid-pace should
  // never leave the print half visible over the model.
  if(departure<1&&(departure>0||hypot(state.x,state.d)>.01)){
@@ -250,36 +251,17 @@ function target(x,y){
  let u=(lo+hi)*.5
  interrupt();go=pathTo(camera.position.x+dir.x*u,-camera.position.z-dir.z*u)
 }
-function joyMove(e){
- let b=$('joy').getBoundingClientRect(),x=e.clientX-b.left-b.width/2,y=e.clientY-b.top-b.height/2
- let r=max(hypot(x,y),b.width*.32);stick=[x/r,y/r]
- $('knob').style.transform='translate('+stick[0]*b.width*.32+'px,'+stick[1]*b.width*.32+'px)'}
-$('joy').onpointerdown=e=>{interrupt();joy=e.pointerId;$('joy').setPointerCapture(joy);joyMove(e)}
-$('joy').onpointermove=e=>{if(e.pointerId===joy)joyMove(e)}
-$('joy').onpointerup=$('joy').onpointercancel=$('joy').onlostpointercapture=e=>{if(e.pointerId===joy){stick=[0,0];joy=null;$('knob').style.transform=''}}
-can.onpointerdown=e=>{
- if(!walking||drag||e.button!==0)return
- can.setPointerCapture(e.pointerId);drag={x:e.clientX,y:e.clientY,id:e.pointerId,touch:e.pointerType==='touch',moved:false}
-}
-can.onpointermove=e=>{
- if(drag?.id!==e.pointerId)return
- let dx=e.clientX-drag.x,dy=e.clientY-drag.y
- // Match the museum's drag thresholds and rotation per CSS pixel.
- if(!drag.moved&&hypot(dx,dy)<(drag.touch?7:4))return
- drag.moved=true;lastTap=null
- if(go)interrupt()
- state.yaw+=dx*.004;state.pitch=clamp(state.pitch-dy*.002,-1.54,1.04)
- dirty=2;message('')
- drag.x=e.clientX;drag.y=e.clientY}
-can.onpointerup=e=>{
- if(drag?.id!==e.pointerId)return
- if(!drag.moved){
- if(clean){toggleClean(false);drag=null;return}
- if(lastTap&&performance.now()-lastTap.t<345&&hypot(lastTap.x-e.clientX,lastTap.y-e.clientY)<26){
- target(e.clientX,e.clientY);lastTap=null}
- else lastTap={t:performance.now(),x:e.clientX,y:e.clientY}}
- drag=null}
-can.onpointercancel=can.onlostpointercapture=e=>{if(e.pointerId===drag?.id)drag=null}
+const navigation=MuseumVisit.controls(can,{
+ active:()=>walking&&!info.open,
+ change(){interrupt()},
+ rotate(turn,tilt){
+  state.yaw+=turn
+  state.pitch=clamp(state.pitch+tilt,-1.54,1.04)
+  dirty=2
+ },
+ tap(){if(clean){toggleClean(false);return false}},
+ target
+})
 can.onwheel=e=>{if(!walking||e.ctrlKey)return;e.preventDefault();interrupt();state.zoom=clamp(state.zoom*Math.exp(-e.deltaY*.0012),.8,1.6);dirty=3}
 function rain(){
  if(!ready)return

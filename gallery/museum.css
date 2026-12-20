@@ -281,25 +281,6 @@ footer #speed {
   cursor: pointer;
   touch-action: manipulation;
 }
-.thumbpad {
-  width: 102px;
-  height: 102px;
-  border: 1px solid #ffffffa8;
-  border-radius: 50%;
-  background: #12131666;
-  position: fixed;
-  transform: translate(-50%,-50%);
-  display: grid;
-  place-items: center;
-  pointer-events: none;
-}
-.thumbpad span {
-  width: 34px;
-  height: 34px;
-  border-radius: 50%;
-  background: #f9f9f9;
-  box-shadow: 0 2px 9px #0003;
-}
 dialog {
   margin: auto;
   border: 0;
@@ -942,16 +923,7 @@ dialog::backdrop {
         font-size: 24px;
         margin: 4px 0;
       }
-      #guide #keyboardGuide, #guide #touchGuide {
-        display: contents;
-      }
-      #guide #joystickGuide {
-        display: flex;
-        gap: 22px;
-      }
-      #guide #joystickGuide .lesson {
-        flex: 1;
-      }
+      #guide #keyboardGuide { display: contents; }
       #guide .lesson {
         padding: 5px 0;
         font-size: 13px;
@@ -1132,4 +1104,20 @@ dialog::backdrop {
   header { right:max(10px,env(safe-area-inset-right)) }
   header .pill { padding:0 7px; font-size:12px }
   #roomName { font-size:14px; letter-spacing:.035em }
+}
+
+#guide #touchFloor {
+  border-block: 1px solid var(--line);
+  padding-block: 12px;
+  margin-bottom: 6px;
+  color: var(--copy);
+  font-size: 14px;
+  text-wrap: pretty;
+}
+#guide:has(#touchGuide:not([hidden])) #stickSetting {
+  min-height: 38px;
+  padding-inline: 12px;
+}
+@media (max-height:740px) {
+  #guide #touchFloor { padding-block: 7px; font-size: 13px; }
 }

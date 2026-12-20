@@ -269,8 +269,8 @@ function updatePace() {
   const selected = speed.valueAsNumber;
   const filled = (selected - speed.min) / (speed.max - speed.min);
   speed.style.setProperty('--fill', 100 * filled + '%');
-  const percent = keys.has('shift') ? Math.min(200, Math.max(100, 2 * selected)) : selected;
-  walkSpeed = 655 * percent / 50;
+  const percent = WalkPace.percent(selected, keys.has('shift'));
+  walkSpeed = WalkPace.metresPerSecond(percent) * 200;
   rate.value = percent + '%';
   speed.setAttribute('aria-valuetext', speed.value + '%');
 }
@@ -305,7 +305,7 @@ function jumpOffset(now) {
   return 0;
 }
 
-let stick = null, look = null, raf = 0, then = 0;
+let raf = 0, then = 0;
 const blockers = [];
 // Convert the screen position to a ray using the same lens as WebGL.
 function normalLens() {
@@ -518,6 +518,8 @@ const angleDelta = (a)=>Math.atan2(Math.sin(a), Math.cos(a));
 // even if the visitor started the walk from an oblique angle.
 const visit = createMuseumVisit({
   stop: stopInput,
+  joystick: () => joystickEnabled,
+  walkPercent: () => speed.valueAsNumber,
   savePose: () => ({ yaw, pitch }),
   focusPrint(pose, print, t) {
     const aim = Math.atan2(print.x - x, z - print.z);
@@ -711,12 +713,9 @@ function frame(now) {
   const dt = elapsed > .08 ? 1 / 60 : Math.min(.04, elapsed);
   then = now;
   if (entrance) stepEntrance(now);
-  if (look?.pad) {
-    yaw += look.s * dt * 1.2;
-    pitch = Math.max(-1.3, Math.min(1.3, pitch + look.f * dt * .8));
-  }
-  const f = keys.has('w') - keys.has('s') + (stick?.f || 0);
-  const s = keys.has('d') - keys.has('a') + (stick?.s || 0);
+  navigation.step(dt, now);
+  const f = keys.has('w') - keys.has('s') + navigation.forward;
+  const s = keys.has('d') - keys.has('a') + navigation.right;
   const distance = walkSpeed * dt / Math.max(1, Math.hypot(s, f));
   if (s || f) route = [];
   else followPath(dt);
@@ -727,7 +726,7 @@ function frame(now) {
   if (dz && clear(x, z + dz)) z += dz;
   cameraHeight = eye + jumpOffset(now);
   draw(cameraHeight);
-  if (x !== oldX || z !== oldZ || route.length || look?.pad && (look.s || look.f) || jumpStart !== null) schedule();
+  if (x !== oldX || z !== oldZ || route.length || navigation.pending || jumpStart !== null) schedule();
 }
 window.onkeydown = (e)=>{
   if (visit.active || e.ctrlKey || e.metaKey || e.altKey || shortcuts(e)) return;
@@ -755,9 +754,8 @@ window.onkeyup = (e)=>{
   if (keys.delete(e.key.toLowerCase()) && /^[wasd]$/i.test(e.key)) schedule();
   if (e.key === 'Shift') updatePace();
 };
-let lastTap = null, joysticks = true;
+let joystickEnabled = true;
 const primaryTouch = ()=>matchMedia('(pointer: coarse)').matches;
-const touchSlop = 7, padRadius = 42, maxTapMs = 350;
 
 // A close-up can fill the walking pad. Reserve the left thumb for walking
 // over the print, including a tiny nudge that ends before a move event.
@@ -768,136 +766,54 @@ function overClosePrint(X, Y) {
   return Math.hypot(x - p.x, z - p.z) < 1000;
 }
 
-// Start turning from rest just outside the tap zone. Apply the curve to
-// distance, so diagonal nudges keep their direction and never turn faster.
-function lookGain(r) {
-  if (r <= touchSlop) return 0;
-  const travel = Math.min(1, (r - touchSlop) / (padRadius - touchSlop));
-  return travel * (.6 + .4 * travel) / r;
-}
-
-function padPosition(node, touch, x = 0, y = 0) {
-  node.hidden = false;
-  node.style.left = touch.startX + 'px';
-  node.style.top = touch.startY + 'px';
-  node.firstElementChild.style.transform = 'translate(' + x * 36 + 'px,' + y * 36 + 'px)';
-}
+const navigation = createNavigation(view, {
+  joystick: () => joystickEnabled,
+  reserveWalk: overClosePrint,
+  press(e) {
+    if (e.pointerType === 'touch') $('stickToggle').hidden = false;
+    else mouseHint.classList.add('pressed');
+  },
+  hover(e) {
+    view.style.cursor = pickPhoto(rayAt(e.clientX, e.clientY)) >= 0 ? 'pointer' : 'grab';
+  },
+  rotate(turn, tilt) {
+    yaw += turn;
+    pitch = Math.max(-1.3, Math.min(1.3, pitch + tilt));
+  },
+  change(e) {
+    route = [];
+    if (e.pointerType === 'mouse') view.style.cursor = 'grabbing';
+    schedule();
+  },
+  release() {
+    mouseHint.classList.remove('pressed');
+    view.style.cursor = 'grab';
+    schedule();
+  },
+  tap(X, Y) {
+    const id = pickPhoto(rayAt(X, Y));
+    if (id >= 0) selectPhoto(id);
+    return id;
+  },
+  doubleTap(X, Y, id) {
+    // Approaching the print may already have moved it out from under the finger.
+    if (id >= 0) approach(id, true);
+    else walkToFloor(rayAt(X, Y));
+  }
+});
 
 function stopInput() {
-  lastTap = null;
+  navigation.reset();
   keys.clear();
   for (const cap of keyHints.values()) cap.classList.remove('pressed');
   mouseHint.classList.remove('pressed');
+  view.style.cursor = 'grab';
   route = [];
-  stick = look = jumpStart = null;
-  $('stick').hidden = $('lookStick').hidden = true;
+  jumpStart = null;
   updatePace();
   schedule();
 }
 window.onblur = stopInput;
-view.onpointerdown = (e)=>{
-  if (e.button !== 0) return;
-  const touch = e.pointerType === 'touch';
-  const move = touch && joysticks && e.clientX < innerWidth / 2;
-  const twoThumbs = touch && !!(stick || look);
-  if (twoThumbs) {
-    if (stick) stick.canTap = false;
-    if (look) look.canTap = false;
-    lastTap = null;
-  }
-  if (move ? stick : look) return;
-  view.setPointerCapture(e.pointerId);
-  if (!touch) mouseHint.classList.add('pressed');
-  const p = {
-    id: e.pointerId,
-    startX: e.clientX,
-    startY: e.clientY,
-    x: e.clientX,
-    y: e.clientY,
-    touch,
-    pad: touch && joysticks,
-    started: e.timeStamp,
-    canTap: !twoThumbs && !(move && overClosePrint(e.clientX, e.clientY)),
-    moved: false,
-    s: 0,
-    f: 0
-  };
-  if (move) stick = p;
-  else look = p;
-  if (touch) $('stickToggle').hidden = false;
-  if (p.pad) padPosition(move ? $('stick') : $('lookStick'), p);
-};
-view.onpointermove = (e)=>{
-  const p = e.pointerId === look?.id ? look : e.pointerId === stick?.id ? stick : null;
-  if (!p) {
-    if (e.pointerType === 'mouse') view.style.cursor = pickPhoto(rayAt(e.clientX, e.clientY)) >= 0 ? 'pointer' : 'grab';
-    return;
-  }
-  const dx = e.clientX - p.startX, dy = e.clientY - p.startY, r = Math.hypot(dx, dy);
-  const slop = p === stick && !p.canTap ? 3 : p.touch ? touchSlop : 4;
-  if (!p.moved && r < slop) return;
-  p.moved = true;
-  route = [];
-  if (p.pad) {
-    const radius = Math.max(padRadius, r);
-    padPosition(p === stick ? $('stick') : $('lookStick'), p, dx / radius, dy / radius);
-    const gain = p === look ? lookGain(r) : 1 / radius;
-    p.s = dx * gain;
-    p.f = -dy * gain;
-  } else {
-    yaw += (e.clientX - p.x) * .004;
-    pitch = Math.max(-1.3, Math.min(1.3, pitch - (e.clientY - p.y) * .002));
-    p.x = e.clientX;
-    p.y = e.clientY;
-    view.style.cursor = 'grabbing';
-  }
-  schedule();
-};
-
-function release(e) {
-  const p = e.pointerId === look?.id ? look : e.pointerId === stick?.id ? stick : null;
-  if (!p) return;
-  const walking = p === stick;
-  if (walking) {
-    stick = null;
-    $('stick').hidden = true;
-  } else {
-    look = null;
-    mouseHint.classList.remove('pressed');
-    $('lookStick').hidden = true;
-  }
-  view.style.cursor = 'grab';
-  schedule();
-  // Both thumbs belong to the same gesture, whichever one comes up last.
-  // Some phones deliver a final displacement only on pointerup.
-  if (!p.canTap || p.moved || e.type !== 'pointerup' || stick || look ||
-      (p.touch && (e.timeStamp - p.started > maxTapMs ||
-        Math.hypot(e.clientX - p.startX, e.clientY - p.startY) >= touchSlop)) ||
-      (walking && overClosePrint(e.clientX, e.clientY))) {
-    lastTap = null;
-    return;
-  }
-  const ray = rayAt(e.clientX, e.clientY);
-  const now = performance.now();
-  const repeat = lastTap && p.touch === lastTap.touch && now - lastTap.time < 400 && Math.hypot(e.clientX - lastTap.x, e.clientY - lastTap.y) < (p.touch ? 34 : 10);
-  if (repeat) {
-    // The first click may have moved the target out from under the pointer.
-    if (lastTap.id >= 0) approach(lastTap.id, true);
-    else walkToFloor(ray);
-    lastTap = null;
-    return;
-  }
-  const id = pickPhoto(ray);
-  if (id >= 0) selectPhoto(id);
-  lastTap = {
-    x: e.clientX,
-    y: e.clientY,
-    time: now,
-    id,
-    touch: p.touch
-  };
-}
-view.onpointerup = view.onpointercancel = view.onlostpointercapture = release;
 plan.canvas.ondblclick = mapRoom;
 plan.canvas.onclick = (e)=>{
   if (e.pointerType === 'touch' || primaryTouch()) mapRoom(e);
@@ -2011,7 +1927,7 @@ function uploadSigns(gl, texture, model) {
       ctx.shadowOffsetY = 5;
       ctx.shadowOffsetX = 1;
       ctx.shadowColor = '#2825214a';
-      line('Interactive Photography Exhibition', 231, '500 86px Arial, sans-serif', ink, 6);
+      line($('guideTitle').textContent, 231, '500 86px Arial, sans-serif', ink, 6);
       ctx.shadowColor = 'transparent';
       line('Nathan Olsson', 390, '500 52px Arial', ink, 12);
     } else if (t.label != null) {
@@ -2363,7 +2279,7 @@ function adaptivePrints(gl, texture, mobile) {
   let queue = [], keep = new Set(), loading = false, disposed = false;
   let epoch = 0, timer = 0, quietAfter = 0, planned = false, dirty = false;
   const busy = ()=>visit.active || document.hidden || viewer.open || index.open || guide.open ||
-    route.length || jumpStart !== null || (look?.pad ? look.s || look.f : look?.moved) || stick?.s || stick?.f ||
+    route.length || jumpStart !== null || navigation.busy ||
     keys.has('w') || keys.has('a') || keys.has('s') || keys.has('d');
 
   function cancel() {
@@ -2910,15 +2826,15 @@ let current = 0, playing = false, slideTimer = 0;
 function describeControls(touch) {
   $('keyboardGuide').hidden = $('resetGuide').hidden = $('sprintGuide').hidden = $('shortcuts').hidden = touch;
   $('touchGuide').hidden = $('touchTips').hidden = $('stickSetting').hidden = !touch;
-  $('joystickGuide').hidden = !joysticks;
-  $('swipeGuide').hidden = joysticks;
+  if (touch) describeTouch($('touchGuide'), joystickEnabled);
   $('stickToggle').hidden = !touch;
-  $('stickSetting').textContent = joysticks ? 'Joysticks on' : 'Joysticks off';
-  for (const id of ['stickSetting', 'stickToggle'])$(id).setAttribute('aria-pressed', String(joysticks));
+  $('stickSetting').textContent = joystickEnabled ? 'Joystick on' : 'Joystick off';
+  for (const id of ['stickSetting', 'stickToggle'])$(id).setAttribute('aria-pressed', String(joystickEnabled));
+  $('touchFloor').hidden = !touch;
   const action = touch ? 'Tap' : 'Click';
   const approachHint = action + ' any photo from any distance to glide up to it. ';
-  $('photoGesture').textContent = touch && joysticks
-    ? 'Tap a photo to approach. Up close, use the left half to walk and tap the photo on the right half to open the slideshow.'
+  $('photoGesture').textContent = touch && joystickEnabled
+    ? 'Tap a photo to approach. Once close, tap it on the right half of the screen to open the slideshow.'
     : approachHint + action + ' it again to open the slideshow.';
 }
 
@@ -3004,7 +2920,7 @@ $('moreGuide').ontoggle = ()=>{
 };
 $('stickSetting').onclick = $('stickToggle').onclick = ()=>{
   stopInput();
-  joysticks = !joysticks;
+  joystickEnabled = !joystickEnabled;
   describeControls(true);
 };
 $('plateName').textContent = photos[0].title;

@@ -4,14 +4,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 
-<title>Afterlight · Interactive Photography Exhibition · Nathan Olsson</title>
+<title>Afterlight · An Interactive Photography Exhibition · Nathan Olsson</title>
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="gallery/museum.css?v=8">
+<link rel="stylesheet" href="gallery/museum.css?v=9">
 <link rel="stylesheet" href="portals/portals.css?v=7">
+<link rel="stylesheet" href="portals/navigation.css?v=1">
 </head>
 <body>
 <main id="museum">
-<canvas id="view" tabindex="-1" aria-label="Photography exhibition. Walk with WASD or the left joystick. Click and drag to look."></canvas>
+<canvas id="view" tabindex="-1" aria-label="An Interactive Photography Exhibition. Walk with WASD or the left joystick. Drag to look around."></canvas>
 <div id="plaques"></div>
 <header>
   <div class="row">
@@ -24,7 +25,7 @@
         <svg width="15" height="15" fill="currentColor">
           <path d="M0 0h6v6H0zm9 0h6v6H9zM0 9h6v6H0zm9 0h6v6H9z"/>
         </svg>Index</button>
-      <button class="round" id="stickToggle" hidden aria-label="Toggle joysticks" aria-controls="stick lookStick">
+      <button class="round" id="stickToggle" hidden aria-label="Toggle walking joystick" aria-controls="stick">
         <svg width="22" height="22" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.6" fill="none">
           <circle cx="12" cy="12" r="10"/>
           <circle cx="12" cy="12" r="4" fill="currentColor"/>
@@ -70,7 +71,6 @@
   </div>
 </footer>
 <div class="thumbpad" id="stick" hidden aria-hidden="true"><span></span></div>
-<div class="thumbpad" id="lookStick" hidden aria-hidden="true"><span></span></div>
 <dialog id="index" aria-labelledby="indexHeading">
   <div class="row indexBar">
     <h2 id="indexHeading"><span class="longTitle">Photograph </span>Index</h2>
@@ -107,7 +107,7 @@
       </figure>
       <div class="guidePage">
         <div class="guideHead">
-          <h2 id="guideTitle">Interactive Photography Exhibition</h2>
+          <h2 id="guideTitle">An Interactive Photography Exhibition</h2>
           <button id="closeGuide" aria-label="Close guide">
             <svg width="19" height="19" viewBox="0 0 20 20" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M4 4l12 12M4 16L16 4"/></svg>
           </button>
@@ -125,28 +125,8 @@
             <div><h3>Grab the air</h3>Click and hold an empty spot, then drag your mouse to look around.</div>
           </div>
         </div>
-        <div id="touchGuide" hidden>
-          <div id="joystickGuide">
-            <div class="lesson">
-              <svg class="diagram" viewBox="0 0 70 40" aria-hidden="true">
-                <rect x="3" y="3" width="64" height="34" rx="6"/><path d="M35 4v32" stroke-dasharray="2 4" opacity=".5"/>
-                <circle cx="19" cy="23" r="10" opacity=".45"/><circle cx="19" cy="19" r="4" fill="currentColor"/><path d="M19 15V7m-4 4 4-4 4 4"/>
-              </svg>
-              <div><h3>Left thumb · Walk</h3>Touch the left half to bring up a joystick. Slide in any direction to walk.</div>
-            </div>
-            <div class="lesson">
-              <svg class="diagram" viewBox="0 0 70 40" aria-hidden="true">
-                <rect x="3" y="3" width="64" height="34" rx="6"/><path d="M35 4v32" stroke-dasharray="2 4" opacity=".5"/>
-                <circle cx="48" cy="20" r="10" opacity=".45"/><circle cx="52" cy="20" r="4" fill="currentColor"/><path d="M56 20h7m-4-4 4 4-4 4"/>
-              </svg>
-              <div><h3>Right thumb · Look</h3>Drag on the right half to look around. Double-tap the floor to glide there.</div>
-            </div>
-          </div>
-          <div class="lesson" id="swipeGuide" hidden>
-            <svg class="diagram" viewBox="0 0 70 40" aria-hidden="true"><path d="M9 19h52m-8-8 8 8-8 8M17 11l-8 8 8 8"/></svg>
-            <div><h3>Swipe to look</h3>Drag anywhere to turn. Double-tap the floor to walk there, or turn on joysticks below.</div>
-          </div>
-        </div>
+        <div id="touchGuide" hidden></div>
+        <div id="touchFloor" hidden>Double-tap the floor to walk there. These controls also work inside photos.</div>
         <div class="lesson">
           <svg class="diagram" viewBox="0 0 70 40" aria-hidden="true">
             <rect x="16" y="5" width="35" height="27" rx="1"/><path d="M20 26l10-11 7 8 4-5 6 7M20 9h27v19H20Z"/><circle cx="40" cy="13" r="1.6" fill="currentColor"/>
@@ -164,7 +144,7 @@
         </div>
         <div class="guideTools">
           <div id="guidePace"></div>
-          <button id="stickSetting" hidden>Joysticks on</button>
+          <button id="stickSetting" hidden>Joystick on</button>
         </div>
         <div id="renderSettings">
           <label for="quality">Render quality</label>
@@ -182,7 +162,7 @@
         <details id="moreGuide">
           <summary>More controls</summary>
           <p id="shortcuts">Double-click a room on the map to go there quickly. Use ← and → to walk between prints, Enter to open one, and Esc to return.</p>
-          <p id="touchTips" hidden>Tap a room on the map to go there. Use both joysticks together and lift to stop. Swipe between photos in the slideshow.</p>
+          <p id="touchTips" hidden>Tap a room on the map to go there. Swipe between photos in the slideshow.</p>
           <p>Follow the birds across <b>In Passing</b> to <b>Through the Frame</b>. Each of the six prints opens into a walk. Choose <b>Step inside the photo</b> beside a print.</p>
         </details>
         <div class="guideActions">
@@ -217,7 +197,7 @@
 <script src="experiences/registry.js?v=8"></script>
 <script src="portals/shimmer.js"></script>
 <script src="portals/walls.js?v=8"></script>
-<script src="portals/visit.js?v=12"></script>
+<script src="portals/visit.js?v=13"></script>
 <script src="gallery/collection.js?v=ded99106-fefd-487e-9419-d5a83ffe9a5c"></script>
 <script src="gallery/materials.js?v=ded99106-fefd-487e-9419-d5a83ffe9a5c"></script>
 <script src="gallery/art.js?v=2"></script>
@@ -225,6 +205,7 @@
 <script src="gallery/light-afterlight.js?v=8"></script>
 <script src="gallery/afterlight-bloom.js?v=8"></script>
 <script src="gallery/interactive.js?v=8"></script>
-<script src="gallery/museum.js?v=ded99106-fefd-487e-9419-d5a83ffe9a5c"></script>
+<script src="portals/navigation.js?v=1"></script>
+<script src="gallery/museum.js?v=mobile1"></script>
 </body>
 </html>
