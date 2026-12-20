@@ -4,29 +4,10 @@
 window.makePark=function({T,scene,tex,time,eye,F,CX,CY,FW,FH,coarse}){
 const {sin,cos,sqrt,pow,PI,min,max,abs,hypot}=Math,TAU=2*PI
 const mix=(a,b,t)=>a+(b-a)*t,clamp=(x,a=0,b=1)=>min(b,max(a,x))
-const batch={},raining={value:0},obstacles=[]
+const raining={value:0},obstacles=[]
 function v(x,h,d,u=0,y=0,l=1,q=1){return [x,h,d,u,y,l,q]}
-function tri(k,...vs){
- const b=batch[k]??={position:[],uvq:[],light:[]}
- for(const [x,h,d,u,y,l,q] of vs){
-  b.position.push(x,h-eye,-d)
-  b.uvq.push(u*q,y*q,q)
-  if(typeof l==='number')b.light.push(l,l,l);else b.light.push(...l)
- }
-}
-function quad(k,a,b,c,d){tri(k,a,b,c);tri(k,a,c,d)}
-function grid(k,n,m,fn){
- let prev=[]
- for(let j=0;j<=m;j++){
-  const row=[]
-  for(let i=0;i<=n;i++){
-   const q=fn(i/n,j/m,i,j)
-   if(i&&j)quad(k,prev[i-1],prev[i],q,row[i-1])
-   row.push(q)
-  }
-  prev=row
- }
-}
+const row=(x,d)=>Math.floor(d/18)
+const {tri,quad,grid,build}=window.walkGeometry(eye,{bark:row,foliage:row})
 const tint=(color,s)=>typeof color==='number'?color*s:color.map(c=>c*s)
 function wall(k,x,d,X,D,lo,hi,shade=1,rect){
  let [u,y,a,b]=rect||[0,0,hypot(x-X,d-D),hi-lo]
@@ -175,18 +156,24 @@ void main(){
  #endif
  #ifdef MAT_foliage
   vec2 b=uv;
+  float r=length((uv-.5)*vec2(1.13,1.13));
+  vec2 dx=dFdx(uv),dy=dFdy(uv);
+  if(r>.603)discard;
+  float rim=noise(uv*17.)+.44*noise(uv*51.);
+  if(r>.474+.163*(rim-.65)||(r>.332&&rim<.36))discard;
   float k=l.b;
   vec3 leaf;
   if(k<.34){
-   leaf=texture2D(leaves,vec2(.59+.406*b.x,.909-.263*b.y)).rgb;
+   vec2 scale=vec2(.406,-.263);
+   leaf=textureGrad(leaves,vec2(.59,.909)+scale*b,scale*dx,scale*dy).rgb;
   }else if(k<.67){
-   leaf=texture2D(fountain,vec2(.999-.324*b.x,.983-.293*b.y)).rgb;
+   vec2 scale=vec2(-.324,-.293);
+   leaf=textureGrad(fountain,vec2(.999,.983)+scale*b,scale*dx,scale*dy).rgb;
   }else{
-   leaf=texture2D(wide,vec2(.682+.313*b.x,.999-.315*b.y)).rgb;
+   vec2 scale=vec2(.313,-.315);
+   leaf=textureGrad(wide,vec2(.682,.999)+scale*b,scale*dx,scale*dy).rgb;
   }
-  float r=length((uv-.5)*vec2(1.13,1.13));
-  float rim=noise(uv*17.)+.44*noise(uv*51.);
-  if(r>.474+.163*(rim-.65)||leaf.b>.48+rim*.074)discard;
+  if(leaf.b>.48+rim*.074)discard;
   float edge=smoothstep(.166,.62,r+rim*.085);
   float key=dot(leaf,vec3(.34,.54,.12));
   if(r>.332&&rim<.36+key*.52)discard;
@@ -196,10 +183,12 @@ void main(){
  #endif
  #ifdef MAT_hedge
   vec2 f=vec2(d+x*.67,h);
-  vec2 st=fold(f*vec2(.312,.43)+.08*noise(f*2.));
-  vec3 b=texture2D(wide,vec2(.008,.733)+st*vec2(.21,.252)).rgb;
+  // Use the shaded understory from the second exposure, above the
+  // construction fence. Offset each section to break the repeated horizon.
+  vec2 wood=fold(vec2(f.x*.069+.013*noise(f),h*.124));
+  vec3 b=texture2D(trees,vec2(.826,.271)+wood*vec2(.162,.42)).rgb;
   float flake=noise(f*8.)*.55+noise(f*27.)*.45;
-  c=l*(.22+.88*flake)*smoothstep(-.26,.92,h)+b*vec3(.37,.71,.57);
+  c=l*(.22+.88*flake)*smoothstep(-.26,.92,h)+b*vec3(.51,.55,.39);
   if(h<1.3)c*=.84+.6*noise(f*68.);
  #endif
  #ifdef MAT_iron
@@ -219,7 +208,9 @@ void main(){
   c+=vec3(.652,.445,.235)*pow(light,4.)*(.21+.79*smoothstep(.88,1.16,h));
  #endif
  #ifdef MAT_stone
+  float bed=fract((h-.001)/.095);
   c=l*(.81+.18*noise(uv*58.)+.16*noise(uv*24.));
+  c*=.68+.32*smoothstep(.0,.13,bed);
   c*=.6+.44*smoothstep(0.,.31,h);
  #endif
  #ifdef MAT_boards
@@ -264,14 +255,12 @@ void main(){
  gl_FragColor=vec4(c,1.);
 }`
 
-function finish(k,b){
- const geo=new T.BufferGeometry()
- for(const [attr,arr] of Object.entries(b))geo.setAttribute(attr,new T.Float32BufferAttribute(arr,3))
+function material(k){
  const transparent=k==='contact'
  const mat=new T.ShaderMaterial({side:T.DoubleSide,transparent,depthWrite:!transparent,
   uniforms:{tm:time,frame:{value:tex.print},wide:{value:tex.wide},trees:{value:tex.trees},emptyPath:{value:tex.clear},leaves:{value:tex.leaf},fountain:{value:tex.fountain},rain:raining},
   defines:{['MAT_'+k]:1},vertexShader:vertex,fragmentShader:fragment})
- scene.add(new T.Mesh(geo,mat))
+ return mat
 }
 
 
@@ -469,7 +458,7 @@ function horizon(){
     gl_FragColor=vec4(sky,1.);
    }`
  }))
- sky.renderOrder=-5;scene.add(sky)
+ sky.renderOrder=10;scene.add(sky)
  // The full print is available through Original frame. Place only the
  // passerby at the depth of her feet so she stays behind the barrier
  // as the camera approaches. A wide view would show the print's edges.
@@ -498,7 +487,7 @@ function horizon(){
  }
 }
 
-for(const [k,b] of Object.entries(batch))finish(k,b)
+build(scene,material)
 const update=horizon()
 return {update,raining,obstacles}
 }

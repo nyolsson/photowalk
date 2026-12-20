@@ -1,6 +1,74 @@
 'use strict'
 // Casa del Pellegrino. The front runs along x, a little in front of the
 // parapet. Measurements below use the 1280 × 853 photograph of the entrance.
+// The lettering in the reference is only 10–23 pixels tall. Set it in
+// metres on the lintel, retaining the spacing of the three groups. The
+// lower strip holds the two signs under the arcade.
+function casaLettering(T){
+ const canvas=document.createElement('canvas')
+ canvas.width=4096
+ canvas.height=640
+ const ctx=canvas.getContext('2d')
+ function type(text,x,y,width,height,ink,weight=500){
+  ctx.save()
+  ctx.font=weight+' 200px "Times New Roman",serif'
+  const m=ctx.measureText(text)
+  ctx.translate(x,y)
+  ctx.scale(width/m.width,height/m.actualBoundingBoxAscent)
+  ctx.fillStyle=ink
+  ctx.fillText(text,0,0)
+  ctx.restore()
+ }
+ function word(text,left,right,base,height,tracking){
+  const x=(left+14.4)*512,y=(4.3-base)*512
+  const w=(right-left)*512,h=height*512
+  ctx.save()
+  ctx.fillStyle='#d9bfae'
+  if('filter' in ctx)ctx.filter='blur(12px)'
+  else{
+   // Feather the mask on WebKit versions without canvas filters.
+   ctx.shadowColor=ctx.fillStyle
+   ctx.shadowBlur=24
+   ctx.shadowOffsetX=canvas.width
+   ctx.translate(-canvas.width,0)
+  }
+  ctx.fillRect(x-35,y-h-32,w+70,h+(tracking>.9?125:72))
+  ctx.restore()
+  const step=w/(text.length-1+tracking)
+  for(let i=0;i<text.length;i++){
+   const at=x+i*step
+   const weight=tracking<.9?500:600
+   type(text[i],at+5,y+7,step*tracking,h,'#906e5d',weight)
+   type(text[i],at-1,y-1,step*tracking,h,'#fff3d7',weight)
+   type(text[i],at,y,step*tracking,h,'#353032',weight)
+  }
+ }
+ word('CASA',-14.13,-13.10,3.857,.286,.69)
+ word('DEL',-12,-11.09,3.832,.289,.68)
+ word('PELLEGRINO',-10.03,-6.815,3.804,.294,.68)
+ word('HOTEL',-12.101,-11.493,3.622,.15,.99)
+ word('RISTORANTE',-10.023,-8.85,3.592,.15,.99)
+ ctx.fillStyle='#261e1b'
+ ctx.fillRect(0,456,640,184)
+ ctx.strokeStyle='#b79461'
+ ctx.lineWidth=3
+ ctx.strokeRect(10,465,620,164)
+ type('RISTORANTE',102,552,436,58,'#e5cb98')
+ type('⟵',258,600,124,28,'#e5cb98')
+ ctx.fillStyle='#785035'
+ ctx.fillRect(660,456,240,184)
+ ctx.fillStyle='#211d19'
+ ctx.beginPath()
+ ctx.ellipse(780,548,118,35,0,0,Math.PI*2)
+ ctx.fill()
+ type('ALBERGO',709,506,142,25,'#281f1b')
+ type('★  ★  ★',726,559,108,21,'#ead6ac')
+ type('RISTORANTE',707,611,146,21,'#281f1b')
+ const map=new T.CanvasTexture(canvas)
+ map.anisotropy=4
+ return map
+}
+
 window.addCasa=function({v,quad,wall,plane,box,bar,lathe,shadow,tint,D,obstacles}){
  const right=-4.85,width=18.42,left=right-width,front=D-2.26,back=front+2.53,H=4.32
  const rim=H-.064,deep=front+.43
@@ -29,6 +97,19 @@ window.addCasa=function({v,quad,wall,plane,box,bar,lathe,shadow,tint,D,obstacles
   const [u,y,U,Y]=uv
   quad('casa',v(a,hi,d,u,y,gain),v(b,hi,d,U,y,gain),v(b,lo,d,U,Y,gain),v(a,lo,d,u,Y,gain))
  }
+ function glazing(a,b,lo,hi,d,gain){
+  const mid=(a+b)/2
+  const timber=tint([.37,.218,.148],gain)
+  for(const u of [a,mid-.033,b-.052]){
+   block('paint',u,u+.052,d-.047,d+.002,lo,hi,timber)
+   block('paint',u,u+.008,d-.051,d-.047,lo,hi,tint(timber,1.46))
+  }
+  for(const y of [lo,hi-.052])block('paint',a,b,d-.041,d,y,y+.052,timber)
+  for(let i=0;i<2;i++){
+   const l=i?mid:a,r=i?b:mid
+   wall('glazing',l,d,r,d,lo,hi,gain,[0,0,1,1])
+  }
+ }
  // Solid wing. The three openings have recessed glass and projecting sills.
  const split=x(338)
  let edge=left
@@ -40,9 +121,14 @@ window.addCasa=function({v,quad,wall,plane,box,bar,lathe,shadow,tint,D,obstacles
   wall('lime',a,front,a,front+.16,lo,hi,shade)
   wall('lime',b,front+.16,b,front,lo,hi,sand)
   plane('lime',a,b,front,front+.16,hi,shade)
-  face(a,b,lo,hi,front+.16,.94)
+  glazing(a,b,lo,hi,front+.158,1)
+  // Splayed stone heads above the timber casements.
+  for(let j=0;j<12;j++){
+   const head=(t,top)=>v(a+(b-a)*t,hi+.004+top*(.112+.11*4*t*(1-t)),front-.009,t,top,tint(cream,.92))
+   quad('lime',head(j/12,0),head((j+1)/12,0),head((j+1)/12,1),head(j/12,1))
+  }
   block('lime',a-.059,b+.059,front-.067,front+.163,lo-.066,lo,sand)
-  block('paint',a+(b-a)*.47,a+(b-a)*.518,front+.11,front+.17,lo,hi,[.32,.207,.154])
+
   edge=b
  }
  face(edge,x(316),.075,rim)
@@ -91,10 +177,21 @@ window.addCasa=function({v,quad,wall,plane,box,bar,lathe,shadow,tint,D,obstacles
    const h=L+(R-L)*t+4*lift*t*(1-t)+.026
    return [p,h]
   }
+  // Individual limestone voussoirs follow the measured spring and crown.
+  function stone(t,outer,light){
+   const [u,h]=arch(t)
+   const depth=outer*(.143+.035*Math.sin(t*Math.PI))
+   const slope=(R-L+4*lift*(1-2*t))/(b-a)
+   return v(u-depth*slope,h+depth,front-.009,0,0,tint([.873,.754,.65],light))
+  }
   for(let j=0;j<28;j++){
+   const from=j/28,to=(j+1)/28,light=.976+.042*Math.sin(49*j+7*i)
+   quad('lime',stone(from,0,light),stone(to,0,light),stone(to,1,light),stone(from,1,light))
+   const seam=(t,r)=>{const q=stone(t,r,.73);q[2]-=.001;return q}
+   quad('lime',seam(from,0),seam(from+.0016,0),seam(from+.0016,1),seam(from,1))
    const [a0,h0]=arch(j/28),[a1,h1]=arch((j+1)/28)
    quad('casa',sample(a0,h0),sample(a1,h1),sample(a1,rim),sample(a0,rim))
-   quad('lime',v(a0,h0,front,0,0,sand),v(a1,h1,front,0,0,sand),
+   quad('lime',v(a0,h0,front-.009,0,0,sand),v(a1,h1,front-.009,0,0,sand),
      v(a1,h1,deep,0,0,shade),v(a0,h0,deep,0,0,shade))
    const p=(u,y)=>v(u,y,deep,0,0,shade)
    quad('lime',p(a0,h0),p(a1,h1),p(a1,rim),p(a0,rim))
@@ -107,6 +204,26 @@ window.addCasa=function({v,quad,wall,plane,box,bar,lathe,shadow,tint,D,obstacles
   }
  })
  pier(prev,right,false,caps[4])
+ // The small light and ceramic marker on the left entrance pier.
+ const lamp=x(358),levelLamp=height(358,490)
+ block('paint',lamp-.046,lamp+.046,front-.074,front-.024,levelLamp-.082,levelLamp+.064,bronze)
+ bar([lamp,levelLamp,front-.065],[lamp,levelLamp+.045,front-.202],.058,iron,12)
+ bar([lamp,levelLamp+.045,front-.202],[lamp,levelLamp+.046,front-.207],.045,[.78,.748,.637],12)
+ const marker=x(359)
+ block('lime',marker-.118,marker+.118,front-.061,front-.024,1.795,2.319,cream)
+ detail(marker-.108,marker+.108,front-.063,1.81,2.302,[354,499,365,528])
+ // Dark pierced grilles over the outer two pilasters.
+ for(const [u,w] of [[363.5,.31],[912,.333]]){
+  const m=x(u),y=u<500?3.826:3.665
+  block('paint',m-w/2,m+w/2,front-.036,front,y,y+.454,[.164,.146,.138])
+  for(let i=0;i<4;i++){
+   const a=m-w*.46+i*w*.23,b=a+w*.23
+   for(let j=0;j<3;j++){
+    const h=y+.146*j
+    for(const [l,r] of [[a,b],[b,a]])bar([l,h,front-.044],[r,h+.146,front-.044],.006,[.35,.329,.295],5)
+   }
+  }
+ }
  // Roof coping and the short, shaded return where the overlook ends.
  block('lime',left-.041,right+.041,front-.058,back+.448,rim,H,[.749,.664,.578])
  block('lime',left-.049,right+.049,front-.073,back+.46,H,H+.023,cream)
@@ -138,7 +255,7 @@ window.addCasa=function({v,quad,wall,plane,box,bar,lathe,shadow,tint,D,obstacles
  const floor=a=>rise*Math.max(0,Math.min(1,(lower-a)/(lower-upper)))
  for(const [a,b] of [[aisle,upper],[upper,lower],[lower,end]]){
   const p=(u,d,c)=>v(u,.014+floor(u),d,u,d,tint(cream,c))
-  quad('lime',p(a,deep-.006,.86),p(b,deep-.006,.86),p(b,back,.47),p(a,back,.47))
+  quad('arcade',p(a,deep-.006,.86),p(b,deep-.006,.86),p(b,back,.47),p(a,back,.47))
  }
  const entry=x(openings[0][1]),level=x(openings[3][0])
  for(let j=0;j<3;j++){
@@ -152,12 +269,23 @@ window.addCasa=function({v,quad,wall,plane,box,bar,lathe,shadow,tint,D,obstacles
  function door(cx,w,light){
   const a=cx-w/2,b=cx+w/2,base=floor(cx),top=base+2.19
   block('lime',a-.106,b+.106,back-.094,back-.007,base,top+.137,tint(shade,1.23))
+  // Shallow curved stone heads sit just proud of the entrance surrounds.
+  function crown(t,r){
+   const lift=.18*4*t*(1-t)
+   return v(a-.085+t*(w+.17),top+.068+r*(.095+lift),back-.097,0,0,tint(shade,1.12+.18*r))
+  }
+  for(let i=0;i<16;i++){
+   const l=i/16,r=(i+1)/16
+   quad('lime',crown(l,0),crown(r,0),crown(r,1),crown(l,1))
+  }
   block('paint',a,b,back-.117,back-.079,base,top,bronze)
   for(let j=0;j<2;j++){
    const d=a+j*w/2
    block('paint',d+.028,d+w/2-.028,back-.134,back-.102,base+.08,top-.058,[.083,.067,.061])
-   detail(d+.067,d+w/2-.067,back-.138,base+.13,top-.119,j?[650,493,661,552]:[537,489,553,546],light)
+   wall('glazing',d+.067,back-.138,d+w/2-.067,back-.138,base+.13,top-.119,.37*light,[0,0,1,1])
+   block('paint',d+.03,d+w/2-.03,back-.145,back-.132,base+.04,base+.145,[.31,.24,.171])
    let s=cx+(j?.083:-.083)
+   for(const y of [base+.936,base+1.29])bar([s,y,back-.19],[s,y,back-.119],.014,bronze)
    bar([s,base+.91,back-.19],[s,base+1.316,back-.19],.018,[.61,.498,.327],8)
   }
  }
@@ -165,9 +293,10 @@ window.addCasa=function({v,quad,wall,plane,box,bar,lathe,shadow,tint,D,obstacles
  door(x(620),1.52,1.12)
  const w=x(758)
  block('lime',w-.639,w+.639,back-.10,back-.003,.816,2.512,tint(shade,1.23))
- detail(w-.55,w+.55,back-.105,.941,2.394,[764,469,812,566],1.05)
+ glazing(w-.55,w+.55,.941,2.394,back-.105,.63)
  block('lime',w-.69,w+.69,back-.16,back-.009,.81,.895,tint(shade,1.16))
- detail(end-1.114,end-.433,back-.024,2.014,2.216,[842,478,877,490])
+ block('paint',end-1.114,end-.433,back-.031,back-.003,2.014,2.216,iron)
+ wall('sign',end-1.114,back-.034,end-.433,back-.034,2.014,2.216,.93,[1,457,639,639])
  for(const u of [409,522,658,817]){
   const m=x(u),d=front+1.225
   bar([m,rim-.219,d],[m,3.164,d],.016,iron)
@@ -178,12 +307,12 @@ window.addCasa=function({v,quad,wall,plane,box,bar,lathe,shadow,tint,D,obstacles
  bar([post,3.06,front+.907],[post,3.873,front+.907],.016,iron)
  function sign(i,z){
   const t=i*Math.PI/16,c=Math.cos(t),s=Math.sin(t)
-  return v(post+.312*c,2.849+.239*s,front+z,511+18*c,458-15*s,1.06)
+  return v(post+.312*c,2.849+.239*s,front+z,780+119*c,548-91*s,.95)
  }
  for(let i=0;i<32;i++){
-  quad('casa',sign(i,.887),sign(i+1,.887),sign(i+1,.927),sign(i,.927))
+  quad('sign',sign(i,.887),sign(i+1,.887),sign(i+1,.927),sign(i,.927))
   if(i>=16)continue
-  for(const z of [.887,.927])quad('casa',sign(i,z),sign(i+1,z),sign(-i-1,z),sign(-i,z))
+  for(const z of [.887,.927])quad('sign',sign(i,z),sign(i+1,z),sign(-i-1,z),sign(-i,z))
  }
  const menu=aisle+.372
  for(let s of [-.263,.263])bar([menu+s,rise,front+.85],[menu+s,1.644,front+.85],.022,bronze,6)

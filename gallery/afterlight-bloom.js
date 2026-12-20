@@ -191,13 +191,12 @@ window.bloomPass = function bloomPass(gl) {
     gl.bindFramebuffer(F,targets[0].fb);
     return targets[0].fb;
   }
-  function end() {
+  function end(sceneProgram) {
     if(!active||disposed)return;
     active=false;
     const scene=targets[0],a=targets[1],b=targets[2];
-    const oldUnit=gl.getParameter(gl.ACTIVE_TEXTURE);
-    const oldProgram=gl.getParameter(gl.CURRENT_PROGRAM);
-    const oldVAO=gl.getParameter(gl.VERTEX_ARRAY_BINDING);
+    // The gallery uses the default VAO and explicitly selects a unit on
+    // every texture bind. Avoid synchronous state queries on moving frames.
     // The scene finishes with a full viewport, LEQUAL, CCW culling and no
     // blending. Its depth attachment has no subsequent consumer this frame.
     gl.bindFramebuffer(F,scene.fb);
@@ -234,9 +233,9 @@ window.bloomPass = function bloomPass(gl) {
         gl.bindTexture(T,previousTextures[i]);
         gl.bindSampler(10+i,previousSamplers[i]);
       }
-      gl.activeTexture(oldUnit);
-      gl.bindVertexArray(oldVAO);
-      gl.useProgram(oldProgram);
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindVertexArray(null);
+      gl.useProgram(sceneProgram);
       gl.enable(gl.CULL_FACE);
       gl.enable(gl.DEPTH_TEST);
       gl.bindFramebuffer(F,null);

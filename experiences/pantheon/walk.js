@@ -8,7 +8,7 @@ const ground=d=>-eye-slope*d, grade=d=>-slope*d, groundV=d=>678+eye*F/d
 const X=(u,d)=>(u-CX)*d/F,Y=(v,d)=>(CY-v)*d/F,U=(x,d)=>CX+F*x/d,V=(y,d)=>CY-F*y/d
 const D=20.48,FX=X(801,D),P=53.15
 const dims={side:[0,0,1254,1254],recess:[333,447,568.125,263.125],street:[-174,285,1450,446.4286],print:[0,0,FW,FH],portico:[280,215,675,515],wide:[-174,0,1450,980],east:[0,0,1860,845],west:[0,0,1860,845],north:[0,0,1942,809]}
-const tex={},bat={},scene=new T.Scene(),camera=new T.PerspectiveCamera(),time={value:0}
+const tex={},scene=new T.Scene(),camera=new T.PerspectiveCamera(),time={value:0}
 let renderer,ready=false,want=false,failed=false
 function streetHeight(x,d){
  let rise=sm(8.1,13.8,-x)*sm(9,27,d)*(1-sm(30.5,46,d))
@@ -18,29 +18,9 @@ function streetHeight(x,d){
 function px(u,v,d,tu=u,tv=v,light=1){return [X(u,d),Y(v,d),d,tu,tv,light,d]}
 function wv(x,y,d,u,v,light=1,q=1){return [x,y,d,u,v,light,q]}
 function wp(x,y,d,light=1){return wv(x,y,d,U(x,d),V(y,d),light,d)}
-function tri(id,a,b,c){
- const obj=bat[id]??={pos:[],uv:[],value:[]},[l,t,w,h]=dims[id]
- for(let [x,y,d,u,v,s=1,q=1] of [a,b,c]){
- obj.pos.push(x,y,-d);obj.uv.push((u-l)*q/w,(1-(v-t)/h)*q,q)
- if(typeof s=='number')obj.value.push(s,s,s);else obj.value.push(...s)
- }}
-function quad(k,a,b,c,d){tri(k,a,b,c);tri(k,a,c,d)}
-function grid(k,n,m,fn){
- let prev=[]
- for(let j=0;j<=m;j++){
- let row=[]
- for(let i=0;i<=n;i++){
- let v=fn(i/n,j/m,i,j)
- row.push(v)
- if(i&&j)quad(k,prev[i-1],prev[i],v,row[i-1])}
- prev=row}}
+const {tri,quad,grid,build}=window.walkGeometry(0,{},dims)
 function line(data,t,k=1){let j=0;while(j<data.length-2&&t>data[j+1][0])j++;let a=data[j],b=data[j+1];return mix(a[k],b[k],clamp((t-a[0])/(b[0]-a[0])))}
-function batch(){
- for(const [id,o] of Object.entries(bat)){
- let g=new T.BufferGeometry()
- g.setAttribute('position',new T.Float32BufferAttribute(o.pos,3))
- g.setAttribute('uvq',new T.Float32BufferAttribute(o.uv,3))
- g.setAttribute('light',new T.Float32BufferAttribute(o.value,3))
+function facadeMaterial(id){
  const mat=new T.ShaderMaterial({uniforms:{map:{value:tex[id]},letter:{value:tex.dedication},sideText:{value:id==='side'?1:0}},side:T.DoubleSide,
  vertexShader:`attribute vec3 uvq,light;varying vec3 q,col;
  void main(){q=uvq;col=light;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
@@ -52,8 +32,8 @@ function batch(){
  vec3 marble=texture2D(map,vec2(uv.x,.694+sin(uv.y*95.)*.009)).rgb;
  c=marble*texture2D(letter,p).rgb;}}
  gl_FragColor=vec4(c*col,1.);}`})
- scene.add(new T.Mesh(g,mat));delete bat[id]
- }}
+ return mat
+}
 // Sample a projected silhouette as a closed moulding. Widths, taper and depth vary with height.
 function lathe(id,rows,d,shape=1,n=48,relief=null){
  grid(id,n,rows.length-1,(t,r,i,j)=>{
@@ -211,16 +191,14 @@ function waterJet(x,y,ex,ey,d,w){
  fragmentShader:`varying vec2 p;varying float a;uniform float tm;void main(){float b=1.-abs(p.x);float glint=.86+.14*sin(52.*p.y-16.*tm+p.x);gl_FragColor=vec4(.85,.85,.92,sqrt(b)*a*(1.-.52*p.y)*glint);}`})))
 }
 
-function glow(x,y,d,r,intensity){
- const s=new T.Mesh(new T.PlaneGeometry(2*r,2*r),new T.ShaderMaterial({
- uniforms:{strength:{value:intensity}},transparent:true,depthWrite:false,blending:T.AdditiveBlending,
- vertexShader:`varying vec2 st;void main(){st=uv*2.-1.;vec4 center=modelViewMatrix*vec4(0.,0.,0.,1.);center.xy+=position.xy;gl_Position=projectionMatrix*center;}`,
- fragmentShader:`varying vec2 st;uniform float strength;void main(){float r=length(st);float a=atan(st.x,st.y);
+const lamps=window.piazzaLights(scene,`
+ float a=atan(st.x,st.y);
  float f=exp(-r*5.6)*.42+.44*exp(-r*9.)+pow(abs(sin(a*7.)),62.)*exp(-r*5.3)*.25;
- gl_FragColor=vec4(1.,.73,.51,f*strength*(1.-smoothstep(.68,1.,r)));}`}))
- s.position.set(x,y,-d);scene.add(s)
+ float falloff=f*(1.-smoothstep(.68,1.,r));
+`)
+function glow(x,y,d,r,intensity){
+ lamps.add(x,y,d,r,[1,.73,.51],intensity)
 }
-
 // All four elevations share one continuous solid. The side with the dedication
 // has independent texture space, so the front carving cannot smear around the corner.
 function carving(rows,base,shape,n,relief,sidePanel){
@@ -462,24 +440,7 @@ function streets(){
  grid('wide',8,1,(t,r)=>wv(x+.04*cos(t*TWO),mix(ground(11),.65,r),11+.04*sin(t*TWO),27+t*4,641+r*50,.47))}
 }
 
-const mirrorCam=new T.PerspectiveCamera(),reflectionSize=new T.Vector2()
-const mirrorTarget=new T.WebGLRenderTarget(768,480,{minFilter:T.LinearMipmapLinearFilter,magFilter:T.LinearFilter,generateMipmaps:true})
-function reflect(){
- const floor=scene.userData.surface
- if(!floor)return
- let n=new T.Vector3(0,1,-slope).normalize(),v=new T.Vector3(),e=eye/Math.sqrt(1+slope*slope)
- let r=new T.Matrix4().set(1,0,0,0,0,1-2*n.y*n.y,-2*n.y*n.z,-2*e*n.y,0,-2*n.z*n.y,1-2*n.z*n.z,-2*e*n.z,0,0,0,1)
- mirrorCam.matrixAutoUpdate=false;mirrorCam.matrixWorldAutoUpdate=false
- mirrorCam.projectionMatrix.copy(camera.projectionMatrix)
- mirrorCam.projectionMatrixInverse.copy(camera.projectionMatrixInverse)
- mirrorCam.matrixWorld.copy(r).multiply(camera.matrixWorld)
- mirrorCam.matrixWorldInverse.copy(mirrorCam.matrixWorld).invert()
- floor.visible=false
- let rain=scene.userData.rain,visible=rain.visible;rain.visible=false
- renderer.setRenderTarget(mirrorTarget);renderer.render(scene,mirrorCam);renderer.setRenderTarget(null)
- renderer.getDrawingBufferSize(reflectionSize)
- floor.visible=true;rain.visible=visible
-}
+const {mirrorTarget,reflectionSize,reflect}=window.piazzaReflection(scene,camera,eye,slope)
 function environment(){
  let sharedVert=`varying vec3 w; void main(){w=(modelMatrix*vec4(position,1.)).xyz; gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);}`
  const sky=new T.Mesh(new T.SphereGeometry(240,36,20),new T.ShaderMaterial({
@@ -514,14 +475,29 @@ function environment(){
  
  
  gl_FragColor=vec4(col,1.);}`}))
- sky.renderOrder=-1;scene.add(sky)
- let g=new T.PlaneGeometry(160,170,178,182);g.rotateX(-Math.PI/2)
- let a=g.getAttribute('position')
- for(let i=0;i<a.count;i++)a.setY(i,streetHeight(a.getX(i),-a.getZ(i)))
+ sky.renderOrder=10;scene.add(sky)
+ // Keep the original grid at every change of grade. The coplanar
+ // outskirts need only their endpoints, with the same world-space UVs.
+ const xs=[],ds=[]
+ for(let i=-89;i<=89;i++){
+  const x=i*80/89
+  if(Math.abs(i)===89||(x>=-15&&x<=26))xs.push(x)
+ }
+ for(let j=91;j>=-91;j--){
+  const d=j*85/91
+  if(Math.abs(j)===91||(d>=7&&d<=48))ds.push(d)
+ }
+ const g=new T.PlaneGeometry(1,1,xs.length-1,ds.length-1)
+ const a=g.getAttribute('position')
+ for(let i=0;i<a.count;i++){
+  const x=xs[i%xs.length],d=ds[Math.floor(i/xs.length)]
+  a.setXYZ(i,x,streetHeight(x,d),-d)
+ }
  const floor=new T.Mesh(g,new T.ShaderMaterial({uniforms:{mirror:{value:mirrorTarget.texture},resolution:{value:reflectionSize},ext:{value:tex.wide},stone:{value:tex.basalt},cobbles:{value:tex.stones},tm:time,raining:{value:0}},
  vertexShader:sharedVert,
  fragmentShader:`varying vec3 w;uniform sampler2D ext,stone,cobbles,mirror;uniform vec2 resolution;uniform float tm,raining;
- float sq(float x){return x*x;}
+ ${window.rainRipples}
+   float sq(float x){return x*x;}
  float spec(vec3 light,vec3 v,vec3 n,float width){
  vec3 L=light-w;
  float dist=max(1.,length(L));
@@ -540,8 +516,8 @@ function environment(){
  float adj=texture2D(stone,uv+vec2(-.001,.002)).r;
  float g=texture2D(stone,p*.081).r;
  float gloss=clamp((h-.082)*3.7,0.,1.);
- float rip=raining*.017*sin(19.*p.x+tm*10.)*cos(p.y*35.-tm*5.);
- vec3 n=normalize(vec3(clamp((h-alt)*1.45,-.4,.4)+rip,1.,clamp((adj-h)*1.2-.044,-.4,.4)));
+ vec2 rip=raining > 0. ? .092*rainImpact(p,tm):vec2(0.);
+ vec3 n=normalize(vec3(clamp((h-alt)*1.45,-.4,.4)+rip.x,1.,clamp((adj-h)*1.2-.044,-.4,.4)+rip.y));
  
  vec3 diffuse=(vec3(.056,.045,.049)+wet*.43)*(.42+h*1.66+g*.53);
  float dark=1.-.34*(1.-smoothstep(6.4,9.0,length(p-vec2(5.51,20.48))));
@@ -754,7 +730,7 @@ function step(dt){
 }
 function draw(){
  cameraSetup(entrance?.remaining)
- if(dirty>0)reflect();renderer.render(scene,camera);dirty--
+ if(dirty>0)reflect(renderer);renderer.render(scene,camera);dirty--
  const distance=hypot(state.x,state.d)
  let text=distance<.06?'Camera position':distance.toFixed(1)+' m from camera'
  if($('dist').textContent!==text)$('dist').textContent=text
@@ -854,7 +830,7 @@ async function load(){
  if(key==='basalt'||key==='stones'){map.wrapS=map.wrapT=T.MirroredRepeatWrapping;map.anisotropy=4}
  else map.anisotropy=coarse?2:4
  }))
- size();lettering();temple();fountain();streets();batch();environment();makeRain()
+ size();lettering();temple();fountain();streets();lamps.build();build(scene,facadeMaterial);environment();makeRain()
  ready=true
  can.addEventListener('webglcontextlost',e=>{e.preventDefault();ready=false;showError()})
  can.addEventListener('webglcontextrestored',()=>{failed=false;$('notice').style.display='none';ready=true;home()})

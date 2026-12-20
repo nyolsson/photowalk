@@ -9,24 +9,7 @@ const F=1410,CX=1050,CY=864,FW=2048,FH=1366,eye=1.54,slope=0
 const tex={},scene=new T.Scene(),camera=new T.PerspectiveCamera(),time={value:0}
 const streetHeight=()=>-eye
 let renderer,ready=false,want=false,failed=false,world
-const mirrorCam=new T.PerspectiveCamera(),reflectionSize=new T.Vector2()
-const mirrorTarget=new T.WebGLRenderTarget(768,480,{minFilter:T.LinearMipmapLinearFilter,magFilter:T.LinearFilter,generateMipmaps:true})
-function reflect(){
- const floor=scene.userData.surface
- if(!floor)return
- let n=new T.Vector3(0,1,-slope).normalize(),v=new T.Vector3(),e=eye/Math.sqrt(1+slope*slope)
- let r=new T.Matrix4().set(1,0,0,0,0,1-2*n.y*n.y,-2*n.y*n.z,-2*e*n.y,0,-2*n.z*n.y,1-2*n.z*n.z,-2*e*n.z,0,0,0,1)
- mirrorCam.matrixAutoUpdate=false;mirrorCam.matrixWorldAutoUpdate=false
- mirrorCam.projectionMatrix.copy(camera.projectionMatrix)
- mirrorCam.projectionMatrixInverse.copy(camera.projectionMatrixInverse)
- mirrorCam.matrixWorld.copy(r).multiply(camera.matrixWorld)
- mirrorCam.matrixWorldInverse.copy(mirrorCam.matrixWorld).invert()
- floor.visible=false
- let rain=scene.userData.rain,visible=rain.visible;rain.visible=false
- renderer.setRenderTarget(mirrorTarget);renderer.render(scene,mirrorCam);renderer.setRenderTarget(null)
- renderer.getDrawingBufferSize(reflectionSize)
- floor.visible=true;rain.visible=visible
-}
+const {mirrorTarget,reflectionSize,reflect}=window.piazzaReflection(scene,camera,eye,slope)
 function makeRain(){
  let lines=[],seed=973
  const rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}
@@ -245,7 +228,7 @@ function step(dt){
 }
 function draw(){
  cameraSetup(entrance?.remaining)
- if(dirty>0)reflect();renderer.render(scene,camera);dirty--
+ if(dirty>0)reflect(renderer);renderer.render(scene,camera);dirty--
  const distance=hypot(state.x,state.d)
  let text=distance<.06?'Camera position':distance.toFixed(1)+' m from camera'
  if($('dist').textContent!==text)$('dist').textContent=text

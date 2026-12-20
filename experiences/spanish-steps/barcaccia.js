@@ -165,15 +165,21 @@ const jetMat=new T.ShaderMaterial({uniforms:{tm:time},transparent:true,depthWrit
  side:T.DoubleSide,vertexShader:`varying vec2 st;void main(){st=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
  fragmentShader:`varying vec2 st;uniform float tm;
  void main(){float wave=sin(st.x*26.-4.7*tm+sin(st.y*23.-tm*3.));
- gl_FragColor=vec4(vec3(.97,.88,.81)+wave*.064,.23+.055*wave+.074*cos(st.y*6.28));}`})
+ float streak=pow(max(0.,cos(st.y*12.566+.61*wave)),9.);
+ float spray=smoothstep(.8,1.,st.x);
+ gl_FragColor=vec4(vec3(.93,.854,.795)+wave*.059+.13*streak,.18+.07*wave+.11*streak+.093*spray);}`})
+const streams={position:[],uv:[],index:[]}
 function jet(x,b,y,X,B,h,lift,rad){
  let path=[]
  for(let i=0;i<=28;i++){
   let t=i/28,q=L(mix(x,X,t),mix(b,B,t),mix(y,h,t)+lift*4*t*(1-t))
   path.push(new T.Vector3(q[0],q[1]-eye,-q[2]))
  }
- const item=new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(path),28,rad,8,false),jetMat)
- scene.add(item)
+ const tube=new T.TubeGeometry(new T.CatmullRomCurve3(path),28,rad,8,false)
+ const start=streams.position.length/3
+ streams.position.push(...tube.attributes.position.array)
+ streams.uv.push(...tube.attributes.uv.array)
+ for(const index of tube.index.array)streams.index.push(start+index)
 }
 for(const j of [-1,1]){
  for(const side of [-1,1]){
@@ -184,4 +190,10 @@ for(const j of [-1,1]){
  jet(j*.921,0,.766,j*1.21,0,.17,.082,.028)
 }
 for(let i=0;i<6;i++)jet(0,0,.8,.087*sin(TAU*i/6),.081*cos(TAU*i/6),.735,.385,.025)
+// Keep the tube profiles intact but submit the whole spray in one draw.
+const spray=new T.BufferGeometry()
+spray.setAttribute('position',new T.Float32BufferAttribute(streams.position,3))
+spray.setAttribute('uv',new T.Float32BufferAttribute(streams.uv,2))
+spray.setIndex(streams.index)
+scene.add(new T.Mesh(spray,jetMat))
 }

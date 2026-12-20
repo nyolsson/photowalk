@@ -6,32 +6,12 @@ const {sin,cos,sqrt,pow,PI,min,max,abs,hypot}=Math,TAU=2*PI
 const mix=(a,b,t)=>a+(b-a)*t,clamp=(x,a=0,b=1)=>min(b,max(a,x))
 const X=(u,d)=>(u-CX)*d/F,H=(y,d)=>eye+(CY-y)*d/F,U=(x,d)=>CX+x*F/d,V=(h,d)=>CY+(eye-h)*F/d
 const atGround=(u,y,h=0)=>{let d=F*(eye-h)/(y-CY);return [X(u,d),d]}
-const batch={},raining={value:0},obstacles=[]
+const raining={value:0},obstacles=[]
 // Texture coordinates carried in homogeneous form keep the masonry, the
 // paving and the projecting details registered along the same camera rays.
 function v(x,h,d,u=0,y=0,l=1,q=1){return [x,h,d,u,y,l,q]}
 function p(u,y,d,l=1,tx=u,ty=y){return v(X(u,d),H(y,d),d,tx,ty,l,d)}
-function tri(k,...vs){
- const b=batch[k]??={position:[],uvq:[],light:[]}
- for(const [x,h,d,u,y,l,q] of vs){
-  b.position.push(x,h-eye,-d)
-  b.uvq.push(u*q,y*q,q)
-  if(typeof l==='number')b.light.push(l,l,l);else b.light.push(...l)
- }
-}
-function quad(k,a,b,c,d){tri(k,a,b,c);tri(k,a,c,d)}
-function grid(k,n,m,fn){
- let prev=[]
- for(let j=0;j<=m;j++){
-  const row=[]
-  for(let i=0;i<=n;i++){
-   const q=fn(i/n,j/m,i,j)
-   if(i&&j)quad(k,prev[i-1],prev[i],q,row[i-1])
-   row.push(q)
-  }
-  prev=row
- }
-}
+const {tri,quad,grid,build}=window.walkGeometry(eye,{plant:(x,d)=>Math.floor(d/5)})
 const tint=(color,s)=>typeof color==='number'?color*s:color.map(c=>c*s)
 function wall(k,x,d,X,D,lo,hi,shade=1,rect){
  let [u,y,a,b]=rect||[0,0,hypot(x-X,d-D),hi-lo]
@@ -297,14 +277,17 @@ void main(){
  #elif defined(MAT_paint)
   rgb=vec3(.98+.085*grain(st*58.));
  #elif defined(MAT_clay)
-  rgb=vec3(.506,.231,.126)*(.88+.18*noise(st*8.)+.084*grain(st*92.));
+  float bloom=smoothstep(.61,.88,noise(vec2(uv.x*29.,world.y*6.))+.15*grain(st*26.));
+  rgb=mix(vec3(.506,.231,.126),vec3(.68,.467,.323),.42*bloom);
+  rgb*=.86+.18*noise(st*8.)+.084*grain(st*92.);
  #elif defined(MAT_contact)
   rgb=vec3(.037,.021,.033);
   alpha=l.x*(1.-smoothstep(.28,1.,length(uv)));
  #elif defined(MAT_plant)
   float t=length(uv);
-  if(t>1.)discard;
-  rgb=vec3((1.16-.43*t)*(.82+.29*grain(uv*7.)));
+  // Leaf midribs and shaded tips on the balcony geraniums.
+  float vein=1.-smoothstep(.018,.096+fwidth(uv.x),abs(uv.x));
+  rgb=vec3((1.12-.46*t+.13*vein)*(.82+.29*grain(uv*7.)));
  #elif defined(MAT_spray)
   vec4 leaf=texture2D(base,uv);
   // Alpha-to-coverage on multisampled targets, with a cutout fallback
@@ -329,17 +312,17 @@ void main(){
    #endif
  #endif
  #if defined(MAT_chalk) || defined(MAT_stone) || defined(MAT_old) || defined(MAT_paint) || defined(MAT_step) || defined(MAT_ashlar) || defined(MAT_paving) || defined(MAT_brick)
-   vec2 sun=world.xz+world.y*vec2(.46,-.32);
-   float leaves=noise(sun*1.08)+noise(sun*2.94)*.47+noise(sun*7.4)*.31+grain(sun*22.)*.2;
-   float shade=(1.-smoothstep(-5.,3.,world.z))*smoothstep(.851,1.13,leaves);
-   rgb*=mix(vec3(1.),vec3(.54,.573,.638),shade);
+   if(world.z<3.){
+    vec2 sun=world.xz+world.y*vec2(.46,-.32);
+    float leaves=noise(sun*1.08)+noise(sun*2.94)*.47+noise(sun*7.4)*.31+grain(sun*22.)*.2;
+    float shade=(1.-smoothstep(-5.,3.,world.z))*smoothstep(.851,1.13,leaves);
+    rgb*=mix(vec3(1.),vec3(.54,.573,.638),shade);
+   }
    if(world.z<4.7&&world.y<1.05)rgb*=.879+.124*noise(st*1.34);
   #endif
   gl_FragColor=vec4(rgb*l,alpha);
 }`
-function finish(k,b){
- const geo=new T.BufferGeometry()
- for(const [attr,arr] of Object.entries(b))geo.setAttribute(attr,new T.Float32BufferAttribute(arr,3))
+function material(k){
  const transparent=k==='contact',alphaToCoverage=k==='spray'&&msaa
  // Cull the grass separately from the thousands of flowers behind us.
  const defines={['MAT_'+(k==='grass'?'plant':k)]:1}
@@ -347,7 +330,7 @@ function finish(k,b){
  const mat=new T.ShaderMaterial({side:T.DoubleSide,transparent,depthWrite:!transparent,alphaToCoverage,
   uniforms:{tm:time,base:{value:k==='bark'?tex.park:tex[k]||tex.print},shadeView:{value:tex.shadeView},sunView:{value:tex.sunView},rain:raining},
   defines,vertexShader:vertex,fragmentShader:fragment})
- scene.add(new T.Mesh(geo,mat))
+ return mat
 }
 
 // Wall equations in the original view. The walls converge by just over
@@ -630,7 +613,7 @@ function air(){
     gl_FragColor=vec4(mix(sky,texture2D(base,vec2(q.x/1180.,1.-q.y/787.)).rgb,f),1.);
    }`
  }))
- sky.renderOrder=-5;scene.add(sky)
+ sky.renderOrder=10;scene.add(sky)
  const opacity={value:0}
  const overlay=new T.Mesh(new T.SphereGeometry(112,30,24),new T.ShaderMaterial({
    side:T.BackSide,depthWrite:false,depthTest:false,transparent:true,
@@ -658,9 +641,6 @@ const update=air()
 houses()
 extensions()
 window.addGarden({T,tex,v,p,grid,quad,tri,plane,lathe,box,wall,bar,shadow,tint,atGround,X,H,U,V,left,right,green,steel,dark,obstacles,coarse})
-for(const k of Object.keys(batch)){
- finish(k,batch[k])
- delete batch[k]
-}
+build(scene,material)
 return {update,obstacles,raining}
 }

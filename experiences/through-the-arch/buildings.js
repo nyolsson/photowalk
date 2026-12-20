@@ -49,7 +49,15 @@ function elevation(ax,az,bx,bz,face,base,top,kind,light,n,style=0){
    for(const sign of [-1,1]){
     const k=t+sign*(closed?size*.25:size*.52+width/2)
     block('paint',k,h,.126,width,height,.074,tint(col,ll))
-    for(let i=0;i<17;i++)block('paint',k,h+.082+height*i/18,.164,width*.811,.026,.023,tint(col,ll*.617))
+    // Sloped louvers tuck into the stiles. The back of each slat is
+    // buried in the shutter, so only its exposed faces need geometry.
+    const a=k-width*.406,b=k+width*.406
+    for(let i=0;i<17;i++){
+     const y=h+.078+height*i/18
+     const blade=(s,z,r,light)=>v(...pt(s,y+z,r),0,0,tint(col,ll*light))
+     quad('paint',blade(a,0,.161,.37),blade(b,0,.161,.37),blade(b,.009,.183,.65),blade(a,.009,.183,.65))
+     quad('paint',blade(a,.009,.183,1.09),blade(b,.009,.183,1.09),blade(b,.061,.161,.58),blade(a,.061,.161,.58))
+    }
    }
   }
   block('stone',t,h-.113,.117,size+.429,.093,.316,ll*.948)

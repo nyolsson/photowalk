@@ -61,3 +61,30 @@
   .gestures svg { float: left; width: 68px; margin: 8px 8px 0 0; }
   .gestures strong { margin-top: 0; }
 }
+
+#big, #guidePrint, #cover, #cover img, canvas.thumb, canvas#view {
+  -webkit-touch-callout: none;
+  -webkit-user-drag: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.print-notice {
+  position: fixed;
+  z-index: 1000;
+  left: 50%;
+  top: calc(env(safe-area-inset-top, 0px) + 78px);
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: calc(100vw - 64px);
+  border: 1px solid #ffe2b438;
+  border-radius: 10px;
+  padding: 11px 17px;
+  color: #fff7e8;
+  background: #201d1af5;
+  font: 500 14px/1.45 system-ui, sans-serif;
+  text-align: center;
+  letter-spacing: normal;
+  text-transform: none;
+  pointer-events: none;
+  box-shadow: 0 3px 20px #0003;
+}

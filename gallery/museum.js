@@ -79,7 +79,7 @@ hang(0,"Pacific Dusk",[66],6330,1250,6330,2750,705,455);
 hang(0,"Pacific Dusk",[67],6470,2750,6470,1250,705,455);
 const mainSequence=hangings.slice();
 const interactive=window.createInteractiveGallery({photos,place,exhibits:window.exhibits,kit:finishKit,displaySizes,x0:middleWidth,z0:M+run/2,thick,width,run});
-if (hangings.length!==photos.length || photos.some(p=>!p.n)) throw Error('Incomplete exhibition');
+if (hangings.length!==photos.length || photos.some(p=>!p.n)) throw Error('Incomplete portfolio');
 const routeOrder=hangings.slice();
 hangings.sort((p,q)=>p.slot-q.slot);
 
@@ -1450,7 +1450,7 @@ vec3 relic(){
  float pit=smoothstep(.22,.40,fine.a+.32*hammer.g+.21*dust.b);
  float polish=smoothstep(-.22,.32,cloud.g+.45*hammer.a+.14*fine.b);
  float occlusion=clamp(length(N),.16,1.);
- vec3 v=normalize(eyePos-P);
+ vec3 v=normalize(vec3(eyePos.x,eyePos.y*mirror,eyePos.z)-P);
  vec3 n=normalize(normalize(N)+.06*cloud.xyz+.10*hammer.xyz+
          (.15-.082*polish+.45*pit)*fine.xyz+.10*dust.xyz);
  if(dot(n,v)<0.)n=-n;
@@ -1671,7 +1671,10 @@ void main(){
    if(blendDetail>0.)image=mix(image,texture(detailArt,coords).rgb,blendDetail);
   }
   image += glint * (1. - image*.8);
-  vec3 rim=vec3(.106,.111,.117)+.036*UV.y;
+  // A narrow highlight on the light-facing bevel of the metal frame.
+  float lit=edge(vec2(UV.x,UV.y)*size);
+  float lip=stroke(d-1.2,.61,aa)*min(1.,1.2/max(.01,aa));
+  vec3 rim=vec3(.106,.111,.117)+.036*UV.y+lip*mix(vec3(.026),vec3(.29,.26,.22),1.-step(d+.01,lit));
   vec3 paper=vec3(.99,.985,.967)*(.985-.21*exp(-max(d-4.,0.)/5.));
   vec3 mount=mix(rim,paper,smoothstep(4.4-aa,4.4+aa,d));
   outputColor=vec4(mix(mount,image,smoothstep(21.-aa,21.+aa,d)),afterDark?0.:1.);
@@ -1935,7 +1938,7 @@ function uploadSigns(gl, texture, model) {
       ctx.shadowColor = '#2825214a';
       line($('guideTitle').textContent, 231, '500 86px Arial, sans-serif', ink, 6);
       ctx.shadowColor = 'transparent';
-      line('Nathan Olsson', 390, '500 52px Arial', ink, 12);
+      line($('byline').textContent, 390, '500 52px Arial', ink, 12);
     } else if (t.label != null) {
       // Balance two short lines instead of squeezing long titles into one.
       const title = photos[t.label].title.toUpperCase();
@@ -1989,7 +1992,7 @@ function sculptureGeometry(gl, program) {
   }
   surfaceGrain();
   // Sweep a flattened, twisting section around a closed trefoil. The entire
-  // sculpture, stone base and exhibition share the same static vertex buffer.
+  // sculpture, stone base and gallery share the same static vertex buffer.
   const { x, z, r, base } = sculpture;
   const along = 192, around = 32, rotation = .98;
   const sides = 96;
@@ -2194,6 +2197,13 @@ function uploadGeometry(gl, model, sculptureMesh) {
   const halls = [4, 3, 2, 1, 0].map(id=>{
     const g = batch(walls.filter(q=>q.roomId === id));
     g.id = id;
+    // Preserve the baked lighting order. Only skip whole runs whose bounds
+    // miss the lens, independently for the floor reflection and the main eye.
+    g.sections = [];
+    const run = 384 * 3;
+    for (let first = g.first; first < g.first + g.count; first += run) {
+      g.sections.push(bounds({ first, count: Math.min(run, g.first + g.count - first) }));
+    }
     const prints = art.filter(q=>q.roomId === id);
     g.prints = prints.map(q=>{
       const p = q.hanging;
@@ -2224,8 +2234,31 @@ function uploadGeometry(gl, model, sculptureMesh) {
     if(k===1)continue;
     for(let channel=6;channel<9;channel++)vertices[i+channel]*=k;
   }
+  // Compact in place after the light bake. An index still addresses the
+  // original triangle stream, so the section and print offsets stay valid.
+  // Check every attribute before sharing a corner across a material seam.
+  const bits = new Uint32Array(vertices.buffer);
+  const indices = new Uint32Array(vertices.length / stride);
+  const cache = new Int32Array(4096).fill(-1);
+  let used = 0;
+  for (let i = 0; i < vertices.length; i += stride) {
+    const bucket = (bits[i] ^ (bits[i + 1] >>> 5) ^ (bits[i + 2] >>> 10)) & (cache.length - 1);
+    const prior = cache[bucket];
+    let k = 0;
+    if (prior >= 0) while (k < stride && bits[prior + k] === bits[i + k]) k++;
+    if (k === stride) {
+      indices[i / stride] = prior / stride;
+    } else {
+      indices[i / stride] = used / stride;
+      cache[bucket] = used;
+      bits.copyWithin(used, i, i + stride);
+      used += stride;
+    }
+  }
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer());
+  gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, indices, gl.STATIC_DRAW);
   gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
-  gl.bufferData(gl.ARRAY_BUFFER, vertices, gl.STATIC_DRAW);
+  gl.bufferData(gl.ARRAY_BUFFER, vertices.subarray(0, used), gl.STATIC_DRAW);
   let byte = 0;
   const attributes = [3, 3, 3, 2, 2, 4];
   attributes.forEach((size, idx)=>{
@@ -2657,7 +2690,7 @@ function makeInterior() {
   }
   sizeBuffers();
   function drawRange(first, end) {
-    if (end > first) gl.drawArrays(gl.TRIANGLES, first, end - first);
+    if (end > first) gl.drawElements(gl.TRIANGLES, end - first, gl.UNSIGNED_INT, first * Uint32Array.BYTES_PER_ELEMENT);
   }
 
   function render(eyeHeight) {
@@ -2721,6 +2754,11 @@ function makeInterior() {
           drawRange(start, end);
           start = hall.first;
         }
+        for (const section of hall.sections) {
+          if (v.visible(section, mirror)) continue;
+          drawRange(start, section.first);
+          start = section.first + section.count;
+        }
         end = hall.first + hall.count;
         if (reflected || !prints.cache.size) continue;
         for (const g of hall.prints) {
@@ -2758,10 +2796,7 @@ function makeInterior() {
       // so the opaque walls and photographs can use early depth rejection.
       gl.depthMask(false);
       gl.enable(gl.BLEND);
-      if (halls.length) {
-        const last = halls[halls.length - 1].text;
-        drawRange(halls[0].text.first, last.first + last.count);
-      }
+      for (const hall of halls) drawRange(hall.text.first, hall.text.first + hall.text.count);
       gl.disable(gl.BLEND);
       gl.depthMask(true);
     }
@@ -2782,7 +2817,7 @@ function makeInterior() {
     const dest=quality.value!=='light'&&canvas.width*canvas.height<=5800000?glow?.begin(canvas.width,canvas.height):null;
     const resolved=finish&&still.paint(drawPass,canvas.width,canvas.height,dest||null);
     if(!resolved){gl.bindFramebuffer(gl.FRAMEBUFFER,dest||null); drawPass(false,canvas.width,canvas.height);}
-    if(dest)glow.end();
+    if(dest)glow.end(program);
     gl.invalidateFramebuffer(gl.FRAMEBUFFER, [gl.DEPTH]);
     if (repaint && prints.settled) schedule();
   }

@@ -45,6 +45,9 @@ jobs:
           fi
           npm ci --ignore-scripts --no-fund --no-audit
 
+          node --test requests.test.mjs
+          node build.mjs
+
       - name: Publish to the photowalk Worker
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -52,18 +55,30 @@ jobs:
         run: |
           : "${CLOUDFLARE_ACCOUNT_ID:?Missing account ID in cloudflare-production}"
           : "${CLOUDFLARE_API_TOKEN:?Missing API token in cloudflare-production}"
-          ./node_modules/.bin/cf deploy ./public --message "Photowalk $GITHUB_SHA"
+          ./node_modules/.bin/cf deploy --prebuilt --message "Photowalk $GITHUB_SHA"
 
-      - name: Verify both public addresses
+      - name: Verify the portfolio and crawler rules on both domains
         run: |
+          matches() {
+            curl -fsS --max-time 10 -A "$1" "https://$host/$2?deploy=$GITHUB_SHA" | cmp -s - "public/$3"
+          }
+          blocked() {
+            test "$(curl -sS --max-time 10 -o /dev/null -w '%{http_code}' -A 'GPTBot/1.0' "https://$host/$1")" = 403
+          }
           for host in nathanolsson.com www.nathanolsson.com; do
             for attempt in {1..12}; do
-              if curl --fail --silent --show-error --max-time 10 "https://$host/?deploy=$GITHUB_SHA" | cmp -s - public/index.html; then
+              if matches 'Mozilla/5.0' '' index.html &&
+                 matches 'ChatGPT-User/1.0' '' index.html &&
+                 matches 'Googlebot/2.1' '' index.html &&
+                 matches 'Mozilla/5.0' 'experiences/beyond-the-parapet/' 'experiences/beyond-the-parapet/index.html' &&
+                 matches 'Mozilla/5.0' 'gallery/prints/01.js' 'gallery/prints/01.js' &&
+                 curl -fsS --max-time 10 "https://$host/robots.txt" | grep -q 'User-agent: GPTBot' &&
+                 blocked 'gallery/prints/01.js' && blocked 'experiences/beyond-the-parapet/textures.js'; then
                 echo "Verified https://$host/"
                 break
               fi
               if [[ $attempt == 12 ]]; then
-                echo "::error::$host did not serve the deployed homepage."
+                echo "::error::Portfolio or crawler verification failed on $host."
                 exit 1
               fi
               sleep 5

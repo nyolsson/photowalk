@@ -8,7 +8,6 @@ const smooth=(a,b,x)=>{let t=clamp((x-a)/(b-a));return t*t*(3-2*t)}
 const X=(u,d)=>(u-CX)*d/F,H=(v,d)=>eye+(CY-v)*d/F
 const V=(h,d)=>CY+(eye-h)*F/d
 const pool={cx:-1.91,cz:9.83,c:cos(.132),s:sin(.132)}
-const bat=Object.create(null)
 const maps={
   print:[2048,1366],wide:[1024,683],night:[1024,683],south:[1024,683],steps:[1024,683],
   frontage:[1123,1110],flank:[2048,1366],column:[820,480],monument:[510,1260],condotti:[2098,750],north:[1942,809],west:[1860,845],
@@ -16,41 +15,18 @@ const maps={
 }
 const v=(x,h,d,u=0,w=0,l=1,q=1)=>[x,h,d,u,w,l,q]
 const p=(u,w,d,tu=u,tw=w,l=1)=>v(X(u,d),H(w,d),d,tu,tw,l,d)
-function tri(k,...points){
- const b=bat[k]??={pos:[],uvq:[],shade:[]}, [width,height]=maps[k]
- for(const [x,h,d,u,w,shade,q] of points){
-   b.pos.push(x,h-eye,-d)
-   b.uvq.push(q*u/width,q*(1-w/height),q)
-   if(typeof shade==='number') b.shade.push(shade,shade,shade)
-   else b.shade.push(...shade)
- }
-}
-function quad(k,a,b,c,d){tri(k,a,b,c);tri(k,a,c,d)}
-function grid(k,n,m,fn){
- let prev=[]
- for(let j=0;j<=m;j++){
-  const row=[]
-  for(let i=0;i<=n;i++){
-   const a=fn(i/n,j/m,i,j)
-   if(i&&j)quad(k,prev[i-1],prev[i],a,row[i-1])
-   row.push(a)
-  }
-  prev=row
- }
-}
+const {tri,quad,grid,build}=window.walkGeometry(eye,{},Object.fromEntries(Object.entries(maps).map(([k,size])=>[k,[0,0,...size]])))
 function curve(rows,x,k=1){
  let i=0;while(i<rows.length-2&&rows[i+1][0]<x)i++
  let a=rows[i],b=rows[i+1]
  return mix(a[k],b[k],clamp((x-a[0])/(b[0]-a[0])))
 }
-function surface(k,buf){
- let geo=new T.BufferGeometry()
- for(const a of ['pos','uvq','shade'])geo.setAttribute(a==='pos'?'position':a,new T.Float32BufferAttribute(buf[a],3))
+function surface(k){
  const img=({treads:'relief',flank:'print',leaf:'azaleas',cypress:'print',church:'print',shops:'print',stone:'relief',motif:'relief',iron:'relief',light:'relief'})[k]||k
  const mat=new T.ShaderMaterial({side:T.DoubleSide,uniforms:{base:{value:tex[img]},wide:{value:tex.wide},night:{value:tex.night}},
  defines:{['MAP_'+k]:1},
- vertexShader:`attribute vec3 uvq,shade; varying vec3 q,l,world;
- void main(){q=uvq;l=shade;world=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+ vertexShader:`attribute vec3 uvq,light; varying vec3 q,l,world;
+ void main(){q=uvq;l=light;world=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
  fragmentShader:`
  uniform sampler2D base,wide,night;varying vec3 q,l,world;
  vec3 warm(vec3 a){
@@ -113,7 +89,8 @@ function surface(k,buf){
     vec3 r=texture2D(base,.013+.472*abs(fract(st*.184)*2.-1.)).rgb;
     vec2 uv=vec2(624.,345.)+vec2(49.,6.)*abs(fract(st*vec2(.133,.35))*2.-1.);
     float stain=texture2D(night,vec2(uv.x/1024.,1.-uv.y/683.)).r;
-    float joint=1.-smoothstep(.001,.008,abs(fract(t.x+.5)-.5));
+    float aa=max(.001,.48*fwidth(t.x));
+    float joint=(1.-smoothstep(.004-aa,.005+aa,abs(fract(t.x+.5)-.5)))*min(1.,.005/aa);
     rgb=(mix(m,r,.32)+stain*.34-.026)*vec3(.99,.80,.87)*(1.-.38*joint);
   #elif defined(MAP_night)
     rgb=warm(pow(max(rgb,vec3(.0)),vec3(.81))*vec3(1.74,1.43,1.38));
@@ -170,7 +147,7 @@ function surface(k,buf){
   #endif
   gl_FragColor=vec4(rgb*l,1.);
  }`})
- scene.add(new T.Mesh(geo,mat))
+ return mat
 }
 function wall(k,x1,d1,x2,d2,a,b,top,bottom,h,shade=1,base=0){
  quad(k,v(x1,base,d1,a,bottom,shade),v(x2,base,d2,b,bottom,shade),v(x2,h,d2,b,top,shade),v(x1,h,d1,a,top,shade))
@@ -197,15 +174,13 @@ function pillar(x,d,profile,k='stone',n=28,scale=1,light=1){
   return v(x+r*sin(a),h,d+r*cos(a),a*scale,h*1.4,light*m*(.79+.16*sin(a+.9)))
  })
 }
+const lamps=window.piazzaLights(scene,`
+ float star=.08*exp(-min(abs(st.x),abs(st.y))*93.);
+ float falloff=(exp(-5.2*r)+star+.25*exp(-18.*r))*(1.-smoothstep(.52,1.,r));
+`)
 function glow(x,h,d,size,tint=[1,.53,.16],strength=.6){
- const m=new T.ShaderMaterial({transparent:true,depthWrite:false,blending:T.AdditiveBlending,
- uniforms:{tint:{value:new T.Vector3(...tint)},alpha:{value:strength}},
- vertexShader:`varying vec2 st;void main(){st=uv*2.-1.;vec4 c=modelViewMatrix*vec4(0.,0.,0.,1.);c.xy+=position.xy;gl_Position=projectionMatrix*c;}`,
- fragmentShader:`varying vec2 st;uniform vec3 tint;uniform float alpha;void main(){float r=length(st);float star=.08*exp(-min(abs(st.x),abs(st.y))*93.);gl_FragColor=vec4(tint,alpha*(exp(-5.2*r)+star+.25*exp(-18.*r))*(1.-smoothstep(.52,1.,r)));}`})
- const mesh=new T.Mesh(new T.PlaneGeometry(size,size),m)
- mesh.position.set(x,h-eye,-d);scene.add(mesh)
+ lamps.add(x,h-eye,d,size*.5,tint,strength)
 }
-
 // Trinità dei Monti. A single oblique plane defines the three bays. All
 // architectural levels are horizontal, even where they slope in the print.
 // u and h are measured from the left bell tower's sill. r goes into the wall.
@@ -814,13 +789,13 @@ function environment(){
  // Cover the entire viewport, including at maximum portrait zoom. Recover
  // the ray from the off-axis lens for both the eye and the mirrored view.
  const sky=new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({
-  side:T.DoubleSide,depthWrite:false,depthTest:false,uniforms:{plate:{value:tex.print}},
+  side:T.DoubleSide,depthWrite:false,uniforms:{plate:{value:tex.print}},
   vertexShader:`varying vec3 pt;
   void main(){
    vec2 focal=vec2(projectionMatrix[0][0],projectionMatrix[1][1]);
    vec3 ray=vec3((position.xy+projectionMatrix[2].xy)/focal,-1.);
    pt=transpose(mat3(viewMatrix))*ray;
-   gl_Position=vec4(position.xy,0.,1.);
+   gl_Position=vec4(position.xy,1.,1.);
   }`,
   fragmentShader:`varying vec3 pt;uniform sampler2D plate;
   void main(){
@@ -840,13 +815,14 @@ function environment(){
    float m=smoothstep(-.3,.36,-r.z)*smoothstep(-160.,95.,st.y)*(1.-smoothstep(422.,790.,st.y));
    gl_FragColor=vec4(mix(bg,c,m),1.);
   }`}))
- sky.frustumCulled=false;sky.renderOrder=-3;scene.add(sky)
+ sky.frustumCulled=false;sky.renderOrder=10;scene.add(sky)
  const geo=new T.PlaneGeometry(192,190);geo.rotateX(-PI/2);geo.translate(0,-eye,0)
  const floor=new T.Mesh(geo,new T.ShaderMaterial({
   uniforms:{...reflected,basalt:{value:tex.basalt},stones:{value:tex.stones},wide:{value:tex.wide},plate:{value:tex.print}},
   vertexShader:shared,
   fragmentShader:`varying vec3 pt;uniform sampler2D mirror,basalt,stones,wide,plate;
   uniform vec2 resolution;uniform float tm,raining;
+  ${window.rainRipples}
   float sq(float a){return a*a;}
   float bulb(vec3 lamp,vec3 V,vec3 N,float width){
    vec3 toLight=lamp-pt;
@@ -864,8 +840,8 @@ function environment(){
    float g=texture2D(basalt,p/16.).r;
    vec3 granite=texture2D(stones,p*.27).rgb;
    float wet=clamp((h-.064)*4.7,.025,1.)*(.82+g*.9);
-   float drop=raining*.023*sin(p.x*29.+tm*16.)*cos(p.y*24.-tm*8.);
-   vec3 n=normalize(vec3(clamp((h-a)*1.6,-.47,.47)+drop,1.,clamp((c-h)*1.52,-.47,.47)-drop));
+   vec2 drop=raining > 0. ? .095*rainImpact(p,tm):vec2(0.);
+   vec3 n=normalize(vec3(clamp((h-a)*1.6,-.47,.47)+drop.x,1.,clamp((c-h)*1.52,-.47,.47)+drop.y));
    vec3 base=(vec3(.085,.060,.065)+granite*.64)*(.3+2.4*h+g*.44);
    float edge=length(b/vec2(7.22,3.06));
    float rim=length(b/vec2(8.73,5.03));
@@ -945,6 +921,7 @@ const update=environment()
 streets()
 scalinata()
 window.barcaccia({T,scene,pool,eye,shared,reflected,v,quad,grid,pillar,glow,smooth,clamp,mix,curve,tex,time})
-for(const k in bat)surface(k,bat[k])
+lamps.build()
+build(scene,surface)
 return {pool,update}
 }

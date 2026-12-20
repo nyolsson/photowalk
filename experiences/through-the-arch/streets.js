@@ -22,32 +22,13 @@ const {split,front,middle,west,east,house,grade,high,ground,bin,boxes}=plan
 const {sin,cos,sqrt,pow,PI,min,max,abs,hypot}=Math,TAU=2*PI
 const mix=(a,b,t)=>a+(b-a)*t,clamp=(x,a=0,b=1)=>min(b,max(a,x))
 const X=(u,d)=>(u-CX)*d/F,H=(y,d)=>eye+(CY-y)*d/F,U=(x,d)=>CX+x*F/d,V=(h,d)=>CY+(eye-h)*F/d
-const batch={},raining={value:0}
+const raining={value:0}
 // Texture coordinates carried in homogeneous form keep the masonry, the
 // paving and the projecting details registered along the same camera rays.
 function v(x,h,d,u=0,y=0,l=1,q=1){return [x,h,d,u,y,l,q]}
 function p(u,y,d,l=1,tx=u,ty=y){return v(X(u,d),H(y,d),d,tx,ty,l,d)}
-function tri(k,...vs){
- const b=batch[k]??={position:[],uvq:[],light:[]}
- for(const [x,h,d,u,y,l,q] of vs){
-  b.position.push(x,h-eye,-d)
-  b.uvq.push(u*q,y*q,q)
-  if(typeof l==='number')b.light.push(l,l,l);else b.light.push(...l)
- }
-}
-function quad(k,a,b,c,d){tri(k,a,b,c);tri(k,a,c,d)}
-function grid(k,n,m,fn){
- let prev=[]
- for(let j=0;j<=m;j++){
-  const row=[]
-  for(let i=0;i<=n;i++){
-   const q=fn(i/n,j/m,i,j)
-   if(i&&j)quad(k,prev[i-1],prev[i],q,row[i-1])
-   row.push(q)
-  }
-  prev=row
- }
-}
+const block=(x,d)=>Math.floor(d/9)
+const {tri,quad,grid,build}=window.walkGeometry(eye,{paint:block,plant:block})
 const tint=(color,s)=>typeof color==='number'?color*s:color.map(c=>c*s)
 function wall(k,x,d,X,D,lo,hi,shade=1,rect){
  let [u,y,a,b]=rect||[0,0,hypot(x-X,d-D),hi-lo]
@@ -198,7 +179,9 @@ void main(){
   float s=.66+.37*sin(m*3.14159)+.224*hash(floor(uv*vec2(5.52,3.4)));
   rgb=vec3(.589,.272,.143)*s*(.69+.36*smoothstep(0.,.096,n))*(.79+.24*noise(st*106.));
  #elif defined(MAT_paint)
-  rgb=vec3(.963+.062*noise(st*53.));
+  vec2 grain=vec2(world.x+world.z,world.y);
+  float fibre=noise(grain*vec2(63.,3.)+.22*noise(grain*4.));
+  rgb=vec3(.925+.075*fibre+.062*noise(st*53.));
  #elif defined(MAT_plant)
   if(length(uv)>1.)discard;
   rgb=vec3(.84+.18*noise(uv*7.));
@@ -238,16 +221,14 @@ void main(){
  rgb=mix(rgb,vec3(.63,.76,.82),haze*.28);
  gl_FragColor=vec4(rgb,alpha);
 }`
-function finish(k,b){
- const geo=new T.BufferGeometry()
- for(const [attr,arr] of Object.entries(b))geo.setAttribute(attr,new T.Float32BufferAttribute(arr,3))
+function material(k){
  const vista={vista:'lane',descent:'alley',returnLane:'angle'}[k]
  const transparent=k==='contact'||!!vista
  const base=tex[vista||k]||tex.print
  const mat=new T.ShaderMaterial({side:T.DoubleSide,transparent,depthWrite:!transparent,
   uniforms:{tm:time,base:{value:base},frame:{value:tex.print},rocks:{value:tex.shutter},paving:{value:tex.lane},rain:raining},
   defines:{['MAT_'+k]:1},vertexShader:vertex,fragmentShader:fragment})
- scene.add(new T.Mesh(geo,mat))
+ return mat
 }
 
 
@@ -451,7 +432,7 @@ function horizon(){
     gl_FragColor=vec4(sky,1.);
    }`
  }))
- sky.renderOrder=-5;scene.add(sky)
+ sky.renderOrder=10;scene.add(sky)
  const opacity={value:0}
  const overlay=new T.Mesh(new T.SphereGeometry(112,30,24),new T.ShaderMaterial({
    side:T.BackSide,depthWrite:false,depthTest:false,transparent:true,
@@ -480,6 +461,6 @@ paving()
 hero()
 window.orvietoBuildings({v,p,tri,quad,grid,tint,box,bar,lathe,wall,plane,X,H,U,V,panel,patch,greens,pot,shade,random,clay,ink,bronze,moss,plan,coarse})
 const update=horizon()
-for(const [k,b] of Object.entries(batch))finish(k,b)
+build(scene,material)
 return {update,raining}
 }

@@ -1,4 +1,4 @@
-import { defineConfig } from "cf/config"
+import { bindings, defineConfig } from "cf/config"
 
 // Cloudflare manages the two custom domains separately. The deployment
 // credential only needs permission to publish the existing Worker.
@@ -6,6 +6,20 @@ export default defineConfig({
   worker: {
     name: "photowalk",
     compatibilityDate: "2026-12-20",
+    env: {
+      ASSETS: bindings.assets(),
+      PRINT_BURST: bindings.rateLimit({
+        namespace: "67422026",
+        simple: { limit: 40, period: 10 }
+      })
+    },
+    // Let the CDN serve styles, libraries and navigation without a Worker call.
+    assets: {
+      runWorkerFirst: [
+        "/", "/index.html", "/robots.txt", "/gallery/prints/*",
+        "/gallery/materials.js", "/gallery/collection.js", "/films/*"
+      ]
+    },
     workersDev: true,
     observability: {
       enabled: true,

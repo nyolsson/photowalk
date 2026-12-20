@@ -5,31 +5,12 @@ window.makeTerrace=function({T,scene,tex,time,eye,F,CX,CY,FW,FH,coarse,D}){
 const {sin,cos,sqrt,pow,PI,min,max,abs,hypot}=Math,TAU=2*PI
 const mix=(a,b,t)=>a+(b-a)*t,clamp=(x,a=0,b=1)=>min(b,max(a,x))
 const X=(u,d)=>(u-CX)*d/F,H=(y,d)=>eye+(CY-y)*d/F,U=(x,d)=>CX+x*F/d,V=(h,d)=>CY+(eye-h)*F/d
-const batch={},raining={value:0},obstacles=[]
+const raining={value:0},obstacles=[]
 // Texture coordinates carried in homogeneous form keep the masonry, the
 // paving and the projecting details registered along the same camera rays.
 function v(x,h,d,u=0,y=0,l=1,q=1){return [x,h,d,u,y,l,q]}
-function tri(k,...vs){
- const b=batch[k]??={position:[],uvq:[],light:[]}
- for(const [x,h,d,u,y,l,q] of vs){
-  b.position.push(x,h-eye,-d)
-  b.uvq.push(u*q,y*q,q)
-  if(typeof l==='number')b.light.push(l,l,l);else b.light.push(...l)
- }
-}
-function quad(k,a,b,c,d){tri(k,a,b,c);tri(k,a,c,d)}
-function grid(k,n,m,fn){
- let prev=[]
- for(let j=0;j<=m;j++){
-  const row=[]
-  for(let i=0;i<=n;i++){
-   const q=fn(i/n,j/m,i,j)
-   if(i&&j)quad(k,prev[i-1],prev[i],q,row[i-1])
-   row.push(q)
-  }
-  prev=row
- }
-}
+const district=(x,d)=>d>18?2:d<1?0:1
+const {tri,quad,grid,build}=window.walkGeometry(eye,{paint:district,leaf:district,canopy:district,pantile:(x,d)=>Math.floor(x/5)})
 const tint=(color,s)=>typeof color==='number'?color*s:color.map(c=>c*s)
 function wall(k,x,d,X,D,lo,hi,shade=1,rect){
  let [u,y,a,b]=rect||[0,0,hypot(x-X,d-D),hi-lo]
@@ -68,6 +49,7 @@ function shadow(x,d,rx,rz,h=0,amount=.52){
 let seed=1760
 const random=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}
 const away={value:0},t=1.30
+tex.sign=casaLettering(T)
 const casa=window.addCasa({v,quad,wall,plane,box,bar,lathe,shadow,tint,D,obstacles})
 const vertex=`
 attribute vec3 uvq,light;
@@ -81,7 +63,7 @@ void main(){
  gl_Position=projectionMatrix*modelViewMatrix*vec4(pt,1.);
 }`
 const fragment=`
-uniform sampler2D photoMap,base,cliff,roof;
+uniform sampler2D photoMap,base,cliff,roof,lettering;
 uniform float tm,rain,away;
 varying vec3 q,l,pt;
 const vec2 corner=vec2(${casa.right},${casa.front});
@@ -213,10 +195,33 @@ void main(){
   // Perspective-correct samples of the entrance, in the supplied frame's pixels.
   vec2 st=inv(uv/vec2(1280.,853.));
   rgb=texture2D(base,st).rgb;
-  vec2 dx=vec2(.82/1280.,0.),dy=vec2(0.,.82/853.);
-  vec3 soft=(texture2D(base,st+dx).rgb+texture2D(base,st-dx).rgb+
-             texture2D(base,st+dy).rgb+texture2D(base,st-dy).rgb)*.25;
-  rgb+=.47*(rgb-soft)+.033*(noise(p*152.)-.5)+.011*(noise(p*46.)-.5);
+  vec2 label=inv(vec2(world.x+14.4,4.3-world.y)*vec2(.125,.8));
+  vec2 dx=dFdx(label),dy=dFdy(label);
+  if(world.z<=corner.y+.001&&label.y>.33&&label.x>0.&&label.x<1.){
+   vec4 name=textureGrad(lettering,label,dx,dy);
+   rgb=mix(rgb,name.rgb,name.a*smoothstep(.33,.355,label.y));
+  }
+  // Porous cut stone, with fine mottling independent of the photo pixels.
+  vec2 grain=world.xy+world.z*vec2(.37,.09);
+  vec3 pores=chip(grain*1.36);
+  rgb*=1.+.31*(pores.r-.866)+.048*(noise(grain*119.)-.5);
+  rgb*=.86+.14*smoothstep(.0,.17,4.27-world.y);
+ #elif defined(MAT_sign)
+  rgb=texture2D(base,inv(uv/vec2(4096.,640.))).rgb;
+ #elif defined(MAT_glazing)
+  vec3 ray=normalize(pt-cameraPosition);
+  vec2 hills=vec2(.56+.32*ray.x,.31-.48*ray.y);
+  vec3 sky=texture2D(base,inv(hills)).rgb;
+  float edge=min(min(uv.x,1.-uv.x),min(uv.y,1.-uv.y));
+  float pleat=sin(uv.x*34.+world.x*4.+.16*sin(uv.y*8.));
+  float curtain=smoothstep(.42,.5,uv.x+.025*uv.y)*(.76+.24*pleat);
+  rgb=vec3(.124,.097,.084)+curtain*vec3(.143,.164,.15);
+  rgb+=sky*(.21+.52*pow(1.-abs(ray.z),3.));
+  rgb*=.51+.49*smoothstep(.04,.24,edge);
+ #elif defined(MAT_arcade)
+  rgb=stone(uv,vec2(.718,.344),.72)*vec3(1.07,1.,.95);
+  float pool=abs(fract((world.x-passage.x-.996)/2.34+.5)-.5);
+  rgb*=.79+.25*(1.-smoothstep(.08,.5,pool));
  #elif defined(MAT_ledge)
   rgb=wallSurface(vec2(world.x,world.y-.002));
   rgb*=mix(vec3(.72,.719,.772),vec3(1.),smoothstep(1.566,1.638,world.x-corner.x));
@@ -320,7 +325,7 @@ void main(){
   rgb=texture2D(base,inv(uv)).rgb;
  #endif
  rgb*=l;
- #if defined(MAT_lime) || defined(MAT_casa) || defined(MAT_paint)
+ #if defined(MAT_lime) || defined(MAT_casa) || defined(MAT_paint) || defined(MAT_arcade) || defined(MAT_glazing) || defined(MAT_sign)
   // Falloff in the arcade, with daylight reaching the two open ends.
   vec2 bay=world.xz-corner;
   if(world.x>=passage.x-.01&&world.x<=passage.y+.01&&bay.y>0.){
@@ -336,6 +341,9 @@ void main(){
   }
   if(world.x>corner.x-.02&&world.x<corner.x+.025&&bay.y>.001){
    rgb*=.81+.19*smoothstep(0.,.6,world.y);
+  }
+  if(bay.x<=.025&&bay.y<.02&&bay.y>-.17){
+   rgb*=.76+.24*smoothstep(.0,.23,world.y);
   }
  #endif
  // Register the traveler and the cast shadow on the wall and paving.
@@ -591,20 +599,20 @@ function roofWalk(){
 roofWalk()
 window.addVillage({v,quad,tri,grid,wall,plane,box,bar,lathe,shadow,obstacles,tint,random,coarse,casa})
 // Batch per surface. All materials share clocks and the original camera.
-for(const [name,b] of Object.entries(batch)){
- const geom=new T.BufferGeometry()
- for(const [attr,values] of Object.entries(b))geom.setAttribute(attr,new T.Float32BufferAttribute(values,3))
+build(scene,name=>{
  const overlay=['contact','shadow','head'].includes(name)
  const mat=new T.ShaderMaterial({
   side:T.DoubleSide,transparent:overlay,depthWrite:!overlay,
   defines:{['MAT_'+name]:1},
-  uniforms:{photoMap:{value:tex.print},base:{value:tex[name]||(name==='sky'?tex.casa:name==='belfry'?tex.bell:name==='pane'?tex.fields:tex.print)},cliff:{value:tex.cliff},roof:{value:tex.roof},tm:time,rain:raining,away},
+  uniforms:{photoMap:{value:tex.print},base:{value:tex[name]||(name==='sky'?tex.casa:name==='belfry'?tex.bell:(name==='pane'||name==='glazing')?tex.fields:tex.print)},cliff:{value:tex.cliff},roof:{value:tex.roof},lettering:{value:tex.sign},tm:time,rain:raining,away},
   vertexShader:vertex,fragmentShader:fragment
  })
- const mesh=new T.Mesh(geom,mat)
- mesh.renderOrder=name==='sky'?6:overlay?4:0
- mesh.name=name
- scene.add(mesh)
+ return mat
+})
+for(const mesh of scene.children){
+ if(mesh.name==='sky')mesh.renderOrder=6
+ else if(mesh.name==='fields'||mesh.name==='gorge')mesh.renderOrder=4
+ else if(mesh.material.transparent)mesh.renderOrder=4
 }
 return {raining,obstacles,casa,update(camera,travel){away.value=travel}}
 }
