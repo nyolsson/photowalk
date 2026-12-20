@@ -1121,3 +1121,15 @@ dialog::backdrop {
 @media (max-height:740px) {
   #guide #touchFloor { padding-block: 7px; font-size: 13px; }
 }
+
+#landscapeTip { display: none; }
+@media (pointer: coarse) and (orientation: portrait) {
+  #guide.welcome #landscapeTip {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    color: #f0c789;
+    font-size: 14px;
+    font-weight: 500;
+  }
+}
