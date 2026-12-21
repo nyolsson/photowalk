@@ -1,9 +1,10 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
   <title>Nathan Olsson</title>
+  <style>@media (max-width: 40px) { #corners { stroke-width: 4; } }</style>
   <rect width="64" height="64" fill="#090909"/>
   <g fill="#fff0db">
     <path d="M10 44V20h4l15 15V20h5v24h-4L15 29v15Z"/>
     <circle cx="42" cy="32" r="10" fill="none" stroke="#fff0db" stroke-width="5"/>
-    <path d="M4 20v-8h8m40 0h8v8M4 44v8h8m40 0h8v-8" fill="none" stroke="#fff0db" stroke-width="2.5"/>
+    <path id="corners" d="M6 18v-8h8m36 0h8v8M6 46v8h8m36 0h8v-8" fill="none" stroke="#fff0db" stroke-width="2"/>
   </g>
 </svg>
