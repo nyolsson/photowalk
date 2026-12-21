@@ -1,3 +1,5 @@
+import { collect } from './counts.mjs';
+
 // Google-Extended and Applebot-Extended are opt-out tokens. Their ordinary
 // search crawlers, social previews and user-requested ChatGPT visits remain open.
 export const crawlers = [
@@ -17,7 +19,7 @@ const robots = [
 ].join('\n');
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const { pathname } = new URL(request.url);
     if (pathname === '/robots.txt') {
       return new Response(robots, {
@@ -30,6 +32,7 @@ export default {
         status: 403, headers: { 'Cache-Control': 'no-store' }
       });
     }
+    if (pathname === '/counts') return collect(request, env, ctx);
     // The viewer requests a single file per print. Keep the burst limit off
     // the gallery, previews and walks, even when the visitor has hit it.
     if (request.method === 'GET' && pathname.startsWith('/gallery/prints/')) {

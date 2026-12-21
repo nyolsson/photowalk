@@ -41,7 +41,7 @@ window.createMuseumVisit = function ({ stop, savePose, focusPrint, restore, redr
     frame.allowFullscreen = true;
     frame.tabIndex = -1;
     frame.inert = true;
-    frame.src = 'experiences/' + next.entry.id + '/index.html?v=12#museum';
+    frame.src = 'experiences/' + next.entry.id + '/index.html?v=13#museum';
     preloaded = next;
     child = frame;
     target.append(frame);
@@ -152,6 +152,7 @@ window.createMuseumVisit = function ({ stop, savePose, focusPrint, restore, redr
       waiting.hidden = true;
       target.classList.add('live');
       mode = 'inside';
+      window.PortfolioActivity?.walk(item.p.id + 1);
       curtain.style.opacity = 0;
       child.inert = false;
       child.focus({ preventScroll: true });
@@ -165,6 +166,7 @@ window.createMuseumVisit = function ({ stop, savePose, focusPrint, restore, redr
   return {
     warm, start,
     get active() { return mode !== 'gallery'; },
+    get inside() { return mode === 'inside' && !child.contentDocument?.querySelector('dialog[open]'); },
     get paused() { return ['waiting', 'starting', 'inside', 'error'].includes(mode); },
     get print() { return item?.p.id; },
     get progress() { return progress; }

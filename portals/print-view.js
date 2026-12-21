@@ -6,9 +6,17 @@
   const notice = document.createElement('div');
   notice.className = 'print-notice';
   notice.setAttribute('role', 'status');
-  let dismissTimer, holdTimer, press, heldPhoto;
+  let dismissTimer, holdTimer, press, heldPhoto, lastHold;
 
-  function explain(target) {
+  function explain(event, touch) {
+    const target = event.target;
+    // Some phones fire both our hold timer and the native menu event.
+    if (touch && target === heldPhoto && performance.now() - lastHold < 1600) return;
+    if (touch) {
+      heldPhoto = target;
+      lastHold = performance.now();
+    }
+    window.PortfolioActivity?.menu(touch ? 'hold' : 'menu', target, event.clientX, event.clientY);
     const host = target.closest('dialog') || document.body;
     if (notice.parentNode !== host) host.append(notice);
     notice.textContent = 'Full-resolution downloads aren’t supported.';
@@ -25,9 +33,9 @@
   document.addEventListener('contextmenu', event => {
     if (!event.target.closest(photos)) return;
     event.preventDefault();
-    if (press) heldPhoto = event.target;
+    const touch = !!press || event.pointerType === 'touch' || heldPhoto === event.target;
     cancelHold();
-    explain(event.target);
+    explain(event, touch);
   });
   document.addEventListener('dragstart', event => {
     if (event.target.closest(photos)) event.preventDefault();
@@ -42,8 +50,7 @@
     press = event;
     holdTimer = setTimeout(() => {
       if (!document.querySelector('#stick:not([hidden])')) {
-        heldPhoto = event.target;
-        explain(event.target);
+        explain(event, true);
       }
       press = null;
     }, 650);

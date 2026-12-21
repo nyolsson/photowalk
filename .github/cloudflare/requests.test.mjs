@@ -47,3 +47,36 @@ test('a burst of print requests leaves navigation and previews available', async
   assert.equal((await open('/gallery/collection.js')).status, 200);
   assert.equal((await open('/experiences/pantheon/textures.js')).status, 200);
 });
+
+test('counts are write-only, same-origin, limited to aggregate counters', async () => {
+  const received = [];
+  const env = {COUNT_BURST:{limit:async () => ({ success: true })}};
+  const ctx = {exports:{GalleryCounts:{getByName(name) {
+    assert.equal(name, 'portfolio');
+    return {add(rows) { received.push(rows); }};
+  }}}};
+  const site = 'https://nathanolsson.com';
+  const batch = [['view', 18, 1], ['stop', 850, 3], ['menu', 180, 1], ['hold', 183, 2], ['path', 34, 3]];
+  function send(rows, headers = {}, host = site) {
+    return worker.fetch(new Request(host + '/counts', {
+      method:'POST', body:JSON.stringify(rows),
+      headers:{ Origin:host, 'Content-Type':'application/json', 'X-Portfolio':'1', ...headers }
+    }), env, ctx).then(r => r.status);
+  }
+  assert.equal((await worker.fetch(new Request(site + '/counts'), env, ctx)).status, 405);
+  assert.equal(await send(batch), 204);
+  assert.equal(await send(batch, {Origin:'https://other.example'}), 403);
+  assert.equal(await send(batch, {}, 'https://studio.nathanolsson.com'), 403);
+  assert.equal(await send(batch, {'X-Portfolio':''}), 403);
+  assert.equal(await send(batch, {'Sec-GPC':'1'}), 204);
+  assert.equal(await send(batch, {DNT:'1'}), 204);
+  assert.equal(await send(batch, {'User-Agent':'OtherBot'}), 204);
+  for (const bad of [[], null, [['address','person',1]], [['area',13,1]], [['stop',960,1]],
+    [['menu',189,1]], [['view',1,1,'extra']], [['open',1,-1]], [...batch,...batch]]) {
+    assert.equal(await send(bad), 400);
+  }
+  assert.equal(await send('x'.repeat(4200)), 413);
+  env.COUNT_BURST.limit = async () => ({ success: false });
+  assert.equal(await send(batch), 429);
+  assert.deepEqual(received, [batch]);
+});

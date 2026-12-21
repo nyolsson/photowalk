@@ -353,7 +353,7 @@ function visibleTo(ray, depth, epsilon = 1) {
   return true;
 }
 
-function pickPhoto(ray) {
+function pickPhoto(ray, includeLabel = true) {
   let nearest = Infinity, id = -1;
   for (const p of hangings){
     const [nx, , nz] = p.n;
@@ -363,7 +363,7 @@ function pickPhoto(ray) {
     if (d <= 0 || d >= nearest) continue;
     const h = cameraHeight + ray.dy * d - eye;
     const w = (x + ray.dx * d - p.x) * nz - (z + ray.dz * d - p.z) * nx;
-    const label = w > p.width / 2 + 18 && w < p.width / 2 + 138 && h >= -p.height / 2 && h <= -p.height / 2 + 50;
+    const label = includeLabel && w > p.width / 2 + 18 && w < p.width / 2 + 138 && h >= -p.height / 2 && h <= -p.height / 2 + 50;
     if (!label && (Math.abs(h) > p.height / 2 || Math.abs(w) > p.width / 2)) continue;
     nearest = d;
     id = p.slot;
@@ -3101,6 +3101,7 @@ const number = (i)=>String(i + 1).padStart(2, '0');
 function thumbnail(p, longEdge = 202) {
   const canvas = document.createElement('canvas');
   canvas.className = 'thumb';
+  canvas.dataset.print = p.id + 1;
   const width = p.width - 42, height = p.height - 42;
   const scale = longEdge / Math.max(width, height);
   const w = canvas.width = Math.round(width * scale);
@@ -3204,6 +3205,7 @@ function showPhoto(id, play = false) {
   big.src = preview;
   loadPrint(id);
   autoplay(play);
+  window.PortfolioActivity?.photo(id, play);
 }
 
 function loadPrint(id) {
@@ -3230,6 +3232,7 @@ viewer.onclose = ()=>{
 };
 $('zoom').onclick = big.onclick = ()=>{
   autoplay(false);
+  if (!stage.classList.contains('zoom')) window.PortfolioActivity?.zoom(current);
   if (big.src.startsWith('data:image/png')) loadPrint(current);
   zoomPhoto(!stage.classList.contains('zoom'));
 };
@@ -3283,6 +3286,27 @@ function shortcuts(e) {
   if (sequence.length) approach(sequence[(start + step + sequence.length) % sequence.length].slot);
   return true;
 }
+// Room order follows the plan, then the foyer, Through the Frame, index,
+// viewer and six walks. Only nearby, unobstructed frames count as wall views.
+window.PortfolioActivity?.museum(() => {
+  if (visit.active) return visit.inside ? { walk: visit.print + 1 } : null;
+  if (guide.open || entrance) return null;
+  if (viewer.open) return { area: 6, read: playing ? 0 : current + 1 };
+  if (index.open) return { area: 5 };
+  const area = inGallery() ? 4 : Math.floor((z + thick / 2) / (run + thick));
+  const p = hangings[pickPhoto(rayAt(innerWidth / 2, innerHeight / 2), false)];
+  const frame = p && Math.hypot(p.x - x, p.z - z) < 1800 ? p.id + 1 : 0;
+  return { area, x, z, frame };
+}, (target, clientX, clientY) => {
+  // Last digit distinguishes the wall, viewer, index, welcome and walk.
+  if (target === big) return (current + 1) * 10 + 1;
+  if (target.dataset.print) return Number(target.dataset.print) * 10 + 2;
+  if (target === $('guidePrint')) return 13;
+  if (target !== view) return;
+  const p = hangings[pickPhoto(rayAt(clientX, clientY), false)];
+  if (p) return (p.id + 1) * 10;
+});
+
 // All entrances, including bookmarked URLs, begin with the original foyer.
 showGuide(true);
 schedule();
