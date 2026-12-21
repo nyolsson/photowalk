@@ -1,9 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
   <title>Nathan Olsson</title>
   <rect width="64" height="64" fill="#090909"/>
-  <g fill="#fff0db">
-    <path d="M4 46V18h5l13 17V18h6v28h-5L10 29v17Z"/>
-    <circle cx="46" cy="32" r="11" fill="none" stroke="#fff0db" stroke-width="6"/>
-    <path d="M2 14V6h12m36 0h12v8M2 50v8h12m36 0h12v-8" fill="none" stroke="#fff0db" stroke-width="4"/>
+  <g fill="none" stroke="#fff0db">
+    <circle cx="32" cy="32" r="25" stroke-width="6"/>
+    <path d="M2 14V2h12m36 0h12v12M2 50v12h12m36 0h12V50" stroke-width="4"/>
   </g>
+  <path fill="#fff0db" d="M20 44V20h6l12 14V20h6v24h-6L26 30v14Z"/>
 </svg>
