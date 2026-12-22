@@ -92,7 +92,7 @@ window.createMuseumVisit = function ({ stop, savePose, focusPrint, restore, redr
     load(next);
     tween(850, t => {
       progress = ease(t);
-      if (motionEnabled()) focusPrint(pose, item.p, progress);
+      if (motionEnabled() && item.entry.pushIn !== false) focusPrint(pose, item.p, progress);
       curtain.style.opacity = ease(Math.max(0, (t - .24) / .76));
     }, () => {
       mode = 'waiting';

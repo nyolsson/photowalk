@@ -704,7 +704,7 @@ function makeRain(){
 
 const coarse=matchMedia('(pointer: coarse)').matches,keys=new Set(),info=$('info'),hint=$('hint')
 const originalPose=()=>({x:0,d:0,yaw:0,pitch:0,zoom:1})
-let state=originalPose(),walking=false,entrance=null,go=null
+let state=originalPose(),walking=false,go=null
 let vel=[0,0],hintTimer,clean=false,frame=0,dtAvg=0,prevDraw=0,walkStart=0,clock=0,quality=1,dirty=1,mp=0
 let vw=innerWidth,vh=innerHeight,density=1
 const tip=$('orientation')
@@ -715,7 +715,7 @@ function hideTip(){
 }
 function checkOrientation(){
  const next=vh>vw
- if(!ready||entrance||next===portrait)return
+ if(!ready||body.classList.contains('arriving')||next===portrait)return
  portrait=next
  clearTimeout(tipTimer);clearTimeout(hideTimer)
  if(!portrait||dismissed){tip.hidden=true;return}
@@ -724,32 +724,22 @@ function checkOrientation(){
 }
 $('dismiss').onclick=()=>{dismissed=true;hideTip()}
 
-// Keep the museum timing while crossing eight metres of the piazza. The dolly offsets only the rendered camera,
-// leaving the visitor's movement and look controls live during the reveal.
+// Fade in at the photograph's camera position. Only visitor input moves the lens.
 function finishEntrance(){
- entrance=null
  body.classList.remove('arriving')
- dirty=3
  checkOrientation()
 }
-function stepEntrance(now){
- if(!entrance)return
- entrance.start??=now
- const t=clamp((now-entrance.start)/1650)
- if(t>=1){finishEntrance();return}
- entrance.remaining=t<.9?1-t*t/.9:10*(1-t)**2
- dirty=2
-}
+$('dock').addEventListener('animationend',e=>{
+ if(e.target===$('dock')&&e.animationName==='arrive')finishEntrance()
+})
 function lens(){
  const s=clamp(vw/vh,.7,2.05)
  let scale=vh/FH*min(1,1.86/s)*mix(.74,1,sm(.53,1.40,s))
  if(vw/vh>2.05)scale*=min(1.26,Math.sqrt(vw/vh/2.05))
  return {scale,center:mix(659,620,sm(.55,1.27,s))}
 }
-function cameraSetup(remaining=0){
- let {x,d,yaw,pitch,zoom}=state
- d-=8*remaining
- zoom*=1-.19*remaining
+function cameraSetup(){
+ const {x,d,yaw,pitch,zoom}=state
  camera.position.set(x,streetHeight(x,d)+eye,-d);camera.rotation.set(pitch,-yaw,0,'YXZ')
  const {scale,center}=lens(),f=F*scale*zoom
  let o=vw*.5-(center-CX)*f/F,top=vh*.5+(CY-FH/2)*f/F
@@ -764,7 +754,7 @@ function size(){
  let maxpix=coarse?2120000:4160000
  density=min(devicePixelRatio,coarse?1.85:2,sqrt(maxpix/(vw*vh)))*quality
  renderer?.setSize(Math.round(vw*density),Math.round(vh*density),false)
- dirty=3;cameraSetup(entrance?.remaining)
+ dirty=3;cameraSetup()
 }
 function message(s,ms=3900){
  clearTimeout(hintTimer);hint.textContent=s;hint.classList.toggle('visible',!!s)
@@ -783,8 +773,7 @@ function enter(initial=false){
  if(!ready){want='walk';return}
  if(walking)return
  clearMotion();toggleClean(false);walking=true;state=originalPose()
- entrance=initial&&MuseumVisit.motionEnabled?{start:null,remaining:1}:null
- body.classList.toggle('arriving',!!entrance)
+ body.classList.toggle('arriving',initial&&MuseumVisit.motionEnabled)
  body.classList.add('walk')
  size();draw();walkStart=performance.now();prevDraw=0
  can.focus({preventScroll:true})
@@ -829,7 +818,7 @@ function step(dt){
  if(turn||up){state.yaw+=turn*dt*1.16;state.pitch=clamp(state.pitch+up*dt,-1.54,1.03);dirty=2}
 }
 function draw(){
- cameraSetup(entrance?.remaining)
+ cameraSetup()
  if(dirty>0)reflect(renderer);renderer.render(scene,camera);dirty--
  const distance=hypot(state.x,state.d)
  let text=distance<.06?'Camera position':distance.toFixed(1)+' m from camera'
@@ -839,7 +828,7 @@ function animate(t){
  frame=requestAnimationFrame(animate)
  let dt=clamp((t-clock)*.001,0,.06);clock=t
  if(!ready||!walking||info.open||document.hidden)return
- stepEntrance(t);navigation.step(dt,t);step(dt);time.value+=dt
+ navigation.step(dt,t);step(dt);time.value+=dt
  let moving=dirty>0||scene.userData.rain.visible
  if(!moving&&t-prevDraw<95)return
  if(moving&&t>walkStart+1800&&dt>0){
@@ -849,7 +838,7 @@ function animate(t){
 }
 function target(x,y){
  if(!walking)return
- cameraSetup(entrance?.remaining)
+ cameraSetup()
  let dir=new T.Vector3(x/vw*2-1,1-y/vh*2,.3).unproject(camera).sub(camera.position).normalize()
  let angle=dir.y-slope*dir.z
  if(angle>-.035){message('Choose a spot on the paving.',1900);return}
@@ -879,7 +868,7 @@ async function full(){
  await (el.requestFullscreen||el.webkitRequestFullscreen).call(el)}
  }catch{message('Full screen is unavailable in this browser.',3200)}}
 function help(){
- if(entrance)finishEntrance()
+ if(body.classList.contains('arriving'))finishEntrance()
  clearMotion()
  if(info.open)info.close()
  else info.showModal()}
@@ -942,8 +931,7 @@ async function load(){
  frame=requestAnimationFrame(animate)
  }catch(e){if(MuseumVisit.embedded)throw e;console.error(e);showError()}
 }
-// Defer camera motion and texture decoding until the room has faded out.
-// Opening this scene directly still plays the original arrival animation.
+// Defer texture decoding until the room has faded out.
 MuseumVisit.connect(load)
 window.addEventListener('pagehide', () => {
  if (!MuseumVisit.embedded) return
