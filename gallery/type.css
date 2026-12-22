@@ -2,7 +2,7 @@
    Override the component font shorthands without changing sizes or weights. */
 body :where(*):not(:where(#museum, #museum > footer, #stage,
     #walkControls, #walkControls *, #dock, #dock *)) {
-  font-family: Georgia, "Times New Roman", serif !important;
+  font-family: -apple-system,BlinkMacSystemFont,system-ui,"Helvetica Neue",Arial,sans-serif !important;
   font-variant-caps: small-caps !important;
   text-transform: none !important;
 }

@@ -1953,22 +1953,22 @@ function uploadSigns(gl, texture, model) {
         for (let j = -66; j <= 66; j++) ctx.lineTo(w / 2 + j, 48 + i * 14 + 4.5 * Math.sin(j * .125));
         ctx.stroke();
       }
-      line(interactive.name, 158, '500 77px Georgia, serif', '#fff6e4', 10);
+      line(interactive.name, 158, '500 77px Arial, sans-serif', '#fff6e4', 10);
     } else if (t.guideSign) {
-      line('Return to', 53, '500 26px Georgia, serif', '#edc889', 4);
-      line(rooms[1].name, 118, '500 53px Georgia, serif', '#fff8e6', 6);
+      line('Return to', 53, '500 26px Arial, sans-serif', '#edc889', 4);
+      line(rooms[1].name, 118, '500 53px Arial, sans-serif', '#fff8e6', 6);
     } else if (t.sign) {
       ctx.shadowBlur = 6;
       ctx.shadowOffsetY = 5;
       ctx.shadowOffsetX = 1;
       ctx.shadowColor = '#2825214a';
-      line($('guideTitle').textContent, 231, '500 86px Georgia, serif', ink, 6);
+      line($('guideTitle').textContent, 231, '500 86px Arial, sans-serif', ink, 6);
       ctx.shadowColor = 'transparent';
-      line($('byline').textContent, 390, '500 52px Georgia, serif', ink, 12);
+      line($('byline').textContent, 390, '500 52px Arial, sans-serif', ink, 12);
     } else if (t.label != null) {
       // Balance two short lines instead of squeezing long titles into one.
       const title = photos[t.label].title;
-      const font = '600 18px Georgia, serif';
+      const font = '600 18px Arial, sans-serif';
       ctx.textAlign = 'left';
       ctx.font = 'small-caps ' + font;
       ctx.letterSpacing = '1.25px';
@@ -1981,9 +1981,9 @@ function uploadSigns(gl, texture, model) {
       } else {
         line(title, 32, font, '#191b1d', 1.25, 14, 204);
       }
-      line('Nathan Olsson', 73, '500 14px Georgia, serif', '#424449', 1.6, 14, 204);
+      line('Nathan Olsson', 73, '500 14px Arial, sans-serif', '#424449', 1.6, 14, 204);
     } else if (t.chapter != null) {
-      line(rooms[t.chapter].name, 135, '500 43px Georgia, serif', ink, 5);
+      line(rooms[t.chapter].name, 135, '500 43px Arial, sans-serif', ink, 5);
     }
     ctx.restore();
   }

@@ -74,7 +74,7 @@ window.createInteractiveGallery = function({photos, place, exhibits, kit, displa
     waves(start+1250,z0,1);
     waves(3830,14560,.75);
     ctx.fillStyle='#fff5dc';
-    ctx.font='small-caps 500 880px Georgia, serif';
+    ctx.font='small-caps 500 880px Arial, sans-serif';
     ctx.fillText('Through',7270,14110,4520);
     ctx.fillText('the Frame',7270,15030,4520);
     ctx.restore();
