@@ -11,7 +11,7 @@ function casaLettering(T){
  const ctx=canvas.getContext('2d')
  function type(text,x,y,width,height,ink,weight=500){
   ctx.save()
-  ctx.font=weight+' 200px "Times New Roman",serif'
+  ctx.font='small-caps '+weight+' 200px "Times New Roman",serif'
   const m=ctx.measureText(text)
   ctx.translate(x,y)
   ctx.scale(width/m.width,height/m.actualBoundingBoxAscent)

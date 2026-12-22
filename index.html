@@ -9,9 +9,10 @@
 <link rel="icon" type="image/png" sizes="512x512" href="gallery/no-512.png">
 <link rel="icon" type="image/svg+xml" sizes="any" href="gallery/no-icon.svg?v=6">
 <link rel="apple-touch-icon" sizes="180x180" href="gallery/no-touch.png?v=2">
-<link rel="stylesheet" href="gallery/museum.css?v=18">
+<link rel="stylesheet" href="gallery/museum.css?v=20">
 <link rel="stylesheet" href="portals/portals.css?v=7">
 <link rel="stylesheet" href="portals/navigation.css?v=2">
+<link rel="stylesheet" href="gallery/type.css?v=1">
 </head>
 <body>
 <main id="museum">
@@ -88,10 +89,19 @@
     </div>
   </div>
   <div id="legend">
+    <div id="mapLocation">Foyer</div>
     <div id="planLayer">
       <canvas id="plan" width="650" height="980" aria-label="Museum map. Turn right in In Passing to enter Through the Frame." title="Double-click or tap a room to visit. Through the Frame is on the right of In Passing."></canvas>
       <svg id="compass" viewBox="-36 -36 72 72" aria-hidden="true">
-        <path d="M0 -27 18.5 17.5 0 10.5 -18.5 17.5Z" fill="#17171b" stroke="#fff" stroke-width="3.8"/>
+        <defs>
+          <linearGradient id="headingLight" x2="0" y2="1">
+            <stop stop-color="#ffd18b" stop-opacity="0"/>
+            <stop offset="1" stop-color="#ffd18b" stop-opacity=".85"/>
+          </linearGradient>
+        </defs>
+        <path d="M0 0L-64 -100Q0 -142 64 -100Z" fill="url(#headingLight)"/>
+        <circle r="37" fill="#10151d" stroke="#f4cf92" stroke-width="4"/>
+        <path d="M0 -27 21 21 0 12 -21 21Z" fill="#fff3cf" stroke="#fff3cf" stroke-linejoin="round" stroke-width="3"/>
       </svg>
     </div>
   </div>
@@ -249,10 +259,10 @@
 <script src="gallery/afterlight.js?v=8"></script>
 <script src="gallery/light-afterlight.js?v=8"></script>
 <script src="gallery/afterlight-bloom.js?v=9"></script>
-<script src="gallery/interactive.js?v=8"></script>
+<script src="gallery/interactive.js?type=1&amp;v=8"></script>
 <script src="portals/activity.js?v=1"></script>
 <script src="portals/print-view.js?v=2"></script>
 <script src="portals/navigation.js?v=2"></script>
-<script src="gallery/museum.js?v=mobile5&amp;rev=9"></script>
+<script src="gallery/museum.js?type=1&amp;v=mobile5&amp;rev=9"></script>
 </body>
 </html>

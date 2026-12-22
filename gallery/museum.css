@@ -1417,3 +1417,27 @@ html:has(body.scrollRoom)::-webkit-scrollbar { display: none; }
   #guide.cover .guideSpread { padding-block: 6px; }
   #guide.cover .gestures, #guide.cover #keyboardGuide { margin: 10px 0; padding: 8px 0; }
 }
+
+/* A fixed floor plan with a rotating heading and a live room caption. */
+#legend {
+  background: linear-gradient(145deg,rgba(31,37,45,.96),rgba(12,16,23,.94));
+  border-color: #f9dca973;
+  box-shadow: 0 6px 24px #0005, inset 0 0 0 3px #ffffff06;
+  padding-block: 7px;
+}
+#mapLocation {
+  width: 0;
+  min-width: 100%;
+  color: #ffe1ad;
+  text-align: center;
+  text-wrap: balance;
+  font-size: 14px;
+  line-height: 1.06;
+  margin-bottom: 7px;
+}
+#compass { overflow: visible; filter: drop-shadow(0 1px 2px #000b); }
+#planLayer { clip-path: inset(-5px); }
+@media (max-width: 760px), (max-height: 510px) {
+  #mapLocation { font-size: 12px; margin-bottom: 4px; }
+  #legend { padding-block: 4px; }
+}

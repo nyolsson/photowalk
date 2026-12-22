@@ -846,7 +846,7 @@ plan.canvas.onclick = (e)=>{
 // The museum plan is static. Move only its arrow, keeping the canvas
 // and the click coordinates unchanged as the visitor turns or walks.
 const compass = $('compass');
-let mappedX, mappedZ, mappedYaw, mappedAction;
+let mappedX, mappedZ, mappedYaw, mappedAction, mappedRoom;
 function map() {
   const action = atDoor() ? 'In Passing' : inGallery() ? 'All walks' : interactive.name;
   if (x === mappedX && z === mappedZ && yaw === mappedYaw && action === mappedAction) return;
@@ -863,6 +863,12 @@ function map() {
     link.setAttribute('aria-label',label);
     link.title=label;
   }
+  const location = inGallery() ? interactive.name : z > depth ? 'Foyer' :
+    rooms[Math.floor((z + thick / 2) / (run + thick))].name;
+  if (mappedRoom !== location) {
+    mappedRoom = location;
+    $('mapLocation').textContent = location;
+  }
   const px=37+x*.06, py=15+z*.06;
   const tx = (px - 36) * 100 / 72, ty = (py - 36) * 100 / 72;
   compass.style.transform = 'translate(' + tx + '%,' + ty + '%) rotate(' + yaw + 'rad)';
@@ -873,49 +879,50 @@ function paintPlan() {
   c.setTransform(1, 0, 0, 1, 0, 0);
   c.clearRect(0, 0, c.canvas.width, c.canvas.height);
   c.setTransform(.06,0,0,.06,37,15);
-  c.fillStyle = '#e5e5e6';
+  // Draw in museum coordinates so door gaps and touch targets agree.
+  c.lineJoin = 'round';
+  c.fillStyle = '#34424b';
   c.fillRect(0, 0, width, depth);
   c.fillRect(0, depth, 2400, end - depth);
-  for (const [i, room] of rooms.entries()){
-    c.fillStyle = room.front + 'db';
-    c.fillRect(0, i * (run + thick), room.span, run);
+  const tones = ['#496781', '#74576a', '#816b51'];
+  for (const [i, room] of rooms.entries()) {
+    const top = i * (run + thick);
+    const floor = c.createLinearGradient(0, top, room.span, top + run);
+    floor.addColorStop(0, tones[i]);
+    floor.addColorStop(1, '#222b36');
+    c.fillStyle = floor;
+    c.fillRect(0, top, room.span, run);
   }
-  c.fillStyle = '#232429';
-  for (const edge of bands){
-    for (const [a, b] of spans(edge)){
-      c.fillRect(a, edge, b - a, thick);
+  c.fillStyle = '#121923';
+  c.strokeStyle = '#ddc49a';
+  c.lineWidth = 58;
+  for (const edge of bands) {
+    for (const [a, b] of spans(edge)) {
+      c.fillRect(a, edge, b-a, thick);
+      c.strokeRect(a, edge, b-a, thick);
     }
   }
-  c.fillStyle = '#24262b';
-  for (const p of panels)c.fillRect(p.x - panelWidth / 2, p.z - p.length / 2, panelWidth, p.length);
-  c.fillStyle = '#333740';
-  for (const work of obstacles){
-    c.beginPath();
-    c.arc(work.x, work.z, work.r, 0, 2 * Math.PI);
-    c.fill();
-  }
-  c.strokeStyle = '#f7f7fb';
-  c.lineWidth = 120;
+  c.lineWidth = 105;
+  c.strokeStyle = '#ffebc6';
   c.beginPath();
-  for (const [u, v] of [
-    [0, 0],
-    [width, 0],
-    [width, depth],
-    [2400, depth],
-    [2400, end],
-    [0, end]
-  ])c.lineTo(u, v);
+  for (const [u,v] of [[0,0],[width,0],[width,depth],[2400,depth],[2400,end],[0,end]]) c.lineTo(u,v);
   c.closePath();
   c.stroke();
-  c.fillStyle = '#f8f9fc';
-  c.font = '650px Arial';
-  c.fillText('Foyer', 2740, entry + 1480, 1770);
-  interactive.paintPlan(c);
-  c.fillStyle='#29283290';
-  for(const item of furnishings){
-    if(item.rz==null){c.beginPath();c.arc(item.x,item.z,item.rx,0,Math.PI*2);c.fill();}
-    else c.fillRect(item.x-item.rx,item.z-item.rz,item.rx*2,item.rz*2);
+  c.fillStyle = '#141b25';
+  c.strokeStyle = '#e9d6b3';
+  c.lineWidth = 55;
+  for (const p of panels) {
+    const a = p.x-panelWidth/2, b = p.z-p.length/2;
+    c.fillRect(a,b,panelWidth,p.length);
+    c.strokeRect(a,b,panelWidth,p.length);
   }
+  for (const work of obstacles) {
+    c.beginPath();
+    c.arc(work.x, work.z, work.r, 0, 2*Math.PI);
+    c.fill();
+    c.stroke();
+  }
+  interactive.paintPlan(c);
 }
 
 function architecture() {
@@ -1932,9 +1939,9 @@ function uploadSigns(gl, texture, model) {
 
     function line(str, y, font, color, spacing = 0, x = w / 2, max = w * .96) {
       ctx.fillStyle = color;
-      ctx.font = font;
+      ctx.font = 'small-caps ' + font;
       ctx.letterSpacing = spacing + 'px';
-      ctx.fillText(str.toUpperCase(), x, y, max);
+      ctx.fillText(str, x, y, max);
     }
     const ink = '#fffdf7';
     if (t.gallerySign) {
@@ -1946,26 +1953,26 @@ function uploadSigns(gl, texture, model) {
         for (let j = -66; j <= 66; j++) ctx.lineTo(w / 2 + j, 48 + i * 14 + 4.5 * Math.sin(j * .125));
         ctx.stroke();
       }
-      line(interactive.name, 158, '500 77px Arial, sans-serif', '#fff6e4', 10);
+      line(interactive.name, 158, '500 77px Georgia, serif', '#fff6e4', 10);
     } else if (t.guideSign) {
-      line('Return to', 53, '500 26px Arial', '#edc889', 4);
-      line(rooms[1].name, 118, '500 53px Arial', '#fff8e6', 6);
+      line('Return to', 53, '500 26px Georgia, serif', '#edc889', 4);
+      line(rooms[1].name, 118, '500 53px Georgia, serif', '#fff8e6', 6);
     } else if (t.sign) {
       ctx.shadowBlur = 6;
       ctx.shadowOffsetY = 5;
       ctx.shadowOffsetX = 1;
       ctx.shadowColor = '#2825214a';
-      line($('guideTitle').textContent, 231, '500 86px Arial, sans-serif', ink, 6);
+      line($('guideTitle').textContent, 231, '500 86px Georgia, serif', ink, 6);
       ctx.shadowColor = 'transparent';
-      line($('byline').textContent, 390, '500 52px Arial', ink, 12);
+      line($('byline').textContent, 390, '500 52px Georgia, serif', ink, 12);
     } else if (t.label != null) {
       // Balance two short lines instead of squeezing long titles into one.
-      const title = photos[t.label].title.toUpperCase();
-      const font = '600 18px Arial, sans-serif';
+      const title = photos[t.label].title;
+      const font = '600 18px Georgia, serif';
       ctx.textAlign = 'left';
-      ctx.font = font;
+      ctx.font = 'small-caps ' + font;
       ctx.letterSpacing = '1.25px';
-      const cuts = Array.from(title.matchAll(/ (?=[A-Z])/g), (m)=>m.index);
+      const cuts = Array.from(title.matchAll(/ (?=[A-Za-z])/g), (m)=>m.index);
       const distance = (i)=>Math.abs(i - title.length / 2);
       const cut = cuts.sort((a, b)=>distance(a) - distance(b))[0];
       if (ctx.measureText(title).width > 204 && cut) {
@@ -1974,9 +1981,9 @@ function uploadSigns(gl, texture, model) {
       } else {
         line(title, 32, font, '#191b1d', 1.25, 14, 204);
       }
-      line('Nathan Olsson', 73, '500 14px Arial', '#424449', 1.6, 14, 204);
+      line('Nathan Olsson', 73, '500 14px Georgia, serif', '#424449', 1.6, 14, 204);
     } else if (t.chapter != null) {
-      line(rooms[t.chapter].name, 135, '500 43px Arial, sans-serif', ink, 5);
+      line(rooms[t.chapter].name, 135, '500 43px Georgia, serif', ink, 5);
     }
     ctx.restore();
   }

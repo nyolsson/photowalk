@@ -244,7 +244,7 @@ function lettering(){
  ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='#58504c'
  let lines=['CLEMENS XI','PONT · MAX','FONTIS ET FORI','ORNAMENTO','ANNO · SAL','MDCCXI','PONTIF · XI']
  for(let i=0;i<lines.length;i++){
- ctx.font='500 '+(i===2?62:72)+'px Georgia,serif'
+ ctx.font='small-caps 500 '+(i===2?62:72)+'px Georgia,serif'
  ctx.fillText(lines[i],320,85+106*i,575)}
  tex.dedication=new T.CanvasTexture(sheet)
 }

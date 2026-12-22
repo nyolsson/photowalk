@@ -37,14 +37,14 @@ window.createInteractiveGallery = function({photos, place, exhibits, kit, displa
     for (const [u,d] of path)ctx.lineTo(start+d,z0+u);
     ctx.lineTo(x0,z0+cut);
     ctx.closePath();
-    ctx.fillStyle='#414963';
+    ctx.fillStyle='#263445';
     ctx.fill();
-    ctx.strokeStyle='#211f20';
-    ctx.lineWidth=122;
+    ctx.strokeStyle='#e2c79c';
+    ctx.lineWidth=78;
     ctx.beginPath();
     for (const [u,d] of path)ctx.lineTo(start+d,z0+u);
     ctx.stroke();
-    ctx.fillStyle='#262426';
+    ctx.fillStyle='#e2c79c';
     for (const s of [-1,1]) ctx.fillRect(x0, z0+s*cut, thick,s*(span-cut));
     ctx.strokeStyle='#ffe0a8'; ctx.lineWidth=91;
     for (const p of prints) {
@@ -72,11 +72,11 @@ window.createInteractiveGallery = function({photos, place, exhibits, kit, displa
       ctx.restore();
     }
     waves(start+1250,z0,1);
-    waves(5550,14560,.56);
+    waves(3830,14560,.75);
     ctx.fillStyle='#fff5dc';
-    ctx.font='600 640px Arial';
-    ctx.fillText('Through',7830,14230,3350);
-    ctx.fillText('the Frame',7830,14940,3350);
+    ctx.font='small-caps 500 880px Georgia, serif';
+    ctx.fillText('Through',7270,14110,4520);
+    ctx.fillText('the Frame',7270,15030,4520);
     ctx.restore();
   }
   function build({face,flat,block,lamp,picture,letters,add,rt,scale,east,west,vert,eye,quad,oculus,triangle}){
