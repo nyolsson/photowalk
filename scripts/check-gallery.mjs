@@ -21,13 +21,8 @@ function element(tag) {
     setAttribute(key,value) { this[key] = value; },
     showModal() { this.open = true; },
     toDataURL:() => 'data:',
-    getContext() {
-      const draw = (...args) => assert(args.every(Number.isFinite), 'Invalid map coordinates');
-      return { canvas:this, setTransform:draw, clearRect:draw, fillRect:draw, strokeRect:draw,
-        arc:draw, beginPath:draw, closePath:draw, lineTo:draw, moveTo:draw, stroke:draw, fill:draw,
-        translate:draw, scale:draw, save:draw, restore:draw, fillText() {},
-        createLinearGradient:() => ({addColorStop() {}}) };
-    }
+    removeAttribute(key) { delete this[key]; },
+    focus() {}
   };
 }
 
@@ -70,7 +65,9 @@ export function checkGallery(catalog, read) {
     return nodes.get(id);
   };
   const context = createContext({
-    window:{}, document:{querySelector:get, getElementById:get, createElement:element, head:get('head')},
+    window:{}, document:{querySelector:get, getElementById:get, createElement:element,
+      createElementNS:(_,tag)=>element(tag), head:get('head')},
+    guide:get('guide'), index:get('index'), schedule() {},
     sheet:{addEventListener() {}}, stage:get('stage'), viewer:get('viewer'), big:get('big'),
     stopInput() {}, visitGallery() {}, clearTimeout() {}, setTimeout() {}, loadPrint() {}
   });
@@ -80,10 +77,45 @@ export function checkGallery(catalog, read) {
   }
   const museum = read('gallery/museum.js');
   run(section(museum, 'const { photoTitles,', 'let x = left,'));
-  run(section(museum, 'function paintPlan()', 'function createProgram('));
-  get('#plan').width = 650;
-  get('#plan').height = 980;
-  run('paintPlan()');
+  // Run the production room buttons and position indicator in museum coordinates.
+  const plan = get('#plan'), drawing = get('mapDrawing');
+  plan.getBoundingClientRect = ()=>({left:20,width:43});
+  get('openWalks').lastElementChild = element('span');
+  run(section(museum,'let x = left,','function clear(') +
+      section(museum,'const angleDelta =','\n') + '\n' +
+      section(museum,'function mapRoom(', 'function returnToHall(') +
+      section(museum,'function createPlan()', 'function createProgram(') +
+      'let selectedPhoto, walkOverview, galleryZoom; map();');
+  const names = ['Land and Tide','In Passing','Human Geometry','Foyer','Through the Frame'];
+  assert.equal(drawing.children.filter(node=>node.tag==='polygon').length, names.length);
+  for (const node of drawing.children) {
+    if (node.points) assert(node.points.split(/[ ,]/).every(v=>Number.isFinite(Number(v))), 'Invalid map coordinates');
+  }
+  assert.equal(plan.children.length,names.length);
+  for (const button of plan.children) {
+    const id = Number(button.dataset.room);
+    assert.equal(button['aria-label'],'Go to '+names[id]);
+    for (const east of [false,true]) {
+      button.onclick({detail:1, clientX:east?46:25});
+      run('map()');
+      assert.equal(get('mapLocation').textContent,names[id],'Map destination for '+names[id]);
+      assert.equal(button['aria-current'],'location');
+      assert.equal(plan.children.filter(b=>b['aria-current']).length,1);
+      assert.equal(run('x'),id===4?6380:east&&id!==3?5100:1200,'Map aisle');
+      assert.equal(run('z'),[3460,7900,12340,15350,6440][id],'Map position');
+      for (const key of ['left','top']) {
+        const pct=parseFloat(get('compass').style[key]);
+        assert(pct>=0 && pct<=100,'Map heading outside plan');
+      }
+      run('galleryZoom=2');
+      button.onclick({detail:2,clientX:25});
+      assert.equal(run('galleryZoom'),2,'A double click must only jump once');
+    }
+  }
+  const entryButton = plan.children.find(b=>Number(b.dataset.room)===3);
+  entryButton.onclick({detail:0});
+  run('map()');
+  assert.equal(get('mapLocation').textContent,'Foyer','Keyboard map entry');
   const ids = catalog.prints.map(p => p.id);
   checkLinks(catalog,read,run('photos'));
   run('photos.forEach(p=>window.MuseumArt.url(p.id))');

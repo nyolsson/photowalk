@@ -31,54 +31,7 @@ window.createInteractiveGallery = function({photos, place, exhibits, kit, displa
     if (x<start+r+15 && Math.abs(z-z0)>cut-r-12) return false;
     return x<start || contains(x,z,r+27);
   }
-  function paintPlan(ctx){
-    ctx.beginPath();
-    ctx.moveTo(x0,z0-cut);
-    for (const [u,d] of path)ctx.lineTo(start+d,z0+u);
-    ctx.lineTo(x0,z0+cut);
-    ctx.closePath();
-    ctx.fillStyle='#263445';
-    ctx.fill();
-    ctx.strokeStyle='#e2c79c';
-    ctx.lineWidth=78;
-    ctx.beginPath();
-    for (const [u,d] of path)ctx.lineTo(start+d,z0+u);
-    ctx.stroke();
-    ctx.fillStyle='#e2c79c';
-    for (const s of [-1,1]) ctx.fillRect(x0, z0+s*cut, thick,s*(span-cut));
-    ctx.strokeStyle='#ffe0a8'; ctx.lineWidth=91;
-    for (const p of prints) {
-      const [nx,,nz]=p.n;ctx.beginPath();
-      for(const s of [-1,1])ctx.lineTo(p.x+128*nx+.39*p.width*s*nz,p.z+128*nz-.39*p.width*s*nx);
-      ctx.stroke();
-    }
-    ctx.save();
-    ctx.textAlign='center';
-    ctx.textBaseline='middle';
-    // A compact map keeps the full room name on the open field beside the foyer.
-    ctx.fillStyle='#ffe0a8';
-    // Match the mark above the door with the map key below the plan.
-    function waves(x,z,size) {
-      ctx.save();
-      ctx.translate(x,z);
-      ctx.scale(size,size);
-      ctx.lineCap='round';
-      ctx.lineWidth=78;
-      for(let k=-1;k<=1;k++){
-        ctx.beginPath();
-        for(let i=-40;i<=40;i++)ctx.lineTo(19*i,260*k+80*Math.sin(i*.17));
-        ctx.stroke();
-      }
-      ctx.restore();
-    }
-    waves(start+1250,z0,1);
-    waves(3830,14560,.75);
-    ctx.fillStyle='#fff5dc';
-    ctx.font='small-caps 500 880px Arial, sans-serif';
-    ctx.fillText('Through',7270,14110,4520);
-    ctx.fillText('the Frame',7270,15030,4520);
-    ctx.restore();
-  }
+  const outline = path.map(([u,d])=>[start+d,z0+u]);
   function build({face,flat,block,lamp,picture,letters,add,rt,scale,east,west,vert,eye,quad,oculus,triangle}){
     const accent=kit.metal, glow=kit.cove, dark='#171b26';
     const skin='#292634',mat=27;
@@ -163,5 +116,5 @@ window.createInteractiveGallery = function({photos, place, exhibits, kit, displa
       block(at(ceiling-7,384,-58),length*.62,14,14,dark,12,0,n);
     }
   }
-  return {name,x0,z0,cut,top,start,far,prints,contains,clear,paintPlan,build};
+  return {name,x0,z0,cut,top,start,far,prints,contains,clear,outline,build};
 };

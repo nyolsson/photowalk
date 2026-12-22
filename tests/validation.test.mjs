@@ -23,6 +23,11 @@ test('a broken file-only walk route fails independently of the web route', () =>
   assert.throws(()=>checkGallery(catalog,load), /Walk directory link/);
 });
 
+test('a map shortcut must arrive at the room named on its button', () => {
+  const load = replaceIn('gallery/museum.js', 'mapRoom(id,east);', 'mapRoom(3,east);');
+  assert.throws(()=>checkGallery(catalog,load), /Map destination/);
+});
+
 test('an Index click must open the same print that its button displays', () => {
   const load = replaceIn('gallery/museum.js', 'row.onclick = ()=>showPhoto(p.id)', 'row.onclick = ()=>showPhoto(0)');
   assert.throws(()=>checkGallery(catalog,load), /Index button/);

@@ -1,7 +1,7 @@
 (() => {
 'use strict';
 const { photoTitles, previews, displaySizes } = window.museumCollection;
-const view = document.querySelector('#view'), plan = document.querySelector('#plan').getContext('2d');
+const view = document.querySelector('#view'), plan = document.querySelector('#plan');
 const $ = (id)=>document.getElementById(id);
 // Three linked halls and a chamber nested within the middle bay.
 // One coordinate system drives the floor, the shelves, the map and movement.
@@ -634,18 +634,14 @@ function walkToFloor(ray) {
   }, yaw, true);
 }
 
-function mapRoom(e) {
-  const rect = plan.canvas.getBoundingClientRect();
-  const X = ((e.clientX - rect.left) / rect.width * plan.canvas.width - 37) / .06;
-  const Z = ((e.clientY - rect.top) / rect.height * plan.canvas.height - 15) / .06;
-  const onKey = X >= 5000 && X <= width && Z >= entry && Z <= end;
-  if (onKey || (X >= middleWidth && Math.abs(Z - interactive.z0) < run/2)) return visitGallery();
-  if (X < 0 || X > width || Z < 0 || Z > end || Z > depth && X > 2400) return;
+function mapRoom(room, east) {
+  if (room === 4) return visitGallery();
   galleryZoom = 1;
   stopInput();
+  walkOverview = false;
   selectedPhoto = -1;
-  x = Z > depth ? left : X < (Math.abs(Z-interactive.z0)<run/2 ? middleWidth : width)/2 ? left : right;
-  z = Z > depth ? end - 470 : Math.min(2, Math.floor((Z + thick / 2) / (run + thick))) * (run + thick) + run - 540;
+  x = east && room !== 3 ? right : left;
+  z = room === 3 ? end - 470 : room * (run + thick) + run - 540;
   yaw = 0;
   pitch = 0;
   schedule();
@@ -836,14 +832,107 @@ function stopInput() {
   schedule();
 }
 window.onblur = stopInput;
-plan.canvas.ondblclick = mapRoom;
-plan.canvas.onclick = (e)=>{
-  if (e.pointerType === 'touch' || primaryTouch()) mapRoom(e);
-};
-// The museum plan is static. Move only its arrow, keeping the canvas
-// and the click coordinates unchanged as the visitor turns or walks.
-const compass = $('compass');
-let mappedX, mappedZ, mappedYaw, mappedAction, mappedRoom;
+
+// Build the etched plan once, in the same coordinates as the camera.
+// Doorways are slightly wider on the drawing to survive the small scale.
+function createPlan() {
+  const drawing = $('mapDrawing'), caption = $('mapLocation'), hint = $('mapHint');
+  drawing.setAttribute('viewBox', '0 0 ' + width + ' ' + end);
+  function shape(tag, attrs) {
+    const node = document.createElementNS('http://www.w3.org/2000/svg', tag);
+    for (const [key, value] of Object.entries(attrs)) node.setAttribute(key, value);
+    drawing.append(node);
+    return node;
+  }
+  const [upper, lower, lobby] = bands.map(edge=>edge + thick / 2);
+  const split = middleWidth + thick / 2, foyerWidth = left * 2;
+  const {outline, z0, cut} = interactive;
+  const bay = outline.map(([u,v],i)=>[i === 0 || i === outline.length-1 ? split : u, v]);
+  const destinations = [
+    [rooms[0].name, 0, 0, width, upper],
+    [rooms[1].name, 0, upper, split, lower],
+    [rooms[2].name, 0, lower, width, lobby],
+    ['Foyer', 0, lobby, foyerWidth, end],
+    [interactive.name, split, upper, width, lower]
+  ];
+  const floors = destinations.map(([,a,b,c,d],i)=>{
+    const points = i === 4 ? bay : [[a,b],[c,b],[c,d],[a,d]];
+    return shape('polygon', {points:points.join(' ')});
+  });
+  for (const work of obstacles) {
+    shape('circle', {cx:work.x, cy:work.z, r:Math.max(185,work.r-40)});
+  }
+  const walls = [
+    [[0,end],[0,0],[width,0],[width,upper]],
+    [[width,lower],[width,lobby]], [[foyerWidth,lobby],[foyerWidth,end],[0,end]],
+    [[split,upper],[split,z0-cut]], [[split,z0+cut],[split,lower]], bay
+  ];
+  for (const edge of bands) {
+    const v = edge + thick / 2;
+    for (const [a,b] of spans(edge)) {
+      walls.push([[a ? a+80 : a,v],[b === width || b === foyerWidth ? b : b-80,v]]);
+    }
+  }
+  for (const p of panels) walls.push([[p.x,p.z-p.length/2],[p.x,p.z+p.length/2]]);
+  for (const line of walls) shape('polyline', {points:line.join(' ')});
+  shape('path', {
+    transform:'translate(' + ((split+width)/2) + ' ' + z0 + ') scale(60) translate(-12 -12)',
+    d:'M1 7q2.75-3 5.5 0t5.5 0t5.5 0t5.5 0M1 12q2.75-3 5.5 0t5.5 0t5.5 0t5.5 0M1 17q2.75-3 5.5 0t5.5 0t5.5 0t5.5 0'
+  });
+
+  const buttons = [];
+  let current, timer, lastClick;
+  function highlight(id) {
+    floors.forEach((floor,i)=>floor.classList.toggle('pointed',i === id));
+    hint.hidden = id === undefined;
+    if (!hint.hidden) hint.textContent = destinations[id][0];
+  }
+  // Tab order follows the plan from the far hall to the foyer.
+  for (const id of [0,1,4,2,3]) {
+    const [name,a,b,c,d] = destinations[id];
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.dataset.room = id;
+    button.setAttribute('aria-label','Go to ' + name);
+    Object.assign(button.style, {
+      left:a/width*100+'%', top:b/end*100+'%',
+      width:(c-a)/width*100+'%', height:(d-b)/end*100+'%'
+    });
+    button.onpointerenter = e=>{ if (e.pointerType === 'mouse') highlight(id); };
+    button.onpointerleave = button.onblur = ()=>highlight();
+    button.onfocus = ()=>{ if (button.matches(':focus-visible')) highlight(id); };
+    button.onclick = e=>{
+      // Navigate on the first click, including a tap or keyboard activation.
+      if (e.detail > 1 && lastClick === id) return;
+      lastClick = id;
+      let east = false;
+      if (e.detail && id < 3) {
+        const bounds = plan.getBoundingClientRect();
+        east = (e.clientX-bounds.left) * width / bounds.width > rooms[id].span/2;
+      }
+      highlight();
+      mapRoom(id,east);
+    };
+    plan.append(button);
+    buttons[id] = button;
+  }
+  return room=>{
+    if (room === current) return;
+    if (current !== undefined) {
+      buttons[current].removeAttribute('aria-current');
+      clearTimeout(timer);
+      caption.classList.toggle('arrival',true);
+      timer = setTimeout(()=>caption.classList.toggle('arrival',false),1450);
+    }
+    current = room;
+    buttons[room].setAttribute('aria-current','location');
+    floors.forEach((floor,i)=>floor.classList.toggle('here',i === room));
+    caption.textContent = destinations[room][0];
+  };
+}
+
+const showRoom = createPlan(), compass = $('compass');
+let mappedX, mappedZ, mappedYaw, mappedAction;
 function map() {
   const action = atDoor() ? 'In Passing' : inGallery() ? 'All walks' : interactive.name;
   if (x === mappedX && z === mappedZ && yaw === mappedYaw && action === mappedAction) return;
@@ -860,66 +949,10 @@ function map() {
     link.setAttribute('aria-label',label);
     link.title=label;
   }
-  const location = inGallery() ? interactive.name : z > depth ? 'Foyer' :
-    rooms[Math.floor((z + thick / 2) / (run + thick))].name;
-  if (mappedRoom !== location) {
-    mappedRoom = location;
-    $('mapLocation').textContent = location;
-  }
-  const px=37+x*.06, py=15+z*.06;
-  const tx = (px - 36) * 100 / 72, ty = (py - 36) * 100 / 72;
-  compass.style.transform = 'translate(' + tx + '%,' + ty + '%) rotate(' + yaw + 'rad)';
-}
-
-function paintPlan() {
-  const c = plan;
-  c.setTransform(1, 0, 0, 1, 0, 0);
-  c.clearRect(0, 0, c.canvas.width, c.canvas.height);
-  c.setTransform(.06,0,0,.06,37,15);
-  // Draw in museum coordinates so door gaps and touch targets agree.
-  c.lineJoin = 'round';
-  c.fillStyle = '#34424b';
-  c.fillRect(0, 0, width, depth);
-  c.fillRect(0, depth, 2400, end - depth);
-  const tones = ['#496781', '#74576a', '#816b51'];
-  for (const [i, room] of rooms.entries()) {
-    const top = i * (run + thick);
-    const floor = c.createLinearGradient(0, top, room.span, top + run);
-    floor.addColorStop(0, tones[i]);
-    floor.addColorStop(1, '#222b36');
-    c.fillStyle = floor;
-    c.fillRect(0, top, room.span, run);
-  }
-  c.fillStyle = '#121923';
-  c.strokeStyle = '#ddc49a';
-  c.lineWidth = 58;
-  for (const edge of bands) {
-    for (const [a, b] of spans(edge)) {
-      c.fillRect(a, edge, b-a, thick);
-      c.strokeRect(a, edge, b-a, thick);
-    }
-  }
-  c.lineWidth = 105;
-  c.strokeStyle = '#ffebc6';
-  c.beginPath();
-  for (const [u,v] of [[0,0],[width,0],[width,depth],[2400,depth],[2400,end],[0,end]]) c.lineTo(u,v);
-  c.closePath();
-  c.stroke();
-  c.fillStyle = '#141b25';
-  c.strokeStyle = '#e9d6b3';
-  c.lineWidth = 55;
-  for (const p of panels) {
-    const a = p.x-panelWidth/2, b = p.z-p.length/2;
-    c.fillRect(a,b,panelWidth,p.length);
-    c.strokeRect(a,b,panelWidth,p.length);
-  }
-  for (const work of obstacles) {
-    c.beginPath();
-    c.arc(work.x, work.z, work.r, 0, 2*Math.PI);
-    c.fill();
-    c.stroke();
-  }
-  interactive.paintPlan(c);
+  showRoom(inGallery() ? 4 : z > depth ? 3 : Math.floor((z + thick / 2) / (run + thick)));
+  compass.style.left = x/width*100+'%';
+  compass.style.top = z/end*100+'%';
+  compass.style.transform = 'translate(-50%,-50%) rotate(' + yaw + 'rad)';
 }
 
 function architecture() {
@@ -2646,7 +2679,6 @@ function makeInterior() {
   const { program, u } = createProgram(gl);
   const { bind, texture, neutral, ready, dispose } = loadMaterials(gl);
   const model = architecture();
-  paintPlan();
   blockers.length = 0;
   for (const q of model.faces){
     if ((q.type === 1 || q.type === 2 || q.type === 17) && q.d[1] < 0) blockers.push(q);

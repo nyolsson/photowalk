@@ -58,7 +58,7 @@ footer {
   align-items: flex-end;
   justify-content: space-between;
 }
-header button,#legend {
+header button {
   pointer-events: auto;
 }
 .round,.pill {
@@ -82,7 +82,7 @@ header button,#legend {
   background: #fcfcfc;
   color: #191919;
 }
-header button,#walkControls,#legend {
+header button,#walkControls {
   background: rgba(35,36,38,.69);
   color: #f3f2ef;
   backdrop-filter: blur(14px) saturate(.68);
@@ -98,7 +98,7 @@ header .round:hover,header .pill:hover {
 #stickToggle[aria-pressed="false"] svg {
   opacity: .48;
 }
-#walkControls,#legend {
+#walkControls {
   border-radius: 13px;
   transform: scale(.87);
 }
@@ -260,26 +260,102 @@ footer #speed {
   font-weight: 600;
 }
 
-#legend {
-  transform-origin: bottom right;
-  padding: 7px 4px 0;
+/* The plan and heading share one scale. Labels and hit padding stay legible
+   at the smallest size, and hovering never moves a destination. */
+#plan {
+  --plan-width: clamp(62px, 9.2vh, 74px);
+  --plan-scale: .65;
+  --brass: #f5c987;
+  position: absolute;
+  bottom: 4px;
+  right: 2px;
+  width: calc(var(--plan-width) * var(--plan-scale));
+  color: #fff9ee;
+  opacity: .93;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
 }
-#planLayer {
-  position: relative;
+#mapDrawing {
+  display: block;
+  width: 100%;
+  overflow: visible;
+  opacity: .64;
+  filter: drop-shadow(0 1px 1px #100d0bcc) drop-shadow(0 0 3px #15130e66);
+}
+#mapDrawing polygon { fill: #151616; fill-opacity: .34; }
+#mapDrawing .here { fill: var(--brass); fill-opacity: .29; }
+#mapDrawing .pointed { fill: currentColor; fill-opacity: .32; }
+#mapDrawing .here.pointed { fill: var(--brass); fill-opacity: .48; }
+#mapDrawing circle { fill: currentColor; fill-opacity: .58; }
+#mapDrawing polyline {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: calc(1px * var(--plan-scale));
+  vector-effect: non-scaling-stroke;
+  stroke-opacity: .88;
+  stroke-linecap: square;
+}
+#mapDrawing path {
+  fill: none;
+  stroke: var(--brass);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 #compass {
   position: absolute;
-  left: 0;
-  top: 0;
-  width: calc(100% * 72 / 650);
+  width: calc(18px * var(--plan-scale));
+  height: calc(18px * var(--plan-scale));
+  overflow: visible;
+  color: var(--brass);
+  filter: drop-shadow(0 1px 2px #120c07c2);
   pointer-events: none;
   will-change: transform;
 }
-#plan {
-  width: clamp(112px,min(17.5vw,21.25vh),165px);
-  display: block;
-  cursor: pointer;
-  touch-action: manipulation;
+#plan button {
+  position: absolute;
+  pointer-events: auto;
+}
+#plan button::after {
+  content: "";
+  position: absolute;
+  inset: 0 -7px 0 -8px;
+}
+#plan [data-room="0"]::after { top: -6px; }
+#plan [data-room="1"]::after { right: 0; }
+#plan [data-room="3"]::after { inset: 0 -15px -11px -8px; }
+#plan [data-room="4"]::after { inset: 0 -11px 0 -2px; }
+#mapLocation, #mapHint {
+  position: absolute;
+  bottom: calc(100% + 7px);
+  right: 0;
+  width: max-content;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.2;
+  letter-spacing: .025em;
+  text-shadow: 0 1px 2px #060504e0, 0 1px 6px #110e0bd9;
+}
+#mapLocation { opacity: 0; }
+#mapLocation.arrival { opacity: 1; }
+#plan:has(#mapHint:not([hidden])) #mapLocation { visibility: hidden; }
+#plan:focus-within, #plan:has(:focus-visible) #mapDrawing { opacity: 1; }
+@media (hover: hover) {
+  #plan:hover, #plan:hover #mapDrawing { opacity: 1; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  html:not(.motion-off) :is(#plan,#mapDrawing) { transition: opacity .15s; }
+  html:not(.motion-off) #mapDrawing polygon { transition: fill-opacity .14s; }
+  html:not(.motion-off) #mapLocation:not(.arrival) { transition: opacity .22s; }
+}
+@media (pointer: coarse) {
+  #plan { --plan-width: 78px; }
+  #plan [data-room="0"]::after { inset: -14px -12px 0 -14px; }
+  #plan [data-room="1"]::after { inset: 0 0 0 -14px; }
+  #plan [data-room="2"]::after { inset: 0 -12px 0 -14px; }
+  #plan [data-room="3"]::after { inset: 0 -20px -14px -14px; }
+  #plan [data-room="4"]::after { inset: 0 -13px 0 -5px; }
 }
 dialog {
   margin: auto;
@@ -429,16 +505,6 @@ dialog::backdrop {
   #walkControls {
     transform-origin: bottom center;
   }
-  #legend {
-    transform-origin: top right;
-    position: fixed;
-    right: 12px;
-    top: max(66px,calc(env(safe-area-inset-top) + 54px));
-    padding: 4px 1px 0;
-  }
-  #plan {
-    width: 100px;
-  }
   .indexBar {
     padding: 10px;
     gap: 8px;
@@ -517,9 +583,7 @@ dialog::backdrop {
   }
   #res { position: static; margin-top: 6px; }
 }
-@media(max-height:480px){#plan {
-  width: 75px;
-}#hint .walk,#hint .bindings {
+@media(max-height:480px){#hint .walk,#hint .bindings {
   display: none;
 }#hint {
   padding-top: 5px;
@@ -570,17 +634,9 @@ dialog::backdrop {
   }
 }
 @media (pointer: coarse) and (max-width: 760px) {
-  #legend {
-    position: absolute;
-    inset: auto 0 0 auto;
-    transform-origin: bottom right;
-  }
-  /* Reserve the map's rendered width and a gap, before scaling the panel. */
-  #walkControls { max-width: calc((100% - 100px) / .757); }
+  #walkControls { max-width: calc((100% - 96px) / .757); }
 }
 @media (pointer: coarse) and (max-width: 359px) {
-  #legend #plan { width: 75px; }
-  #walkControls { max-width: calc((100% - 78px) / .757); }
   #touchHint div { gap: 4px; }
 }
 @media (pointer: coarse) and (prefers-reduced-motion: reduce) {
@@ -1183,8 +1239,6 @@ dialog::backdrop {
   #indexWalks span+span { font-size:12px; }
 }
 
-#plan{width:clamp(98px,min(16.5vw,17.75vh),145px)}
-@media(max-width:760px){#plan{width:92px}}
 #walkStrip .thumb{object-fit:contain;background:#1a1a1e;}
 
 
@@ -1427,26 +1481,15 @@ html:has(body.scrollRoom)::-webkit-scrollbar { display: none; }
   #guide.cover .gestures, #guide.cover #keyboardGuide { margin: 10px 0; padding: 8px 0; }
 }
 
-/* A fixed floor plan with a rotating heading and a live room caption. */
-#legend {
-  background: linear-gradient(145deg,rgba(31,37,45,.96),rgba(12,16,23,.94));
-  border-color: #f9dca973;
-  box-shadow: 0 6px 24px #0005, inset 0 0 0 3px #ffffff06;
-  padding-block: 7px;
+/* Leave the lower right corner free for a room jump in narrow windows. */
+@media (max-width:760px) {
+  footer { justify-content:flex-start; }
+  #walkControls { transform-origin:bottom left; }
+  #mapLocation, #mapHint { bottom:max(calc(100% + 7px),109px); }
 }
-#mapLocation {
-  width: 0;
-  min-width: 100%;
-  color: #ffe1ad;
-  text-align: center;
-  text-wrap: balance;
-  font-size: 14px;
-  line-height: 1.06;
-  margin-bottom: 7px;
+@media (max-width:760px) and (orientation:portrait) {
+  #walkControls { transform:scale(.757); max-width:calc((100% - 96px) / .757); }
 }
-#compass { overflow: visible; filter: drop-shadow(0 1px 2px #000b); }
-#planLayer { clip-path: inset(-5px); }
-@media (max-width: 760px), (max-height: 510px) {
-  #mapLocation { font-size: 12px; margin-bottom: 4px; }
-  #legend { padding-block: 4px; }
+@media (max-width:360px) and (pointer:fine) {
+  #walkControls { transform:scale(.64); max-width:calc((100% - 96px) / .64); }
 }
