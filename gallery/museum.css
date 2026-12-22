@@ -1302,16 +1302,17 @@ html:has(body.scrollRoom)::-webkit-scrollbar { display: none; }
 #guide.cover #byline {
   display: block;
   color: var(--brass);
-  font: 550 12px/1.4 var(--guide-font);
-  letter-spacing: .22em;
-  text-transform: uppercase;
+  font: 550 14px/1.4 var(--guide-font);
+  letter-spacing: .15em;
+  font-variant-caps: small-caps;
   margin-bottom: 19px;
 }
 #guide.cover #guideTitle {
   margin: 0;
   color: #faf8f1;
   font: 400 clamp(38px,4.1vw,55px)/1.04 Georgia,'Times New Roman',serif;
-  letter-spacing: -.043em;
+  font-variant-caps: small-caps;
+  letter-spacing: -.012em;
   text-wrap: balance;
 }
 #guide.cover .gestures, #guide.cover #keyboardGuide {
