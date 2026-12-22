@@ -171,8 +171,13 @@ function startBanks(terrain,tex,survey,mobile) {
   if(location.protocol==='file:'||typeof Worker==='undefined'||navigator.hardwareConcurrency<4)return {};
   function start(side,keys) {
     return new Promise((resolve,reject)=>{
-      const worker=new Worker('bank-worker.js?v=1');
-      const timer=setTimeout(()=>{stop();resolve(null)},4500);
+      const src=window.bankProgram
+        ? URL.createObjectURL(new Blob([window.bankProgram],{type:'text/javascript'}))
+        : 'bank-worker.js?v=2';
+      let worker;
+      try{worker=new Worker(src)}
+      finally{if(window.bankProgram)URL.revokeObjectURL(src)}
+      const timer=setTimeout(()=>{stop();resolve(null)},1800);
       function stop(event){
         if(event?.persisted)return;
         clearTimeout(timer);

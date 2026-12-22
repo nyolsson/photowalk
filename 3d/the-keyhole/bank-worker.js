@@ -1,12 +1,14 @@
 // Geometry only. The main thread owns all GPU objects and lighting uniforms.
 'use strict';
-importScripts('../../vendor/three.min.js?v=188','terrain.js?v=1');
+if(!self.THREE)importScripts('../../vendor/three.min.js?v=188','terrain.js?v=2');
 self.window=self;
 self.onmessage=async ({data})=>{
   try{
     const {side,images:tex,survey,mobile,profiles,wash}=data;
-    if(side==='north')importScripts('backshore.js?v=51','northshore.js?v=51');
-    else importScripts('headland.js?v=41');
+    if(!self.makeNorthshore){
+      if(side==='north')importScripts('backshore.js?v=51','northshore.js?v=51');
+      else importScripts('headland.js?v=41');
+    }
     self.keyholeWash=wash;
     self.blockProfiles=profiles;
     const patches=[];

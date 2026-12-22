@@ -2,6 +2,7 @@ import { mkdir, copyFile, readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { getWorkerBundleDir, writeAssets, writeRootConfig, writeWorkerConfig } from '@cloudflare/build-output-utils';
 import config from './cloudflare.config.ts';
+import {packTerrain} from './terrain.mjs';
 
 // Keep server modules separate from the public museum files.
 const root = process.cwd();
@@ -20,6 +21,7 @@ for (const visit of visits) {
 }
 await mkdir(bundle, { recursive: true });
 for (const file of modules) await copyFile(file, join(bundle, file));
+await packTerrain(join(root, 'public'));
 await writeAssets({ root, sourceDirectory: join(root, 'public') });
 await writeWorkerConfig({
   root, config: config.worker,
