@@ -175,7 +175,7 @@ window.makeSurf=function({T,shore,ground,stones,mobile}){
   }
   pack();
   // Fixed steps keep the wave Courant number bounded across frame rates.
-  const fixed=mobile?1/30:1/60;
+  const fixed=1/60;
   let pending=0;
   function advance(dt){
     if(!(dt>0))return;
