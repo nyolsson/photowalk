@@ -11,9 +11,9 @@ const dims={side:[0,0,1254,1254],recess:[333,447,568.125,263.125],street:[-174,2
 const tex={},scene=new T.Scene(),camera=new T.PerspectiveCamera(),time={value:0}
 let renderer,ready=false,want=false,failed=false
 function streetHeight(x,d){
- let rise=sm(8.1,13.8,-x)*sm(9,27,d)*(1-sm(30.5,46,d))
- let other=sm(11.85,16.15,x)*sm(12,30,d)*(1-sm(36,46,d))
- return mix(mix(ground(d),-1.57,rise),-1.94+.23*sm(30,36,d),other*(1-.46*sm(20.3,24,x)))
+ let rise=sm(8.1,12.3,-x)*sm(9,27,d)*(1-sm(31.6,46,d))
+ let other=sm(11.85,15.1,x)*sm(12,29,d)*(1-sm(37,48,d))
+ return mix(mix(ground(d),-1.57,rise),-1.94+.23*sm(30,36,d),other*(1-.46*sm(23.,27.,x)))
 }
 function px(u,v,d,tu=u,tv=v,light=1){return [X(u,d),Y(v,d),d,tu,tv,light,d]}
 function wv(x,y,d,u,v,light=1,q=1){return [x,y,d,u,v,light,q]}
@@ -194,6 +194,12 @@ function waterJet(x,y,ex,ey,d,w){
 const lamps=window.piazzaLights(scene,`
  float a=atan(st.x,st.y);
  float f=exp(-r*5.6)*.42+.44*exp(-r*9.)+pow(abs(sin(a*7.)),62.)*exp(-r*5.3)*.25;
+ // Only the taxi uses cool lamps. Their beam falls away at grazing angles.
+ if(tint.b>tint.r){
+  vec2 fromLamp=cameraPosition.xz-vec2(16.3,-30.);
+  float facing=dot(fromLamp,vec2(-.2182,.9759))/max(.01,length(fromLamp));
+  f*=smoothstep(.38,.86,facing);
+ }
  float falloff=f*(1.-smoothstep(.68,1.,r));
 `)
 function glow(x,y,d,r,intensity){
@@ -388,7 +394,6 @@ function streets(){
  let radius=8.4-j*1.65
  grid('wide',24,1,(t,s)=>px(-86+j*10+cos(TWO*t)*(radius+s),281+radius+sin(TWO*t)*(radius+s),15.35,-80,281,.66))}
  glow(X(-19,15.4),Y(307,15.4),15.2,2.24,1.25)
- glow(16.35,-1.72,30.32,1.5,.48);glow(16.89,-1.72,30.32,1.5,.48)
  glow(X(953,61.5),Y(572,61.5),61.3,7,.45)
  glow(21.06,5.79,-.13,4.9,.47);glow(-.35,6.46,-13.1,4.8,.46)
  
@@ -417,120 +422,20 @@ function streets(){
  }
  street([[-100,381],[-75,365],[-55,372],[-24,379],[0,385],[16,388],[77,414],[88,414],[89,411],[110,414],[116,423],[157,431],[159,414],[168,406],[185,407],[199,415],[197,423],[213,425],[226,431],[238,438],[245,449],[287,465],[304,476],[304,493],[309,497],[305,503],[305,518],[317,516],[327,520]],[[-102,24],[-8,26.8],[70,32],[161,40.5],[206,46.8],[245,53],[305,67],[326,71]],[[-104,694],[29,670],[150,664],[210,654],[309,643]],true)
  street([[910,480],[928,478],[936,470],[947,470],[952,480],[957,459],[1030,401],[1030,393],[1116,315],[1117,289],[1127,282],[1131,286],[1131,302],[1195,249],[1195,216],[1173,210],[1208,143],[1216,105],[1240,99],[1240,83],[1261,65]],[[910,71],[949,65.8],[1030,50],[1135,39],[1196,32.7],[1264,31.6]],[[910,661],[968,658],[1030,668],[1130,683],[1196,702],[1261,709]],false)
- // Local +Z faces the headlights. Batch all three cars for mobile and
- // sample the piazza elevation for moving reflections on paint and glass.
- const positions=[],colors=[],gloss=[]
- function hatch(cx,depth,angle,paint,taxi=false){
-  const c=cos(angle),s=sin(angle)
-  // Follow the grade between axles while keeping the body rigid.
-  const road=(x,z)=>streetHeight(cx+x*c+z*s,depth-z*c+x*s)
-  const front=road(0,1.18),rear=road(0,-1.18)
-  const crossSlope=(road(.84,0)-road(-.84,0))/1.68
-  const trim=0x151418,glass=0x11121a,rim=0x878381
-  function panel(color,shine,...points){
-   for(let i of [0,1,2,0,2,3]){
-    let [x,y,z]=points[i]
-    positions.push(cx+x*c+z*s,mix(rear,front,.5+z/2.36)+x*crossSlope+y-.012,-depth+z*c-x*s)
-    colors.push((color>>16)/255,((color>>8)&255)/255,(color&255)/255)
-    gloss.push(shine)
-   }
+ // Continue the low travertine curb from the photograph behind the parked cars.
+ const curb=[[0,-.18,.24],[0,.09,.42],[.026,.12,.84],[.24,.12,.67],[.26,.09,.43],[3,.09,.34]]
+ for(const [x,start,end,dir] of [[20.82,28,46,1],[-16.25,25.6,40,-1]]){
+  for(let d=start;d<end;d+=1.22){
+   const next=min(end,d+1.22)
+   grid('wide',1,curb.length-1,(t,f,i,j)=>{
+    const [offset,y,l]=curb[j],z=mix(d,next,t)
+    const fade=sm(start,start+1.1,z)*(1-sm(end-2,end,z))
+    return wv(x+dir*offset,streetHeight(x,z)+y-.22*(1.-fade),z,
+      1109+t*29,683+6*t-j*.99,l)
+   })
   }
-  function box(color,x,y,z,w,h,l,shine=.12){
-   const p=(a,b,d)=>[x+a*w/2,y+b*h/2,z+d*l/2]
-   for(let k of [-1,1]){
-    panel(color,shine,p(k,-1,-1),p(k,1,-1),p(k,1,1),p(k,-1,1))
-    panel(color,shine,p(-1,k,-1),p(1,k,-1),p(1,k,1),p(-1,k,1))
-    panel(color,shine,p(-1,-1,k),p(1,-1,k),p(1,1,k),p(-1,1,k))
-   }
-  }
-  // Horizontal sections with rounded corners, from sill through roof.
-  const rows=[
-   [.19,.78,-1.72,1.77],[.29,.86,-1.83,1.85],[.57,.88,-1.86,1.87],
-   [.72,.87,-1.84,1.81],[.87,.84,-1.8,1.32],[.94,.82,-1.78,1.02],
-   [1.34,.715,-1.53,.36],[1.42,.68,-1.45,.21],[1.46,.57,-1.32,.05]]
-  function outline([y,w,a,b],i){
-   const side=i<8?1:-1
-   if(i>=8)i=15-i
-   const front=i%8<4?1:-1,t=(i%4)*PI/6
-   return [side*(w-.23+.23*(front>0?sin(t):cos(t))),y,
-    front>0?b-.29+.29*cos(t):a+.29-.29*sin(t)]
-  }
-  for(let j=0;j<rows.length-1;j++)for(let i=0;i<16;i++){
-   const p=(a,b)=>outline(rows[j+a],(i+b)%16)
-   const windowBand=j===5
-   panel(windowBand?glass:j===0?trim:paint,windowBand?.51:j===0?.04:.12,p(0,0),p(0,1),p(1,1),p(1,0))
-  }
-  for(let i=0;i<16;i++){
-   const mid=[0,1.48,-.6]
-   panel(paint,.24,mid,outline(rows[8],i),outline(rows[8],(i+1)%16),mid)
-  }
-  for(let k of [-1,1]){
-   for(let [z,top,w] of [[-1.48,-1.23,.15],[-.39,-.49,.105],[.73,.07,.08]]){
-    panel(z< -1?paint:trim,.15,[k*.824,.94,z],[k*.824,.94,z+w],[k*.719,1.34,top+w],[k*.719,1.34,top])
-   }
-   box(trim,k*.832,.935,-.38,.026,.032,2.23)
-   box(trim,k*.88,.96,.64,.19,.043,.08)
-   box(paint,k*.98,1,.64,.16,.105,.17)
-   box(trim,k*.982,1,.55,.13,.079,.012)
-   for(let z of [-1.23,-.23])box(rim,k*.855,.82,z,.03,.033,.17)
-   for(let z of [-.41,.84])panel(0x363337,.05,[k*.866,.3,z],[k*.866,.3,z+.014],[k*.887,.58,z+.014],[k*.887,.58,z])
-   for(let z of [-1.18,1.18]){
-    const wheel=(x,r,a)=>[k*x,.322+r*sin(a),z+r*cos(a)]
-    for(let i=0;i<32;i++){
-     const a=i*PI/16,b=a+PI/16
-     function ring(x,r,u,v,color){
-      panel(color,.04,wheel(x,r,a),wheel(x,r,b),wheel(u,v,b),wheel(u,v,a))
-     }
-     ring(.69,.331,.89,.331,0x0c0b0d)
-     ring(.89,.331,.915,.289,trim)
-     ring(.915,.289,.915,.215,0x101014)
-     ring(.915,.215,.917,.19,rim)
-     ring(.917,.19,.917,.06,i%4===0?rim:0x29292b)
-     ring(.917,.06,.92,0,rim)
-    }
-   }
-   const lens=taxi?0xe1e6f2:0x696568
-   panel(lens,.36,[k*.44,.577,1.878],[k*.72,.575,1.85],[k*.79,.72,1.74],[k*.5,.693,1.837])
-   box(taxi?0xffffff:0x989495,k*.585,.626,1.862,.14,.063,.036,0)
-   box(0xb02319,k*.573,.716,-1.846,.166,.231,.047)
-   box(0xe04726,k*.572,.742,-1.873,.146,.042,.016)
-  }
-  box(trim,0,.395,1.866,1.08,.185,.04)
-  box(trim,0,.60,1.863,.81,.091,.033)
-  box(rim,0,.622,1.89,.085,.058,.022)
-  for(let k of [-1,1]){
-   box(0xbcbaba,0,.458,k>0?1.89:-1.87,.46,.102,.024)
-   box(0x293346,k*.21,.458,1.904,.037,.098,.008)
-  }
-  if(taxi)box(0xd6c9a6,0,1.525,-.23,.43,.113,.17)
  }
- hatch(16.7,31.8,-.22,0xbdb7b2,true)
- hatch(19.55,34.8,-.12,0x8c2119)
- hatch(-13.8,29.2,1.08,0x484549)
- const cars=new T.BufferGeometry()
- cars.setAttribute('position',new T.Float32BufferAttribute(positions,3))
- cars.setAttribute('paint',new T.Float32BufferAttribute(colors,3))
- cars.setAttribute('shine',new T.Float32BufferAttribute(gloss,1))
- cars.computeVertexNormals()
- scene.add(new T.Mesh(cars,new T.ShaderMaterial({
-  side:T.DoubleSide,uniforms:{streetMap:{value:tex.north}},
-  vertexShader:`attribute vec3 paint;attribute float shine;
-   varying vec3 pos,n,tint;varying float spec;
-   void main(){pos=position;n=normal;tint=paint;spec=shine;
-    gl_Position=projectionMatrix*viewMatrix*vec4(pos,1.);}`,
-  fragmentShader:`uniform sampler2D streetMap;
-   varying vec3 pos,n,tint;varying float spec;
-   void main(){
-    vec3 v=normalize(cameraPosition-pos),normal=normalize(n);
-    if(dot(normal,v)<0.)normal=-normal;
-    vec3 r=reflect(-v,normal);
-    vec2 uv=vec2(fract(atan(r.x,r.z)*.31831+.5+pos.x*.04),clamp(.19+.68*r.y,.04,.98));
-    vec3 env=mix(texture2D(streetMap,uv).rgb,vec3(.23,.27,.36),smoothstep(.54,.81,r.y));
-    float light=.44+.32*max(normal.y,0.)+.19*max(dot(normal,normalize(vec3(1.,.55,.4))),0.);
-    vec3 color=tint*light+spec*env*(.74+.65*pow(1.-min(1.,abs(dot(normal,v))),3.));
-    gl_FragColor=vec4(spec==0.?tint:color,1.);
-   }`
- })))
+ window.pantheonVehicles(scene,tex,streetHeight,lamps)
  // Cafe tables follow the edge of the square. Canopies, supports and seats have independent depths.
  let canopy=[[-174,581,642,10.9],[-153,586,639,11.2],[-105,599,639,11.6],[-72,596,638,12],[-61,593,638,12.2],[2,595,639,12.5],[71,611,640,13.2],[82,605,642,14],[107,606,641,14.6],[133,614,642,15.3],[149,615,637,16.3],[175,626,635,17.6]]
  grid('wide',canopy.length-1,2,(t,r,i,j)=>{
@@ -658,11 +563,39 @@ function environment(){
  float sheen=spec(vec3(-3.,6.,-52.),view,n,.085)*.22+spec(vec3(12.,5.,-52.),view,n,.09)*.2;
  float wetness=gloss*(.75+1.5*max(0.,g-.23));
  
- float sideLight=exp(-.11*dot(p-vec2(16.8,30.),p-vec2(16.8,30.)))+.45*exp(-.12*dot(p-vec2(-13.8,28.),p-vec2(-13.8,28.)));
- float car=exp(-1.4*sq(p.x-16.47))*.8*exp(-.16*abs(p.y-29.));
- float contact=exp(-sq(p.x-16.7)*.53-sq(p.y-31.8)*.54)+exp(-sq(p.x-19.55)*.7-sq(p.y-34.8)*.45)+exp(-sq(p.x+13.8)*.42-sq(p.y-29.2)*.56);
- float shade=1.-.82*min(1.,contact);
- moon+=min(1.,.58*sideLight+.62*car);
+ // Coordinates measured across and along each car, with +Y toward the nose.
+ vec2 taxi=mat2(.97590,-.21823,-.21823,-.97590)*(p-vec2(16.7,31.8));
+ float shade=1.;
+ if(p.y>25. && p.y<39. && abs(p.x)>9.){
+  vec2 red=mat2(.99281,-.11971,-.11971,-.99281)*(p-vec2(19.55,34.8));
+  vec2 grey=mat2(.47133,.88196,.88196,-.47133)*(p-vec2(-13.8,29.2));
+  // The chassis casts a soft rounded shadow. Fold each quadrant onto one
+  // contact patch so all four tires anchor to the wet stones.
+  float body=0.,tire=0.;
+  for(int i=0;i<3;i++){
+   vec2 q=abs(i==0?taxi:(i==1?red:grey));
+   vec2 edgeDist=max(q-vec2(.51,1.46),vec2(0.));
+   body=max(body,1.-smoothstep(.08,.96,length(edgeDist)));
+   vec2 foot=(q-vec2(.79,1.28))*vec2(3.5,2.9);
+   tire=max(tire,1.-smoothstep(.035,1.,dot(foot,foot)));
+  }
+  shade=(1.-.80*body)*(1.-.74*tire);
+ }
+ moon+=.26*exp(-.12*dot(p-vec2(-13.8,28.),p-vec2(-13.8,28.)));
+ // Restrict both headlight pools to the road ahead. The small bright
+ // reflections move with the eye, while the broader spill stays put.
+ float ahead=taxi.y-1.83;
+ if(ahead>0. && ahead<14. && abs(taxi.x)<7.){
+  float beam=smoothstep(0.,.9,ahead)*(1.-smoothstep(8.,14.,ahead));
+  float width=.38+.28*ahead;
+  vec2 span=(taxi.xx+vec2(.60,-.60))/width;
+  vec2 halo=exp(-span*span)*(beam/(1.+.08*sq(ahead-1.5)));
+  vec3 roadN=normalize(n+vec3(0.,0.,.044));
+  vec2 glint=vec2(spec(vec3(15.715,-1.17,-30.145),view,roadN,.016),
+                  spec(vec3(16.886,-1.17,-29.883),view,roadN,.016));
+  diffuse+=cold*(.04+2.*diffuse)*dot(halo,vec2(.45));
+  moon+=dot(halo,vec2(.23)+1.6*glint);
+ }
  vec3 reflected=(warm*lamps+cold*moon+vec3(1.,.79,.61)*sheen)*wetness;
  vec2 screen=gl_FragCoord.xy/resolution;
  float edge=smoothstep(0.,.09,min(min(screen.x,1.-screen.x),min(screen.y,1.-screen.y)));
@@ -681,6 +614,10 @@ function environment(){
  float rightRoad=smoothstep(1023.,1037.,st.x)*(1.-smoothstep(1123.,1160.,st.x))*smoothstep(695.,701.,st.y)*(1.-smoothstep(713.,718.,st.y));
  mask=max(mask,max(leftRoad,rightRoad)*smoothstep(14.,20.,p.y)*smoothstep(-145.,-102.,st.x));
  vec3 actual=texture2D(ext,vec2((st.x+174.)/1450.,1.-st.y/980.)).rgb;
+ // Fade the photographed light streak as we leave the original viewpoint.
+ float approach=1.-smoothstep(8.,19.,length(cameraPosition.xz-vec2(16.7,-31.8)));
+ float laneMask=smoothstep(946.,1020.,st.x)*(1.-smoothstep(1150.,1220.,st.x));
+ mask*=1.-approach*laneMask*(1.-smoothstep(738.,795.,st.y));
  float close=1.-smoothstep(2.8,7.7,length(p-vec2(cameraPosition.x,-cameraPosition.z)));
  mask*=1.-.68*close;
  float move=smoothstep(.6,8.,length(cameraPosition.xz));
