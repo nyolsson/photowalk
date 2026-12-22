@@ -53,6 +53,7 @@ header {
   left: auto;
 }
 footer {
+  --controls-scale: .87;
   bottom: max(18px,env(safe-area-inset-bottom));
   display: flex;
   align-items: flex-end;
@@ -100,9 +101,7 @@ header .round:hover,header .pill:hover {
 }
 #walkControls {
   border-radius: 13px;
-  transform: scale(.87);
-}
-#walkControls {
+  transform: scale(var(--controls-scale));
   transform-origin: bottom left;
   width: min(334px,100%);
   --inset: 14px;
@@ -348,6 +347,19 @@ footer #speed {
   html:not(.motion-off) :is(#plan,#mapDrawing) { transition: opacity .15s; }
   html:not(.motion-off) #mapDrawing polygon { transition: fill-opacity .14s; }
   html:not(.motion-off) #mapLocation:not(.arrival) { transition: opacity .22s; }
+}
+@media (min-width: 761px) and (pointer: fine) {
+  /* The controls set the footer height, then scale from its bottom edge.
+     Match their visible top and let the SVG viewBox determine the width. */
+  #plan {
+    --plan-scale: 1;
+    top: calc(100% * (1 - var(--controls-scale)));
+    width: auto;
+  }
+  #mapDrawing { height: 100%; width: auto; }
+  @media (max-height: 480px) {
+    #plan { --plan-scale: .65; }
+  }
 }
 @media (pointer: coarse) {
   #plan { --plan-width: 78px; }
