@@ -706,18 +706,16 @@ function schedule() {
   if (!raf) raf = requestAnimationFrame(frame);
 }
 
-// The gallery can stop rendering at rest. Restore the panel independently
-// of the frame loop, with a short grace period between thumb strokes.
+// Wait for sustained motion or rest. A quick turn or a pause between
+// thumb strokes cancels the pending change without flashing the panel.
 const walkControls = $('walkControls');
-let restoreControls;
-function fadeWalkControls() {
-  if (!primaryTouch()) return;
-  if (!restoreControls) walkControls.classList.add('moving');
-  clearTimeout(restoreControls);
-  restoreControls = setTimeout(() => {
-    walkControls.classList.remove('moving');
-    restoreControls = null;
-  }, 420);
+let controlsTimer, moving = false, turned = false;
+function updateWalkControls(inMotion) {
+  if (inMotion === moving) return;
+  moving = inMotion;
+  clearTimeout(controlsTimer);
+  if (!primaryTouch() || walkControls.classList.contains('moving') === moving) return;
+  controlsTimer = setTimeout(() => walkControls.classList.toggle('moving', inMotion), 800);
 }
 
 function frame(now) {
@@ -746,10 +744,11 @@ function frame(now) {
     hideEdgeTip();
     setTimeout(() => updateEdgeTip(true), 900);
   }
-  if (x !== oldX || z !== oldZ || route.length || navigation.pending || jumpStart !== null) {
-    fadeWalkControls();
-    schedule();
-  }
+  const inMotion = x !== oldX || z !== oldZ || route.length > 0 ||
+    navigation.pending || turned || jumpStart !== null;
+  turned = false;
+  updateWalkControls(inMotion);
+  if (inMotion) schedule();
 }
 window.onkeydown = (e)=>{
   if (visit.active || e.ctrlKey || e.metaKey || e.altKey || shortcuts(e)) return;
@@ -800,12 +799,12 @@ const navigation = createNavigation(view, {
     view.style.cursor = pickPhoto(rayAt(e.clientX, e.clientY)) >= 0 ? 'pointer' : 'grab';
   },
   rotate(turn, tilt) {
+    turned = true;
     yaw += turn;
     pitch = Math.max(-1.3, Math.min(1.3, pitch + tilt));
   },
   change(e) {
     route = [];
-    fadeWalkControls();
     if (e.pointerType === 'mouse') view.style.cursor = 'grabbing';
     schedule();
   },
@@ -828,6 +827,8 @@ const navigation = createNavigation(view, {
 
 function stopInput() {
   navigation.reset();
+  turned = false;
+  updateWalkControls(false);
   keys.clear();
   for (const cap of keyHints.values()) cap.classList.remove('pressed');
   mouseHint.classList.remove('pressed');

@@ -537,6 +537,8 @@ dialog::backdrop {
   #hint { display: none; }
   footer { justify-content: space-between; }
   #walkControls {
+    /* 13% smaller than the desktop panel's .87 scale. */
+    transform: scale(.757);
     transform-origin: bottom left;
     transition: opacity .26s ease-out;
   }
@@ -566,6 +568,20 @@ dialog::backdrop {
     stroke-linecap: round;
     stroke-linejoin: round;
   }
+}
+@media (pointer: coarse) and (max-width: 760px) {
+  #legend {
+    position: absolute;
+    inset: auto 0 0 auto;
+    transform-origin: bottom right;
+  }
+  /* Reserve the map's rendered width and a gap, before scaling the panel. */
+  #walkControls { max-width: calc((100% - 100px) / .757); }
+}
+@media (pointer: coarse) and (max-width: 359px) {
+  #legend #plan { width: 75px; }
+  #walkControls { max-width: calc((100% - 78px) / .757); }
+  #touchHint div { gap: 4px; }
 }
 @media (pointer: coarse) and (prefers-reduced-motion: reduce) {
   #walkControls { transition: none; }
