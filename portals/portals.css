@@ -51,7 +51,7 @@
 #museum header, #museum footer, #plaques { transition: opacity .22s; }
 #museum[inert] :is(header,footer,#plaques) { opacity: 0; }
 
-#crossing, #destination, #destination iframe {
+#crossing, #destination, #destination iframe, #curtain {
   position: fixed;
   inset: 0;
   width: 100%;
@@ -62,23 +62,10 @@
 /* A preloaded frame needs the real viewport to compile the correct view. */
 #crossing[hidden]:has(iframe) { display: block !important; visibility: hidden; pointer-events: none; }
 #destination { opacity: 0; pointer-events: none; background: #05070b; }
+/* Swap the layers under solid black. Only the return crossfades directly. */
 #destination.live { opacity: 1; pointer-events: auto; }
-html:not(.motion-off) #destination { transition: opacity .34s ease-in-out; }
-/* Open the walk from the centre of the ripple. A short opacity fade
-   keeps the two photographs from overlapping for the whole zoom. */
-html:not(.motion-off) #destination.live {
-  transition: opacity .14s ease-out;
-  animation: throughPrint .36s ease-in-out;
-}
-@keyframes throughPrint {
-  from, to {
-    mask-image: radial-gradient(closest-side, #000 64%, transparent 100%);
-    mask-position: center;
-    mask-repeat: no-repeat;
-  }
-  from { mask-size: 1vmax 1vmax; }
-  to { mask-size: 230vmax 230vmax; }
-}
+html:not(.motion-off) #destination:not(.live) { transition: opacity .34s ease-in-out; }
+#curtain { background: #000; opacity: 0; pointer-events: none; }
 #waiting:has(#progress:empty) {
   inset: max(12px, env(safe-area-inset-top)) auto auto max(12px, env(safe-area-inset-left));
   background: transparent;

@@ -5,6 +5,7 @@ window.createMuseumVisit = function ({ stop, canPrepare, redraw, motionEnabled, 
   const museum = document.getElementById('museum');
   const stage = document.getElementById('crossing');
   const target = document.getElementById('destination');
+  const curtain = document.getElementById('curtain');
   const waiting = document.getElementById('waiting');
   const status = document.getElementById('progress');
   const cancel = document.getElementById('cancelWalk');
@@ -19,9 +20,9 @@ window.createMuseumVisit = function ({ stop, canPrepare, redraw, motionEnabled, 
     document.head.prepend(anchor);
   }
   let mode = 'gallery', item = null, child = null, ready = false;
-  let timer, deadline, prepareTimer, clickedAt, firstPaint, firstDraw;
+  let timer, deadline, prepareTimer, clickedAt, firstPaint;
   let progress = 0, lastFrame, crossing = false;
-  const revealAt = .60;
+  let fade, settleFrame, blackAt, drawnAt;
   // Opt out of all speculative scene work for a repeatable on-demand visit.
   const onDemand = new URLSearchParams(location.search).get('preload') === 'off';
   let preloaded = null, restoreButton = false;
@@ -30,6 +31,13 @@ window.createMuseumVisit = function ({ stop, canPrepare, redraw, motionEnabled, 
     clearTimeout(timer);
     clearTimeout(deadline);
     clearTimeout(prepareTimer);
+    cancelAnimationFrame(settleFrame);
+  }
+
+  function resetCurtain() {
+    fade?.cancel();
+    fade = null;
+    curtain.style.opacity = '0';
   }
 
   function unload() {
@@ -76,6 +84,7 @@ window.createMuseumVisit = function ({ stop, canPrepare, redraw, motionEnabled, 
 
   function fail() {
     clearTimers();
+    resetCurtain();
     mode = 'error';
     crossing = false;
     showStatus('Couldn’t open “' + item.p.title + '”. Check that the walk folder is available, then try again.');
@@ -84,12 +93,23 @@ window.createMuseumVisit = function ({ stop, canPrepare, redraw, motionEnabled, 
 
   function launch() {
     if (!ready || mode !== 'entering') return;
-    // Build the first frame during the push. Hold animation, focus, Spark
-    // and detail uploads until the walk can start coming into view.
-    if (crossing && progress < revealAt) {
-      child.contentWindow.postMessage({ museumVisit: 'prepare' }, onDisk ? '*' : location.origin);
-      return;
-    }
+    if (!crossing) return beginWalk();
+    if (progress < .54) return;
+    // Keep the ripple visible during network waits. A cold scene's WebGL
+    // setup and the switch from a prepared scene both happen under black.
+    mode = 'closing';
+    curtain.style.opacity = '1';
+    fade = curtain.animate([{ opacity: 0 }, { opacity: 1 }],
+      { duration: 260, easing: 'ease-in-out' });
+    fade.onfinish = () => {
+      if (mode !== 'closing') return;
+      blackAt = performance.now();
+      crossing = false;
+      beginWalk();
+    };
+  }
+
+  function beginWalk() {
     mode = 'starting';
     child.contentWindow.postMessage({
       museumVisit: 'start', motion: motionEnabled(),
@@ -97,21 +117,43 @@ window.createMuseumVisit = function ({ stop, canPrepare, redraw, motionEnabled, 
     }, onDisk ? '*' : location.origin);
   }
 
-  function reveal() {
+  function showWalk() {
+    drawnAt = performance.now();
     target.classList.add('live');
+    if (!blackAt) return reveal();
+    // A 'live' message means WebGL submitted its draw. Give the browser
+    // time to present it before lifting the curtain, even on a warm entry.
+    mode = 'settling';
+    let frames = 0;
+    function settle(now) {
+      if (++frames < 2 || now - blackAt < 90) {
+        settleFrame = requestAnimationFrame(settle);
+        return;
+      }
+      resetCurtain();
+      fade = curtain.animate([{ opacity: 1 }, { opacity: 0 }],
+        { duration: 320, easing: 'ease-in-out' });
+      reveal();
+    }
+    settleFrame = requestAnimationFrame(settle);
+  }
+
+  function reveal() {
+    if (onDemand) {
+      const ms = time => Math.round(time - clickedAt);
+      console.info('Walk timing', item.entry.id, 'second frame', firstPaint, 'ms, black',
+        blackAt ? ms(blackAt) : 'off', 'ms, 3D ready', ms(drawnAt), 'ms, reveal', ms(performance.now()), 'ms');
+    }
     mode = 'inside';
     if (!onDisk && !preview) history.pushState({ photoWalk: item.entry.id }, '', url(item.entry));
     window.PortfolioActivity?.walk(item.p.id + 1);
     child.inert = false;
     child.focus({ preventScroll: true });
     child.contentWindow.focus();
-    // Restore the gallery view behind the opaque walk, even if the browser
-    // skips the CSS transition (for example when switching tabs).
-    if (crossing) timer = setTimeout(() => { crossing = false; }, 380);
   }
 
-  // Run on the gallery's frame clock. A slow first WebGL draw mustn't skip
-  // the ripple. Keep the surface moving until the walk has actually drawn.
+  // Keep the surface moving until the curtain covers the gallery, then
+  // restore the untouched visitor camera out of sight for the return.
   function advance(now) {
     if (!crossing) {
       const restore = progress > 0;
@@ -121,14 +163,14 @@ window.createMuseumVisit = function ({ stop, canPrepare, redraw, motionEnabled, 
     const dt = Math.min(40, Math.max(0, now - lastFrame));
     lastFrame = now;
     progress = Math.min(1, progress + dt / 840);
-    if (progress >= revealAt) launch();
+    launch();
     return true;
   }
 
   function start(next, keyboard) {
     if (mode !== 'gallery') return;
     clickedAt = performance.now();
-    firstPaint = firstDraw = null;
+    firstPaint = blackAt = null;
     stop();
     item = next;
     restoreButton = keyboard;
@@ -138,7 +180,7 @@ window.createMuseumVisit = function ({ stop, canPrepare, redraw, motionEnabled, 
     stage.hidden = false;
     progress = 0;
     lastFrame = clickedAt;
-    crossing = motionEnabled();
+    crossing = motionEnabled() && !!curtain.animate;
     if (crossing) redraw();
     if (onDemand) {
       const click = clickedAt;
@@ -147,7 +189,7 @@ window.createMuseumVisit = function ({ stop, canPrepare, redraw, motionEnabled, 
       }));
     }
     load(next);
-    // Keep the last gallery frame in place until the walk has drawn.
+    // Keep a way back if an asset fails to arrive.
     deadline = setTimeout(fail, 45000);
     timer = setTimeout(() => {
       status.textContent = '';
@@ -165,11 +207,13 @@ window.createMuseumVisit = function ({ stop, canPrepare, redraw, motionEnabled, 
     clearTimers();
     const wasLive = mode === 'inside';
     mode = 'leaving';
+    if (!wasLive) resetCurtain();
     if (child) child.inert = true;
     crossing = false;
     target.classList.remove('live');
     waiting.hidden = true;
     const finish = () => {
+      resetCurtain();
       unload();
       progress = 0;
       mode = 'gallery';
@@ -206,20 +250,13 @@ window.createMuseumVisit = function ({ stop, canPrepare, redraw, motionEnabled, 
       ready = true;
       if (mode === 'gallery') prepareTimer = setTimeout(prepare, 220);
       else launch();
-    } else if (message === 'prepared' && onDemand && mode !== 'gallery') {
-      firstDraw = Math.round(performance.now() - clickedAt);
     } else if (message === 'live' && mode === 'starting') {
       clearTimers();
       waiting.hidden = true;
-      if (onDemand) {
-        console.info('Walk timing', item.entry.id, 'second frame', firstPaint, 'ms, 3D ready',
-          firstDraw ?? Math.round(performance.now() - clickedAt), 'ms, reveal',
-          Math.round(performance.now() - clickedAt), 'ms');
-      }
-      reveal();
+      showWalk();
     } else if (message === 'failed' && mode === 'gallery') {
       unload();
-    } else if (message === 'failed' && (mode === 'entering' || mode === 'starting')) {
+    } else if (message === 'failed' && ['entering','closing','starting'].includes(mode)) {
       fail();
     } else if (message === 'return' && mode === 'inside') {
       leave();
