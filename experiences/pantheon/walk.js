@@ -336,9 +336,62 @@ function streets(){
  let side=(pt,depth,s)=>pos(...pt,depth,s)
  quad(id,side(points[i],0,.41),side(points[next],0,.41),side(points[next],ext,.88),side(points[i],ext,.88))}}
  }
- facade('north',[22.2,-13.5],[-12.4,-13.5],[[0,69],[225,69],[280,110],[281,231],[536,227],[622,271],[623,172],[840,170],[862,136],[992,133],[1038,239],[1190,233],[1207,57],[1425,56],[1436,119],[1440,366],[1510,325],[1596,227],[1687,209],[1942,15]],757,19.9,.82,[[1211,185,1452,208,.32],[745,479,856,529,.48],[974,524,1198,574,.55],[236,229,527,246,.25],[1266,617,1382,758,.11],[1043,582,1131,630,.11],[611,176,988,197,.24]])
- facade('west',[21.2,33.1],[21.2,-14],[[134,288],[167,352],[171,145],[268,111],[265,82],[285,73],[307,102],[447,94],[529,91],[556,127],[560,216],[652,219],[656,199],[986,193],[1040,67],[1164,58],[1189,76],[1536,77],[1500,130],[1500,234],[1792,236],[1798,212],[1859,207]],789,22.3,.78,[[175,330,532,358,.26],[280,530,386,583,.72],[544,429,671,468,.4],[653,201,1204,230,.34],[1193,75,1522,115,.48],[1363,395,1464,460,.65],[608,667,1182,679,.05]])
- facade('east',[-10.28,-14],[-10.28,15.62],[[130,83],[274,82],[311,153],[579,153],[580,114],[1338,116],[1342,119],[1381,120]],799,17.45,.72,[[581,530,850,568,.62],[1219,484,1306,548,.08],[580,114,1348,152,.33],[590,647,1204,664,.17],[259,153,574,168,.22]])
+ const shade=s=>[.88*s,.93*s,1.05*s]
+ const laneX=22.2-34.6*1426/1942
+ function cornerHouse(){
+  // Unfold the last two houses in the north atlas into the lane behind
+  // the low shops. Keep the eaves level and the shutters plumb.
+  const x=-11.3,d=-12.1,back=-20.7,width=9.7,h=17.65
+  facade('north',[laneX,back],[x,back],[[1440,366],[1510,335],[1596,230],[1655,210]],757,19.9,.77)
+  // Projective weight is inverse image height. The side was photographed
+  // obliquely, with the far end only 500 pixels high against 729 nearby.
+  grid('north',1,1,(r,t)=>{
+   const top=mix(256,27,r)
+   return wv(x,mix(h,-1.2,t),mix(back,d,r),mix(1656,1930,r),
+    mix(top,756,t),shade(.82),729/(756-top))
+  })
+  grid('north',1,1,(r,t)=>wv(x-width*r,mix(h,-1.2,t),d,mix(629,982,r),
+   mix(mix(178,170,r),756,t),shade(mix(.67,.52,r))))
+  // Mitred fascia and soffit. Wrap each course and pitch all four hips
+  // up to one ridge so there is no free edge above the foreground roofs.
+  const eave=[[0,0,181,.4],[.26,-.025,186,.42],[.33,.05,181,.75],[.33,.16,175,.86],[0,.22,181,.94]]
+  const depth=d-back,ridge=depth/2
+  const corners=[[0,0],[width,0],[width,depth],[0,depth]]
+  for(let i=0;i<4;i++){
+   const [a,b]=corners[i],[c,e]=corners[(i+1)%4]
+   grid('north',1,eave.length-1,(r,t,k,j)=>{
+    const [out,dy,v,s]=eave[j]
+    const u=mix(a,c,r),z=mix(b,e,r)
+    return wv(x-u+(u?-out:out),h+dy,d-z+(z?-out:out),mix(636,806,r),v,shade(s))
+   })
+   const tile=(u,z,top,r)=>wv(x-u,h+.22+.92*top,d-z,647+156*r,177+top*7,shade(.65))
+   const peak=u=>tile(u?width-ridge:ridge,ridge,1,u ? .56 : .44)
+   const p=tile(a,b,0,0),q=tile(c,e,0,1)
+   if(a===c)tri('north',p,q,peak(a))
+   else quad('north',p,q,peak(c),peak(a))
+  }
+ }
+ cornerHouse()
+ facade('north',[22.2,-13.5],[laneX,-13.5],[[0,69],[225,69],[270,111],[271,232],[536,227],[622,271],[623,172],[840,170],[862,136],[992,133],[1038,239],[1206,236],[1207,57],[1426,56]],757,19.9,.82,[[1211,185,1426,208,.32],[745,479,856,529,.48],[974,524,1198,574,.55],[236,229,527,246,.25],[1266,617,1382,758,.11],[1043,582,1131,630,.11],[611,176,988,197,.24]])
+ // The west crop ends in open sky past the stone quoin. Run the last
+ // intact bay right up to the north wall, keeping the other bays fixed.
+ const westJoin=33.1-47.1*(1500-134)/(1859-134)
+ facade('west',[21.2,westJoin],[21.2,-13.5],[[1500,240],[1794,236]],789,22.3,.78)
+ facade('west',[21.2,33.1],[21.2,westJoin],[[134,288],[167,352],[171,145],[268,111],[265,82],[285,73],[307,102],[447,94],[529,91],[556,127],[560,216],[652,219],[656,199],[986,193],[1040,67],[1164,58],[1189,76],[1500,77]],789,22.3,.78,[[175,330,532,358,.26],[280,530,386,583,.72],[544,429,671,468,.4],[653,201,1204,230,.34],[1193,75,1522,115,.48],[1363,395,1464,460,.65],[608,667,1182,679,.05]])
+ facade('east',[-10.28,-14],[-10.28,15.62],[[130,83],[274,82],[311,153],[579,153],[580,114],[1338,116],[1342,119],[1381,120]],799,17.45,.72,[[581,530,850,568,.62],[1219,484,1306,548,.08],[130,88,267,112,.23],[580,114,1348,152,.33],[590,647,1204,664,.17],[259,153,574,168,.22]])
+ // Carry exposed party walls behind the stepped rooflines. Use the same
+ // ground datum as each facade at the join, even where the paving slopes.
+ function endWall(id,x,d,dx,dz,top,bottom,u,v,w,light){
+  grid(id,1,1,(r,t)=>wv(x+dx*r,mix(top,bottom,t),d+dz*r,
+   mix(u,v,r),w+t*(top-bottom)*37,shade(light*(1-.23*r))))
+ }
+ const northTop=v=>ground(-13.5)+(756-v)*19.9/757
+ endWall('north',laneX,-13.5,0,-7.2,northTop(56),-1.2,1430,1214,58,.53)
+ endWall('north',22.2-34.6*1207/1942,-13.5,0,-4.7,northTop(57),11,1214,1425,58,.57)
+ endWall('north',22.2,-13.5,0,-6.5,northTop(69),12,226,8,75,.58)
+ const join=-14+29.62*(580-130)/1251
+ endWall('east',-10.28,join,-3.7,0,ground(join)+684*17.45/799,11,588,744,116,.54)
+ endWall('west',21.2,westJoin,5.4,0,ground(westJoin)+711*22.3/789,12,1499,1218,78,.54)
  // The opening behind the cafe. These returns continue the two existing
  // buildings into a recessed lane. The far end is set back another 19 m.
  facade('east',[-10.24,15.56],[-15.24,15.56],[[883,117],[1116,117]],799,17.4,.6,
