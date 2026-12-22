@@ -536,7 +536,13 @@ dialog::backdrop {
 @media (pointer: coarse) {
   #hint { display: none; }
   footer { justify-content: space-between; }
-  #walkControls { transform-origin: bottom left; }
+  #walkControls {
+    transform-origin: bottom left;
+    transition: opacity .26s ease-out;
+  }
+  #walkControls.moving { opacity: 0; transition-duration: .16s; }
+  #walkControls.moving #pace { pointer-events: none; }
+  .motion-off #walkControls { transition: none; }
   #touchHint {
     display: grid;
     grid-template-columns: 1fr 1fr;
@@ -560,6 +566,9 @@ dialog::backdrop {
     stroke-linecap: round;
     stroke-linejoin: round;
   }
+}
+@media (pointer: coarse) and (prefers-reduced-motion: reduce) {
+  #walkControls { transition: none; }
 }
     /* Only the splash and reopened visitor guide use the system typeface. */
     #guide {

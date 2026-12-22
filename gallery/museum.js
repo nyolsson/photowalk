@@ -706,6 +706,20 @@ function schedule() {
   if (!raf) raf = requestAnimationFrame(frame);
 }
 
+// The gallery can stop rendering at rest. Restore the panel independently
+// of the frame loop, with a short grace period between thumb strokes.
+const walkControls = $('walkControls');
+let restoreControls;
+function fadeWalkControls() {
+  if (!primaryTouch()) return;
+  if (!restoreControls) walkControls.classList.add('moving');
+  clearTimeout(restoreControls);
+  restoreControls = setTimeout(() => {
+    walkControls.classList.remove('moving');
+    restoreControls = null;
+  }, 420);
+}
+
 function frame(now) {
   raf = 0;
   if (visit.paused) return;
@@ -732,7 +746,10 @@ function frame(now) {
     hideEdgeTip();
     setTimeout(() => updateEdgeTip(true), 900);
   }
-  if (x !== oldX || z !== oldZ || route.length || navigation.pending || jumpStart !== null) schedule();
+  if (x !== oldX || z !== oldZ || route.length || navigation.pending || jumpStart !== null) {
+    fadeWalkControls();
+    schedule();
+  }
 }
 window.onkeydown = (e)=>{
   if (visit.active || e.ctrlKey || e.metaKey || e.altKey || shortcuts(e)) return;
@@ -788,6 +805,7 @@ const navigation = createNavigation(view, {
   },
   change(e) {
     route = [];
+    fadeWalkControls();
     if (e.pointerType === 'mouse') view.style.cursor = 'grabbing';
     schedule();
   },
@@ -3077,7 +3095,7 @@ $('done').onclick = (e)=>{
 };
 guide.onclose = ()=>{
   finishEntrance();
-  if (!guide.open) $('walkControls').append($('pace'));
+  if (!guide.open) walkControls.append($('pace'));
   // Some WebKit builds expose a fullscreen method but never emit a result.
   if (edgePhone && !inFullscreen() && !standalone()) {
     useScroll = true;
