@@ -1,7 +1,16 @@
 // The Keyhole • metres, x to the right, d toward the arch (Three.js z = -d).
 // Camera rays are calibrated to the 31 mm frame, including its upward pitch.
-window.createCoast = function (renderer, camera, tex, mobile) {
+window.createCoast = async function (renderer, camera, tex, mobile) {
   'use strict';
+  // Let input and the museum transition run between batches of survey rows.
+  // A hidden, prewarmed iframe may not receive animation frames.
+  let sliceStart=performance.now();
+  async function checkpoint(){
+    if(performance.now()-sliceStart<8)return;
+    if(window.scheduler?.yield)await window.scheduler.yield();
+    else await new Promise(resolve=>setTimeout(resolve,0));
+    sliceStart=performance.now();
+  }
   const T=THREE, survey=window.keyholeSurvey, scene=new T.Scene();
   const {min,max,floor,round,sin,cos,abs,sqrt,exp,PI}=Math;
   const clamp=(x,a=0,b=1)=>max(a,min(b,x)), mix=(x,y,f)=>x+(y-x)*f;
@@ -112,18 +121,21 @@ window.createCoast = function (renderer, camera, tex, mobile) {
   }
   // A patch takes a 3D surface and its own UV parametrisation. Neighbouring
   // patches share endpoints at the keystone and the two spring lines.
-  function grid(nx,ny,point,mat){
+  async function grid(nx,ny,point,mat){
     const l=(nx+1)*(ny+1), pos=new Float32Array(l*3), uv=new Float32Array(l*2);
     const indices=l>65535?new Uint32Array(nx*ny*6):new Uint16Array(nx*ny*6);
     let i=0,k=0;
-    for(let j=0;j<=ny;j++)for(let h=0;h<=nx;h++){
-      const [x,y,d,u=h/nx,v=j/ny]=point(h/nx,j/ny,h,j);
-      pos[3*i]=x;pos[3*i+1]=y;pos[3*i+2]=-d;uv[2*i]=u;uv[2*i+1]=v;
-      if(h&&j){
-        indices[k++]=i-nx-2;indices[k++]=i-1;indices[k++]=i;
-        indices[k++]=i;indices[k++]=i-nx-1;indices[k++]=i-nx-2;
+    for(let j=0;j<=ny;j++){
+      if((j&7)===0)await checkpoint();
+      for(let h=0;h<=nx;h++){
+        const [x,y,d,u=h/nx,v=j/ny]=point(h/nx,j/ny,h,j);
+        pos[3*i]=x;pos[3*i+1]=y;pos[3*i+2]=-d;uv[2*i]=u;uv[2*i+1]=v;
+        if(h&&j){
+          indices[k++]=i-nx-2;indices[k++]=i-1;indices[k++]=i;
+          indices[k++]=i;indices[k++]=i-nx-1;indices[k++]=i-nx-2;
+        }
+        i++;
       }
-      i++;
     }
     const g=new T.BufferGeometry();
     g.setAttribute('position',new T.BufferAttribute(pos,3));
@@ -346,7 +358,7 @@ window.createCoast = function (renderer, camera, tex, mobile) {
   function across(s,side){
     return side<0?1-(1-s)**1.42:side>0?s**1.42:s;
   }
-  function facePanel(u0,u1,N,stop,side=0) {
+  async function facePanel(u0,u1,N,stop,side=0) {
     function sampleAt(u,t) {
       const a=sample(survey.top,u*2),b=max(a,stop(u));
       return cliff(u,mix(a,b,t));
@@ -354,19 +366,21 @@ window.createCoast = function (renderer, camera, tex, mobile) {
     // Seat the last fine row on the straight segments of the coarse
     // row below it. Subsampling the curved surface left pinholes of sky.
     const coarse=i=>sampleAt(mix(u0,u1,across(i/N,side)),.045);
-    grid(N*4,3,(s,t,i,j)=>{
+    await grid(N*4,3,(s,t,i,j)=>{
       if(j!==3||i%4===0)return sampleAt(mix(u0,u1,across(s,side)),.045*t);
       const a=floor(i/4),b=coarse(a+1);
       return coarse(a).map((p,k)=>mix(p,b[k],i%4*.25));
     },face);
-    grid(N,96,(s,t)=>sampleAt(mix(u0,u1,across(s,side)),.045+.955*t),face);
+    await grid(N,96,(s,t)=>sampleAt(mix(u0,u1,across(s,side)),.045+.955*t),face);
   }
   // Single continuous parameter across all panels avoids T-junctions.
   const ceiling=u=>line(crown,u)+sin((u-668)*PI/67)*(.24*sin(2.52*u)+.15*sin(6.82*u));
   const soffit=u=>line(eave,u)+sin((u-657)*PI/92)*(.34*cos(1.71*u)+.12*sin(3.81*u));
   const roof=u=>u<=657?min(line(base,u),562):u>=749?min(line(base,u),576):soffit(u);
   const capN=mobile?101:174,wallN=mobile?84:140;
-  facePanel(1,657,200,roof,-1);facePanel(657,749,capN,roof);facePanel(749,1368,190,roof,1);
+  await facePanel(1,657,200,roof,-1);
+  await facePanel(657,749,capN,roof);
+  await facePanel(749,1368,190,roof,1);
   function pier(side,s,t){
     const a=side<0?562:576;
     const v=mix(a,side<0?677:682,min(t,1));
@@ -376,7 +390,7 @@ window.createCoast = function (renderer, camera, tex, mobile) {
     return cliff(u,mix(max(sample(survey.top,u*2),min(b,a)),b,min(t,1)),max(t-1,0)*66);
   }
   for(const side of [-1,1]){
-    grid(side<0?200:190,wallN+5,(s,t,i,j)=>pier(side,s,j/wallN),face);
+    await grid(side<0?200:190,wallN+5,(s,t,i,j)=>pier(side,s,j/wallN),face);
   }
   // Three connected sections along the left wall: lip, dark projecting
   // pier and the much brighter rib visible behind it in the close view.
@@ -529,12 +543,13 @@ window.createCoast = function (renderer, camera, tex, mobile) {
     return [x,y,z];
   }
   const tunnelN=mobile?124:198;
-  const vault=grid(capN,tunnelN,(s,t,i)=>[
+  const vault=await grid(capN,tunnelN,(s,t,i)=>[
     ...inset(capProfile[i].lip,t,s),15*t,s],inside);
   vault.geometry.computeVertexNormals();
   for(const side of [-1,1]){
-    const jamb=grid(tunnelN,wallN+5,(t,s,i,j)=>[
-      ...inset(pier(side,side<0?1:0,j/wallN),t,side<0?0:1),15*t,side<0?-1:2],inside);
+    const edge=Array.from({length:wallN+6},(_,j)=>pier(side,side<0?1:0,j/wallN));
+    const jamb=await grid(tunnelN,wallN+5,(t,s,i,j)=>[
+      ...inset(edge[j],t,side<0?0:1),15*t,side<0?-1:2],inside);
     jamb.geometry.computeVertexNormals();
   }
   const waterline=[];
@@ -542,12 +557,13 @@ window.createCoast = function (renderer, camera, tex, mobile) {
     for(let i=0;i<=246;i++)waterline.push(pier(side,i/246,1));
     for(let i=0;i<=94;i++)waterline.push(inset(pier(side,side<0?1:0,1),i/94,side<0?0:1));
   }
+  await checkpoint();
   const aperture=window.keyholeAperture.bake(T,scene.children.filter(o=>o.material===face||o.material===inside),mobile);
   uniforms.aperture={value:aperture};
 
   // The sweep to the right of the Keyhole. The offshore stack, distant
   // watershed and nearest headland occupy separate depth ranges.
-  function offshoreStack(){
+  async function offshoreStack(){
     const {top,relief}=contour(tex.stack);
     const mat=shader(`uniform sampler2D stack,joint;
       varying vec3 slope;
@@ -570,7 +586,7 @@ window.createCoast = function (renderer, camera, tex, mobile) {
         P=position;st=uv;slope=-normal;
         gl_Position=projectionMatrix*viewMatrix*vec4(P,1.);
       }`);
-    const geom=grid(mobile?363:680,39,(s,t)=>{
+    const geom=(await grid(mobile?363:680,39,(s,t)=>{
       const phi=mix(40.7,54.4,s)*PI/180;
       const u=.004+.992*s,edge=top(u),v=mix(edge,.967,t);
       const observed=.043*max(0,247.35-sample(survey.stack,s*1700));
@@ -582,10 +598,11 @@ window.createCoast = function (renderer, camera, tex, mobile) {
       const beds=.089*sin(177*s+t*14)+.046*sin(286*s+t*30)+.012*cos(713*s+t*92);
       const r=151+7*sin(7*s)+5*sin(17*s)+.72*y+1.73*flutes*(1.-.37*t)+beds-relief(u,v);
       return [r*sin(phi),y,r*cos(phi),u,v];
-    },mat).geometry;
+    },mat)).geometry;
     geom.computeVertexNormals();
   }
-  offshoreStack();
+  await checkpoint();
+  await offshoreStack();
   // The beach turns back into the pocket west of the tripod. There is
   // open water on BOTH sides of the lower stack in IMG_2440 and IMG_7393.
   // Positive run is seaward. The bed, swash and walking limits share it.
@@ -604,9 +621,14 @@ window.createCoast = function (renderer, camera, tex, mobile) {
     const run=d-shore(x);
     // Shallow drainage channels bend the waterline, then guide the
     // last few millimetres seaward as the next wave approaches.
-    const channel=x+.17*run+.28*sin(.69*x+.59*run);
-    const low=smooth(-9,-5,run)*smooth(5,1,run);
-    const rills=.011*sin(channel*2.3)+.006*sin(channel*4.66+.24*d)+.004*cos(channel*7.92);
+    const level=-.045*max(-68,run);
+    if(run>=5)return level;
+    if(run>=-9){
+      const channel=x+.17*run+.28*sin(.69*x+.59*run);
+      const low=smooth(-9,-5,run)*smooth(5,1,run);
+      const rills=.011*sin(channel*2.3)+.006*sin(channel*4.66+.24*d)+.004*cos(channel*7.92);
+      return level+low*rills;
+    }
     const dry=smooth(-9,-31,run);
     const bank=.068*sin(.38*x+.41*d)+.053*sin(.31*x-.26*d)+.009*min(42,-run-13);
     // Sand drifts higher beneath the banks and falls into a shallow
@@ -614,7 +636,7 @@ window.createCoast = function (renderer, camera, tex, mobile) {
     const crest=d+21+3.1*sin(.17*x)+.6*sin(.58*x);
     const drift=.57*exp(-((crest*.178)**2))*(.87+.35*sin(.31*x))+
       .41*exp(-(((x-36+.21*d)*.182)**2))+.18*sin(.158*x+.09*d)*smooth(-12,-23,d);
-    return -.045*max(-68,run)+low*rills+dry*(bank+drift);
+    return level+dry*(bank+drift);
   };
   const stones=[], obstacles=[];
   // Position individual tide rocks by their contact point in the print.
@@ -694,10 +716,10 @@ window.createCoast = function (renderer, camera, tex, mobile) {
     vec3 details(sampler2D surface,vec2 q){
       return details(surface,q,vec3(0.));
     }`;
-  const inland=makeBackshore({T,grid,shader,line,ground,tex,mobile,smooth,contour,detailGLSL});
-  const north=makeNorthshore({T,grid,shader,sample,line,survey,ground,tex,mobile,smooth,contour,detailGLSL,
+  const inland=await makeBackshore({T,grid,shader,line,ground,tex,mobile,smooth,contour,detailGLSL});
+  const north=await makeNorthshore({checkpoint,T,grid,shader,sample,line,survey,ground,tex,mobile,smooth,contour,detailGLSL,
     shoulderJoin:inland.shoulderJoin});
-  const west=makeHeadland({T,grid,shader,sample,line,survey,ground,tex,mobile,contour});
+  const west=await makeHeadland({T,grid,shader,sample,line,survey,ground,tex,mobile,contour});
   waterline.push(...west.waterline);
   stones.push(...west.stones,...inland.rubble,...north.stones);
   // A few pockets of dark gravel collect on the lee side of sand drifts.
@@ -788,15 +810,27 @@ window.createCoast = function (renderer, camera, tex, mobile) {
       st=uv;P=position;smoothNormal=normal;properties=relief;
       gl_Position=projectionMatrix*viewMatrix*vec4(P,1.);
     }`);
-  const pos=[],uvs=[],idx=[],properties=[];
+  // Allocate each buffer once, in the same order as the seeded rock profiles.
+  function segments(x,d,w,remote){
+    return !remote&&w>.18&&abs(x)<24&&d> -22?(mobile?48:72):w>.47?36:18;
+  }
+  const bands=n=>n===72?23:n===48?16:n===36?12:7;
+  let vertices=0,indices=0;
+  for(const [x,d,w,,remote] of stones){
+    const n=segments(x,d,w,remote),m=bands(n);
+    vertices+=n*(m+1);indices+=n*m*6;
+  }
+  const pos=new Float32Array(3*vertices),uvs=new Float32Array(2*vertices);
+  const properties=new Float32Array(2*vertices),idx=new Uint32Array(indices);
+  let offset=0,cursor=0;
   for(const [index,[x,d,w,h,remote]] of stones.entries()){
+    if((index&15)===0)await checkpoint();
     const talus=index>=startOfTalus;
     const bed=ground(x,d),y=max(bed-h*.085,-.066);
     const root=max(0,y-bed+h*.085);
     if(w>.23&&h>.20&&d<shore(x)+5.1)obstacles.push([x,d,w+.18]);
-    const offset=pos.length/3,phase=rand()*6.28,angle=Math.atan2(x,d)+(rand()-.5)*1.46;
-    const detailed=!remote&&w>.18&&Math.abs(x)<24&&d> -22;
-    const N=detailed?(mobile?48:72):w>.47?36:18,M=detailed?(mobile?16:23):w>.47?12:7;
+    const phase=rand()*6.28,angle=Math.atan2(x,d)+(rand()-.5)*1.46;
+    const N=segments(x,d,w,remote),M=bands(N);
     const land=bed>.065;
     const facet=.5+.5*sin(13.27*x+45.68*d+2.89*w);
     const rounded=!talus&&land&&(x< -6?facet<.76:facet<.204);
@@ -827,18 +861,23 @@ window.createCoast = function (renderer, camera, tex, mobile) {
       const height=h*(v+slope*u-.042*shelf-fracture)-root*smooth(.14,-.14,v);
       // Conform the buried half to the local bed. Sink low edges below
       // the terrain triangles even where the sand slopes away rapidly.
-      const foot=land?(ground(px,pd)-bed)*buried-(sink-.085)*h-.018*buried:0;
-      pos.push(px,y+height+foot,-pd);
-      uvs.push((cx+du)/1536,(cy+dv)/1024);
-      properties.push(cos(b),v+(talus?9:split?6:rounded?3:0)-(sink-.085));
-      if(j)idx.push(k-N,l,k,l,k-N,l-N);
+      const foot=land?(buried?(ground(px,pd)-bed)*buried:0)-(sink-.085)*h-.018*buried:0;
+      pos[3*k]=px;pos[3*k+1]=y+height+foot;pos[3*k+2]=-pd;
+      uvs[2*k]=(cx+du)/1536;uvs[2*k+1]=(cy+dv)/1024;
+      properties[2*k]=cos(b);properties[2*k+1]=v+(talus?9:split?6:rounded?3:0)-(sink-.085);
+      if(j){
+        idx[cursor++]=k-N;idx[cursor++]=l;idx[cursor++]=k;
+        idx[cursor++]=l;idx[cursor++]=k-N;idx[cursor++]=l-N;
+      }
     }
+    offset+=N*(M+1);
   }
+  await checkpoint();
   const rocks=new T.BufferGeometry();
-  rocks.setAttribute('position',new T.Float32BufferAttribute(pos,3));
-  rocks.setAttribute('uv',new T.Float32BufferAttribute(uvs,2));
-  rocks.setAttribute('relief',new T.Float32BufferAttribute(properties,2));
-  rocks.setIndex(idx);rocks.computeVertexNormals();mesh(rocks,rockMat);
+  rocks.setAttribute('position',new T.BufferAttribute(pos,3));
+  rocks.setAttribute('uv',new T.BufferAttribute(uvs,2));
+  rocks.setAttribute('relief',new T.BufferAttribute(properties,2));
+  rocks.setIndex(new T.BufferAttribute(idx,1));rocks.computeVertexNormals();mesh(rocks,rockMat);
   // Sun glints on suspended spray. The brightest points stay near the
   // impact zone and settle back into the white water with gravity.
   const drops=new T.BufferGeometry(),seeds=[];
@@ -902,8 +941,9 @@ window.createCoast = function (renderer, camera, tex, mobile) {
       tint=vec4(color,strength*exp(-5.1*fog));
     }`,{transparent:true,depthWrite:false,blending:T.AdditiveBlending}));
   spray.frustumCulled=false;spray.renderOrder=8;scene.add(spray);
-  const tide=window.createTide({T,scene,renderer,camera,uniforms,shader,grid,ground,shore,mobile,detailGLSL,
+  const tide=await window.createTide({checkpoint,T,scene,renderer,camera,uniforms,shader,grid,ground,shore,mobile,detailGLSL,
     stones,shadows:west.contacts.concat(inland.contacts,north.contacts),waterline});
+  await checkpoint();
   const tracks=makeTracks(T,uniforms,shore,tide.height,ground);
   window.MuseumVisit?.addSplats?.('the-keyhole',scene,renderer,camera);
   function render(t) {

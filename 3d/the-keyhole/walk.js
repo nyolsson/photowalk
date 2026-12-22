@@ -289,7 +289,7 @@
         if(key==='joint'||key==='spindrift')map.wrapS=map.wrapT=T.RepeatWrapping;
         map.needsUpdate=true;
       }
-      coast=createCoast(renderer,camera,tex,mobile);
+      coast=await createCoast(renderer,camera,tex,mobile);
       await MuseumVisit.standby(()=>{framed=true;state=origin();size();frame()});
       ready=true;enter(true);
       body.classList.add('loaded');body.classList.remove('opening');

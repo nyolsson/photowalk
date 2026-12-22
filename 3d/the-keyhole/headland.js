@@ -1,7 +1,7 @@
 // Two distinct shorelines. The stepping rock and low saddle in IMG_2440
 // belong to the smaller island. IMG_7393 looks past it to the mainland.
 'use strict';
-window.makeHeadland=function({T,grid,shader,sample,line,survey,ground,tex,mobile,contour}){
+window.makeHeadland=async function({T,grid,shader,sample,line,survey,ground,tex,mobile,contour}){
   const {sin,cos,PI,abs,floor,max,min,exp,round}=Math;
   const mix=(a,b,t)=>a+(b-a)*t;
   const smooth=x=>{x=max(0,min(1,x));return x*x*(3-2*x)};
@@ -68,10 +68,10 @@ window.makeHeadland=function({T,grid,shader,sample,line,survey,ground,tex,mobile
   const bank=[[0,72],[.137,62],[.212,58],[.304,55],[.361,58],[.438,54],
     [.51,51.7],[.592,55.6],[.674,56.3],[.732,58.1],[.812,59.7],[.92,64.1],[1,69]];
   const west=material('west',true),point=material('point',false);
-  function build(island){
+  async function build(island){
     const {top,relief}=contour(island?tex.west:tex.point);
     const n=mobile?351:572,m=mobile?88:132;
-    const wall=grid(n,m,(s,t)=>{
+    const wall=(await grid(n,m,(s,t)=>{
       const u=.001+.998*s;
       const a=(island?mix(-73.8,-31.38,s):mix(-148.7,-88.1,s))*PI/180;
       const b=island?.951:.968;
@@ -106,20 +106,21 @@ window.makeHeadland=function({T,grid,shader,sample,line,survey,ground,tex,mobile
       const x=r*sin(a),d=r*cos(a);
       const bed=island?0:max(0,ground(x,d));
       return [x,y+bed,d,u,v];
-    },island?west:point).geometry;
+    },island?west:point)).geometry;
     wall.computeVertexNormals();waterEdge(wall,n,m);
   }
-  build(true);build(false);
+  await build(true);
+  await build(false);
 
   // A separate, lower layer beyond each gap, including the distant
   // pinnacle seen from the water in IMG_2445 and _R5_5371.
   const reefStone=material('stack',true);
   const {top:crest,relief:reefRelief}=contour(tex.stack);
-  function reef(start,end,radius,scale,lo,hi){
+  async function reef(start,end,radius,scale,lo,hi){
     // Each outcrop has its own exposed section of tilted bedding. Preserve
     // the irregular skyline all the way to the water on both shoulders.
     const n=mobile?108:203,m=mobile?16:31;
-    const geo=grid(n,m,(s,t)=>{
+    const geo=(await grid(n,m,(s,t)=>{
       const u=mix(lo,hi,s),lip=crest(u),v=mix(lip,.967,t);
       const a=mix(start,end,s)*PI/180,q=s*(end-start)*2.04;
       const taper=smooth(s/.093)*smooth((1-s)/.13);
@@ -129,13 +130,13 @@ window.makeHeadland=function({T,grid,shader,sample,line,survey,ground,tex,mobile
       const seam=q+.31*y+1.06*noise(q*.34,y*.19);
       const r=radius+.67*y+2.06*noise(seam*.28,y*.19)+.74*noise(seam*.95,y*.92)-.9*rock;
       return [r*sin(a),y,r*cos(a),u,v];
-    },reefStone).geometry;
+    },reefStone)).geometry;
     geo.computeVertexNormals();
   }
-  reef(-91.5,-85.46,122,5.25,.646,.028);
-  reef(-85.95,-84.12,127,1.42,.992,.694);
-  reef(-82.15,-75.19,126,4.23,.189,.999);
-  reef(-40.6,-28.2,117,7.69,.053,.992);
+  await reef(-91.5,-85.46,122,5.25,.646,.028);
+  await reef(-85.95,-84.12,127,1.42,.992,.694);
+  await reef(-82.15,-75.19,126,4.23,.189,.999);
+  await reef(-40.6,-28.2,117,7.69,.053,.992);
   // A few exposed shelves and a meandering strand of rounded stones.
   for(const [a,r,w,h] of [[-72,45,1.29,.64],[-70,46,2.1,1.37],[-66.2,42,.81,.37],
     [-59,40,1.69,.64],[-52,41,1.84,.39],[-41,39,1.39,.67],[-35,45,1.39,.91],

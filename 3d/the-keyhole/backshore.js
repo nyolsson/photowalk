@@ -1,6 +1,6 @@
 // The high-water side of the cove. Positive d points towards the arch.
 'use strict';
-window.makeBackshore=function({T,grid,shader,line,ground,tex,mobile,smooth,contour,detailGLSL}){
+window.makeBackshore=async function({T,grid,shader,line,ground,tex,mobile,smooth,contour,detailGLSL}){
   const {PI,sin,cos,pow,min,max,abs,floor}=Math;
   const mix=(a,b,t)=>a+(b-a)*t,rad=PI/180;
   const contacts=[];
@@ -113,7 +113,7 @@ window.makeBackshore=function({T,grid,shader,line,ground,tex,mobile,smooth,conto
     }`);
   const columns=mobile?529:847,rows=mobile?101:171;
   const first=Math.round(.176*columns),edgeU=first/columns;
-  const wall=grid(columns-first,rows,(s,t,i)=>shape((first+i)/columns,t),faces);
+  const wall=await grid(columns-first,rows,(s,t,i)=>shape((first+i)/columns,t),faces);
   wall.geometry.computeVertexNormals();
   const shoulderJoin={shape,bankLight,rows,edgeU,columns:columns-first,normal:wall.geometry.attributes.normal,
     hillside:wall.geometry,vegetation};
@@ -146,7 +146,7 @@ window.makeBackshore=function({T,grid,shader,line,ground,tex,mobile,smooth,conto
   // The cypress is rooted on the saddle. A tapered trunk, fork, crown
   // and rear boughs occupy separate depths. No part of the tree adopts
   // the aspect ratio of the panorama or the relief of the wall below it.
-  function cypress(){
+  async function cypress(){
     const s=.189,[x,h,d]=shape(s,0),a=angle(s),sa=sin(a),ca=cos(a);
     const root=(u,y,z)=>[x+u*ca+(z+.4)*sa,h+y-.38,d-u*sa+(z+.4)*ca];
     const bark=shader(`uniform sampler2D cypress;
@@ -154,17 +154,17 @@ window.makeBackshore=function({T,grid,shader,line,ground,tex,mobile,smooth,conto
         vec3 b=texture2D(cypress,st).rgb;
         gl_FragColor=vec4(vec3(.08,.048,.052)+b*vec3(.418,.37,.361),1.);
       }`);
-    function limb(track){
+    async function limb(track){
       const side=track.map(([y,u])=>[y,u]),thickness=track.map(([y,u,r])=>[y,r]);
       const last=track[track.length-1][0];
-      grid(12,18,(s,t)=>{
+      await grid(12,18,(s,t)=>{
         const y=last*t,r=line(thickness,y),q=2*PI*s;
         const u=line(side,y)+r*cos(q);
         return [...root(u,y,.033+r*sin(q)),.174+.046*cos(q)+.079*t,.957-.303*t];
       },bark);
     }
-    limb([[0,0,.297],[.6,.29,.24],[1.18,.49,.218],[1.96,.961,.162],[3.2,1.315,.079]]);
-    limb([[0,.09,.147],[.56,.373,.145],[1.21,.79,.133],[1.56,1.32,.084],[2.24,2.44,.048]]);
+    await limb([[0,0,.297],[.6,.29,.24],[1.18,.49,.218],[1.96,.961,.162],[3.2,1.315,.079]]);
+    await limb([[0,.09,.147],[.56,.373,.145],[1.21,.79,.133],[1.56,1.32,.084],[2.24,2.44,.048]]);
     const crown=shader(`uniform sampler2D cypress;
       varying float depth;
       void main(){
@@ -181,19 +181,19 @@ window.makeBackshore=function({T,grid,shader,line,ground,tex,mobile,smooth,conto
     // Let light through between the crowns. The back layer is smaller,
     // angled and set into the rear fork, so its tips show in profile.
     for(const back of [true,false]){
-      const g=grid(92,54,(s,t)=>{
+      const g=(await grid(92,54,(s,t)=>{
         const u=back?1.72-(s-.39)*5.07:(s-.153)*6.21;
         const y=back?1.43+(1-t)*2.656:(1-t)*4.22;
         const canopy=smooth(.605,.28,t);
         const puffs=.54*bell((s-.246)/.16,(t-.326)/.13)+.39*bell((s-.61)/.27,(t-.31)/.114);
         const z=(back?.91+.51*s:-.13)-puffs+.15*noise(s*9,t*6)*canopy;
         return [...root(u,y,z),s,t];
-      },crown).geometry;
+      },crown)).geometry;
       const light=new Float32Array(g.attributes.position.count).fill(back?.637:1);
       g.setAttribute('shade',new T.BufferAttribute(light,1));
     }
   }
-  cypress();
+  await cypress();
 
   const far=shader(`
     uniform sampler2D coastline;
@@ -213,7 +213,7 @@ window.makeBackshore=function({T,grid,shader,line,ground,tex,mobile,smooth,conto
   `);
   const heights=[[0,164],[.18,139],[.29,114],[.362,137],[.53,116],[.61,95],
     [.702,119],[.751,97],[.82,98],[.89,121],[1,102]];
-  const ridge=grid(mobile?265:409,mobile?51:77,(u,t)=>{
+  const ridge=(await grid(mobile?265:409,mobile?51:77,(u,t)=>{
     const a=(194+71*u)*rad,v=t*.963,h=(.884-v)*57;
     const q=171*u+.55*h;
     const R=line(heights,u)+1.21*h+7.8*noise(q*.066,h*.058)+
@@ -223,7 +223,7 @@ window.makeBackshore=function({T,grid,shader,line,ground,tex,mobile,smooth,conto
     // and ocean visible through the gap to the freestanding stack.
     const z=h-53*(1-smooth(0,.134,u)*smooth(1,.72,u));
     return [x,ground(x,d)+z,d,u,.878-abs(.878-v)];
-  },far).geometry;
+  },far)).geometry;
   ridge.computeVertexNormals();
   // The two lower ridges sit between the sand and the high watershed.
   // The brush texture runs along the slopes, with bare seams in gullies.
@@ -251,9 +251,9 @@ window.makeBackshore=function({T,grid,shader,line,ground,tex,mobile,smooth,conto
     varying vec3 slope;
     void main(){P=position;st=uv;slope=-normal;gl_Position=projectionMatrix*viewMatrix*vec4(P,1.);}
   `);
-  function shoulder(start,end,near,span,high,offset){
+  async function shoulder(start,end,near,span,high,offset){
     const n=mobile?152:264,m=mobile?39:67;
-    const slope=grid(n,m,(s,t,i,j)=>{
+    const slope=(await grid(n,m,(s,t,i,j)=>{
       const a=(start+(end-start)*s)*rad;
       const phase=58*s+offset;
       const fold=sin(.21*phase+.86*t)+.56*cos(.68*phase+3.5*t)+.23*sin(1.08*phase-4.92*t);
@@ -267,10 +267,10 @@ window.makeBackshore=function({T,grid,shader,line,ground,tex,mobile,smooth,conto
       const h=bed*(crest+.56*brush+.46*noise(phase*.68,13*t))-.84;
       if(j===6&&i%3===0&&h>-.6)contacts.push([x,d,1.12]);
       return [x,ground(x,d)+h,d,.168+.53*s+.013*t+.002*offset,.863-.281*t-.0078*h];
-    },scrub).geometry;
+    },scrub)).geometry;
     slope.computeVertexNormals();
   }
-  shoulder(73,135,54,42,16.7,2);
-  shoulder(197,252,54,32,9.36,24);
+  await shoulder(73,135,54,42,16.7,2);
+  await shoulder(197,252,54,32,9.36,24);
   return {contacts,rubble,talus,shoulderJoin};
 };

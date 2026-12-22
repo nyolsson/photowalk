@@ -3,6 +3,7 @@
 // and a stopped visitor can warm one frame before starting the walk.
 window.createMuseumVisit = function ({ stop, canPrepare, redraw, motionEnabled, joystick, walkPercent }) {
   const museum = document.getElementById('museum');
+  const view = document.getElementById('view');
   const stage = document.getElementById('crossing');
   const target = document.getElementById('destination');
   const waiting = document.getElementById('waiting');
@@ -19,7 +20,9 @@ window.createMuseumVisit = function ({ stop, canPrepare, redraw, motionEnabled, 
     document.head.prepend(anchor);
   }
   let mode = 'gallery', item = null, child = null, ready = false;
-  let timer, deadline, prepareTimer;
+  let timer, deadline, prepareTimer, approach, clickedAt, firstPaint;
+  // Opt out of all speculative scene work for a repeatable on-demand visit.
+  const onDemand = new URLSearchParams(location.search).get('preload') === 'off';
   let preloaded = null, restoreButton = false;
 
   function clearTimers() {
@@ -37,7 +40,7 @@ window.createMuseumVisit = function ({ stop, canPrepare, redraw, motionEnabled, 
   }
 
   function warm(next) {
-    if (mode !== 'gallery' || preloaded === next || navigator.connection?.saveData) return;
+    if (mode !== 'gallery' || preloaded === next || onDemand || navigator.connection?.saveData) return;
     load(next);
   }
 
@@ -86,8 +89,28 @@ window.createMuseumVisit = function ({ stop, canPrepare, redraw, motionEnabled, 
     }, onDisk ? '*' : location.origin);
   }
 
+  function moveToPrint(next) {
+    const crop = next.approach;
+    if (!crop || !motionEnabled() || !view.animate) return;
+    // Only animate the compositor layer. Approaching at an angle must
+    // never expose an edge of the canvas. The actual camera stays put.
+    const zoom = next.entry.pushIn === false ? 1.08 :
+      Math.min(3.1, Math.max(1.12, innerHeight * 1.03 / crop.height));
+    const offset = (centre, size) => {
+      const margin = (zoom - 1) * size / 2;
+      return Math.max(-margin, Math.min(margin, -centre * zoom));
+    };
+    const x = offset(crop.x, innerWidth), y = offset(crop.y, innerHeight);
+    approach = view.animate([
+      { transform: 'translate3d(0,0,0) scale(1)' },
+      { transform: 'translate3d(' + x + 'px,' + y + 'px,0) scale(' + zoom + ')' }
+    ], { duration: 1120, easing: 'cubic-bezier(.28,.44,.16,1)', fill: 'forwards' });
+  }
+
   function start(next, keyboard) {
     if (mode !== 'gallery') return;
+    clickedAt = performance.now();
+    firstPaint = null;
     stop();
     item = next;
     restoreButton = keyboard;
@@ -95,6 +118,13 @@ window.createMuseumVisit = function ({ stop, canPrepare, redraw, motionEnabled, 
     mode = 'entering';
     museum.inert = true;
     stage.hidden = false;
+    moveToPrint(next);
+    if (onDemand) {
+      const click = clickedAt;
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        if (click === clickedAt) firstPaint = Math.round(performance.now() - click);
+      }));
+    }
     load(next);
     // Keep the last gallery frame in place until the walk has drawn.
     deadline = setTimeout(fail, 45000);
@@ -116,6 +146,8 @@ window.createMuseumVisit = function ({ stop, canPrepare, redraw, motionEnabled, 
     mode = 'leaving';
     if (child) child.inert = true;
     // Reverse the same blend. Release the scene only after it is invisible.
+    approach?.cancel();
+    approach = null;
     target.classList.remove('live');
     waiting.hidden = true;
     const finish = () => {
@@ -131,6 +163,14 @@ window.createMuseumVisit = function ({ stop, canPrepare, redraw, motionEnabled, 
     if (wasLive && motionEnabled()) setTimeout(finish, 360);
     else finish();
   }
+
+  // Once the blend is opaque, release the zoomed layer behind it.
+  target.addEventListener('transitionend', event => {
+    if (event.target === target && event.propertyName === 'opacity' && mode === 'inside') {
+      approach?.cancel();
+      approach = null;
+    }
+  });
 
   window.addEventListener('popstate', event => {
     if (event.state?.photoWalk) {
@@ -157,6 +197,10 @@ window.createMuseumVisit = function ({ stop, canPrepare, redraw, motionEnabled, 
     } else if (message === 'live' && mode === 'starting') {
       clearTimers();
       waiting.hidden = true;
+      if (onDemand) {
+        console.info('Walk timing', item.entry.id, 'second frame', firstPaint, 'ms, 3D ready',
+          Math.round(performance.now() - clickedAt), 'ms');
+      }
       target.classList.add('live');
       mode = 'inside';
       if (!onDisk && !preview) history.pushState({ photoWalk: item.entry.id }, '', url(item.entry));

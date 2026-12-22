@@ -44,7 +44,7 @@ window.keyholeWash=window.keyholeSwell+`
 `;
 // Project a second view from below sea level into the moving swash.
 // The same local depth field drives water, returning foam and footfalls.
-window.createTide=function({T,scene,renderer,camera,uniforms,shader,grid,ground,shore,mobile,stones,shadows,waterline,detailGLSL}){
+window.createTide=async function({checkpoint,T,scene,renderer,camera,uniforms,shader,grid,ground,shore,mobile,stones,shadows,waterline,detailGLSL}){
   const mirror=new T.PerspectiveCamera();
   const target=new T.WebGLRenderTarget(mobile?640:960,mobile?360:540);
   const reflection=new T.Matrix4();
@@ -100,6 +100,7 @@ window.createTide=function({T,scene,renderer,camera,uniforms,shader,grid,ground,
   const rocks=new T.DataTexture(contacts,size,size,T.RGBAFormat);
   rocks.minFilter=rocks.magFilter=T.LinearFilter;rocks.needsUpdate=true;
   uniforms.contacts={value:rocks};
+  await checkpoint();
   const surf=makeSurf({T,shore,ground,stones,mobile});
   const ocean=createKeyholeOcean(renderer,uniforms,mobile);
   uniforms.surfState={value:surf.texture};
@@ -116,6 +117,7 @@ window.createTide=function({T,scene,renderer,camera,uniforms,shader,grid,ground,
   film.minFilter=film.magFilter=T.LinearFilter;
   uniforms.residue={value:film};
   let pending=.12,seaTime=0;
+  await checkpoint();
   ocean.advance(0);
   function advance(dt){
     seaTime+=dt;
@@ -583,7 +585,7 @@ window.createTide=function({T,scene,renderer,camera,uniforms,shader,grid,ground,
   const spread=(x,centre)=>centre*x+Math.sign(x)*Math.pow(Math.max(0,Math.abs(x)-.74)/.26,3)*410;
   // Reserve the finest cells for the crests crossing the bright aperture.
   const refine=(t,r)=>t*(1-.52*Math.exp(-((t/r)**2)));
-  const surface=grid(mobile?230:364,mobile?224:344,(u,v)=>{
+  const surface=await grid(mobile?230:364,mobile?224:344,(u,v)=>{
     const x=refine(spread(2*u-1,52),6),d=40+refine(spread(2*v-1,57)-26,5.5);
     return [x,ground(x,d),d,d-shore(x),0];
   },mat);

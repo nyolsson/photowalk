@@ -1,7 +1,7 @@
 // North arm of the cove. Surveyed bearings are from the print's tripod.
 // The ground and swash use d towards the sea, Three.js uses z = -d.
 'use strict';
-window.makeNorthshore=function({T,grid,shader,sample,line,survey,ground,tex,mobile,smooth,contour,detailGLSL,shoulderJoin}){
+window.makeNorthshore=async function({checkpoint,T,grid,shader,sample,line,survey,ground,tex,mobile,smooth,contour,detailGLSL,shoulderJoin}){
   const {sin,cos,min,max,floor,abs,pow,PI}=Math,rad=PI/180;
   const mix=(a,b,v)=>a+(b-a)*v;
   const stones=[],contacts=[];
@@ -54,7 +54,7 @@ window.makeNorthshore=function({T,grid,shader,sample,line,survey,ground,tex,mobi
     const v=mix(horizon.top(min(.999,u)),.974,t);
     return [r*sin(a),y,r*cos(a),u,v];
   }
-  const ridge=grid(mobile?291:485,mobile?48:78,(s,t)=>distantPoint(s*1.434,t),distant).geometry;
+  const ridge=(await grid(mobile?291:485,mobile?48:78,(s,t)=>distantPoint(s*1.434,t),distant)).geometry;
   ridge.computeVertexNormals();
   const tree=shader(`uniform sampler2D cypress;
     void main(){
@@ -63,7 +63,7 @@ window.makeNorthshore=function({T,grid,shader,sample,line,survey,ground,tex,mobi
       gl_FragColor=vec4(twig.rgb*vec3(.438,.362,.391)+vec3(.202,.148,.17),1.);
     }`);
   const [tx,ty,td]=distantPoint(.976,0);
-  grid(11,8,(s,t)=>[tx+(s-.15)*.63,ty+2.57-3.04*t,td+(s-.17)*3.67+.45*sin(t*2.8),s,t],tree);
+  await grid(11,8,(s,t)=>[tx+(s-.15)*.63,ty+2.57-3.04*t,td+(s-.17)*3.67+.45*sin(t*2.8),s,t],tree);
 
   // The following slope rises left to right across the valley. At the
   // right edge of the panorama continue over the watershed before turning
@@ -111,7 +111,7 @@ window.makeNorthshore=function({T,grid,shader,sample,line,survey,ground,tex,mobi
     [90.36,9.64],[109,19.67],[113.41,20.12],[115.8,19.51],[117.1,19.88],
     [119,18.77],[122.4,17.5],[125.91,15.12],[129,7.44],[132,-2.7]];
   const spurCols=mobile?257:416,spurRows=mobile?62:104;
-  const spurGeo=grid(spurCols,spurRows,(s,t)=>{
+  const spurGeo=(await grid(spurCols,spurRows,(s,t)=>{
     const angle=70+62*s,a=angle*rad;
     const u=mix(.599,.998,(angle-90.36)/18.64);
     const st=u<.599 ? .599+.42*(.599-u) : u>.998 ? max(.605,1.996-u) : u;
@@ -130,7 +130,7 @@ window.makeNorthshore=function({T,grid,shader,sample,line,survey,ground,tex,mobi
     const y=mix(2.17+r*Math.tan(high*rad),ground(x,d)-2.63,t)+
       rough*(.61+.66*t)-6.26*smooth(74,70,angle)-6.13*smooth(128,132,angle);
     return [x,y,d,.979-.96*s,.022+.956*t];
-  },spur).geometry;
+  },spur)).geometry;
   spurGeo.computeVertexNormals();
 
   // A long, sloping bank, with three exposed ribs and an intervening
@@ -233,7 +233,7 @@ window.makeNorthshore=function({T,grid,shader,sample,line,survey,ground,tex,mobi
     for(let k=0;k<3;k++)p[k]=mix(p[k],q[k],blend);
     return p;
   }
-  const cliff=grid(columns,wallRows,shoulder,face).geometry;
+  const cliff=(await grid(columns,wallRows,shoulder,face)).geometry;
   finish(cliff,0,()=>0);
   const {normal,weather}=cliff.attributes,other=shoulderJoin.normal;
   for(let i=0;i<weather.count;i++)weather.setXY(i,mapped[2*i],mapped[2*i+1]);
@@ -325,7 +325,7 @@ window.makeNorthshore=function({T,grid,shader,sample,line,survey,ground,tex,mobi
       gl_Position=projectionMatrix*viewMatrix*vec4(P,1.);
     }`);
   const sides=mobile?24:48,rows=mobile?11:18;
-  const reef=grid(sides,rows*slabs.length-1,(s,t,i,j)=>{
+  const reef=(await grid(sides,rows*slabs.length-1,(s,t,i,j)=>{
     const k=floor(j/rows),[x,d,w,b,h,strike,lean]=slabs[k];
     const [cx,cy,width,height,profile]=window.blockProfiles[profiles[k]];
     const a=-s*2*PI,v=(j%rows)*PI/(rows-1);
@@ -349,7 +349,7 @@ window.makeNorthshore=function({T,grid,shader,sample,line,survey,ground,tex,mobi
     const high=x<53 ? .398+.097*sin(1.71*k) : .776;
     const y=bed+h*high*(basic-.055)-(.278+sink)*smooth(.194,-.056,basic);
     return [X,y,D,(cx+dx)/1536,(cy+dy)/1024];
-  },reefMat).geometry;
+  },reefMat)).geometry;
   for(let i=1;i<slabs.length;i++){
     reef.index.array.fill(0,(i*rows-1)*6*sides,i*rows*6*sides);
   }
@@ -416,10 +416,12 @@ window.makeNorthshore=function({T,grid,shader,sample,line,survey,ground,tex,mobi
       }
     });
   }
+  await checkpoint();
   bake();
+  await checkpoint();
   // Root the plants in the actual triangles, with a separate seed from
   // the beach stones. A few project past the ridgeline at the saddle.
-  function plantHills(){
+  async function plantHills(){
     const clumps=[];
     const cover=(geo,nx,ny,far,bank=false)=>{
       const {position:p,uv,weather:light}=geo.attributes;
@@ -493,7 +495,7 @@ window.makeNorthshore=function({T,grid,shader,sample,line,survey,ground,tex,mobi
     // Curved, fixed to the slope. At grazing angles the near fronds
     // hide the sheltered centre. No part rotates to follow the eye.
     const cols=4,levels=3,shade=[];
-    const g=grid(cols,clumps.length*levels-1,(u,v,i,j)=>{
+    const g=(await grid(cols,clumps.length*levels-1,(u,v,i,j)=>{
       const {x,y,d,w,h,angle,id,tone,lean,slope}=clumps[floor(j/levels)];
       const t=(j%levels)/(levels-1);
       const dx=(u-.5+lean*(1-t))*w;
@@ -502,10 +504,10 @@ window.makeNorthshore=function({T,grid,shader,sample,line,survey,ground,tex,mobi
       shade.push(tone,.98-.85*t);
       return [x+dx*cos(angle)-out*sin(angle),root+(.678-t)*h,
         d-dx*sin(angle)-out*cos(angle),(id%3+.012+.976*u)/3,(floor(id/3)+.201+.624*t)/2];
-    },mat).geometry;
+    },mat)).geometry;
     for(let i=1;i<clumps.length;i++)g.index.array.fill(0,(i*levels-1)*6*cols,i*levels*6*cols);
     g.setAttribute('tint',new T.Float32BufferAttribute(shade,2));
   }
-  plantHills();
+  await plantHills();
   return {stones,contacts};
 };

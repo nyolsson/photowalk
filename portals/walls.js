@@ -76,6 +76,24 @@ window.createExhibitWalls = function ({ photos, eye, visibleTo, visit, lookingAt
     return true;
   }
 
+  // Project the centre and height of the actual photograph, just as for
+  // its sign. The transition can then move the last rendered gallery view
+  // without asking the GPU for another gallery pass while WebGL starts.
+  function approach(v, p, dx, dz) {
+    const [nx, , nz] = p.n;
+    dx += nx * 20;
+    dz += nz * 20;
+    const ahead = dx * v.s - dz * v.c, height = eye - v.height;
+    const depth = ahead * v.cp + height * v.sp;
+    if (depth < 24) return null;
+    const f = v.F / depth;
+    return {
+      x: (dx * v.c + dz * v.s) * f,
+      y: (ahead * v.sp - height * v.cp) * f,
+      height: (p.height - 42) * f
+    };
+  }
+
   function update(v, prints) {
     const closePrints = [];
     let focused;
@@ -96,6 +114,7 @@ window.createExhibitWalls = function ({ photos, eye, visibleTo, visit, lookingAt
       const facing = canSeeWall && front / dist > .28;
       item.inView = facing && v.visible(sign) && mount(item, v, dx, dz);
       button.hidden = !item.inView;
+      if (item.inView) item.approach = approach(v, p, dx, dz);
       if (!canSeeWall) continue;
       const art = { x: p.x + 20 * nx, z: p.z + 20 * nz, y: eye,
         rx: Math.abs(nz) * (p.width / 2 - 21), ry: p.height / 2 - 21, rz: Math.abs(nx) * (p.width / 2 - 21) };
