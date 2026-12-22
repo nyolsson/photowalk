@@ -9,7 +9,7 @@
 <link rel="icon" type="image/svg+xml" sizes="any" href="../../gallery/no-icon.svg?v=6">
 <link rel="apple-touch-icon" sizes="180x180" href="../../gallery/no-touch.png?v=2">
 <link rel="stylesheet" href="walk.css?v=mobile1">
-<link rel="stylesheet" href="../../portals/inside.css?v=2">
+<link rel="stylesheet" href="../../portals/inside.css?v=3">
 <link rel="stylesheet" href="../../portals/navigation.css?v=2">
 <link rel="stylesheet" href="../../gallery/type.css?v=2">
 <script type="importmap">{"imports":{"three":"../../vendor/three-bridge.mjs","three/addons/postprocessing/Pass.js":"../../vendor/Pass.js","@sparkjsdev/spark":"../../vendor/spark.js"}}</script>
@@ -18,8 +18,8 @@
 <main id="stage">
   <canvas id="view" tabindex="-1" aria-label="Walk through Piazza di Spagna at dusk"></canvas>
   <div id="cover">
-    <img id="wash" alt="">
-    <img id="print" data-map="print" alt="Spanish Steps at Dusk. The Barcaccia fountain, azaleas and the illuminated towers of Trinità dei Monti under a blue evening sky.">
+    <img id="wash" src="../thumbs/spanish-steps.webp" alt="">
+    <img id="print" src="../thumbs/spanish-steps.webp" fetchpriority="high" data-map="print" alt="Spanish Steps at Dusk. The Barcaccia fountain, azaleas and the illuminated towers of Trinità dei Monti under a blue evening sky.">
   </div>
 </main>
 <img hidden alt="" data-map="wide">
@@ -99,13 +99,14 @@
 <script src="../../portals/activity.js?v=3"></script>
 <script src="../../portals/print-view.js?v=2"></script>
 <script src="../../portals/navigation.js?v=1"></script>
-<script src="../../portals/inside.js?v=4"></script>
+<script src="../../portals/inside.js?v=5"></script>
 <script src="../../vendor/three.min.js?v=188"></script>
 <script src="../../portals/geometry.js?v=1"></script>
 <script src="../../portals/piazza.js?v=1"></script>
-<script src="textures.js?v=3"></script>
+<script src="assets/entry.js?v=1"></script>
+<script src="../../portals/maps.js?v=1" data-pack="textures.js?v=3"></script>
 <script src="piazza.js?v=5"></script>
 <script src="barcaccia.js?v=2"></script>
-<script src="walk.js?v=spark1"></script>
+<script src="walk.js?v=entry1"></script>
 </body>
 </html>

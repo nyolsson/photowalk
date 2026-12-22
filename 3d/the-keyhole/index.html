@@ -9,8 +9,8 @@
 <link rel="icon" type="image/png" sizes="512x512" href="../../gallery/no-512.png">
 <link rel="icon" type="image/svg+xml" sizes="any" href="../../gallery/no-icon.svg?v=6">
 <link rel="apple-touch-icon" sizes="180x180" href="../../gallery/no-touch.png?v=2">
-<link rel="stylesheet" href="walk.css?v=56">
-<link rel="stylesheet" href="../../portals/inside.css?v=2">
+<link rel="stylesheet" href="walk.css?v=57">
+<link rel="stylesheet" href="../../portals/inside.css?v=3">
 <link rel="stylesheet" href="../../portals/navigation.css?v=2">
 <link rel="stylesheet" href="../../gallery/type.css?v=2">
 <script type="importmap">{"imports":{"three":"../../vendor/three-bridge.mjs","three/addons/postprocessing/Pass.js":"../../vendor/Pass.js","@sparkjsdev/spark":"../../vendor/spark.js"}}</script>
@@ -19,8 +19,8 @@
 <main id="stage">
   <canvas id="view" tabindex="-1" aria-label="Explore Pfeiffer Beach at sunset. Walk toward the arch or turn right to see the offshore rock."></canvas>
   <div id="cover">
-    <img id="wash" alt="">
-    <img id="print" data-map="print" alt="The Keyhole. Late sun streams through the rock arch and crosses the sand below a pink sky.">
+    <img id="wash" src="../thumbs/the-keyhole.webp" alt="">
+    <img id="print" src="../thumbs/the-keyhole.webp" fetchpriority="high" data-map="print" alt="The Keyhole. Late sun streams through the rock arch and crosses the sand below a pink sky.">
   </div>
 </main>
 <div id="shade"></div>
@@ -30,7 +30,6 @@
   <button id="dismiss" aria-label="Dismiss orientation tip"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></svg></button>
 </aside>
 <header id="title"><small>Big Sur <span></span> Pfeiffer Beach</small><h1>The Keyhole</h1></header>
-<div id="openingStatus" role="status">Opening the beach walk…</div>
 <div id="hint" role="status"></div>
 <div class="thumbpad" id="stick" hidden aria-hidden="true"><span></span></div>
 <nav id="dock" aria-label="Walk controls">
@@ -87,18 +86,11 @@
 <script src="../../portals/activity.js?v=3"></script>
 <script src="../../portals/print-view.js?v=2"></script>
 <script src="../../portals/navigation.js?v=2"></script>
-<script src="../../portals/inside.js?v=4"></script>
+<script src="../../portals/inside.js?v=5"></script>
 <script src="../../gallery/art.js?v=2"></script>
-<script src="../../gallery/prints/66.js?v=2"></script>
-<script>
-// Direct visitors can see the finished print while the terrain downloads.
-// The gallery already has its own transition and waits for a live frame.
-if (!MuseumVisit.embedded) MuseumArt.url(65).then(url => {
-  document.getElementById('print').src = document.getElementById('wash').src = url;
-});
-</script>
 <script src="../../vendor/three.min.js?v=188"></script>
-<script src="textures.js?v=54"></script>
+<script src="assets/entry.js?v=1"></script>
+<script src="../../portals/maps.js?v=1" data-pack="textures.js?v=54"></script>
 <script src="survey.js"></script>
 <script src="water-physics.js?v=10"></script>
 <script src="tideline.js?v=37"></script>
@@ -111,6 +103,6 @@ if (!MuseumVisit.embedded) MuseumArt.url(65).then(url => {
 <script src="sunlight.js?v=28"></script>
 <script src="clouds.js?v=55"></script>
 <script src="coast.js?v=58"></script>
-<script src="walk.js?v=56"></script>
+<script src="walk.js?v=57"></script>
 </body>
 </html>

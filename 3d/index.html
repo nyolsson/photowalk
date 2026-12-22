@@ -34,9 +34,20 @@ a:hover,a:focus-visible{color:#fbce8d}
 <script>
 const disk=location.protocol==='file:'
 if(disk)document.querySelector('header a').href='../index.html'
+const warmed=new Set()
+function warm(id){
+ if(disk||navigator.connection?.saveData||warmed.has(id))return
+ warmed.add(id)
+ const link=document.createElement('link')
+ link.rel='prefetch'
+ link.as='script'
+ link.href=id+'/assets/entry.js?v=1'
+ document.head.append(link)
+}
 for(const {id,photo} of window.exhibits){
  const a=document.createElement('a')
  a.href=id+'/'+(disk?'index.html':'')
+ a.onpointerenter=a.onfocus=a.onpointerdown=()=>warm(id)
  const figure=document.createElement('figure'),image=new Image(),caption=document.createElement('figcaption')
  image.src='thumbs/'+id+'.webp';image.alt=''
  const arrow=document.createElement('span')

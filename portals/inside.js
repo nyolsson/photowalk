@@ -4,6 +4,7 @@
 window.MuseumVisit = (() => {
   'use strict';
   const embedded = parent !== window && location.hash === '#museum';
+  document.documentElement.classList.toggle('in-museum', embedded);
   const origin = location.protocol === 'file:' ? '*' : location.origin;
   const send = event => parent.postMessage({ museumVisit: event }, origin);
   let started = false, motion = true, joystick = true;
@@ -87,6 +88,17 @@ window.MuseumVisit = (() => {
     });
     send('ready');
   }
+  // Leave the first paint and camera transition free of Spark compilation.
+  function afterEntry(task) {
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      const schedule = () => {
+        if (window.requestIdleCallback) window.requestIdleCallback(task, {timeout: 800});
+        else task();
+      };
+      setTimeout(schedule, motion ? 650 : 0);
+    }));
+  }
+
   // Called only after a visitor enters. Keep the normal walk usable from disk.
   function addSplats(id, scene, renderer, camera) {
     if (location.protocol === 'file:' || !HTMLScriptElement.supports?.('importmap')) return;
@@ -94,11 +106,17 @@ window.MuseumVisit = (() => {
     window.addEventListener('pagehide', e => {
       if (!e.persisted) { ended = true; dispose?.(); }
     }, { capture: true });
-    import('./splats/start.js').then(async ({attach}) => {
+    afterEntry(async () => {
       if (ended) return;
-      dispose = await attach(id, scene, renderer, camera);
-      if (ended) dispose();
-    }).catch(error => console.warn('Optional Spark layer unavailable', error));
+      try {
+        const {attach} = await import('./splats/start.js');
+        if (ended) return;
+        dispose = await attach(id, scene, renderer, camera);
+        if (ended) dispose();
+      } catch (error) {
+        console.warn('Optional Spark layer unavailable', error);
+      }
+    });
   }
-  return { addSplats, connect, leave, controls, walk, embedded, get motionEnabled() { return motion; } };
+  return { afterEntry, addSplats, connect, leave, controls, walk, embedded, get motionEnabled() { return motion; } };
 })();

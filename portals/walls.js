@@ -31,6 +31,7 @@ window.createExhibitWalls = function ({ photos, eye, visibleTo, visit, lookingAt
       </svg>
       <span>Step inside<br>the photo</span>`;
     const item = { entry, p, button, inView: false };
+    button.onpointerenter = button.onfocus = button.onpointerdown = () => visit.warm(item);
     button.onclick = event => {
       if (event.button || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
       event.preventDefault();
@@ -104,13 +105,16 @@ window.createExhibitWalls = function ({ photos, eye, visibleTo, visit, lookingAt
       // A tap-to-approach stops here even on a phone. Keep the existing
       // high-detail trigger for larger screens and oblique views as well.
       if (!seen || !facing || dist >= 1450) continue;
+      if (!visit.active && (target ??= lookingAt()) === p.id) focused = item;
       if (dist > closeDistance(p) + 10 && !prints.requestsFull(v, p)) continue;
       closePrints.push(p.id);
-      if (!visit.active && (target ??= lookingAt()) === p.id) focused = item;
     }
-    if (focused) visit.warm(focused);
+    if (focused && !signs.querySelector(':hover, :focus')) visit.warm(focused);
     return closePrints;
   }
 
-  return { has: id => entries.has(id), update };
+  return {
+    has: id => entries.has(id), update,
+    warm(id) { if (entries.has(id)) visit.warm(entries.get(id)); }
+  };
 };

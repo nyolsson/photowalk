@@ -1,5 +1,5 @@
 import * as Three from 'three'
-import {mountLab} from './visitor.js'
+import {mountLab} from './visitor.js?v=2'
 import {loadColumns} from './blender/columns.js'
 window.THREE=Three
 async function readJSON(path) {
@@ -930,22 +930,14 @@ async function load(){
  size()
  const profile=new URLSearchParams(location.search).get('maps')
  const mobile=profile==='mobile'||(profile!=='full'&&coarse)
- for(const image of document.querySelectorAll('img[data-map]')){
-  const map=atlas.maps[image.dataset.map]
-  image.src=mobile&&map.mobile?map.mobile:map.src
- }
- $('wash').src=paper.src
+ const sources=Object.fromEntries(Object.entries(atlas.maps).map(([key,map])=>[key,mobile&&map.mobile?map.mobile:map.src]))
  renderer=new T.WebGLRenderer({canvas:can,alpha:false,antialias:true,powerPreference:'high-performance'})
  renderer.setClearColor(0x101e32)
- let files=Array.from(document.querySelectorAll('img[data-map]'))
- await Promise.all(files.map(async im=>{
- await im.decode()
- let key=im.dataset.map,bitmap=im
- if(im===paper){bitmap=new Image();bitmap.src=im.src;await bitmap.decode()}
+ for(const [key,bitmap] of await WalkMaps.first(sources)){
  let map=tex[key]=new T.Texture(bitmap);map.needsUpdate=true
  if(key==='basalt'||key==='stones'){map.wrapS=map.wrapT=T.MirroredRepeatWrapping;map.anisotropy=4}
  else map.anisotropy=coarse?2:4
- }))
+ }
  size();lettering()
  const columns=await loadColumns(T,scene,facadeMaterial,cal).catch(e=>{console.warn('Using JS columns',e);return null})
  temple(columns);fountain();streets();lamps.build();build(scene,facadeMaterial);environment();makeRain()
@@ -966,9 +958,9 @@ async function load(){
  body.classList.add('loaded');body.classList.remove('opening')
  checkOrientation()
  frame=requestAnimationFrame(animate)
+ WalkMaps.detail(tex,()=>{dirty=3},{sources,print:atlas.maps.print.src})
  }catch(e){if(MuseumVisit.embedded)throw e;console.error(e);showError();$('notice').textContent='Walk failed to start. '+e.message}
 }
-// Defer texture decoding until the room has faded out.
 MuseumVisit.connect(load)
 window.addEventListener('pagehide', () => {
  if (!MuseumVisit.embedded) return

@@ -614,7 +614,8 @@ function viewingSpot(p) {
 
 function approach(id, quick = false) {
   const p = hangings[id];
-  // Start the chosen print during the walk. GPU uploads still wait for rest.
+  // Start the chosen print and its walk while moving toward the wall.
+  walls.warm(p.id);
   if (!navigator.connection?.saveData) MuseumArt.url(p.id).catch(() => {});
   const { offset, distance } = viewingSpot(p);
   const [nx, , nz] = p.n;

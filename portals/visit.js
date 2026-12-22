@@ -56,7 +56,7 @@ window.createMuseumVisit = function ({ stop, savePose, focusPrint, restore, redr
     target.append(frame);
   }
 
-  function tween(ms, tick, done) {
+  function tween(ms, tick, done = () => {}) {
     const start = performance.now();
     function step(now) {
       const t = motionEnabled() ? Math.max(0, Math.min(1, (now - start) / ms)) : 1;
@@ -81,7 +81,7 @@ window.createMuseumVisit = function ({ stop, savePose, focusPrint, restore, redr
   }
 
   function launch() {
-    if (!ready || mode !== 'waiting') return;
+    if (!ready || mode !== 'entering') return;
     mode = 'starting';
     child.contentWindow.postMessage({
       museumVisit: 'start', motion: motionEnabled(),
@@ -99,16 +99,20 @@ window.createMuseumVisit = function ({ stop, savePose, focusPrint, restore, redr
     museum.inert = true;
     stage.hidden = false;
     load(next);
-    tween(850, t => {
-      progress = ease(t);
-      if (motionEnabled() && item.entry.pushIn !== false) focusPrint(pose, item.p, progress);
-      curtain.style.opacity = ease(Math.max(0, (t - .24) / .76));
-    }, () => {
-      mode = 'waiting';
-      timer = setTimeout(() => showStatus('Opening “' + item.p.title + '”…'), 720);
-      deadline = setTimeout(fail, 45000);
-      launch();
-    });
+    // Start WebGL during the approach. The gallery stays on screen until
+    // the child has actually drawn, even when the network is slow.
+    deadline = setTimeout(fail, 45000);
+    timer = setTimeout(() => {
+      status.textContent = '';
+      waiting.hidden = false;
+    }, 4000);
+    launch();
+    if (motionEnabled() && item.entry.pushIn !== false) {
+      tween(620, t => {
+        progress = ease(t);
+        focusPrint(pose, item.p, progress);
+      });
+    }
   }
 
   function leave(fromHistory = false) {
@@ -177,7 +181,7 @@ window.createMuseumVisit = function ({ stop, savePose, focusPrint, restore, redr
       child.inert = false;
       child.focus({ preventScroll: true });
       child.contentWindow.focus();
-    } else if (message === 'failed' && mode === 'starting') {
+    } else if (message === 'failed' && (mode === 'entering' || mode === 'starting')) {
       fail();
     } else if (message === 'return' && mode === 'inside') {
       leave();
@@ -187,7 +191,7 @@ window.createMuseumVisit = function ({ stop, savePose, focusPrint, restore, redr
     warm, start, url,
     get active() { return mode !== 'gallery'; },
     get inside() { return mode === 'inside' && !child.contentDocument?.querySelector('dialog[open]'); },
-    get paused() { return ['waiting', 'starting', 'inside', 'error'].includes(mode); },
+    get paused() { return mode === 'inside' || mode === 'error'; },
     get print() { return item?.p.id; },
     get progress() { return progress; }
   };

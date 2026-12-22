@@ -324,21 +324,12 @@ async function load(){
  try{
  want=true
  size()
- for(const image of document.querySelectorAll('img[data-map]')) image.src=window.walkTextures[image.dataset.map]
- $('wash').src=paper.src
  renderer=new T.WebGLRenderer({canvas:can,alpha:false,antialias:true,powerPreference:'high-performance'})
  renderer.setClearColor(0x101e32)
- let files=Array.from(document.querySelectorAll('img[data-map]'))
- await Promise.all(files.map(async im=>{
- await im.decode()
- let key=im.dataset.map,bitmap=im
- if(im===paper){bitmap=new Image();bitmap.src=im.src;await bitmap.decode()}
- if(coarse&&im.naturalWidth>2700){
- const tmp=document.createElement('canvas');tmp.width=2460;tmp.height=Math.round(im.naturalHeight*2460/im.naturalWidth)
- tmp.getContext('2d').drawImage(im,0,0,tmp.width,tmp.height);bitmap=tmp}
+ for(const [key,bitmap] of await WalkMaps.first()){
  let map=tex[key]=new T.Texture(bitmap);map.needsUpdate=true
  map.anisotropy=coarse?2:5
- }))
+ }
  size()
  world=window.makeStreets({T,scene,tex,time,eye,F,CX,CY,FW,FH,coarse})
  makeRain()
@@ -352,9 +343,9 @@ async function load(){
  body.classList.add('loaded');body.classList.remove('opening')
  checkOrientation()
  frame=requestAnimationFrame(animate)
+ WalkMaps.detail(tex,()=>{dirty=3},{limit:coarse?2700:0,width:2460})
  }catch(e){if(MuseumVisit.embedded)throw e;console.error(e);showError()}
 }
-// Defer camera motion and texture decoding until the room has faded out.
 // Opening this scene directly still plays the original arrival animation.
 MuseumVisit.connect(load)
 window.addEventListener('pagehide', () => {

@@ -15,8 +15,8 @@ for (const visit of visits) {
   if (!visit.isDirectory() || visit.name === 'thumbs') continue;
   const base = '/3d/' + visit.name + '/';
   config.worker.assets.runWorkerFirst.push(base, base + 'index.html', base + 'textures.js');
-  // The online Pantheon uses separate Sharp maps. Keep the same crawler policy as the offline pack.
-  if (visit.name === 'pantheon') config.worker.assets.runWorkerFirst.push(base + 'assets/*');
+  // Fast entry maps and the full Pantheon maps have the same policy as the offline pack.
+  config.worker.assets.runWorkerFirst.push(base + 'assets/*');
 }
 await mkdir(bundle, { recursive: true });
 for (const file of modules) await copyFile(file, join(bundle, file));

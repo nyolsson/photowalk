@@ -9,18 +9,24 @@
 <link rel="icon" type="image/svg+xml" sizes="any" href="../../gallery/no-icon.svg?v=6">
 <link rel="apple-touch-icon" sizes="180x180" href="../../gallery/no-touch.png?v=2">
 <link rel="stylesheet" href="walk.css?v=mobile1">
-<link rel="stylesheet" href="../../portals/inside.css?v=2">
+<link rel="stylesheet" href="../../portals/inside.css?v=3">
 <link rel="stylesheet" href="../../portals/navigation.css?v=2">
 <link rel="stylesheet" href="../../gallery/type.css?v=2">
 <style>#loading{position:fixed;inset:45% 0 auto;text-align:center}.loaded #loading,body:has(#notice[style*="block"]) #loading{display:none}</style>
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js","three/addons/postprocessing/Pass.js":"../../vendor/Pass.js","@sparkjsdev/spark":"../../vendor/spark.js"}}</script>
+<link rel="modulepreload" href="vendor/three.core.min.js">
+<link rel="modulepreload" href="vendor/three.module.min.js">
+<link rel="modulepreload" href="spark-walk.js?v=2">
+<link rel="preload" href="camera/calibration.json" as="fetch" crossorigin>
+<link rel="preload" href="assets/maps.json" as="fetch" crossorigin>
+<link rel="preload" href="blender/columns.bin" as="fetch" crossorigin>
 </head>
 <body class="opening">
 <main id="stage">
   <canvas id="view" tabindex="-1" aria-label="Walk through Piazza della Rotonda at night"></canvas>
   <div id="cover">
-    <img id="wash" alt="">
-    <img id="print" data-map="print" alt="Rain at the Pantheon. The illuminated obelisk and the Pantheon reflected on wet cobblestones in Rome.">
+    <img id="wash" src="../thumbs/pantheon.webp" alt="">
+    <img id="print" src="../thumbs/pantheon.webp" fetchpriority="high" data-map="print" alt="Rain at the Pantheon. The illuminated obelisk and the Pantheon reflected on wet cobblestones in Rome.">
   </div>
 </main>
 <img hidden alt="" data-map="portico">
@@ -93,13 +99,16 @@
   <p id="sources">Architectural and visual references<br>
 <a href="https://360stories.com/rome/point/pantheon-4" target="_blank" rel="noopener noreferrer">360Stories</a> · <a href="https://www.getyourguide.com/rome-l33/rome-pantheon-self-guided-audio-tour-with-pre-reservations-t1399695/" target="_blank" rel="noopener noreferrer">GetYourGuide</a> · <a href="https://www.mpiwg-berlin.mpg.de/project/pantheon" target="_blank" rel="noopener noreferrer">Digital Pantheon</a> · <a href="https://www.turismoroma.it/en/node/1000" target="_blank" rel="noopener noreferrer">Turismo Roma</a> · <a href="https://www.360cities.net/it/image/roma-piazza-della-rotonda-fontana-del-pantheon" target="_blank" rel="noopener noreferrer">360Cities</a> · <a href="https://sovraintendenzaroma.it/i_luoghi/roma_medioevale_e_moderna/fontane/fontana_di_piazza_della_rotonda" target="_blank" rel="noopener noreferrer">Roma Capitale</a> · <a href="https://www.senato.it/relazioni-con-i-cittadini/biblioteca/pubblicazioni-testi/minervaweb/la-fontana-di-piazza-della" target="_blank" rel="noopener noreferrer">Senato</a></p>
 </dialog>
-<div id="loading" role="status">Preparing the piazza…</div>
+<div id="loading" role="alert"></div>
 <script src="../../portals/activity.js?v=3"></script>
 <script src="../../portals/print-view.js?v=2"></script>
 <script src="../../portals/navigation.js?v=1"></script>
-<script src="../../portals/inside.js?v=4"></script>
+<script src="../../portals/inside.js?v=5"></script>
 <script src="../../portals/geometry.js?v=1"></script>
 <script src="../../portals/piazza.js?v=1"></script>
+<script src="assets/entry.js?v=1"></script>
+<script src="../../portals/maps.js?v=1"></script>
+<script src="vehicles-scene.js?v=1"></script>
 <script>
   // The museum also opens from disk. Opaque file origins cannot fetch ES modules.
   async function startPantheon() {
@@ -115,8 +124,7 @@
       await load('vehicles.js?v=1')
       await load('walk.js?type=2&v=still1')
     } else {
-      await load('vehicles-scene.js?v=1')
-      await import('./spark-walk.js?v=1')
+      await import('./spark-walk.js?v=2')
     }
   }
   startPantheon().catch(error => {

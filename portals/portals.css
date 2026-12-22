@@ -62,6 +62,13 @@
 #curtain { background: #05070b; pointer-events: none; opacity: 0; }
 #destination { opacity: 0; pointer-events: none; background: #05070b; }
 #destination.live { opacity: 1; pointer-events: auto; }
+html:not(.motion-off) #destination.live { transition: opacity .32s ease-out; }
+#waiting:has(#progress:empty) {
+  inset: max(12px, env(safe-area-inset-top)) auto auto max(12px, env(safe-area-inset-left));
+  background: transparent;
+  padding: 0;
+}
+#progress:empty { display: none; }
 #waiting {
   position: absolute;
   inset: 0;

@@ -258,7 +258,13 @@
   document.addEventListener('fullscreenchange',()=>{body.classList.toggle('fullscreen',!!document.fullscreenElement);size()});
   async function load(){
     try{
-      if(!$('print').src) $('print').src=$('wash').src=await MuseumArt.url(65);
+      // The full original is only needed by the camera control.
+      const original=document.createElement('script');
+      original.src='../../gallery/prints/66.js?v=2';
+      original.fetchPriority='low';
+      original.onload=()=>MuseumArt.url(65).then(WalkMaps.showPrint);
+      document.head.append(original);
+      const images=await WalkMaps.first();
       renderer=new T.WebGLRenderer({canvas:view,antialias:true,powerPreference:'high-performance'});
       const limit=min(mobile?2900:4300,renderer.capabilities.maxTextureSize);
       // The high-resolution original is reserved for the print control.
@@ -274,25 +280,20 @@
         map.minFilter=map.magFilter=T.LinearFilter;
         map.needsUpdate=true;
       }
-      await Promise.all(Object.entries(window.coastTextures).map(async ([key,src])=>{
-        const img=new Image();img.src=src;await img.decode();
-        let source=img;
-        if(img.width>limit){
-          source=document.createElement('canvas');source.width=limit;
-          source.height=Math.round(img.height*limit/img.width);
-          source.getContext('2d').drawImage(img,0,0,source.width,source.height);
-        }
+      for(const [key,img] of images){
+        const source=WalkMaps.fit(img,limit);
         const map=tex[key]=new T.Texture(source);map.flipY=false;
         map.anisotropy=mobile?2:Math.min(8,renderer.capabilities.getMaxAnisotropy?.()||4);
         if(['stone','grit','sage','strata','bluff'].includes(key))
           map.wrapS=map.wrapT=T.MirroredRepeatWrapping;
         if(key==='joint'||key==='spindrift')map.wrapS=map.wrapT=T.RepeatWrapping;
         map.needsUpdate=true;
-      }));
+      }
       coast=createCoast(renderer,camera,tex,mobile);
       ready=true;enter(true);
       body.classList.add('loaded');body.classList.remove('opening');
       raf=requestAnimationFrame(tick);
+      WalkMaps.detail(tex,()=>{dirty=2},{limit});
     }catch(error){
       ready=false;
       if(MuseumVisit.embedded)throw error;
