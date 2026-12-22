@@ -64,6 +64,21 @@
 #destination { opacity: 0; pointer-events: none; background: #05070b; }
 #destination.live { opacity: 1; pointer-events: auto; }
 html:not(.motion-off) #destination { transition: opacity .34s ease-in-out; }
+/* Open the walk from the centre of the ripple. A short opacity fade
+   keeps the two photographs from overlapping for the whole zoom. */
+html:not(.motion-off) #destination.live {
+  transition: opacity .14s ease-out;
+  animation: throughPrint .36s ease-in-out;
+}
+@keyframes throughPrint {
+  from, to {
+    mask-image: radial-gradient(closest-side, #000 64%, transparent 100%);
+    mask-position: center;
+    mask-repeat: no-repeat;
+  }
+  from { mask-size: 1vmax 1vmax; }
+  to { mask-size: 230vmax 230vmax; }
+}
 #waiting:has(#progress:empty) {
   inset: max(12px, env(safe-area-inset-top)) auto auto max(12px, env(safe-area-inset-left));
   background: transparent;

@@ -17,6 +17,7 @@ window.MuseumVisit = (() => {
   async function standby(draw) {
     if (!embedded || started) return;
     draw();
+    send('prepared');
     await active;
   }
 

@@ -3,7 +3,6 @@
 // and a stopped visitor can warm one frame before starting the walk.
 window.createMuseumVisit = function ({ stop, canPrepare, redraw, motionEnabled, joystick, walkPercent }) {
   const museum = document.getElementById('museum');
-  const view = document.getElementById('view');
   const stage = document.getElementById('crossing');
   const target = document.getElementById('destination');
   const waiting = document.getElementById('waiting');
@@ -20,7 +19,9 @@ window.createMuseumVisit = function ({ stop, canPrepare, redraw, motionEnabled, 
     document.head.prepend(anchor);
   }
   let mode = 'gallery', item = null, child = null, ready = false;
-  let timer, deadline, prepareTimer, approach, clickedAt, firstPaint;
+  let timer, deadline, prepareTimer, clickedAt, firstPaint, firstDraw;
+  let progress = 0, lastFrame, crossing = false;
+  const revealAt = .60;
   // Opt out of all speculative scene work for a repeatable on-demand visit.
   const onDemand = new URLSearchParams(location.search).get('preload') === 'off';
   let preloaded = null, restoreButton = false;
@@ -76,12 +77,19 @@ window.createMuseumVisit = function ({ stop, canPrepare, redraw, motionEnabled, 
   function fail() {
     clearTimers();
     mode = 'error';
+    crossing = false;
     showStatus('Couldn’t open “' + item.p.title + '”. Check that the walk folder is available, then try again.');
     unload();
   }
 
   function launch() {
     if (!ready || mode !== 'entering') return;
+    // Build the first frame during the push. Hold animation, focus, Spark
+    // and detail uploads until the walk can start coming into view.
+    if (crossing && progress < revealAt) {
+      child.contentWindow.postMessage({ museumVisit: 'prepare' }, onDisk ? '*' : location.origin);
+      return;
+    }
     mode = 'starting';
     child.contentWindow.postMessage({
       museumVisit: 'start', motion: motionEnabled(),
@@ -89,28 +97,38 @@ window.createMuseumVisit = function ({ stop, canPrepare, redraw, motionEnabled, 
     }, onDisk ? '*' : location.origin);
   }
 
-  function moveToPrint(next) {
-    const crop = next.approach;
-    if (!crop || !motionEnabled() || !view.animate) return;
-    // Only animate the compositor layer. Approaching at an angle must
-    // never expose an edge of the canvas. The actual camera stays put.
-    const zoom = next.entry.pushIn === false ? 1.08 :
-      Math.min(3.1, Math.max(1.12, innerHeight * 1.03 / crop.height));
-    const offset = (centre, size) => {
-      const margin = (zoom - 1) * size / 2;
-      return Math.max(-margin, Math.min(margin, -centre * zoom));
-    };
-    const x = offset(crop.x, innerWidth), y = offset(crop.y, innerHeight);
-    approach = view.animate([
-      { transform: 'translate3d(0,0,0) scale(1)' },
-      { transform: 'translate3d(' + x + 'px,' + y + 'px,0) scale(' + zoom + ')' }
-    ], { duration: 1120, easing: 'cubic-bezier(.28,.44,.16,1)', fill: 'forwards' });
+  function reveal() {
+    target.classList.add('live');
+    mode = 'inside';
+    if (!onDisk && !preview) history.pushState({ photoWalk: item.entry.id }, '', url(item.entry));
+    window.PortfolioActivity?.walk(item.p.id + 1);
+    child.inert = false;
+    child.focus({ preventScroll: true });
+    child.contentWindow.focus();
+    // Restore the gallery view behind the opaque walk, even if the browser
+    // skips the CSS transition (for example when switching tabs).
+    if (crossing) timer = setTimeout(() => { crossing = false; }, 380);
+  }
+
+  // Run on the gallery's frame clock. A slow first WebGL draw mustn't skip
+  // the ripple. Keep the surface moving until the walk has actually drawn.
+  function advance(now) {
+    if (!crossing) {
+      const restore = progress > 0;
+      progress = 0;
+      return restore;
+    }
+    const dt = Math.min(40, Math.max(0, now - lastFrame));
+    lastFrame = now;
+    progress = Math.min(1, progress + dt / 840);
+    if (progress >= revealAt) launch();
+    return true;
   }
 
   function start(next, keyboard) {
     if (mode !== 'gallery') return;
     clickedAt = performance.now();
-    firstPaint = null;
+    firstPaint = firstDraw = null;
     stop();
     item = next;
     restoreButton = keyboard;
@@ -118,7 +136,10 @@ window.createMuseumVisit = function ({ stop, canPrepare, redraw, motionEnabled, 
     mode = 'entering';
     museum.inert = true;
     stage.hidden = false;
-    moveToPrint(next);
+    progress = 0;
+    lastFrame = clickedAt;
+    crossing = motionEnabled();
+    if (crossing) redraw();
     if (onDemand) {
       const click = clickedAt;
       requestAnimationFrame(() => requestAnimationFrame(() => {
@@ -145,13 +166,12 @@ window.createMuseumVisit = function ({ stop, canPrepare, redraw, motionEnabled, 
     const wasLive = mode === 'inside';
     mode = 'leaving';
     if (child) child.inert = true;
-    // Reverse the same blend. Release the scene only after it is invisible.
-    approach?.cancel();
-    approach = null;
+    crossing = false;
     target.classList.remove('live');
     waiting.hidden = true;
     const finish = () => {
       unload();
+      progress = 0;
       mode = 'gallery';
       stage.hidden = true;
       museum.inert = false;
@@ -163,14 +183,6 @@ window.createMuseumVisit = function ({ stop, canPrepare, redraw, motionEnabled, 
     if (wasLive && motionEnabled()) setTimeout(finish, 360);
     else finish();
   }
-
-  // Once the blend is opaque, release the zoomed layer behind it.
-  target.addEventListener('transitionend', event => {
-    if (event.target === target && event.propertyName === 'opacity' && mode === 'inside') {
-      approach?.cancel();
-      approach = null;
-    }
-  });
 
   window.addEventListener('popstate', event => {
     if (event.state?.photoWalk) {
@@ -194,20 +206,17 @@ window.createMuseumVisit = function ({ stop, canPrepare, redraw, motionEnabled, 
       ready = true;
       if (mode === 'gallery') prepareTimer = setTimeout(prepare, 220);
       else launch();
+    } else if (message === 'prepared' && onDemand && mode !== 'gallery') {
+      firstDraw = Math.round(performance.now() - clickedAt);
     } else if (message === 'live' && mode === 'starting') {
       clearTimers();
       waiting.hidden = true;
       if (onDemand) {
         console.info('Walk timing', item.entry.id, 'second frame', firstPaint, 'ms, 3D ready',
+          firstDraw ?? Math.round(performance.now() - clickedAt), 'ms, reveal',
           Math.round(performance.now() - clickedAt), 'ms');
       }
-      target.classList.add('live');
-      mode = 'inside';
-      if (!onDisk && !preview) history.pushState({ photoWalk: item.entry.id }, '', url(item.entry));
-      window.PortfolioActivity?.walk(item.p.id + 1);
-      child.inert = false;
-      child.focus({ preventScroll: true });
-      child.contentWindow.focus();
+      reveal();
     } else if (message === 'failed' && mode === 'gallery') {
       unload();
     } else if (message === 'failed' && (mode === 'entering' || mode === 'starting')) {
@@ -217,11 +226,10 @@ window.createMuseumVisit = function ({ stop, canPrepare, redraw, motionEnabled, 
     }
   });
   return {
-    warm, start, url,
+    warm, start, url, advance,
     get active() { return mode !== 'gallery'; },
     get inside() { return mode === 'inside' && !child.contentDocument?.querySelector('dialog[open]'); },
-    get paused() { return mode !== 'gallery'; },
     get print() { return item?.p.id; },
-    get progress() { return 0; }
+    get progress() { return progress; }
   };
 };

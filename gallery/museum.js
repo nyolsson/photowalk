@@ -322,9 +322,9 @@ function focalLength() {
     if (d >= 1) walkOverview = false;
     else lens -= Math.max(0, lens - innerWidth * .34) * q*q*(3-2*q) * (1-d*d*(3-2*d));
   }
-  return lens * (entrance?.zoom ?? printZoom);
+  return lens * (entrance?.zoom ?? 1);
 }
-let cameraHeight = eye, entrance = null, printZoom = 1;
+let cameraHeight = eye, entrance = null;
 
 function rayAt(X, Y) {
   const f = focalLength();
@@ -514,7 +514,7 @@ motionEffects.addEventListener('change', () => {
 });
 const angleDelta = (a)=>Math.atan2(Math.sin(a), Math.cos(a));
 
-// Keep the exact gallery camera under the walk for a reversible crossfade.
+// The crossing uses its own projection and leaves the visitor's pose intact.
 const visit = createMuseumVisit({
   stop: stopInput,
   joystick: () => joystickEnabled,
@@ -697,7 +697,13 @@ function updateWalkControls(inMotion) {
 
 function frame(now) {
   raf = 0;
-  if (visit.paused) return;
+  if (visit.active) {
+    if (visit.advance(now)) {
+      render(eye);
+      schedule();
+    }
+    return;
+  }
   const elapsed = (now - then) / 1000;
   const dt = elapsed > .08 ? 1 / 60 : Math.min(.04, elapsed);
   then = now;
@@ -1663,14 +1669,18 @@ void main(){
   // The atlas and the detail share a single surface and mat.
   vec3 image;
   vec3 glint = vec3(0.);
+  vec2 preview = LM;
   if (wave.y > 0.) {
-    coords += wave.y * wetGlass(coords, size - 42., wave.z, glint);
+    vec2 shift = wave.y * wetGlass(coords, size - 42., wave.z, glint);
+    vec2 moved = clamp(coords + shift, 0., 1.);
+    preview += (moved - coords) * tileSpan;
+    coords = moved;
     glint *= wave.y;
   }
   if(blendDetail<0.)image=mix(texture(previousArt,coords).rgb,texture(detailArt,coords).rgb,-blendDetail);
   else if(blendDetail>=1.)image=texture(detailArt,coords).rgb;
   else{
-   image=texture(art,LM).rgb;
+   image=texture(art,preview).rgb;
    if(blendDetail>0.)image=mix(image,texture(detailArt,coords).rgb,blendDetail);
   }
   image += glint * (1. - image*.8);
@@ -1783,7 +1793,7 @@ void main(){
   if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(program));
   gl.useProgram(program);
   const u = {};
-  const names = ['lightPhase','sunAngle','eyePos', 'turn', 'focal', 'mirror', 'pixel', 'reflectionBias', 'blendDetail', 'wave'];
+  const names = ['lightPhase','sunAngle','eyePos', 'turn', 'focal', 'mirror', 'pixel', 'reflectionBias', 'blendDetail', 'wave', 'tileSpan'];
   for (const name of names)u[name] = gl.getUniformLocation(program, name);
   const units = ['lightmap', 'detailArt', 'plaster', 'limestone', 'art', 'lettering', 'pool'];
   units.forEach((name, i)=>{
@@ -2274,7 +2284,7 @@ function uploadGeometry(gl, model, sculptureMesh) {
 
 // A box is outside the lens only when one clip plane excludes every corner.
 // Match the vertex shader, including its 24-unit near plane and mirrored Y.
-function camera(F, height) {
+function camera(F, height, yaw, pitch) {
   const s = Math.sin(yaw), c = Math.cos(yaw), sp = Math.sin(pitch), cp = Math.cos(pitch);
   const planes = [[s * cp, sp, -c * cp, 24]];
   const w = innerWidth / (2 * F), h = innerHeight / (2 * F);
@@ -2438,8 +2448,7 @@ function adaptivePrints(gl, texture, mobile) {
   function requestsFull(v, p) {
     const dx = p.x + p.n[0] * 20 - v.x, dz = p.z + p.n[2] * 20 - v.z;
     const facing = -dx * p.n[0] - dz * p.n[2];
-    // The departure zoom must not switch on a cached shimmer after a retreat.
-    return !mobile && highDetail(projectedLength(v, p, facing, dx * v.s - dz * v.c) / printZoom);
+    return !mobile && highDetail(projectedLength(v, p, facing, dx * v.s - dz * v.c));
   }
 
   function loadVisible(v, now) {
@@ -2699,16 +2708,33 @@ function makeInterior() {
   function render(eyeHeight) {
     if (!ready() || document.hidden) return;
     sizeBuffers();
-    const F = focalLength(), now = performance.now();
+    const now = performance.now(), t = visit.progress;
+    let F = focalLength(), heading = yaw, tilt = pitch;
+    if (t > 0) {
+      // Turn toward the actual surface first, then push through it. The
+      // photographer's framing takes over as the ripple reaches the mat.
+      const p = photos[visit.print];
+      const dx = p.x + 20 * p.n[0] - x, dz = p.z + 20 * p.n[2] - z;
+      const q = Math.min(1, t / .68), aim = q * q * (3 - 2 * q);
+      heading += angleDelta(Math.atan2(dx, -dz) - yaw) * aim;
+      tilt *= 1 - aim;
+      // A portrait on a wide screen opens onto a wider world. Limit the
+      // crop so the doorway doesn't appear to rush backwards on entry.
+      const fit = innerHeight / (p.height - 42);
+      const fill = Math.min(fit * 1.24, Math.max(fit, innerWidth / (p.width - 42)));
+      const end = Math.max(F * 1.18, Math.hypot(dx, dz) * fill * 1.08);
+      const push = t * t * (3 - 2 * t);
+      F *= Math.pow(end / F, push);
+    }
     const old = lastView;
     const changed = !old || x !== old.x || z !== old.z || eyeHeight !== old.height ||
-      pitch !== old.pitch || yaw !== old.yaw || F !== old.F ||
+      tilt !== old.pitch || heading !== old.yaw || F !== old.F ||
       innerWidth !== old.innerWidth || innerHeight !== old.innerHeight;
     if (changed) {
-      const v = lastView = camera(F, eyeHeight);
+      const v = lastView = camera(F, eyeHeight, heading, tilt);
       v.halls = scene.halls.filter(g=>v.visible(g));
       v.works = scene.works.filter(throughDoors);
-      v.closePrints = walls.update(v, prints);
+      v.closePrints = t > 0 ? [] : walls.update(v, prints);
       gl.uniform3f(u.eyePos,x,eyeHeight,z);
       // Each visit takes its light from the local hour. Lighting never touches a print.
       const hour=new Date().getHours();
@@ -2728,10 +2754,8 @@ function makeInterior() {
         const slot = prints.cache.get(id);
         if (motionEnabled() && slot && now >= slot.readyAt) movingPrints.push(id);
       }
-      // A discovered sign stays clickable after backing up. Carry the ripple
-      // through the camera push even beyond the normal discovery distance.
-      if (motionEnabled() && visit.progress > 0 && !movingPrints.includes(visit.print)
-          && now >= prints.cache.get(visit.print)?.readyAt) movingPrints.push(visit.print);
+      // The atlas is already on the GPU even on an immediate placard click.
+      if (t > 0) movingPrints.push(visit.print);
     }
     const animate = movingPrints.length > 0;
     clearTimeout(waveTimer);
@@ -2749,7 +2773,7 @@ function makeInterior() {
       gl.uniform1f(u.mirror, mirror);
       gl.uniform1f(u.blendDetail, 0);
       // Adjacent rooms and their previews share a draw. Cut a six-vertex
-      // print out of the batch only when it has a visible cached texture.
+      // print out of the batch for cached detail or the crossing ripple.
       const halls = reflected ? scene.halls.filter(g=>v.visible(g, -1)) : v.halls;
       let start = 0, end = 0;
       for (const hall of halls) {
@@ -2763,21 +2787,27 @@ function makeInterior() {
           start = section.first + section.count;
         }
         end = hall.first + hall.count;
-        if (reflected || !prints.cache.size) continue;
+        if (reflected || (!prints.cache.size && !t)) continue;
         for (const g of hall.prints) {
           const slot = prints.cache.get(g.p.id);
-          if (!slot || !v.visible(g)) continue;
+          const crossing = t > 0 && visit.print === g.p.id;
+          if ((!slot && !crossing) || !v.visible(g)) continue;
           const [nx, , nz] = g.p.n;
           if ((x - g.x) * nx + (z - g.z) * nz <= 0) continue;
           drawRange(start, g.first);
-          const blend = prints.blend(slot, now);
-          bind(1, slot.tex);
-          if (slot.prior) bind(8, slot.prior);
-          gl.uniform1f(u.blendDetail, slot.prior ? -blend : blend);
-          const ripple = animate && movingPrints.includes(slot.id);
+          if (slot) {
+            const blend = prints.blend(slot, now);
+            bind(1, slot.tex);
+            if (slot.prior) bind(8, slot.prior);
+            gl.uniform1f(u.blendDetail, slot.prior ? -blend : blend);
+          }
+          const ripple = animate && movingPrints.includes(g.p.id);
           if (ripple) {
-            const strength = Math.min(1, (now - slot.readyAt) / 450);
-            gl.uniform3f(u.wave, now / 1000, strength, visit.print === slot.id ? visit.progress : 0);
+            const [, , tw, th] = previews.tiles[g.p.id];
+            gl.uniform2f(u.tileSpan, (tw - 1) / previews.width, (th - 1) / previews.height);
+            const idle = slot ? (now - slot.readyAt) / 450 : 0;
+            const strength = Math.min(1, Math.max(idle, crossing ? t * 8 : 0));
+            gl.uniform3f(u.wave, now / 1000, strength, crossing ? t : 0);
           }
           drawRange(g.first, g.first + g.count);
           if (ripple) {
@@ -2805,7 +2835,7 @@ function makeInterior() {
     }
 
     // Only camera or buffer changes invalidate the preview-only reflection.
-    if (changed && pitch < Math.atan(v.h) + .01) {
+    if (changed && tilt < Math.atan(v.h) + .01) {
       bind(6, neutral);
       gl.bindFramebuffer(gl.FRAMEBUFFER, water);
       drawPass(true, rw, rhPixels);
