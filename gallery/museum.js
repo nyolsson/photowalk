@@ -3145,6 +3145,27 @@ function thumbnail(p, longEdge = 202) {
 function buildList() {
   const list = $('list');
   if (list.firstElementChild) return;
+  // The featured walk stays with its companion print in the main halls.
+  const title = window.exhibits.find(item => item.featured)?.photo;
+  const featured = mainSequence.find(p => p.title === title);
+  if (featured) {
+    const button = $('featuredWalk');
+    button.prepend(thumbnail(featured, 304));
+    button.querySelector('small').textContent = 'Featured walk · ' + rooms[featured.row].name;
+    button.querySelector('strong').textContent = featured.title;
+    button.hidden = false;
+    button.onclick = () => {
+      index.close();
+      stopInput();
+      walkOverview = false;
+      // Use the same landing as the map, then glide up to the brass sign.
+      x = right;
+      z = featured.row * (run + thick) + run - 540;
+      yaw = Math.atan2(featured.x - x, z - featured.z);
+      approach(featured.slot, true);
+      view.focus({preventScroll:true});
+    };
+  }
   for (const p of interactive.prints) {
     const tile = document.createElement('button');
     tile.setAttribute('aria-label', 'Approach ' + p.title + ' in ' + interactive.name);

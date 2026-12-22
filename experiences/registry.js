@@ -6,5 +6,6 @@ window.exhibits = [
   { id: 'around-the-bend', photo: 'Around the Bend' },
   { id: 'through-the-arch', photo: 'Split Decision' },
   { id: 'the-golden-path', photo: 'The Golden Path' },
-  { id: 'beyond-the-parapet', photo: 'Beyond the Parapet' }
+  { id: 'beyond-the-parapet', photo: 'Beyond the Parapet' },
+  { id: 'the-keyhole', photo: 'The Keyhole', featured: true }
 ];

@@ -10,7 +10,9 @@
     'through-the-arch': 23, 'the-golden-path': 46, 'beyond-the-parapet': 30 };
   const slug = location.pathname.split('/')[2];
   const direct = Object.hasOwn(walks, slug) ? walks[slug] : 0;
-  const walkArea = number => 7 + Object.values(walks).indexOf(number);
+  // An unassigned walk must not count as a slideshow (area 6).
+  const areas = new Map(Object.values(walks).map((number, i) => [number, 7 + i]));
+  const walkArea = number => areas.get(number);
   const inputs = ['pointerdown', 'keydown', 'wheel', 'pointermove'];
   function listen(wake) {
     for (const event of inputs) document.addEventListener(event, e => {
@@ -60,7 +62,7 @@
   }
 
   function enter(next) {
-    if (document.hidden || next === area) return;
+    if (document.hidden || next == null || next === area) return;
     if (!started) {
       add('visit', 0);
       started = true;
@@ -81,7 +83,7 @@
       ? document.body.classList.contains('loaded') && !document.querySelector('dialog[open]') &&
         { area: walkArea(direct) }
       : inspect?.();
-    if (!state) { previous = null; return; }
+    if (!state || (state.walk && !areas.has(state.walk))) { previous = null; return; }
     enter(state.walk ? walkArea(state.walk) : state.area);
     add('time', area);
     if (state.read) add('read', state.read);
@@ -107,7 +109,7 @@
     },
     zoom(id) { add('zoom', id + 1); },
     walk(number) { wake(); enter(walkArea(number)); },
-    walkMenu(kind, number) { if (area === walkArea(number)) add(kind, number * 10 + 4); },
+    walkMenu(kind, number) { if (area != null && area === walkArea(number)) add(kind, number * 10 + 4); },
     menu(kind, target, x, y) {
       const item = direct ? direct * 10 + 4 : identify?.(target, x, y);
       if (item) add(kind, item);

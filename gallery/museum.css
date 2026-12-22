@@ -1146,6 +1146,15 @@ dialog::backdrop {
 #openWalks svg,#guideWalks svg { color:#f0c789; flex:none; }
 #openWalks { background:rgba(38,33,35,.86); border-color:#e5c5916b; }
 #walkSection { max-width:920px; margin:12px auto 0; padding:0 18px; }
+#featuredWalk:not([hidden]) {
+  display:flex; align-items:center; width:100%; gap:clamp(10px,2vw,20px); text-align:left;
+  padding:10px 0 14px; margin-bottom:6px; border-bottom:1px solid #e5c59144;
+}
+#featuredWalk .thumb { width:clamp(72px,18vw,144px); height:auto; border-radius:4px; }
+#featuredWalk small { display:block; color:#ebcca3; font:11px/1.35 Arial,sans-serif; letter-spacing:.085em; text-transform:uppercase; }
+#featuredWalk strong { display:block; margin-top:4px; font:normal clamp(20px,4vw,30px)/1.1 Arial, sans-serif; }
+#featuredWalk span+span { color:#f1d09c; margin-left:auto; white-space:nowrap; font-size:clamp(12px,2.4vw,14px); }
+#featuredWalk:hover strong { color:#f1d09c; }
 #indexWalks {
   display:flex; align-items:center; justify-content:space-between; width:100%;
   min-height:48px; gap:10px; text-align:left;
