@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import worker, { crawlers } from './requests.mjs';
+import { walkAreas } from './counts.mjs';
 
 const request = (path, agent) => new Request('https://example.com' + path, {
   headers: { 'User-Agent': agent }
@@ -56,7 +57,8 @@ test('counts are write-only, same-origin, limited to aggregate counters', async 
     return {add(rows) { received.push(rows); }};
   }}}};
   const site = 'https://nathanolsson.com';
-  const batch = [['view', 18, 1], ['stop', 850, 3], ['menu', 180, 1], ['hold', 183, 2], ['path', 34, 3]];
+  const batch = [['view', 18, 1], ['stop', 850, 3], ['menu', 180, 1], ['hold', 183, 2], ['path', 34, 3],
+    ['area',13,1], ['time',13,19], ['exit',13,1], ['path',172,1], ['path',185,1], ['menu',664,1]];
   function send(rows, headers = {}, host = site) {
     return worker.fetch(new Request(host + '/counts', {
       method:'POST', body:JSON.stringify(rows),
@@ -71,7 +73,9 @@ test('counts are write-only, same-origin, limited to aggregate counters', async 
   assert.equal(await send(batch, {'Sec-GPC':'1'}), 204);
   assert.equal(await send(batch, {DNT:'1'}), 204);
   assert.equal(await send(batch, {'User-Agent':'OtherBot'}), 204);
-  for (const bad of [[], null, [['address','person',1]], [['area',13,1]], [['stop',960,1]],
+  const count = 7 + walkAreas.length;
+  for (const bad of [[], null, [['address','person',1]], [['area',count,1]], [['stop',960,1]],
+    [['time',count,1]], [['exit',count,1]], [['path',count*count,1]], [['path',-1,1]],
     [['menu',189,1]], [['view',1,1,'extra']], [['open',1,-1]], [...batch,...batch]]) {
     assert.equal(await send(bad), 400);
   }

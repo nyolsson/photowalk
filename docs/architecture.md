@@ -1,0 +1,32 @@
+# How a photograph becomes a gallery visit
+
+[Catalogue](../content/catalog.json) → [generator](../scripts/catalog-core.mjs) → existing browser scripts → gallery, Index, map and slideshow. All published files are ordinary scripts and assets. Visitors never fetch the catalogue or the authoring tools.
+
+## One entry per print
+
+Each print has an explicit one-based `id`, `title`, `asset`, `size` in pixels and `tile` in the preview atlas as `[left, top, width, height]`. Keep the array in ascending ID order. The loader converts print 1 into internal index 0 and requests `gallery/prints/01.js`. Preserve both sides of that conversion. The atlas image itself lives in `gallery/materials.js`.
+
+| Authored information | Generated destination | Consumers |
+| --- | --- | --- |
+| Print title, size and tile | [gallery/collection.js](../gallery/collection.js) | Frames, labels, thumbnails, still viewer |
+| Main wall coordinates, panel faces and ordered IDs | [gallery/museum.js](../gallery/museum.js) from `// Studio` up to `const mainSequence=` | 3D geometry, Studio, main Index rows, keyboard route |
+| Walk ID and linked print number | [3d/registry.js](../3d/registry.js) | Directory, brass placards, featured shortcut |
+| Walk `slot`, left to right | `sequence` in [gallery/interactive.js](../gallery/interactive.js) | Through the Frame, Index strip, room markers, slideshow tail |
+| Walk `area` | `walks` in [portals/activity.js](../portals/activity.js) and `walkPrints` in [counts.mjs](../.github/cloudflare/counts.mjs) | Direct and embedded walk counters, Worker bounds and Studio reports |
+
+The registry includes exact titles for compatibility with [placard matching](../portals/walls.js). The catalogue joins by print number. Walk page copy, camera settings, scene materials, thumbnails and the artwork itself are individual assets. Review them when a title or crop changes. Keep generated sections recognizable to the generator and Studio.
+
+## What visitors see
+
+`mainSequence` captures main wall order. The six angled bays each take one separate print. `routeOrder` combines those sequences before the renderer sorts for lookup. The numbered Index contains the main sequence, with the room in a separate unnumbered strip. A featured card repeats a main-wall link without adding a hanging. Map geometry comes from the same coordinates and the room’s planes. The map draws rooms, obstacles and special-room marks, without a second photo list.
+
+The current edition has 61 main prints and six room prints. Print 66, The Keyhole, also has a featured card. The directory contains all seven walks. The slideshow starts on print 01 and displays permanent print number over total, so `67 / 67` can occur before the end. Keeping those numbers stable protects existing assets, links and reporting.
+
+The gallery and viewer use areas 0–6. Each walk has its own permanent number starting at 7. Path keys 0–168 retain the original 13-column layout. Adding area `k` appends its incoming and outgoing paths from `k²` through `(k+1)² − 1`. Reports decode both formats without rewriting stored rows. A preloaded frame does not start a timer. Embedded time starts when the museum reveals the walk.
+
+## Responsibilities
+
+- [museum.js](../gallery/museum.js) uses a custom WebGL renderer. [art.js](../gallery/art.js) supplies full AVIFs on demand. The Index and walls share the preview sheet.
+- [visit.js](../portals/visit.js) owns one embedded walk, preparation, transitions, return and history. [inside.js](../portals/inside.js) connects standalone and embedded entry. [navigation.js](../portals/navigation.js) owns pointer input and pace.
+- [walk.js](../portals/walk.js) owns the shared Three.js player for the five classic scenes and new starters. Each scene retains its lens, travel, collision geometry, drawing and effects. Pantheon has online and offline renderers. The Keyhole has its own coast and surf loop. Both retain the same museum bridge.
+- Both private Studio editors use the pure catalogue module. Desktop reads the local catalogue. Hosted preview reads the deployed scripts and checks the catalogue from the matching Git tree before publishing. A release writes the catalogue and generated edits together. Studio code, drafts and credentials stay outside this repository.

@@ -1,22 +1,38 @@
 // Only totals leave the browser. Keys are bounded integers for known prints,
 // rooms, walk entrances and cells in the museum plan.
-const bounds = {
-  visit: [0, 0, 1], area: [0, 12, 30], exit: [0, 12, 1],
-  path: [0, 168, 30], time: [0, 12, 120],
-  stop: [0, 959, 120], pass: [0, 959, 120],
-  view: [1, 999, 40], focus: [1, 999, 120],
-  open: [1, 999, 100], read: [1, 999, 120], auto: [1, 999, 40], zoom: [1, 999, 60],
-  menu: [10, 9994, 60], hold: [10, 9994, 60]
-};
+// Generated from content/catalog.json in permanent analytics area order.
+export const walkPrints = [42,18,22,23,46,30,66];
+export const walkAreas = walkPrints.map((print, i) => ({ area: i + 7, print }));
 
-export function validBatch(rows) {
+// Inverse of portals/activity.js pathKey. Original paths stay in 0..168.
+// Each new area k owns exactly the keys from k² through (k+1)² - 1.
+export function pathAreas(item) {
+  if (item < 169) return { from: Math.floor(item / 13), to: item % 13 };
+  const k = Math.floor(Math.sqrt(item)), offset = item - k * k;
+  return offset < k ? { from: offset, to: k } : { from: k, to: offset - k };
+}
+
+export function limits(walkCount) {
+  const areas = 7 + walkCount;
+  return {
+    visit: [0, 0, 1], area: [0, areas - 1, 30], exit: [0, areas - 1, 1],
+    path: [0, areas * areas - 1, 30], time: [0, areas - 1, 120],
+    stop: [0, 959, 120], pass: [0, 959, 120],
+    view: [1, 999, 40], focus: [1, 999, 120],
+    open: [1, 999, 100], read: [1, 999, 120], auto: [1, 999, 40], zoom: [1, 999, 60],
+    menu: [10, 9994, 60], hold: [10, 9994, 60]
+  };
+}
+const bounds = limits(walkPrints.length);
+
+export function validBatch(rows, allowed = bounds) {
   if (!Array.isArray(rows) || !rows.length || rows.length > 96) return false;
   const keys = new Set();
   for (const row of rows) {
     if (!Array.isArray(row) || row.length !== 3) return false;
     const [kind, id, n] = row;
-    if (typeof kind !== 'string' || !Object.hasOwn(bounds, kind)) return false;
-    const [lo, hi, max] = bounds[kind];
+    if (typeof kind !== 'string' || !Object.hasOwn(allowed, kind)) return false;
+    const [lo, hi, max] = allowed[kind];
     if (!Number.isInteger(id) || id < lo || id > hi || !Number.isInteger(n) || n < 1 || n > max) return false;
     if ((kind === 'menu' || kind === 'hold') && id % 10 > 4) return false;
     const key = kind + id;

@@ -141,7 +141,9 @@ window.createNavigation = function (view, {
     get right() { return right; },
     get forward() { return forward; },
     get pending() { return !!(lookX || lookY); },
-    get busy() { return !!(lookX || lookY || right || forward || look?.moved); }
+    // Mouse turns update the camera immediately. Once it settles, allow
+    // sharp prints to load even while the button still holds the drag.
+    get busy() { return !!(lookX || lookY || right || forward || (look?.touch && look.moved)); }
   };
 };
 

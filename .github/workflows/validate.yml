@@ -1,0 +1,26 @@
+name: Validate Photowalk
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Check catalogue, public assets and gallery behavior
+        run: node scripts/validate.mjs --strict
+      - name: Run authoring and request tests
+        run: node --test tests/*.test.mjs .github/cloudflare/requests.test.mjs

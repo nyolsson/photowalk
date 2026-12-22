@@ -1,0 +1,21 @@
+* { box-sizing:border-box }
+[hidden] { display:none !important }
+body { margin:0; color:#fff7e6; background:#11141a; font:15px/1.5 system-ui; overflow:hidden }
+#stage,#view,#cover,#cover img { position:absolute; inset:0; width:100%; height:100% }
+#view { touch-action:none; outline:none }
+#cover { overflow:hidden; background:#11141a }
+#cover img { object-fit:contain }
+#cover #wash { object-fit:cover; filter:blur(24px); opacity:.3 }
+header,footer,#hint { position:fixed; left:50%; transform:translateX(-50%); display:flex; align-items:center; justify-content:center; gap:8px; flex-wrap:wrap; width:min(96%,680px) }
+header { top:max(12px,env(safe-area-inset-top)); pointer-events:none }
+.in-museum header { top:72px }
+header button { pointer-events:auto }
+footer { bottom:max(16px,env(safe-area-inset-bottom)) }
+#hint { bottom:120px; pointer-events:none; text-shadow:0 1px 4px black }
+h1 { font:500 clamp(16px,3vw,28px) Georgia,serif; text-shadow:0 1px 5px #000 }
+button,dialog { font:inherit; color:inherit; background:#11171ce6; border:1px solid #ffffff52; border-radius:18px; padding:12px 16px }
+button { cursor:pointer; font-size:14px }
+dialog { max-width:min(92vw,460px) }
+dialog::backdrop { background:#0007 }
+#notice { display:none; position:absolute; top:40%; width:100%; padding:16px; text-align:center; background:#111e }
+.clean header,.clean footer,.walk #cover,.walk #enter,body:not(.walk) #home { display:none }

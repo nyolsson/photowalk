@@ -311,7 +311,7 @@ const blockers = [];
 function normalLens() {
   return Math.min(innerHeight * .9, innerWidth * (innerWidth < 760 ? .92 : .61));
 }
-let walkOverview = false;
+let walkOverview = false, galleryZoom = 1;
 function focalLength() {
   let lens = normalLens();
   // Only the overview shortcut uses a wide lens. Ease back to the visitor's
@@ -322,7 +322,7 @@ function focalLength() {
     if (d >= 1) walkOverview = false;
     else lens -= Math.max(0, lens - innerWidth * .34) * q*q*(3-2*q) * (1-d*d*(3-2*d));
   }
-  return lens * (entrance?.zoom ?? 1);
+  return lens * (entrance?.zoom ?? galleryZoom);
 }
 let cameraHeight = eye, entrance = null;
 
@@ -590,6 +590,7 @@ function viewingSpot(p) {
 
 function approach(id, quick = false) {
   const p = hangings[id];
+  galleryZoom = 1;
   // Start the chosen print and its walk while moving toward the wall.
   walls.warm(p.id);
   if (!navigator.connection?.saveData) MuseumArt.url(p.id).catch(() => {});
@@ -640,6 +641,7 @@ function mapRoom(e) {
   const onKey = X >= 5000 && X <= width && Z >= entry && Z <= end;
   if (onKey || (X >= middleWidth && Math.abs(Z - interactive.z0) < run/2)) return visitGallery();
   if (X < 0 || X > width || Z < 0 || Z > end || Z > depth && X > 2400) return;
+  galleryZoom = 1;
   stopInput();
   selectedPhoto = -1;
   x = Z > depth ? left : X < (Math.abs(Z-interactive.z0)<run/2 ? middleWidth : width)/2 ? left : right;
@@ -655,6 +657,7 @@ function atDoor() {
     Math.abs(angleDelta(yaw - Math.PI / 2)) < .09 && Math.abs(pitch) < .19;
 }
 function visitGallery() {
+  galleryZoom = 1;
   if (guide.open) guide.close();
   if (index.open) index.close();
   stopInput();
@@ -668,6 +671,7 @@ function visitGallery() {
   schedule();
 }
 function returnToHall() {
+  galleryZoom = 1;
   stopInput();
   walkOverview = false;
   selectedPhoto = -1;
@@ -733,11 +737,21 @@ function frame(now) {
   updateWalkControls(inMotion);
   if (inMotion) schedule();
 }
+// Keep the visitor's lens independent of the portal transition. The same
+// focal length drives picking, plaque projection and print resolution.
+view.onwheel = e => {
+  if (e.ctrlKey || e.metaKey || visit.active || guide.open || index.open || viewer.open || entrance) return;
+  e.preventDefault();
+  const px = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? innerHeight : 1);
+  galleryZoom = Math.max(.8, Math.min(2.8, galleryZoom * Math.exp(-px * .0012)));
+  schedule();
+};
 window.onkeydown = (e)=>{
   if (visit.active || e.ctrlKey || e.metaKey || e.altKey || shortcuts(e)) return;
   if (!e.repeat) showPressedKey(e, true);
   if (e.key.toLowerCase() === 'r') {
     route = [];
+    galleryZoom = 1;
     pitch = yaw = 0;
     schedule();
     return;
@@ -3343,7 +3357,7 @@ function shortcuts(e) {
   return true;
 }
 // Room order follows the plan, then the foyer, Through the Frame, index,
-// viewer and six walks. Only nearby, unobstructed frames count as wall views.
+// viewer and walks. Only nearby, unobstructed frames count as wall views.
 window.PortfolioActivity?.museum(() => {
   if (visit.active) return visit.inside ? { walk: visit.print + 1 } : null;
   if (guide.open || entrance) return null;

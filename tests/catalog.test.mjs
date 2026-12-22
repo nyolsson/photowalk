@@ -1,0 +1,117 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { runInNewContext } from 'node:vm';
+import { catalogPath, checkCatalog, collectionFor, formatCatalog, generatedFiles, printPath,
+  roomWalks, studioEdition, verifyStudioBase } from '../scripts/catalog-core.mjs';
+import { changes, read, root } from '../scripts/catalog.mjs';
+import { checkGallery } from '../scripts/check-gallery.mjs';
+import { checkPage, checkPrint, inventory, validate } from '../scripts/validate.mjs';
+
+const base = JSON.parse(read(catalogPath));
+const draft = () => structuredClone(base);
+const project = catalog => {
+  const output = generatedFiles(catalog,read);
+  return name => output[name] ?? read(name);
+};
+
+test('catalogue round trip and clean generated sections', () => {
+  assert.deepEqual(JSON.parse(formatCatalog(base)),base);
+  assert.deepEqual(changes(base),[]);
+  for (const path of Object.keys(generatedFiles(base,read))) {
+    const load = name => name === path ? read(name).replace(/(hang\(\d,|const sequence = \[|const walks = \{|export const walkPrints = \[|window.exhibits = \[|"photoTitles": \[)/,'$1 ') : read(name);
+    assert.deepEqual(changes(base,load).map(([file]) => file),[path]);
+  }
+});
+
+test('Studio adds the next print and keeps the registry, wall order and metadata in sync', () => {
+  const config = collectionFor(draft()), walls = draft().walls;
+  const id = base.prints.length+1;
+  config.photoTitles.push("Studio's test print");
+  config.displaySizes.push([1600,1200]);
+  config.previews.tiles.push([12,config.previews.height+12,480,360]);
+  config.previews.height += 504;
+  walls[0].ids.reverse();
+  walls[0].ids.push(id);
+  const next = studioEdition(base,config,walls);
+  const load = project(next);
+  assert.deepEqual(collectionFor(next),config);
+  assert.deepEqual(next.walks,base.walks);
+  assert.equal(checkGallery(next,load).slides,id);
+  const edition = {collection:load('gallery/collection.js'),museum:load('gallery/museum.js'),registry:load('3d/registry.js')};
+  verifyStudioBase(next,edition);
+  assert.throws(() => verifyStudioBase(base,edition),/Reconcile/);
+  const linked = base.walks[0].print;
+  config.photoTitles[linked-1] += ' edited';
+  assert.throws(() => studioEdition(base,config,walls),/linked title/);
+});
+
+test('a new main-wall walk keeps its one placement and resolves escaped titles', () => {
+  const c = draft();
+  const photo = c.prints.find(p => !c.walks.some(w => w.print === p.id));
+  photo.title = 'Test "walk" at King\'s Road';
+  c.walks.push({id:'test-new-walk',print:photo.id,area:7+c.walks.length});
+  const load = project(c);
+  const entries = runInNewContext(load('3d/registry.js'),{window:{}});
+  assert.equal(entries.at(-1).photo,photo.title);
+  assert.equal(checkGallery(c,load).frames,c.prints.length);
+});
+
+test('swapping room slots changes the Index and route together', () => {
+  const c = draft(), [a,b] = roomWalks(c);
+  [a.slot,b.slot] = [b.slot,a.slot];
+  const load = project(c);
+  assert.notEqual(load('gallery/interactive.js'),read('gallery/interactive.js'));
+  assert.equal(checkGallery(c,load).room,roomWalks(c).length);
+});
+
+for (const [name, damage, error] of [
+  ['renumbered print', c=>c.prints[0].id=100, /permanent print/],
+  ['wrong print asset', c=>c.prints[0].asset=printPath(2), /gallery loader/],
+  ['duplicate title', c=>c.prints[1].title=c.prints[0].title, /duplicate.*title/],
+  ['missing placement', c=>c.walls[0].ids.pop(), /not hung/],
+  ['double placement', c=>c.walls[0].ids.push(roomWalks(c)[0].print), /twice/],
+  ['outside atlas', c=>c.prints[0].tile[0]=c.atlas.width, /outside/],
+  ['overlapping tiles', c=>c.prints[0].tile=c.prints[1].tile, /Overlapping/],
+  ['wrong room capacity', c=>roomWalks(c)[0].slot=2, /geometry/],
+  ['duplicate slug', c=>c.walks[0].id=c.walks[1].id, /walk ID/],
+  ['bad walk link', c=>c.walks[0].print=99999, /walk print/],
+  ['duplicate area', c=>c.walks[0].area=c.walks[1].area, /areas/],
+  ['unassigned area', c=>c.walks[0].area=null, /analytics area/],
+  ['implicit tracking gap', c=>delete c.walks[0].area, /analytics area/]
+]) test('rejects '+name, () => {
+  const c = draft();
+  damage(c);
+  assert.throws(() => checkCatalog(c),error);
+});
+
+test('detects wrong payloads, missing images and case-sensitive links', () => {
+  assert.throws(()=>checkPrint(base.prints[0],read(printPath(2))),/MuseumArt/);
+  assert.throws(()=>checkPrint({...base.prints[0],size:[1,2]},read(printPath(1))),/dimensions/);
+  const files = inventory(root);
+  const page = '3d/index.html';
+  checkPage(page,read(page),files);
+  assert.throws(()=>checkPage(page,'<img src="thumbs/Wrong.webp">',files),/Wrong.webp/);
+  files.delete(printPath(1));
+  assert.throws(()=>validate({files}),/01.js/);
+});
+
+test('distribution validates every walk including dynamically selected thumbnails', () => {
+  const result = validate();
+  assert.equal(result.walks,base.walks.length);
+  assert.equal(result.main+result.room,base.prints.length);
+  assert.equal(result.tracked,base.walks.length);
+  const files = inventory(root), id = base.walks[0].id;
+  files.delete('3d/thumbs/'+id+'.webp');
+  assert.throws(()=>validate({files}),/thumbs/);
+});
+
+test('classic and module Three.js builds agree with the bridge and script URLs', async () => {
+  const { REVISION } = await import('../3d/pantheon/vendor/three.module.min.js');
+  const context = {window:{},self:{}};
+  runInNewContext(read('vendor/three.min.js'),context,{timeout:3000});
+  assert.equal(context.THREE.REVISION,REVISION);
+  assert(read('vendor/three-bridge.mjs').includes('REVISION!=="'+REVISION+'"'));
+  for (const {id} of base.walks) {
+    assert(read('3d/'+id+'/index.html').includes('vendor/three.min.js?v='+REVISION),id);
+  }
+});

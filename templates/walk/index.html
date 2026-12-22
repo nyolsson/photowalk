@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>{{title}}</title>
+<link rel="stylesheet" href="walk.css?v=1">
+<link rel="stylesheet" href="../../portals/inside.css?v=3">
+<link rel="stylesheet" href="../../portals/navigation.css?v=2">
+<link rel="stylesheet" href="../../gallery/type.css?v=2">
+</head>
+<body class="opening">
+<main id="stage">
+  <canvas id="view" tabindex="-1" aria-label="Explore {{title}}"></canvas>
+  <div id="cover">
+    <img id="wash" src="../thumbs/{{id}}.webp" alt="">
+    <img id="print" src="../thumbs/{{id}}.webp" data-map="print" alt="{{title}}">
+  </div>
+  <div id="notice" role="alert"></div>
+</main>
+<header><h1>{{title}}</h1><button id="help" aria-label="Controls">?</button></header>
+<div id="hint" role="status"></div>
+<div class="thumbpad" id="stick" hidden aria-hidden="true"><span></span></div>
+<footer>
+  <button id="enter">Enter walk</button><button id="home">Original frame</button>
+  <button id="clean">Hide controls</button><button id="fs">Full screen</button>
+</footer>
+<dialog id="info" aria-label="Walk controls">
+  <div id="instructions">
+    <p id="desktopHelp">Use <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> to walk. Hold <kbd>Shift</kbd> to sprint. Drag to look and scroll to zoom. Double-click the floor to move.</p>
+    <div id="mobileHelp" hidden><div id="touchGuide"></div><p>Double-tap the floor to move.</p></div>
+    <p>Press R for the original frame. Tap or press H to restore hidden controls.</p>
+  </div>
+  <button id="close">Close</button>
+</dialog>
+<script src="../../portals/activity.js?v=4.0"></script>
+<script src="../../portals/print-view.js?v=2"></script>
+<script src="../../portals/navigation.js?v=3"></script>
+<script src="../../portals/inside.js?v=6"></script>
+<script src="../../vendor/three.min.js?v={{revision}}"></script>
+<script src="assets/entry.js?v=1"></script>
+<script src="../../portals/maps.js?v=2" data-pack="textures.js?v=1"></script>
+<script src="../../portals/walk.js?v=1"></script>
+<script src="walk.js?v=1"></script>
+</body>
+</html>

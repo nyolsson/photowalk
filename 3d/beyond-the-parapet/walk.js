@@ -8,7 +8,7 @@ const clamp=(x,a=0,b=1)=>max(a,min(b,x)),mix=(a,b,t)=>a+(b-a)*t,sm=(a,b,x)=>{let
 const F=2490,CX=800,CY=594,FW=1600,FH=3200/3,eye=1.62
 const D=12.34,limit=D-.24
 const tex={},scene=new T.Scene(),camera=new T.PerspectiveCamera(),time={value:0}
-let renderer,ready=false,want=false,failed=false,world
+let world
 function makeRain(){
  let lines=[],seed=973
  const rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}
@@ -33,10 +33,11 @@ function makeRain(){
 }
 
 
-const coarse=matchMedia('(pointer: coarse)').matches,keys=new Set(),info=$('info'),hint=$('hint')
+const player=new PhotoWalk()
+const {coarse,keys,info}=player
 const originalPose=()=>({x:0,d:0,yaw:0,pitch:0,zoom:1})
 let state=originalPose(),walking=false,entrance=null,go=null
-let vel=[0,0],hintTimer,clean=false,frame=0,dtAvg=0,prevDraw=0,walkStart=0,clock=0,quality=1,dirty=1,mp=0
+let vel=[0,0],dtAvg=0,prevDraw=0,walkStart=0,clock=0,quality=1,dirty=1,mp=0
 let vw=innerWidth,vh=innerHeight,density=1
 const tip=$('orientation')
 let dismissed=false,tipTimer
@@ -47,7 +48,7 @@ function hideTip(){
  setTimeout(()=>{tip.hidden=true},360)
 }
 function checkOrientation(){
- if(!ready||!walking||entrance||dismissed||!tip.hidden)return
+ if(!player.ready||!walking||entrance||dismissed||!tip.hidden)return
  tip.querySelector('span').textContent=(coarse?'Double-tap':'Double-click')+' the wall to walk to the overlook.'
  tip.hidden=false
  tipTimer=setTimeout(hideTip,5600)
@@ -94,26 +95,16 @@ function size(){
  checkOrientation()
  let maxpix=coarse?2120000:4160000
  density=min(devicePixelRatio,coarse?1.85:2,sqrt(maxpix/(vw*vh)))*quality
- renderer?.setSize(Math.round(vw*density),Math.round(vh*density),false)
+ player.renderer?.setSize(Math.round(vw*density),Math.round(vh*density),false)
  dirty=3;cameraSetup(entrance?.remaining)
 }
-function message(s,ms=3900){
- clearTimeout(hintTimer);hint.textContent=s;hint.classList.toggle('visible',!!s)
- hintTimer=setTimeout(()=>hint.classList.remove('visible'),ms)}
-function toggleClean(val=!clean){clean=val;body.classList.toggle('clean',val);message('')}
-const keycaps=Array.from($('instructions').querySelectorAll('kbd'))
-function showKeys(){
- for(const cap of keycaps){
- const k=cap.textContent
- cap.classList.toggle('pressed',k==='Shift'?(keys.has('ShiftLeft')||keys.has('ShiftRight')):keys.has('Key'+k))
- }}
-function clearMotion(){keys.clear();showKeys();vel=[0,0];navigation.reset();go=null;dirty=2}
-function interrupt(){hideTip();if(go)vel=[0,0];go=null;message('');dirty=2}
+function clearMotion(){keys.clear();player.showKeys();vel=[0,0];player.navigation.reset();go=null;dirty=2}
+function interrupt(){hideTip();if(go)vel=[0,0];go=null;player.message('');dirty=2}
 function enter(initial=false){
- if(failed){showError();return}
- if(!ready){want='walk';return}
+ if(player.failed){player.showError();return}
+ if(!player.ready){player.want='walk';return}
  if(walking)return
- clearMotion();toggleClean(false);walking=true;state=originalPose()
+ clearMotion();player.toggleClean(false);walking=true;state=originalPose()
  entrance=initial&&!MuseumVisit.embedded&&MuseumVisit.motionEnabled?{start:null,remaining:1}:null
  body.classList.toggle('arriving',!!entrance)
  body.classList.add('walk')
@@ -123,12 +114,12 @@ function enter(initial=false){
 function home(){
  hideTip()
  if(info.open)info.close()
- if(ready&&scene.userData.rain.visible)rain()
- want=false;walking=false;clearMotion();toggleClean(false);state=originalPose()
+ if(player.ready&&scene.userData.rain.visible)rain()
+ player.want=false;walking=false;clearMotion();player.toggleClean(false);state=originalPose()
  body.classList.remove('walk','opening')
  finishEntrance()
  $('dist').textContent='Camera position'
- if(ready)draw()
+ if(player.ready)draw()
 }
 // The walkable square wraps around the building and through the two
 // outer arches. Project each step back to the nearest clear side.
@@ -206,7 +197,7 @@ function pathTo(x,d){
 function step(dt){
  const key=s=>keys.has(s)?1:0
  if(!go){
-  MuseumVisit.walk(dt,keys,navigation,state.yaw,navigate)
+  MuseumVisit.walk(dt,keys,player.navigation,state.yaw,navigate)
  }else{
   // Double-tap travel has its own eased approach, like the museum.
   let vx=0,vz=0
@@ -228,17 +219,17 @@ function step(dt){
 }
 function draw(){
  cameraSetup(entrance?.remaining)
- renderer.render(scene,camera);dirty--
+ player.renderer.render(scene,camera);dirty--
  const distance=hypot(state.x,state.d)
  const where=world.casa.inside(state.x,state.d)?'Casa del Pellegrino · ':state.d>limit-.24?'At the parapet · ':''
  let text=distance<.06?'Camera position':where+distance.toFixed(1)+' m from camera'
  if($('dist').textContent!==text)$('dist').textContent=text
 }
 function animate(t){
- frame=requestAnimationFrame(animate)
+ player.frame=requestAnimationFrame(animate)
  let dt=clamp((t-clock)*.001,0,.06);clock=t
- if(!ready||!walking||info.open||document.hidden)return
- stepEntrance(t);navigation.step(dt,t);step(dt);time.value+=dt
+ if(!player.ready||!walking||info.open||document.hidden)return
+ stepEntrance(t);player.navigation.step(dt,t);step(dt);time.value+=dt
  let moving=dirty>0||scene.userData.rain.visible
  if(!moving&&(!MuseumVisit.motionEnabled||t-prevDraw<44))return
  if(!MuseumVisit.motionEnabled&&!scene.userData.rain.visible)time.value=0
@@ -274,98 +265,26 @@ function target(x,y){
   }
  }
  let length=min(plane,rim)
- if(!Number.isFinite(length)||dir.y>.22){message('Choose the parapet or the paving.',1900);return}
+ if(!Number.isFinite(length)||dir.y>.22){player.message('Choose the parapet or the paving.',1900);return}
  length=min(length,36)
  interrupt();go=pathTo(state.x+dir.x*length,state.d-dir.z*length)
 }
-const navigation=MuseumVisit.controls(can,{
- active:()=>walking&&!info.open,
- change(){interrupt()},
- rotate(turn,tilt){
-  state.yaw+=turn
-  state.pitch=clamp(state.pitch+tilt,-1.54,1.04)
-  dirty=2
- },
- tap(){if(clean){toggleClean(false);return false}},
- target
-})
-can.onwheel=e=>{if(!walking||e.ctrlKey)return;e.preventDefault();interrupt();state.zoom=clamp(state.zoom*Math.exp(-e.deltaY*.0012),.8,1.6);dirty=3}
 function rain(){
- if(!ready)return
+ if(!player.ready)return
  let r=scene.userData.rain;r.visible=!r.visible
  $('rain').setAttribute('aria-pressed',r.visible);world.raining.value=+r.visible;dirty=2}
-async function full(){
- try{
- if(document.fullscreenElement||document.webkitFullscreenElement)await (document.exitFullscreen||document.webkitExitFullscreen).call(document)
- else {let el=document.documentElement
- await (el.requestFullscreen||el.webkitRequestFullscreen).call(el)}
- }catch{message('Full screen is unavailable in this browser.',3200)}}
-function help(){
- if(entrance)finishEntrance()
- clearMotion()
- if(info.open)info.close()
- else info.showModal()}
-$('enter').onclick=()=>enter()
-$('rain').onclick=()=>{rain();can.focus({preventScroll:true})};$('home').onclick=home;$('fs').onclick=full;$('help').onclick=help
-$('clean').onclick=()=>toggleClean();$('close').onclick=help
-info.onclick=e=>{if(e.target===info){let b=info.getBoundingClientRect();if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)info.close()}}
-document.addEventListener('fullscreenchange',()=>{body.classList.toggle('fullscreen',!!document.fullscreenElement);size()})
-if(!document.documentElement.requestFullscreen&&!document.documentElement.webkitRequestFullscreen)$('fs').style.display='none'
-window.addEventListener('keydown',e=>{
- if(e.altKey||e.metaKey||e.ctrlKey||info.open)return
- const name=e.code
- if(['KeyW','KeyA','KeyS','KeyD','KeyQ','KeyE','ArrowUp','ArrowLeft','ArrowRight','ArrowDown','PageUp','PageDown','ShiftLeft','ShiftRight'].includes(name)){
- if(name.startsWith('Shift')){keys.add(name);showKeys();return}
- e.preventDefault()
- if(!walking)enter()
- if(walking){interrupt();keys.add(name);showKeys()}return}
- if(e.repeat)return
- if(name==='KeyH')toggleClean()
- if(name==='KeyT'&&walking)rain()
- if(name==='KeyR')home()
- if(name==='KeyF')full()
- if(name==='Slash')help()
- if(name==='Escape'&&clean)toggleClean(false)
- if(name==='Enter'&&!walking&&e.target.tagName!=='BUTTON')enter()
-})
-window.addEventListener('keyup',e=>{if(keys.delete(e.code))showKeys()});window.addEventListener('blur',clearMotion)
-window.addEventListener('resize',size)
-function showError(){failed=true;home();$('notice').style.display='block';$('notice').textContent='The walk needs WebGL 2. Open this file in Safari or Chrome with hardware acceleration enabled.'}
-$('cover').addEventListener('click',()=>{if(!walking)toggleClean()})
-async function load(){
- try{
- want=true
- size()
- renderer=new T.WebGLRenderer({canvas:can,alpha:false,antialias:true,powerPreference:'high-performance'})
- renderer.setClearColor(0x101e32)
- for(const [key,bitmap] of await WalkMaps.first()){
- let map=tex[key]=new T.Texture(bitmap);map.needsUpdate=true
- map.anisotropy=coarse?2:5
- }
- size()
- world=window.makeTerrace({T,scene,tex,time,eye,F,CX,CY,FW,FH,coarse,D})
- makeRain()
- MuseumVisit.addSplats?.('beyond-the-parapet',scene,renderer,camera)
- await MuseumVisit.standby(draw)
- ready=true
- can.addEventListener('webglcontextlost',e=>{e.preventDefault();ready=false;showError()})
- can.addEventListener('webglcontextrestored',()=>{failed=false;$('notice').style.display='none';ready=true;home()})
- const pending=want;want=false
- if(pending)enter(pending===true)
- else draw()
- body.classList.add('loaded');body.classList.remove('opening')
- checkOrientation()
- frame=requestAnimationFrame(animate)
- WalkMaps.detail(tex,()=>{dirty=3},{limit:coarse?2700:0,width:2460})
- }catch(e){if(MuseumVisit.embedded)throw e;console.error(e);showError()}
-}
-// Opening this scene directly still plays the original arrival animation.
-MuseumVisit.connect(load)
-window.addEventListener('pagehide', e => {
- if (e.persisted) return
- cancelAnimationFrame(frame)
- scene.traverse(o=>{o.geometry?.dispose();o.material?.dispose()})
- for(const m of Object.values(tex))m.dispose()
- renderer?.dispose()
+
+player.mount({
+  id:'beyond-the-parapet', scene,camera,tex,size,draw,animate,checkOrientation,enter,home,rain,
+  interrupt,target,clearMotion,
+  get state(){return state},
+  get walking(){return walking},
+  stopArrival(){if(entrance)finishEntrance()},
+  refresh(frames=3){dirty=frames},
+  disposeStandalone:true,
+  build(){
+    world=window.makeTerrace({T,scene,tex,time,eye,F,CX,CY,FW,FH,coarse,D})
+    makeRain()
+  }
 })
 })();

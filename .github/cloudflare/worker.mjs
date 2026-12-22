@@ -1,4 +1,5 @@
 import { DurableObject } from 'cloudflare:workers';
+import { pathAreas, walkAreas } from './counts.mjs';
 export { default } from './requests.mjs';
 
 // The public fetch handler can only add counters. Studio reads the summary
@@ -35,6 +36,9 @@ export class GalleryCounts extends DurableObject {
       WHERE day BETWEEN ? AND ? GROUP BY kind, item`, first, end).toArray();
     const daily = this.sql.exec(`SELECT day, n FROM totals
       WHERE day BETWEEN ? AND ? AND kind = 'visit' ORDER BY day`, first, end).toArray();
-    return { first, end, rows, daily };
+    for (const row of rows) {
+      if (row.kind === 'path') Object.assign(row, pathAreas(row.item));
+    }
+    return { first, end, rows, daily, walkAreas };
   }
 }

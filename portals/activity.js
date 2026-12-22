@@ -5,12 +5,13 @@
   if (!['https://nathanolsson.com', 'https://www.nathanolsson.com'].includes(location.origin) ||
       navigator.globalPrivacyControl || navigator.doNotTrack === '1') return;
 
-  // Permanent print numbers, in the same order as the six walk counters.
+  // Generated from the catalogue in permanent analytics area order.
   const walks = { pantheon: 42, 'spanish-steps': 18, 'around-the-bend': 22,
-    'split-decision': 23, 'the-golden-path': 46, 'beyond-the-parapet': 30 };
+    'split-decision': 23, 'the-golden-path': 46, 'beyond-the-parapet': 30,
+    'the-keyhole': 66 };
   const slug = location.pathname.split('/')[2];
   const direct = Object.hasOwn(walks, slug) ? walks[slug] : 0;
-  // An unassigned walk must not count as a slideshow (area 6).
+  // A mismatched or older page must never turn a walk into a viewer visit.
   const areas = new Map(Object.values(walks).map((number, i) => [number, 7 + i]));
   const walkArea = number => areas.get(number);
   const inputs = ['pointerdown', 'keydown', 'wheel', 'pointermove'];
@@ -61,13 +62,21 @@
     if (pending.size >= 80 || row?.[2] >= 25) flush();
   }
 
+  // Keep every original 13-by-13 path. For each additional area k append
+  // k incoming paths and k+1 outgoing paths, starting at k². See counts.mjs.
+  function pathKey(from, to) {
+    const k = Math.max(from, to);
+    if (k < 13) return from * 13 + to;
+    return k * k + (from < k ? from : k + to);
+  }
+
   function enter(next) {
     if (document.hidden || next == null || next === area) return;
     if (!started) {
       add('visit', 0);
       started = true;
     }
-    if (area != null) add('path', area * 13 + next);
+    if (area != null) add('path', pathKey(area, next));
     add('area', next);
     area = next;
     previous = null;
