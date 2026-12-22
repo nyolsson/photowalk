@@ -1,11 +1,10 @@
 'use strict';
 // The gallery owns one child at a time. Scripts can download on approach,
-// but only a deliberate click starts the walk's WebGL context and intro.
-window.createMuseumVisit = function ({ stop, savePose, focusPrint, restore, redraw, motionEnabled, joystick, walkPercent }) {
+// and a stopped visitor can warm one frame before starting the walk.
+window.createMuseumVisit = function ({ stop, canPrepare, redraw, motionEnabled, joystick, walkPercent }) {
   const museum = document.getElementById('museum');
   const stage = document.getElementById('crossing');
   const target = document.getElementById('destination');
-  const curtain = document.getElementById('curtain');
   const waiting = document.getElementById('waiting');
   const status = document.getElementById('progress');
   const cancel = document.getElementById('cancelWalk');
@@ -19,18 +18,18 @@ window.createMuseumVisit = function ({ stop, savePose, focusPrint, restore, redr
     anchor.href = base.href;
     document.head.prepend(anchor);
   }
-  const ease = t => t * t * (3 - 2 * t);
   let mode = 'gallery', item = null, child = null, ready = false;
-  let progress = 0, pose, timer, deadline, animation;
+  let timer, deadline, prepareTimer;
   let preloaded = null, restoreButton = false;
 
   function clearTimers() {
     clearTimeout(timer);
     clearTimeout(deadline);
-    cancelAnimationFrame(animation);
+    clearTimeout(prepareTimer);
   }
 
   function unload() {
+    clearTimeout(prepareTimer);
     if (child) child.remove();
     child = null;
     preloaded = null;
@@ -56,15 +55,13 @@ window.createMuseumVisit = function ({ stop, savePose, focusPrint, restore, redr
     target.append(frame);
   }
 
-  function tween(ms, tick, done = () => {}) {
-    const start = performance.now();
-    function step(now) {
-      const t = motionEnabled() ? Math.max(0, Math.min(1, (now - start) / ms)) : 1;
-      tick(t);
-      if (t < 1) animation = requestAnimationFrame(step);
-      else done();
+  function prepare() {
+    if (!child || mode !== 'gallery' || navigator.connection?.saveData) return;
+    if (preloaded.button.hidden || !canPrepare()) {
+      prepareTimer = setTimeout(prepare, 240);
+      return;
     }
-    animation = requestAnimationFrame(step);
+    child.contentWindow.postMessage({ museumVisit: 'prepare' }, onDisk ? '*' : location.origin);
   }
 
   function showStatus(message) {
@@ -94,25 +91,18 @@ window.createMuseumVisit = function ({ stop, savePose, focusPrint, restore, redr
     stop();
     item = next;
     restoreButton = keyboard;
-    pose = savePose();
+    clearTimeout(prepareTimer);
     mode = 'entering';
     museum.inert = true;
     stage.hidden = false;
     load(next);
-    // Start WebGL during the approach. The gallery stays on screen until
-    // the child has actually drawn, even when the network is slow.
+    // Keep the last gallery frame in place until the walk has drawn.
     deadline = setTimeout(fail, 45000);
     timer = setTimeout(() => {
       status.textContent = '';
       waiting.hidden = false;
     }, 4000);
     launch();
-    if (motionEnabled() && item.entry.pushIn !== false) {
-      tween(620, t => {
-        progress = ease(t);
-        focusPrint(pose, item.p, progress);
-      });
-    }
   }
 
   function leave(fromHistory = false) {
@@ -125,28 +115,21 @@ window.createMuseumVisit = function ({ stop, savePose, focusPrint, restore, redr
     const wasLive = mode === 'inside';
     mode = 'leaving';
     if (child) child.inert = true;
-    const opacity = Number(curtain.style.opacity);
-    tween(wasLive ? 400 : 130, t => {
-      curtain.style.opacity = opacity + (1 - opacity) * ease(t);
-    }, () => {
-      target.classList.remove('live');
-      waiting.hidden = true;
+    // Reverse the same blend. Release the scene only after it is invisible.
+    target.classList.remove('live');
+    waiting.hidden = true;
+    const finish = () => {
       unload();
-      progress = 0;
-      restore(pose);
+      mode = 'gallery';
+      stage.hidden = true;
+      museum.inert = false;
+      const focus = restoreButton && !item.button.hidden ? item.button : document.getElementById('view');
+      focus.focus({ preventScroll: true });
+      item = null;
       redraw();
-      tween(460, t => {
-        curtain.style.opacity = 1 - ease(t);
-      }, () => {
-        mode = 'gallery';
-        stage.hidden = true;
-        museum.inert = false;
-        const focus = restoreButton && !item.button.hidden ? item.button : document.getElementById('view');
-        focus.focus({ preventScroll: true });
-        item = null;
-        redraw();
-      });
-    });
+    };
+    if (wasLive && motionEnabled()) setTimeout(finish, 360);
+    else finish();
   }
 
   window.addEventListener('popstate', event => {
@@ -169,7 +152,8 @@ window.createMuseumVisit = function ({ stop, savePose, focusPrint, restore, redr
     const message = e.data?.museumVisit;
     if (message === 'ready') {
       ready = true;
-      launch();
+      if (mode === 'gallery') prepareTimer = setTimeout(prepare, 220);
+      else launch();
     } else if (message === 'live' && mode === 'starting') {
       clearTimers();
       waiting.hidden = true;
@@ -177,10 +161,11 @@ window.createMuseumVisit = function ({ stop, savePose, focusPrint, restore, redr
       mode = 'inside';
       if (!onDisk && !preview) history.pushState({ photoWalk: item.entry.id }, '', url(item.entry));
       window.PortfolioActivity?.walk(item.p.id + 1);
-      curtain.style.opacity = 0;
       child.inert = false;
       child.focus({ preventScroll: true });
       child.contentWindow.focus();
+    } else if (message === 'failed' && mode === 'gallery') {
+      unload();
     } else if (message === 'failed' && (mode === 'entering' || mode === 'starting')) {
       fail();
     } else if (message === 'return' && mode === 'inside') {
@@ -191,8 +176,8 @@ window.createMuseumVisit = function ({ stop, savePose, focusPrint, restore, redr
     warm, start, url,
     get active() { return mode !== 'gallery'; },
     get inside() { return mode === 'inside' && !child.contentDocument?.querySelector('dialog[open]'); },
-    get paused() { return mode === 'inside' || mode === 'error'; },
+    get paused() { return mode !== 'gallery'; },
     get print() { return item?.p.id; },
-    get progress() { return progress; }
+    get progress() { return 0; }
   };
 };

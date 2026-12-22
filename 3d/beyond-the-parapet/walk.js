@@ -114,7 +114,7 @@ function enter(initial=false){
  if(!ready){want='walk';return}
  if(walking)return
  clearMotion();toggleClean(false);walking=true;state=originalPose()
- entrance=initial&&MuseumVisit.motionEnabled?{start:null,remaining:1}:null
+ entrance=initial&&!MuseumVisit.embedded&&MuseumVisit.motionEnabled?{start:null,remaining:1}:null
  body.classList.toggle('arriving',!!entrance)
  body.classList.add('walk')
  size();draw();walkStart=performance.now();prevDraw=0
@@ -346,6 +346,7 @@ async function load(){
  world=window.makeTerrace({T,scene,tex,time,eye,F,CX,CY,FW,FH,coarse,D})
  makeRain()
  MuseumVisit.addSplats?.('beyond-the-parapet',scene,renderer,camera)
+ await MuseumVisit.standby(draw)
  ready=true
  can.addEventListener('webglcontextlost',e=>{e.preventDefault();ready=false;showError()})
  can.addEventListener('webglcontextrestored',()=>{failed=false;$('notice').style.display='none';ready=true;home()})

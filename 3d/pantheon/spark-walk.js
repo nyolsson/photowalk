@@ -949,6 +949,7 @@ async function load(){
    renderTest:draw,
    focus(){can.focus({preventScroll:true})}
  })
+ await MuseumVisit.standby(draw)
  ready=true
  can.addEventListener('webglcontextlost',e=>{e.preventDefault();ready=false;showError()})
  can.addEventListener('webglcontextrestored',()=>{failed=false;$('notice').style.display='none';ready=true;home()})

@@ -9,7 +9,16 @@ window.MuseumVisit = (() => {
   const send = event => parent.postMessage({ museumVisit: event }, origin);
   let started = false, motion = true, joystick = true;
 
-  let walkPercent = 50;
+  let walkPercent = 50, activate;
+  const active = embedded ? new Promise(resolve => { activate = resolve; }) : Promise.resolve();
+
+  // Compile the first view once while the visitor is stopped at the print.
+  // No animation, focus change or input capture until a real activation.
+  async function standby(draw) {
+    if (!embedded || started) return;
+    draw();
+    await active;
+  }
 
   function walkSpeed(sprint) {
     return WalkPace.metresPerSecond(WalkPace.percent(walkPercent, sprint));
@@ -67,9 +76,18 @@ window.MuseumVisit = (() => {
       event.preventDefault();
       leave();
     }, true);
+    let loading;
+    function begin() {
+      loading = Promise.resolve().then(start).catch(error => {
+        console.error(error);
+        send('failed');
+        return false;
+      });
+    }
     window.addEventListener('message', async event => {
-      if (event.source !== parent || (location.protocol !== 'file:' && event.origin !== location.origin) ||
-          event.data?.museumVisit !== 'start' || started) return;
+      if (event.source !== parent || (location.protocol !== 'file:' && event.origin !== location.origin) || started) return;
+      if (event.data?.museumVisit === 'prepare' && !loading) begin();
+      if (event.data?.museumVisit !== 'start') return;
       started = true;
       // Read this at entry because the guide may have changed since preload.
       motion = event.data.motion !== false;
@@ -78,25 +96,21 @@ window.MuseumVisit = (() => {
       if (Number.isFinite(selected) && selected >= 10 && selected <= 100) walkPercent = selected;
       showControls();
       document.documentElement.classList.toggle('motion-off', !motion);
-      try {
-        await start();
-        send('live');
-      } catch (error) {
-        console.error(error);
-        send('failed');
-      }
+      activate();
+      if (!loading) begin();
+      if (await loading !== false) send('live');
     });
     send('ready');
   }
   // Leave the first paint and camera transition free of Spark compilation.
   function afterEntry(task) {
-    requestAnimationFrame(() => requestAnimationFrame(() => {
+    active.then(() => requestAnimationFrame(() => requestAnimationFrame(() => {
       const schedule = () => {
         if (window.requestIdleCallback) window.requestIdleCallback(task, {timeout: 800});
         else task();
       };
       setTimeout(schedule, motion ? 650 : 0);
-    }));
+    })));
   }
 
   // Called only after a visitor enters. Keep the normal walk usable from disk.
@@ -118,5 +132,5 @@ window.MuseumVisit = (() => {
       }
     });
   }
-  return { afterEntry, addSplats, connect, leave, controls, walk, embedded, get motionEnabled() { return motion; } };
+  return { standby, afterEntry, addSplats, connect, leave, controls, walk, embedded, get motionEnabled() { return motion; } };
 })();

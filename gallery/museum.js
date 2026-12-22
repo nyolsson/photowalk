@@ -514,37 +514,13 @@ motionEffects.addEventListener('change', () => {
 });
 const angleDelta = (a)=>Math.atan2(Math.sin(a), Math.cos(a));
 
-// Only the view turns and pushes in. Restore the precise camera on return,
-// even if the visitor started the walk from an oblique angle.
+// Keep the exact gallery camera under the walk for a reversible crossfade.
 const visit = createMuseumVisit({
   stop: stopInput,
   joystick: () => joystickEnabled,
   walkPercent: () => speed.valueAsNumber,
-  savePose: () => ({ yaw, pitch }),
-  focusPrint(pose, print, t) {
-    const aim = Math.atan2(print.x - x, z - print.z);
-    yaw = pose.yaw + t * angleDelta(aim - pose.yaw);
-    pitch = pose.pitch * (1 - t);
-    // A landscape print takes up much less of a phone held upright. Push
-    // through its height on entry, keeping the normal lens for the return.
-    let endZoom = 2.12;
-    if (print.row === 4) {
-      const distance = Math.hypot(print.x - x, print.z - z) - 20;
-      endZoom = Math.max(endZoom, Math.min(9, .84 * innerWidth * distance / ((print.width - 42) * (focalLength() / printZoom))));
-    }
-    if (primaryTouch() && innerHeight > innerWidth) {
-      const distance = Math.hypot(print.x - x, print.z - z) - 20;
-      const fill = innerHeight * distance / ((print.height - 42) * (focalLength() / printZoom));
-      endZoom = Math.max(endZoom, Math.min(print.row === 4 ? 10 : 5.5, fill));
-    }
-    printZoom = 1 + (endZoom - 1) * t * t;
-    schedule();
-  },
-  restore(pose) {
-    yaw = pose.yaw;
-    pitch = pose.pitch;
-    printZoom = 1;
-  },
+  canPrepare: () => !moving && !route.length && !entrance && !document.hidden &&
+    !viewer.open && !index.open && !guide.open,
   redraw: schedule,
   motionEnabled
 });

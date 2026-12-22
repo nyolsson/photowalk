@@ -49,10 +49,30 @@ window.WalkMaps = (() => {
     return canvas;
   }
 
+  // Do not compete with dragging, zooming or held movement keys.
+  const held = new Set(), pointers = new Set();
+  let quietAt = 0;
+  const moving = () => { quietAt = performance.now() + 200; };
+  window.addEventListener('keydown', e => { held.add(e.code); moving(); }, true);
+  window.addEventListener('keyup', e => { held.delete(e.code); moving(); }, true);
+  window.addEventListener('pointerdown', e => { pointers.add(e.pointerId); moving(); }, true);
+  for (const type of ['pointerup', 'pointercancel']) {
+    window.addEventListener(type, e => { pointers.delete(e.pointerId); moving(); }, true);
+  }
+  window.addEventListener('blur', () => { held.clear(); pointers.clear(); });
+  window.addEventListener('wheel', moving, {capture:true, passive:true});
+  async function quietFrame() {
+    do {
+      await new Promise(requestAnimationFrame);
+    } while (!ended && (held.size || pointers.size || performance.now() < quietAt));
+  }
+
   // Keep material bindings and sampler settings. Three needs new GPU storage
   // when a texture changes size. Spread large uploads across distinct frames.
   async function refine(textures, refresh, {sources, limit, width, print} = {}) {
     if (!await prepared || ended) return;
+    await quietFrame();
+    if (ended) return;
     const maps = sources || await fullPack();
     const queue = Object.entries(maps).filter(([key, src]) => textures[key] && src !== entry[key]);
     queue.sort(([a], [b]) => Number(b === 'print') - Number(a === 'print'));
@@ -71,7 +91,7 @@ window.WalkMaps = (() => {
         continue;
       }
       try {
-        await new Promise(requestAnimationFrame);
+        await quietFrame();
         if (ended) return;
         const map = textures[key];
         const bitmap = fit(image, limit, width);
@@ -87,9 +107,9 @@ window.WalkMaps = (() => {
   }
 
   function detail(...args) {
-    requestAnimationFrame(() => requestAnimationFrame(() => {
+    setTimeout(() => {
       refine(...args).catch(error => console.warn('Keeping entry textures', error));
-    }));
+    }, 420);
   }
   return {first, fit, detail, showPrint};
 })();

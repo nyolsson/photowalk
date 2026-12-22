@@ -16,7 +16,7 @@
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js","three/addons/postprocessing/Pass.js":"../../vendor/Pass.js","@sparkjsdev/spark":"../../vendor/spark.js"}}</script>
 <link rel="modulepreload" href="vendor/three.core.min.js">
 <link rel="modulepreload" href="vendor/three.module.min.js">
-<link rel="modulepreload" href="spark-walk.js?v=2">
+<link rel="modulepreload" href="spark-walk.js?v=3">
 <link rel="preload" href="camera/calibration.json" as="fetch" crossorigin>
 <link rel="preload" href="assets/maps.json" as="fetch" crossorigin>
 <link rel="preload" href="blender/columns.bin" as="fetch" crossorigin>
@@ -103,11 +103,11 @@
 <script src="../../portals/activity.js?v=3"></script>
 <script src="../../portals/print-view.js?v=2"></script>
 <script src="../../portals/navigation.js?v=1"></script>
-<script src="../../portals/inside.js?v=5"></script>
+<script src="../../portals/inside.js?v=6"></script>
 <script src="../../portals/geometry.js?v=1"></script>
 <script src="../../portals/piazza.js?v=1"></script>
 <script src="assets/entry.js?v=1"></script>
-<script src="../../portals/maps.js?v=1"></script>
+<script src="../../portals/maps.js?v=2"></script>
 <script src="vehicles-scene.js?v=1"></script>
 <script>
   // The museum also opens from disk. Opaque file origins cannot fetch ES modules.
@@ -122,9 +122,9 @@
     if (location.protocol === 'file:' || !HTMLScriptElement.supports?.('importmap')) {
       await Promise.all([load('../../vendor/three.min.js?v=188'), load('textures.js')])
       await load('vehicles.js?v=1')
-      await load('walk.js?type=2&v=still1')
+      await load('walk.js?type=2&v=still2')
     } else {
-      await import('./spark-walk.js?v=2')
+      await import('./spark-walk.js?v=3')
     }
   }
   startPantheon().catch(error => {

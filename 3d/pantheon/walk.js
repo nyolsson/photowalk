@@ -920,6 +920,7 @@ async function load(){
  else map.anisotropy=coarse?2:4
  }))
  size();lettering();temple();fountain();streets();lamps.build();build(scene,facadeMaterial);environment();makeRain()
+ await MuseumVisit.standby(draw)
  ready=true
  can.addEventListener('webglcontextlost',e=>{e.preventDefault();ready=false;showError()})
  can.addEventListener('webglcontextrestored',()=>{failed=false;$('notice').style.display='none';ready=true;home()})

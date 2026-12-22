@@ -51,7 +51,7 @@
 #museum header, #museum footer, #plaques { transition: opacity .22s; }
 #museum[inert] :is(header,footer,#plaques) { opacity: 0; }
 
-#crossing, #destination, #destination iframe, #curtain {
+#crossing, #destination, #destination iframe {
   position: fixed;
   inset: 0;
   width: 100%;
@@ -59,10 +59,11 @@
   border: none;
 }
 #crossing { z-index: 10; touch-action: none; }
-#curtain { background: #05070b; pointer-events: none; opacity: 0; }
+/* A preloaded frame needs the real viewport to compile the correct view. */
+#crossing[hidden]:has(iframe) { display: block !important; visibility: hidden; pointer-events: none; }
 #destination { opacity: 0; pointer-events: none; background: #05070b; }
 #destination.live { opacity: 1; pointer-events: auto; }
-html:not(.motion-off) #destination.live { transition: opacity .32s ease-out; }
+html:not(.motion-off) #destination { transition: opacity .34s ease-in-out; }
 #waiting:has(#progress:empty) {
   inset: max(12px, env(safe-area-inset-top)) auto auto max(12px, env(safe-area-inset-left));
   background: transparent;
