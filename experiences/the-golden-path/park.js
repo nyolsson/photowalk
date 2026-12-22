@@ -57,7 +57,21 @@ void main(){
  gl_Position=projectionMatrix*modelViewMatrix*vec4(pt,1.);
 }`
 
+// Sky seen through the photographed leaves uses exactly the same light as
+// the open sky. Apply the rain grade once, at the end of each shader.
+const skyColor=`
+vec3 skyColor(vec3 r){
+    float h=smoothstep(-.016,.748,r.y);
+    float a=distance(r,normalize(vec3(-.0496,.10735,-1.)));
+    vec3 sky=mix(vec3(.951,.803,.677),vec3(.494,.612,.741),pow(h,.64));
+    sky=mix(sky,vec3(.984,.726,.435),.81*exp(-a*3.21));
+    sky+=exp(-a*8.)*vec3(.99,.69,.59);
+    sky=mix(vec3(.221,.217,.19),sky,smoothstep(-.057,.021,r.y));
+    return sky;
+}
+`
 const fragment=`
+${skyColor}
 uniform sampler2D frame,wide,trees,emptyPath,leaves,fountain;
 uniform float tm,rain;
 varying vec3 q,l,pt;
@@ -160,7 +174,8 @@ void main(){
   vec2 dx=dFdx(uv),dy=dFdy(uv);
   if(r>.603)discard;
   float rim=noise(uv*17.)+.44*noise(uv*51.);
-  if(r>.474+.163*(rim-.65)||(r>.332&&rim<.36))discard;
+  float tips=noise(uv*117.)+.42*noise(uv*231.)-.71;
+  if(r>.474+.146*(rim-.65)+.061*tips||(r>.332&&rim+.38*tips<.36))discard;
   float k=l.b;
   vec3 leaf;
   if(k<.34){
@@ -176,12 +191,17 @@ void main(){
   if(leaf.b>.48+rim*.074)discard;
   float edge=smoothstep(.166,.62,r+rim*.085);
   float key=dot(leaf,vec3(.34,.54,.12));
-  if(r>.332&&rim<.36+key*.52)discard;
+  if(r>.332&&rim+.38*tips<.36+key*.52)discard;
   c=leaf*vec3(.308,.399,.36)*l.r+vec3(.041,.061,.057)*l.g;
   c+=vec3(.285,.116,.027)*pow(key,.72)*edge*l.r;
   c*=.8+.22*noise(a*.57+pt.y*.65);
  #endif
  #ifdef MAT_hedge
+  // Break the exposed upper edge of the understory between trunks.
+  if(h>3.){
+   vec2 p=vec2((d+x)*.63,h);
+   if(h>3.+3.1*noise(p*.48)+1.35*noise(p*3.8)+noise(p*12.))discard;
+  }
   vec2 f=vec2(d+x*.67,h);
   // Use the shaded understory from the second exposure, above the
   // construction fence. Offset each section to break the repeated horizon.
@@ -220,12 +240,20 @@ void main(){
   c=l*(.38+.75*shade(a))*(.56+.56*noise(a*37.));
  #endif
  #ifdef MAT_end
-  // View down the allée and the fountain from another photograph in the sequence.
-  vec2 clipped=fold(uv);
-  vec3 view=texture2D(fountain,vec2(clipped.x,1.-clipped.y)).rgb;
-  if(d>0.)view=shot(vec2(545.+clipped.x*309.,197.+clipped.y*167.));
-  if(d<0.&&uv.y<.23)discard;
+  vec3 view=shot(vec2(545.+uv.x*309.,197.+uv.y*167.));
   c=view;
+ #endif
+ #if defined(MAT_grove) || defined(MAT_basin)
+  vec3 photo=texture2D(fountain,vec2(uv.x/1140.,1.-uv.y/1709.)).rgb;
+  c=photo;
+  #ifdef MAT_grove
+   // The second exposure has an almost white sky. Recover fine leaf
+   // coverage from blue, retaining highlights on the warm autumn leaves.
+   float coverage=1.-smoothstep(.23,.965,photo.b);
+   if(coverage<.008)discard;
+   c=max(vec3(.012),photo-(1.-coverage)*vec3(.99,.989,.987))/max(.01,coverage);
+   c*=l.r;
+  #endif
  #endif
  // Extinction by distance and a second, much warmer, backlit haze.
  float scatter=1.-exp(-len*.018);
@@ -242,7 +270,12 @@ void main(){
  c=mix(c,fog,clamp(gold*glow*1.39,0.,.777));
  c+=vec3(.342,.174,.062)*halo*glow*(.173+.849*beam);
  #ifdef MAT_end
-  if(d>0.)c=mix(c,view,.68);
+  // Let the sunlit end dissolve into the same atmosphere.
+  float edge=min(uv.x,1.-uv.x);
+  c=mix(skyColor(ray),mix(c,view,.68),smoothstep(0.,.16,min(edge,uv.y)));
+ #endif
+ #ifdef MAT_basin
+  c=mix(c,photo,.27);
  #endif
  float flare=exp(-angle*36.)+exp(-angle*2.7)*.029;
  float filterLight=smoothstep(1.5,16.,len);
@@ -252,11 +285,25 @@ void main(){
  c+=filterLight*(vec3(.877,.484,.182)*flare+vec3(.879,.92,1.)*exp(-angle*54.));
  c=mix(c,vec3(.99,.993,.986),filterLight*(1.-smoothstep(.004,.009,angle)));
  c=mix(c,c*vec3(.68,.784,.91)+.023,rain*.76);
- gl_FragColor=vec4(c,1.);
+ float opacity=1.;
+ #ifdef MAT_grove
+  // See the next tree through the gaps in the near one.
+  opacity=coverage*l.g;
+ #endif
+ #ifdef MAT_basin
+  // Fade the shadowed understory behind people into the deeper trees.
+  // Keep the narrow silhouette of the stone and falling water intact.
+  float flank=smoothstep(89.,120.,abs(uv.x-640.));
+  float width=mix(5.,96.,flank);
+  float fringe=(noise(uv*.057)-.5)*flank;
+  opacity=smoothstep(0.,1.,l.r/width*(1.+fringe));
+  opacity*=smoothstep(0.,158.,min(uv.x,1140.-uv.x));
+ #endif
+ gl_FragColor=vec4(c,opacity);
 }`
 
 function material(k){
- const transparent=k==='contact'
+ const transparent=k==='contact'||k==='basin'||k==='grove'
  const mat=new T.ShaderMaterial({side:T.DoubleSide,transparent,depthWrite:!transparent,
   uniforms:{tm:time,frame:{value:tex.print},wide:{value:tex.wide},trees:{value:tex.trees},emptyPath:{value:tex.clear},leaves:{value:tex.leaf},fountain:{value:tex.fountain},rain:raining},
   defines:{['MAT_'+k]:1},vertexShader:vertex,fragmentShader:fragment})
@@ -427,10 +474,60 @@ for(let s of [1,-1]){
 }
 // The path continues past the walkable section, fading into the dust.
 wall('end',-19.67,136,4.1,136,0,11.2,1,[0,0,1,1])
-wall('end',17,-78,-19,-78,0,31,1,[0,.072,1,.571])
+// Looking back toward the fountain, project the second exposure onto
+// the rim, visitors, falling water and upper bowl at separate distances.
+// Source coordinates are pixels in the 1140 x 1709 portrait. Preserve
+// alignment at the original viewpoint as the path opens out behind it.
+function fountainPoint(u,y,depth,margin){
+ const scale=depth/78
+ return v((17-u*36/1140)*scale,eye+((1016-y)*.0316-eye)*scale,-depth,u,y,margin)
+}
+const outline=[
+ [0,731],[96,722],[215,761],[325,766],[465,748],[541,765],
+ [548,794],[558,790],[584,786],[591,698],[604,692],[623,690],
+ [630,658],[640,650],[650,664],[655,691],[673,694],[687,704],
+ [695,787],[721,790],[730,798],[735,765],[845,726],[994,760],[1140,722]
+]
+grid('basin',outline.length-1,12,(s,t,i)=>{
+ const [u,top]=outline[i],y=mix(top,1035,t)
+ const lip=Math.sqrt(max(0,1-((u-640)/308)**2))
+ const front=78-5.3*lip
+ const depth=mix(78-1.4*lip,front,clamp((y-903)/54))
+ return fountainPoint(u,y,depth,y-top)
+})
 
+// A curved stand of trees behind the fountain. Use full treetops from
+// the left of the exposure, mirrored around the grove rather than
+// projecting the cropped upper-right corner against the sky.
+function grove(x0,x1,depth,bow,u0,u1,height,light){
+ grid('grove',24,6,(s,t)=>{
+  const x=mix(x0,x1,s),z=depth+bow*sin(PI*s)
+  const h=height*(1-t)*(1+.055*sin(x*.71)+.041*sin(x*.37))
+  const fade=depth<90?clamp(min(-x-5.5,28+x)/4):1
+  return v(x,h,-z,mix(u0,u1,s),mix(394,888,t),[light,fade,1])
+ })
+}
+grove(53,18,103,6,505,135,25,.96)
+grove(18,-8,103,9,135,533,25,.96)
+grove(-8,-39,103,-4,533,117,25,.96)
+grove(-39,-56,103,8,117,490,25,.96)
+// A closer crown on the right. Both halves meet at the tallest
+// branches so every exposed edge follows a photographed leaf contour.
+grove(-5.5,-15.4,82,2,349,130,22,.76)
+grove(-15.4,-28,82,-4,130,465,22,.76)
+// Preserve the original random sequence for the hedges along the path.
+const avenueSeed=seed
+for(const sign of [-1,1]){
+ for(let i=0;i<6;i++){
+  const x=sign*(16+i*4.7),d=-66-i*4.1
+  tree(x,d,.32+random()*.18,false)
+  crown(x,10+2.7*random(),d,13,10.7,random()*.86,1.2,.84,.48)
+ }
+}
+
+seed=avenueSeed
 wall('hedge',-46,138,48,138,0,5.8,[.096,.122,.106])
-wall('hedge',44,-82,-49,-82,0,6.1,[.078,.11,.094])
+wall('hedge',54,-124,-55,-124,0,6.1,[.078,.11,.094])
 for(let side of [-1,1]){
  const X=side>0?16.33:-25.32
  wall('hedge',X,-83,X,143,0,7.5,[.1,.156,.113])
@@ -445,15 +542,10 @@ function horizon(){
  const sky=new T.Mesh(new T.SphereGeometry(202,48,32),new T.ShaderMaterial({
   side:T.BackSide,depthWrite:false,uniforms:{frame:{value:tex.print},rain:raining},
   vertexShader:`varying vec3 dir;void main(){dir=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-  fragmentShader:`uniform sampler2D frame;uniform float rain;varying vec3 dir;
+  fragmentShader:`${skyColor}
+   uniform float rain;varying vec3 dir;
    void main(){
-    vec3 r=normalize(dir-cameraPosition);
-    float h=smoothstep(-.016,.748,r.y);
-    float a=distance(r,normalize(vec3(-.0496,.10735,-1.)));
-    vec3 sky=mix(vec3(.951,.803,.677),vec3(.494,.612,.741),pow(h,.64));
-    sky=mix(sky,vec3(.984,.726,.435),.81*exp(-a*3.21));
-    sky+=exp(-a*8.)*vec3(.99,.69,.59);
-    sky=mix(vec3(.221,.217,.19),sky,smoothstep(-.057,.021,r.y));
+    vec3 sky=skyColor(normalize(dir-cameraPosition));
     sky=mix(sky,sky*vec3(.68,.784,.91)+.023,rain*.76);
     gl_FragColor=vec4(sky,1.);
    }`

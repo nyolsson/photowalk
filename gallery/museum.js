@@ -2870,6 +2870,8 @@ function describeControls(touch) {
   if (touch) describeTouch($('touchGuide'), joystickEnabled, guide.classList.contains('cover'));
   $('stickToggle').hidden = !touch;
   $('stickSetting').textContent = joystickEnabled ? 'Joystick on' : 'Joystick off';
+  $('walkGesture').textContent = joystickEnabled ? 'Slide on the left' : 'Double-tap the floor';
+  $('lookGesture').textContent = joystickEnabled ? 'Drag on the right' : 'Drag anywhere';
   for (const id of ['stickSetting', 'stickToggle'])$(id).setAttribute('aria-pressed', String(joystickEnabled));
   $('touchFloor').hidden = !touch;
   const action = touch ? 'Tap' : 'Click';

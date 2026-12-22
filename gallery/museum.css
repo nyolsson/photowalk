@@ -532,9 +532,35 @@ dialog::backdrop {
 }footer #speed {
   height: 31px;
 }}
-@media(pointer:coarse){#hint {
-  display: none;
-}}
+#touchHint { display: none; }
+@media (pointer: coarse) {
+  #hint { display: none; }
+  footer { justify-content: space-between; }
+  #walkControls { transform-origin: bottom left; }
+  #touchHint {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    margin-inline: var(--inset);
+    padding-block: 9px;
+    border-bottom: 1px solid #ffffff35;
+    font: 13px/1.25 Arial,sans-serif;
+    color: #e6e5e2;
+    pointer-events: none;
+  }
+  #touchHint div { display: flex; align-items: center; gap: 8px; }
+  #touchHint b { display: block; color: #fff; }
+  #touchHint svg {
+    flex: none;
+    width: 22px;
+    height: 22px;
+    color: #f0c789;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.6;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+}
     /* Only the splash and reopened visitor guide use the system typeface. */
     #guide {
       --ink: #f6f5f2;
