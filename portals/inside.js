@@ -87,5 +87,18 @@ window.MuseumVisit = (() => {
     });
     send('ready');
   }
-  return { connect, leave, controls, walk, embedded, get motionEnabled() { return motion; } };
+  // Called only after a visitor enters. Keep the normal walk usable from disk.
+  function addSplats(id, scene, renderer, camera) {
+    if (location.protocol === 'file:' || !HTMLScriptElement.supports?.('importmap')) return;
+    let ended = false, dispose;
+    window.addEventListener('pagehide', e => {
+      if (!e.persisted) { ended = true; dispose?.(); }
+    }, { capture: true });
+    import('./splats/start.js').then(async ({attach}) => {
+      if (ended) return;
+      dispose = await attach(id, scene, renderer, camera);
+      if (ended) dispose();
+    }).catch(error => console.warn('Optional Spark layer unavailable', error));
+  }
+  return { addSplats, connect, leave, controls, walk, embedded, get motionEnabled() { return motion; } };
 })();

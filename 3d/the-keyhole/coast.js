@@ -63,7 +63,7 @@ window.createCoast = function (renderer, camera, tex, mobile) {
   for(let i=0;i<grain.length;i++) grain[i]=rand()*256;
   const noise=new T.DataTexture(grain,256,256,T.RGBAFormat);
   noise.wrapS=noise.wrapT=T.RepeatWrapping;
-  noise.magFilter=T.LinearFilter;noise.minFilter=T.LinearMipMapLinearFilter;
+  noise.magFilter=T.LinearFilter;noise.minFilter=T.LinearMipmapLinearFilter;
   noise.generateMipmaps=true;noise.needsUpdate=true;
   const uniforms={clock:{value:0},grain:{value:noise},alignLight:{value:1}};
   for(const [key,map] of Object.entries(tex)) uniforms[key]={value:map};
@@ -905,6 +905,7 @@ window.createCoast = function (renderer, camera, tex, mobile) {
   const tide=window.createTide({T,scene,renderer,camera,uniforms,shader,grid,ground,shore,mobile,detailGLSL,
     stones,shadows:west.contacts.concat(inland.contacts,north.contacts),waterline});
   const tracks=makeTracks(T,uniforms,shore,tide.height,ground);
+  window.MuseumVisit?.addSplats?.('the-keyhole',scene,renderer,camera);
   function render(t) {
     uniforms.clock.value=t;
     const x=camera.position.x, d=-camera.position.z;

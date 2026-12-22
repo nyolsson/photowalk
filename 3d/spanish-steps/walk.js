@@ -3,11 +3,13 @@
 const $=id=>document.getElementById(id),T=THREE,can=$('view'),paper=$('print'),body=document.body
 const PI=Math.PI,TWO=2*PI,{min,max,cos,sin,atan2,hypot,abs,pow,sqrt}=Math
 const clamp=(x,a=0,b=1)=>max(a,min(b,x)),mix=(a,b,t)=>a+(b-a)*t,sm=(a,b,x)=>{let t=clamp((x-a)/(b-a));return t*t*(3-2*t)}
-// Ground-level portrait, corrected to a 734 by 1100 reference image.
-const F=1070,CX=367,CY=592,FW=734,FH=734*3300/2201,eye=1.65
+// Coordinates are in metres, looking along -Z. The photograph is cropped
+// slightly off centre and includes considerably more sky than paving.
+const F=1410,CX=1050,CY=864,FW=2048,FH=1366,eye=1.54,slope=0
 const tex={},scene=new T.Scene(),camera=new T.PerspectiveCamera(),time={value:0}
-const plan=window.orvietoPlan,streetHeight=plan.ground
+const streetHeight=()=>-eye
 let renderer,ready=false,want=false,failed=false,world
+const {mirrorTarget,reflectionSize,reflect}=window.piazzaReflection(scene,camera,eye,slope)
 function makeRain(){
  let lines=[],seed=973
  const rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}
@@ -52,7 +54,8 @@ function checkOrientation(){
 }
 $('dismiss').onclick=()=>{dismissed=true;hideTip()}
 
-// Keep the shared 1.65 second arrival. Approach along Via Filippeschi.
+// Keep the museum timing while crossing eight metres of the piazza. The dolly offsets only the rendered camera,
+// leaving the visitor's movement and look controls live during the reveal.
 function finishEntrance(){
  entrance=null
  body.classList.remove('arriving')
@@ -68,14 +71,16 @@ function stepEntrance(now){
  dirty=2
 }
 function lens(){
- const s=vw/vh
- return {scale:vh/FH*mix(.941,1.198,sm(.56,1.36,s)),center:367}
+ const s=clamp(vw/vh,.7,2.05)
+ let scale=vh/FH*min(1,1.86/s)*mix(.74,1,sm(.53,1.40,s))
+ if(vw/vh>2.05)scale*=min(1.26,Math.sqrt(vw/vh/2.05))
+ return {scale,center:mix(1240,1024,sm(.55,1.27,s))}
 }
 function cameraSetup(remaining=0){
  let {x,d,yaw,pitch,zoom}=state
- d-=3.78*remaining
- zoom*=1-.107*remaining
- camera.position.set(x,streetHeight(x,d),-d);camera.rotation.set(pitch,-yaw,0,'YXZ')
+ d-=8*remaining
+ zoom*=1-.19*remaining
+ camera.position.set(x,streetHeight(x,d)+eye,-d);camera.rotation.set(pitch,-yaw,0,'YXZ')
  const {scale,center}=lens(),f=F*scale*zoom
  let o=vw*.5-(center-CX)*f/F,top=vh*.5+(CY-FH/2)*f/F
  const q=.047/f
@@ -124,83 +129,79 @@ function home(){
  $('dist').textContent='Camera position'
  if(ready)draw()
 }
-// Camera clearances include the curved parapet, planters and steps.
-const {split,front,middle,west,east,house,bin,boxes}=plan
-const obstacles=[bin,...boxes]
-function inner(d){
- if(d>front-2.26)return house(max(front,d))+.416
- return middle(d)+.762
-}
-const lowEdge=d=>middle(d)-.43
-function constrain(x,d,side){
- d=clamp(d,-5.1,34.6)
- const lo=west(d)+.49,hi=east(d)-.53
- x=clamp(x,lo,hi)
- if(d>split-.35){
-  const lower=side===undefined?x<middle(d):side<0
-  if(lower)x=min(x,lowEdge(d))
-  else{
-   x=max(x,inner(d))
-   for(const [u,z,r] of obstacles){
-    const a=x-u,b=d-z,length=hypot(a,b)
-    if(length<r){x=u+(length<1e-6?1:a/length)*r;d=z+b/max(1e-6,length)*r}
-   }
-   x=clamp(x,inner(d),east(d)-.53)
-  }
- }
- return [x,d]
-}
+// The raised rim is longer and wider on the staircase side. Resolve contact
+// along the outward normal so walking diagonally slides along the stone.
 function navigate(dx,dz){
- let {x,d}=state
- let side=x<middle(d)?-1:1
- let q=constrain(x+dx,d+dz,d>split-.35?side:undefined)
- // Keep a short stick movement from jumping sideways at the end of the wall.
- if(hypot(q[0]-x,q[1]-d)>hypot(dx,dz)+.011){
-  if(d<=split-.35)q=constrain(x+dx,min(d+dz,split-.35))
-  else if(d<=front-2.26&&side>0&&x<house(front)+.416)
-    q=constrain(x+dx,min(d+dz,front-2.26),side)
-  else q=constrain(x+dx,d,side)
+ let x=clamp(state.x+dx,-15,14.8),z=clamp(state.d+dz,-8.55,19.85)
+ const {cx,cz,c,s}=world.pool
+ let a=(x-cx)*c+(z-cz)*s,b=(z-cz)*c-(x-cx)*s
+ const A=9.27,B=b>0?5.83:4.22
+ const r=hypot(a/A,b/B)
+ if(r<1){
+   let nx=a/(A*A),nz=b/(B*B),m=(1-r)*r/max(.00001,nx*nx+nz*nz)
+   a+=nx*m;b+=nz*m
+   x=cx+a*c-b*s;z=cz+b*c+a*s
  }
- state.x=q[0];state.d=q[1];dirty=2
- return hypot(q[0]-x,q[1]-d)
+ z=min(z,19.85-3.3*sm(5.4,10,-x))
+ x=max(x,-15+2.1*sm(10,17,z))
+ let delta=hypot(state.x-x,state.d-z)
+ state.x=x;state.d=z;dirty=2
+ return delta
 }
-// The same boundaries drive the joystick and double-tap navigation.
-// Route between streets via the accessible tip of the fork, never through a wall.
+// Plan a path on the paving once per double-tap. The ring is a little
+// outside the collision boundary so a visitor can round either prow.
 function pathTo(x,d){
- const start=[state.x,state.d],end=constrain(x,d)
+ const {cx,cz,c,s}=world.pool
+ function local(u,v){
+  return [(u-cx)*c+(v-cz)*s,(v-cz)*c-(u-cx)*s]
+ }
+ const xy=(a,b)=>[cx+a*c-b*s,cz+b*c+a*s]
  const dist=(a,b)=>hypot(a[0]-b[0],a[1]-b[1])
+ const radial=([a,b])=>hypot(a/9.27,b/(b>0?5.83:4.22))
+ const start=local(state.x,state.d)
+ x=clamp(x,-15,14.8);d=clamp(d,-8.55,19.85-3.3*sm(5.4,10,-x))
+ x=max(x,-15+2.1*sm(10,17,d))
+ let end=local(x,d)
  function clear(a,b){
-  const n=Math.ceil(dist(a,b)*13)
+  let n=Math.ceil(dist(a,b)*4)
   for(let i=1;i<n;i++){
-   const q=[mix(a[0],b[0],i/n),mix(a[1],b[1],i/n)]
-   if(dist(q,constrain(...q))>.001)return false
+   const u=mix(a[0],b[0],i/n),v=mix(a[1],b[1],i/n)
+   if(radial([u,v])<.9999)return false
   }
   return true
  }
- if(clear(start,end))return [end]
- const nodes=[start,end,[-1,12.56],[.28,12.63],[1.62,12.55],[2.84,14.7],[3.31,18.85],[3.66,19.84],[3.61,20.77],[-1.91,16.5],[-2.53,21.25],[-3.26,25], [4.23,23.75],[5.28,28.3]]
- for(const [u,z,r] of obstacles){
-  for(let i=0;i<10;i++){
-   const a=TWO*i/10,q=[u+(r+.14)*cos(a),z+(r+.14)*sin(a)]
-   if(dist(q,constrain(...q))<.001)nodes.push(q)
+ if(radial(end)<1){
+  // Taps on water stop at the near rail.
+  let lo=0,hi=1
+  for(let i=0;i<14;i++){
+   const f=(lo+hi)*.5
+   if(radial([mix(start[0],end[0],f),mix(start[1],end[1],f)])<1.035)hi=f
+   else lo=f
+  }
+  end=[mix(start[0],end[0],lo),mix(start[1],end[1],lo)]
+ }
+ if(clear(start,end))return [xy(...end)]
+ const ring=Array.from({length:48},(_,i)=>{
+  const t=TWO*i/48
+  return [9.78*cos(t),(sin(t)>0?6.31:4.7)*sin(t)]
+ })
+ let best=Infinity,path
+ for(let i=0;i<ring.length;i++){
+  if(!clear(start,ring[i]))continue
+  for(const dir of [-1,1]){
+   let a=i,len=dist(start,ring[a]),points=[ring[a]]
+   while(points.length<=ring.length&&len<best){
+    const score=len+dist(ring[a],end)
+    if(score<best&&clear(ring[a],end)){
+     best=score;path=[...points,end]
+     break
+    }
+    const next=(a+dir+ring.length)%ring.length
+    len+=dist(ring[a],ring[next]);a=next;points.push(ring[a])
+   }
   }
  }
- const score=nodes.map(()=>Infinity),prev=[],used=new Set()
- score[0]=0
- while(true){
-  let i=-1
-  for(let j=0;j<nodes.length;j++)if(!used.has(j)&&score[j]<(score[i]??Infinity))i=j
-  if(i<0)return []
-  if(i===1)break
-  used.add(i)
-  for(let j=1;j<nodes.length;j++)if(!used.has(j)){
-   const l=score[i]+dist(nodes[i],nodes[j])
-   if(l<score[j]&&clear(nodes[i],nodes[j])){score[j]=l;prev[j]=i}
-  }
- }
- const out=[]
- for(let i=1;i>0;i=prev[i])out.unshift(nodes[i])
- return out
+ return (path||[end]).map(v=>xy(...v))
 }
 function step(dt){
  const key=s=>keys.has(s)?1:0
@@ -210,7 +211,7 @@ function step(dt){
   // Double-tap travel has its own eased approach, like the museum.
   let vx=0,vz=0
   let a=go[0][0]-state.x,b=go[0][1]-state.d,r=hypot(a,b)
-  if(r<(go.length>1?.24:.1)){
+  if(r<(go.length>1?.42:.12)){
    go.shift()
    if(!go.length)go=null
   }else{
@@ -227,10 +228,9 @@ function step(dt){
 }
 function draw(){
  cameraSetup(entrance?.remaining)
- renderer.render(scene,camera);dirty--
+ if(dirty>0)reflect(renderer);renderer.render(scene,camera);dirty--
  const distance=hypot(state.x,state.d)
- const lane=state.d>split?(state.x<middle(state.d)?'Via della Cava':'Via Malabranca'):'Via Filippeschi'
- let text=distance<.06?'Camera position':lane+' · '+distance.toFixed(1)+' m from camera'
+ let text=distance<.06?'Camera position':distance.toFixed(1)+' m from camera'
  if($('dist').textContent!==text)$('dist').textContent=text
 }
 function animate(t){
@@ -256,14 +256,9 @@ function target(x,y){
  if(!walking)return
  cameraSetup(entrance?.remaining)
  let dir=new T.Vector3(x/vw*2-1,1-y/vh*2,.3).unproject(camera).sub(camera.position).normalize()
- let angle=dir.y
- if(angle>.11){message('Choose a spot on the paving.',1900);return}
- let lo=0,hi=39
- for(let i=0;i<14;i++){
-  const r=(lo+hi)*.5,d=-camera.position.z-dir.z*r
-  if(camera.position.y+eye+dir.y*r>streetHeight(camera.position.x+dir.x*r,d))lo=r;else hi=r
- }
- let u=(lo+hi)*.5
+ let angle=dir.y-slope*dir.z
+ if(angle>-.035){message('Choose a spot on the paving.',1900);return}
+ let u=min(35,-eye/angle)
  interrupt();go=pathTo(camera.position.x+dir.x*u,-camera.position.z-dir.z*u)
 }
 const navigation=MuseumVisit.controls(can,{
@@ -281,7 +276,7 @@ can.onwheel=e=>{if(!walking||e.ctrlKey)return;e.preventDefault();interrupt();sta
 function rain(){
  if(!ready)return
  let r=scene.userData.rain;r.visible=!r.visible
- $('rain').setAttribute('aria-pressed',r.visible);world.raining.value=+r.visible;dirty=2}
+ $('rain').setAttribute('aria-pressed',r.visible);scene.userData.surface.material.uniforms.raining.value=+r.visible;dirty=2}
 async function full(){
  try{
  if(document.fullscreenElement||document.webkitFullscreenElement)await (document.exitFullscreen||document.webkitExitFullscreen).call(document)
@@ -337,11 +332,13 @@ async function load(){
  const tmp=document.createElement('canvas');tmp.width=2460;tmp.height=Math.round(im.naturalHeight*2460/im.naturalWidth)
  tmp.getContext('2d').drawImage(im,0,0,tmp.width,tmp.height);bitmap=tmp}
  let map=tex[key]=new T.Texture(bitmap);map.needsUpdate=true
- map.anisotropy=coarse?2:5
+ if(key==='basalt'||key==='stones'){map.wrapS=map.wrapT=T.MirroredRepeatWrapping;map.anisotropy=4}
+ else map.anisotropy=coarse?2:4
  }))
  size()
- world=window.makeStreets({T,scene,tex,time,eye,F,CX,CY,FW,FH,coarse})
+ world=window.makePiazza({T,scene,tex,time,eye,F,CX,CY,FW,FH,mirrorTarget,reflectionSize})
  makeRain()
+ MuseumVisit.addSplats?.('spanish-steps',scene,renderer,camera)
  ready=true
  can.addEventListener('webglcontextlost',e=>{e.preventDefault();ready=false;showError()})
  can.addEventListener('webglcontextrestored',()=>{failed=false;$('notice').style.display='none';ready=true;home()})
@@ -359,6 +356,7 @@ MuseumVisit.connect(load)
 window.addEventListener('pagehide', () => {
  if (!MuseumVisit.embedded) return
  cancelAnimationFrame(frame)
+ mirrorTarget.dispose()
  scene.traverse(o=>{o.geometry?.dispose();o.material?.dispose()})
  for(const m of Object.values(tex))m.dispose()
  renderer?.dispose()

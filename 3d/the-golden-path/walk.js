@@ -321,6 +321,7 @@ async function load(){
  size()
  world=window.makePark({T,scene,tex,time,eye,F,CX,CY,FW,FH,coarse})
  makeRain()
+ MuseumVisit.addSplats?.('the-golden-path',scene,renderer,camera)
  ready=true
  can.addEventListener('webglcontextlost',e=>{e.preventDefault();ready=false;showError()})
  can.addEventListener('webglcontextrestored',()=>{failed=false;$('notice').style.display='none';ready=true;home()})

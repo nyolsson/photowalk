@@ -10,6 +10,15 @@ window.createMuseumVisit = function ({ stop, savePose, focusPrint, restore, redr
   const status = document.getElementById('progress');
   const cancel = document.getElementById('cancelWalk');
   const onDisk = location.protocol === 'file:';
+  const base = new URL('./', document.baseURI);
+  const preview = base.pathname.includes('/preview/') || base.pathname.startsWith('/phone/');
+  const url = entry => new URL('3d/' + entry.id + '/' + (onDisk || preview ? 'index.html' : ''), base).href;
+  // Keep print requests relative to the gallery when the address bar shows a walk.
+  if (!onDisk && !document.querySelector('base')) {
+    const anchor = document.createElement('base');
+    anchor.href = base.href;
+    document.head.prepend(anchor);
+  }
   const ease = t => t * t * (3 - 2 * t);
   let mode = 'gallery', item = null, child = null, ready = false;
   let progress = 0, pose, timer, deadline, animation;
@@ -41,7 +50,7 @@ window.createMuseumVisit = function ({ stop, savePose, focusPrint, restore, redr
     frame.allowFullscreen = true;
     frame.tabIndex = -1;
     frame.inert = true;
-    frame.src = 'experiences/' + next.entry.id + '/index.html?v=16#museum';
+    frame.src = url(next.entry) + '#museum';
     preloaded = next;
     child = frame;
     target.append(frame);
@@ -102,8 +111,12 @@ window.createMuseumVisit = function ({ stop, savePose, focusPrint, restore, redr
     });
   }
 
-  function leave() {
+  function leave(fromHistory = false) {
     if (mode === 'gallery' || mode === 'leaving') return;
+    if (!fromHistory && mode === 'inside' && history.state?.photoWalk === item.entry.id) {
+      history.back();
+      return;
+    }
     clearTimers();
     const wasLive = mode === 'inside';
     mode = 'leaving';
@@ -132,7 +145,13 @@ window.createMuseumVisit = function ({ stop, savePose, focusPrint, restore, redr
     });
   }
 
-  cancel.onclick = leave;
+  window.addEventListener('popstate', event => {
+    if (event.state?.photoWalk) {
+      // Forward after returning to the museum opens the bookmarked walk.
+      if (mode !== 'inside') location.reload();
+    } else if (mode === 'inside') leave(true);
+  });
+  cancel.onclick = () => leave();
   window.addEventListener('keydown', e => {
     if (mode !== 'gallery' && e.key === 'Escape') {
       e.preventDefault();
@@ -152,6 +171,7 @@ window.createMuseumVisit = function ({ stop, savePose, focusPrint, restore, redr
       waiting.hidden = true;
       target.classList.add('live');
       mode = 'inside';
+      if (!onDisk && !preview) history.pushState({ photoWalk: item.entry.id }, '', url(item.entry));
       window.PortfolioActivity?.walk(item.p.id + 1);
       curtain.style.opacity = 0;
       child.inert = false;
@@ -164,7 +184,7 @@ window.createMuseumVisit = function ({ stop, savePose, focusPrint, restore, redr
     }
   });
   return {
-    warm, start,
+    warm, start, url,
     get active() { return mode !== 'gallery'; },
     get inside() { return mode === 'inside' && !child.contentDocument?.querySelector('dialog[open]'); },
     get paused() { return ['waiting', 'starting', 'inside', 'error'].includes(mode); },

@@ -19,7 +19,7 @@ test('the published policy agrees with the collection filter', async () => {
 test('visitors, normal search, link previews and ChatGPT users reach static assets', async () => {
   const env = { ASSETS: { fetch: req => req } };
   for (const agent of ['Mozilla/5.0 (iPhone)', 'Googlebot', 'Bingbot', 'Applebot', 'facebookexternalhit', 'ChatGPT-User/1.0']) {
-    const req = request('/experiences/pantheon/textures.js?v=1', agent);
+    const req = request('/3d/pantheon/textures.js?v=1', agent);
     assert.equal(await worker.fetch(req, env), req);
   }
 });
@@ -45,7 +45,7 @@ test('a burst of print requests leaves navigation and previews available', async
   assert.equal((await open('/gallery/prints/02.js', '192.0.2.11')).status, 200);
   assert.equal((await open('/')).status, 200);
   assert.equal((await open('/gallery/collection.js')).status, 200);
-  assert.equal((await open('/experiences/pantheon/textures.js')).status, 200);
+  assert.equal((await open('/3d/pantheon/textures.js')).status, 200);
 });
 
 test('counts are write-only, same-origin, limited to aggregate counters', async () => {

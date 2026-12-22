@@ -11,7 +11,7 @@ window.createInteractiveGallery = function({photos, place, exhibits, kit, displa
   });
   // Looking in from In Passing, negative u is to the visitor's left.
   // Use this same sequence for the index and arrow keys. Print IDs never move.
-  const sequence = ['through-the-arch','around-the-bend','beyond-the-parapet',
+  const sequence = ['split-decision','around-the-bend','beyond-the-parapet',
     'pantheon','spanish-steps','the-golden-path'];
   const prints=sequence.map((key,i)=>{
     const item=exhibits.find(e=>e.id===key);

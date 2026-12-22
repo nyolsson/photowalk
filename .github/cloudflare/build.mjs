@@ -9,10 +9,11 @@ const bundle = getWorkerBundleDir(root);
 const mainModule = 'worker.mjs';
 const modules = [mainModule, 'requests.mjs', 'counts.mjs'];
 // Protect the photos in each walk without invoking the Worker for scene code.
-const visits = await readdir(join(root, 'public/experiences'), { withFileTypes: true });
+const visits = await readdir(join(root, 'public/3d'), { withFileTypes: true });
+config.worker.assets.runWorkerFirst.push('/3d/', '/3d/index.html', '/3d/thumbs/*');
 for (const visit of visits) {
-  if (!visit.isDirectory()) continue;
-  const base = '/experiences/' + visit.name + '/';
+  if (!visit.isDirectory() || visit.name === 'thumbs') continue;
+  const base = '/3d/' + visit.name + '/';
   config.worker.assets.runWorkerFirst.push(base, base + 'index.html', base + 'textures.js');
   // The online Pantheon uses separate Sharp maps. Keep the same crawler policy as the offline pack.
   if (visit.name === 'pantheon') config.worker.assets.runWorkerFirst.push(base + 'assets/*');

@@ -354,6 +354,7 @@ async function load(){
  size()
  world=window.makeTerrace({T,scene,tex,time,eye,F,CX,CY,FW,FH,coarse,D})
  makeRain()
+ MuseumVisit.addSplats?.('beyond-the-parapet',scene,renderer,camera)
  ready=true
  can.addEventListener('webglcontextlost',e=>{e.preventDefault();ready=false;showError()})
  can.addEventListener('webglcontextrestored',()=>{failed=false;$('notice').style.display='none';ready=true;home()})

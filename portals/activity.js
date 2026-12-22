@@ -7,7 +7,7 @@
 
   // Permanent print numbers, in the same order as the six walk counters.
   const walks = { pantheon: 42, 'spanish-steps': 18, 'around-the-bend': 22,
-    'through-the-arch': 23, 'the-golden-path': 46, 'beyond-the-parapet': 30 };
+    'split-decision': 23, 'the-golden-path': 46, 'beyond-the-parapet': 30 };
   const slug = location.pathname.split('/')[2];
   const direct = Object.hasOwn(walks, slug) ? walks[slug] : 0;
   // An unassigned walk must not count as a slideshow (area 6).

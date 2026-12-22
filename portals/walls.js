@@ -1,6 +1,6 @@
 'use strict';
-// World-space controls for the prints listed in experiences/registry.js.
-// Each is a real button in the exact perspective of its caption card.
+// World-space controls for the prints listed in 3d/registry.js.
+// Each is a real link in the exact perspective of its caption card.
 window.createExhibitWalls = function ({ photos, eye, visibleTo, visit, lookingAt, closeDistance }) {
   const entries = new Map();
   const folders = new Set();
@@ -15,8 +15,9 @@ window.createExhibitWalls = function ({ photos, eye, visibleTo, visit, lookingAt
       continue;
     }
     const p = matches[0];
-    const button = document.createElement('button');
-    button.type = 'button';
+    const button = document.createElement('a');
+    button.href = visit.url(entry);
+    button.draggable = false;
     button.hidden = true;
     button.className = 'portalSign';
     button.style.width = signWidth * scale + 'px';
@@ -30,7 +31,15 @@ window.createExhibitWalls = function ({ photos, eye, visibleTo, visit, lookingAt
       </svg>
       <span>Step inside<br>the photo</span>`;
     const item = { entry, p, button, inView: false };
-    button.onclick = event => visit.start(item, event.detail === 0);
+    button.onclick = event => {
+      if (event.button || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
+      event.preventDefault();
+      visit.start(item, event.detail === 0);
+    };
+    button.onkeydown = event => {
+      if (event.key === 'Enter' || event.key === ' ') event.stopPropagation();
+      if (event.key === ' ') { event.preventDefault(); button.click(); }
+    };
     signs.append(button);
     entries.set(p.id, item);
     folders.add(entry.id);

@@ -3,36 +3,34 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
-<title>The Golden Path · El Retiro</title>
+<title>The Keyhole · Pfeiffer Beach</title>
+<meta name="description" content="Walk into Nathan Olsson’s photograph of Pfeiffer Beach at sunset. Follow the tide and the shaft of golden light through Keyhole Rock in Big Sur.">
 <link rel="icon" type="image/png" sizes="32x32" href="../../gallery/no-icon.png?v=6">
 <link rel="icon" type="image/png" sizes="512x512" href="../../gallery/no-512.png">
 <link rel="icon" type="image/svg+xml" sizes="any" href="../../gallery/no-icon.svg?v=6">
 <link rel="apple-touch-icon" sizes="180x180" href="../../gallery/no-touch.png?v=2">
-<link rel="stylesheet" href="walk.css?v=mobile1">
+<link rel="stylesheet" href="walk.css?v=56">
 <link rel="stylesheet" href="../../portals/inside.css?v=2">
 <link rel="stylesheet" href="../../portals/navigation.css?v=2">
 <link rel="stylesheet" href="../../gallery/type.css?v=2">
+<script type="importmap">{"imports":{"three":"../../vendor/three-bridge.mjs","three/addons/postprocessing/Pass.js":"../../vendor/Pass.js","@sparkjsdev/spark":"../../vendor/spark.js"}}</script>
 </head>
 <body class="opening">
 <main id="stage">
-  <canvas id="view" tabindex="-1" aria-label="Walk along a tree-lined path in the low sun of El Retiro, Madrid"></canvas>
+  <canvas id="view" tabindex="-1" aria-label="Explore Pfeiffer Beach at sunset. Walk toward the arch or turn right to see the offshore rock."></canvas>
   <div id="cover">
     <img id="wash" alt="">
-    <img id="print" data-map="print" alt="The Golden Path. Sunlight pours through the branches onto a leaf-strewn path lined with iron lamps and rows of gold railings.">
+    <img id="print" data-map="print" alt="The Keyhole. Late sun streams through the rock arch and crosses the sand below a pink sky.">
   </div>
 </main>
-<img hidden alt="" data-map="wide">
-<img hidden alt="" data-map="trees">
-<img hidden alt="" data-map="clear">
-<img hidden alt="" data-map="leaf">
-<img hidden alt="" data-map="fountain">
 <div id="shade"></div>
 <aside id="orientation" hidden>
   <svg viewBox="0 0 28 28" aria-hidden="true"><rect x="5" y="8.5" width="18" height="11" rx="2.1" transform="rotate(-45 14 14)"/><path d="m18 6 1.9 1.9M3 11a10 10 0 0 1 8-8m-4-.7L11 3 9.6 7M25 17a10 10 0 0 1-8 8m4 .7L17 25l1.4-4"/></svg>
   <span role="status">Rotate to landscape for the best experience.</span>
   <button id="dismiss" aria-label="Dismiss orientation tip"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></svg></button>
 </aside>
-<header id="title"><small>Madrid <span></span> El Retiro</small><h1>The Golden Path</h1></header>
+<header id="title"><small>Big Sur <span></span> Pfeiffer Beach</small><h1>The Keyhole</h1></header>
+<div id="openingStatus" role="status">Opening the beach walk…</div>
 <div id="hint" role="status"></div>
 <div class="thumbpad" id="stick" hidden aria-hidden="true"><span></span></div>
 <nav id="dock" aria-label="Walk controls">
@@ -51,13 +49,13 @@
           <path d="M6.25 1v6H1.1M15 9h6m-2.7-2.7L21 9l-2.7 2.7"/>
           <path d="M2 6q0-3.4 3.4-4v4Z" stroke="none" fill="currentColor"/>
         </svg>
-        Click and drag to look
+        Drag to look · Scroll to zoom
       </span>
     </div>
   <div class="actions">
   <button id="home" title="Original frame (R)" aria-label="Return to the original photograph"><svg viewBox="0 0 24 24"><path d="M3 8h4l2-3h6l2 3h4v12H3z"/><circle cx="12" cy="13.5" r="3.6"/></svg><span>Original frame</span></button>
   <button id="enter" title="Explore on foot (Enter)" aria-label="Explore on foot"><svg viewBox="0 0 24 24"><path d="M3 12h17m-7-7 7 7-7 7"/></svg><span id="enterText">Explore</span></button>
-  <button id="rain" title="Toggle rain (T)" aria-label="Toggle rain" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M6 14a4 4 0 0 1 0-8 6 6 0 0 1 11.6 1A3.5 3.5 0 0 1 18 14zM8 17l-1 3m6-3-1 4m6-4-1 3"/></svg><span>Rain</span></button>
+  <button id="glide" title="Glide along the beach (G)" aria-label="Glide along the beach" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M5 8c-3 0-3 9 0 9s10-10 14-10 3 10 0 10M15 14l4 3-4 3"/></svg><span>Glide</span></button>
   <span class="divide" aria-hidden="true"></span>
   <button id="clean" aria-label="Hide controls" title="Hide controls (H). Tap to restore."><svg viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button>
   <button id="help" aria-label="About this photograph and controls" title="About & controls (?)"><svg viewBox="0 0 24 24"><path d="M10 10h2v8m-2 0h4"/><circle cx="12" cy="6" r=".75" fill="currentColor"/><circle cx="12" cy="12" r="9"/></svg></button>
@@ -67,32 +65,52 @@
 <div id="notice" role="alert"></div>
 <dialog id="info" aria-labelledby="aboutTitle">
   <button id="close" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M6 18 18 6"/></svg></button>
-  <small>Madrid &nbsp; · &nbsp; 25 September 2026</small><h2 id="aboutTitle">The Golden Path</h2>
-  <div class="meta">Canon EOS R5 &nbsp; · &nbsp; 70 mm &nbsp; · &nbsp; ƒ/5.6 &nbsp; · &nbsp; 1/400 s &nbsp; · &nbsp; ISO 400</div>
+  <small>Big Sur &nbsp; · &nbsp; 5 January 2025</small><h2 id="aboutTitle">The Keyhole</h2>
+  <div class="meta">Canon EOS R5 &nbsp; · &nbsp; 31 mm &nbsp; · &nbsp; ƒ/9 &nbsp; · &nbsp; 1/20 s &nbsp; · &nbsp; ISO 100</div>
   <div id="mobileHelp" hidden>
     <div id="touchGuide"></div>
-    <p>Double-tap the path to walk there. Tap the camera to return to the original photo.</p>
+    <p>Double-tap the sand to walk there. Tap the camera to return to the original photo.</p>
     <p>Tap the eye to hide the controls. Tap the scene to bring them back.</p>
   </div>
   <div id="desktopHelp">
   <p><b>Grab the air</b> by clicking and dragging to look around. The camera button or <b>R</b> returns to the original photograph.</p>
-  <p><b>Move</b> with WASD or the arrow keys. Double-click the path to walk there. Hold Shift to move faster. Q and E turn. Scroll to zoom.</p>
-  <p><b>T</b> toggles rain. <b>F</b> toggles full screen. <b>H</b> hides the controls. Tap to restore them.</p>
+  <p><b>Move</b> with WASD or the arrow keys. Double-click the sand to walk there. Hold Shift to move faster. Q and E turn. Scroll to zoom.</p>
+  <p><b>G</b> starts or stops the glide. <b>F</b> toggles full screen. <b>H</b> hides the controls. Tap to restore them.</p>
   </div>
-  <p>Follow the line of lamps toward the sun. Step to the left of the first lamp for a clear route past the stacks of paving stones.</p>
-  <p>The original frame is Nathan Olsson’s finished photograph. The walk combines it with his other pictures from El Retiro. The spacing of the trees, the distant path and the view behind the camera are reconstructed.</p>
+  <p>Walk across the beam and watch the sun slip behind the stone. Turn right to see the sea stack from <i>Breaking Water</i>.</p>
+  <p>Choose <b>Glide</b> for a slow pass along the water. Move or drag to take over.</p>
+  <p>Look back for your footprints. The tide softens them as it comes in. Wade a few steps out and look down for fish between the waves.</p>
+  <p>Nathan Olsson photographed this moment at 4:51 pm. His photographs guide this reconstruction of Pfeiffer Beach. The walk uses generated surface textures and a simulated tide. Choose <b>Original frame</b> to see the photograph.</p>
+  <p id="spark-credit" hidden></p>
   <div class="meta" id="dist">Camera position</div>
-  <p id="sources">Local references<br>
-  <a href="https://habitat.madrid.es/UnidadesDescentralizadas/Educacion_Ambiental/ContenidosBasicos/Publicaciones/Retiro/Map_Gardens_BuenRetiro.pdf#page=2" target="_blank" rel="noopener noreferrer">Madrid · Park map</a> · <a href="https://www.youtube.com/watch?v=ilCm3pq8xS0" target="_blank" rel="noopener noreferrer">El Retiro walking tour</a></p>
 </dialog>
-<script src="../../portals/activity.js?v=1"></script>
+<script src="../../portals/activity.js?v=3"></script>
 <script src="../../portals/print-view.js?v=2"></script>
-<script src="../../portals/navigation.js?v=1"></script>
-<script src="../../portals/inside.js?v=3"></script>
-<script src="../../vendor/three.min.js"></script>
-<script src="../../portals/geometry.js?v=1"></script>
-<script src="textures.js"></script>
-<script src="park.js?v=4"></script>
-<script src="walk.js?v=mobile2"></script>
+<script src="../../portals/navigation.js?v=2"></script>
+<script src="../../portals/inside.js?v=4"></script>
+<script src="../../gallery/art.js?v=2"></script>
+<script src="../../gallery/prints/66.js?v=2"></script>
+<script>
+// Direct visitors can see the finished print while the terrain downloads.
+// The gallery already has its own transition and waits for a live frame.
+if (!MuseumVisit.embedded) MuseumArt.url(65).then(url => {
+  document.getElementById('print').src = document.getElementById('wash').src = url;
+});
+</script>
+<script src="../../vendor/three.min.js?v=188"></script>
+<script src="textures.js?v=54"></script>
+<script src="survey.js"></script>
+<script src="water-physics.js?v=10"></script>
+<script src="tideline.js?v=37"></script>
+<script src="ocean.js?v=20"></script>
+<script src="tide.js?v=52"></script>
+<script src="headland.js?v=40"></script>
+<script src="backshore.js?v=50"></script>
+<script src="northshore.js?v=50"></script>
+<script src="aperture.js?v=55"></script>
+<script src="sunlight.js?v=28"></script>
+<script src="clouds.js?v=55"></script>
+<script src="coast.js?v=58"></script>
+<script src="walk.js?v=56"></script>
 </body>
 </html>

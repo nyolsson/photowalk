@@ -37,7 +37,7 @@ jobs:
       - name: Prepare public files from this commit
         run: |
           mkdir public
-          git -C "$GITHUB_WORKSPACE" archive "$GITHUB_SHA" -- index.html experiences films gallery portals vendor | tar -x -C public
+          git -C "$GITHUB_WORKSPACE" archive "$GITHUB_SHA" -- index.html 3d films gallery portals vendor | tar -x -C public
           test -s public/index.html
           if find public \( -type l -o -name '.*' -o -iname '*.cr3' -o -iname '*.xmp' -o -iname '*.lrcat' \) -print -quit | grep -q .; then
             echo "::error::The public files contain a link, hidden file or photo source."
@@ -70,10 +70,10 @@ jobs:
               if matches 'Mozilla/5.0' '' index.html &&
                  matches 'ChatGPT-User/1.0' '' index.html &&
                  matches 'Googlebot/2.1' '' index.html &&
-                 matches 'Mozilla/5.0' 'experiences/beyond-the-parapet/' 'experiences/beyond-the-parapet/index.html' &&
+                 matches 'Mozilla/5.0' '3d/beyond-the-parapet/' '3d/beyond-the-parapet/index.html' &&
                  matches 'Mozilla/5.0' 'gallery/prints/01.js' 'gallery/prints/01.js' &&
                  curl -fsS --max-time 10 "https://$host/robots.txt" | grep -q 'User-agent: GPTBot' &&
-                 blocked 'gallery/prints/01.js' && blocked 'experiences/beyond-the-parapet/textures.js'; then
+                 blocked 'gallery/prints/01.js' && blocked '3d/beyond-the-parapet/textures.js'; then
                 echo "Verified https://$host/"
                 break
               fi

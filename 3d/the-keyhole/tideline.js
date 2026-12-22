@@ -34,7 +34,7 @@ window.makeTracks=function(T,uniforms,shore,surface,ground){
     data[n+3]=Math.min(255,(r+l+b+t)*98)*Math.max(0,1-2*h);
   }
   const sole=new T.DataTexture(data,144,288,T.RGBAFormat);
-  sole.minFilter=T.LinearMipMapLinearFilter;sole.magFilter=T.LinearFilter;
+  sole.minFilter=T.LinearMipmapLinearFilter;sole.magFilter=T.LinearFilter;
   sole.generateMipmaps=true;sole.needsUpdate=true;uniforms.sole={value:sole};
   let side=1,travel=.22,wasMoving=false,settle=0,changed=false,lastWash=0;
   const strideLength=.648;

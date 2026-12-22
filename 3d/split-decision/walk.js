@@ -3,12 +3,10 @@
 const $=id=>document.getElementById(id),T=THREE,can=$('view'),paper=$('print'),body=document.body
 const PI=Math.PI,TWO=2*PI,{min,max,cos,sin,atan2,hypot,abs,pow,sqrt}=Math
 const clamp=(x,a=0,b=1)=>max(a,min(b,x)),mix=(a,b,t)=>a+(b-a)*t,sm=(a,b,x)=>{let t=clamp((x-a)/(b-a));return t*t*(3-2*t)}
-// Metres, looking along -Z. Work on a 1,180-unit reference grid to
-// preserve the upright correction and optical centre of the finished frame.
-const F=814,CX=590,CY=423,FW=1180,FH=1180*2134/3200,eye=2.48
+// Ground-level portrait, corrected to a 734 by 1100 reference image.
+const F=1070,CX=367,CY=592,FW=734,FH=734*3300/2201,eye=1.65
 const tex={},scene=new T.Scene(),camera=new T.PerspectiveCamera(),time={value:0}
-const grade=d=>.87*(1-sm(.65,4.57,d))
-const streetHeight=(x,d)=>grade(d)-.87
+const plan=window.orvietoPlan,streetHeight=plan.ground
 let renderer,ready=false,want=false,failed=false,world
 function makeRain(){
  let lines=[],seed=973
@@ -54,7 +52,7 @@ function checkOrientation(){
 }
 $('dismiss').onclick=()=>{dismissed=true;hideTip()}
 
-// Keep the shared 1.65 second arrival. Approach from the upper landing.
+// Keep the shared 1.65 second arrival. Approach along Via Filippeschi.
 function finishEntrance(){
  entrance=null
  body.classList.remove('arriving')
@@ -70,21 +68,18 @@ function stepEntrance(now){
  dirty=2
 }
 function lens(){
- const s=clamp(vw/vh,.7,2.05)
- let scale=vh/FH*min(1,1.86/s)*mix(.74,1,sm(.53,1.40,s))
- if(vw/vh>2.05)scale*=min(1.26,Math.sqrt(vw/vh/2.05))
- return {scale,center:mix(572,590,sm(.55,1.27,s))}
+ const s=vw/vh
+ return {scale:vh/FH*mix(.941,1.198,sm(.56,1.36,s)),center:367}
 }
 function cameraSetup(remaining=0){
  let {x,d,yaw,pitch,zoom}=state
  d-=3.78*remaining
- zoom*=1-.19*remaining
+ zoom*=1-.107*remaining
  camera.position.set(x,streetHeight(x,d),-d);camera.rotation.set(pitch,-yaw,0,'YXZ')
  const {scale,center}=lens(),f=F*scale*zoom
  let o=vw*.5-(center-CX)*f/F,top=vh*.5+(CY-FH/2)*f/F
- // Keep precision on the fine stonework and still enclose the 208 m sky.
- const near=.1,q=near/f
- camera.projectionMatrix.makePerspective(-o*q,(vw-o)*q,top*q,(top-vh)*q,near,240)
+ const q=.047/f
+ camera.projectionMatrix.makePerspective(-o*q,(vw-o)*q,top*q,(top-vh)*q,.047,330)
  camera.projectionMatrixInverse.copy(camera.projectionMatrix);camera.projectionMatrixInverse.invert()
  camera.updateMatrixWorld()
  if(world)world.update(camera,departure)
@@ -129,47 +124,65 @@ function home(){
  $('dist').textContent='Camera position'
  if(ready)draw()
 }
-// The retaining wall draws in toward the far end. Reserve space for
-// the row of pots on its foot and the two doorstep projections opposite.
-function bounds(x,d){
- d=clamp(d,-3.08,14.92)
- const left=-4.19+.115*d+.52*sm(8.75,10,d)+.18*sm(12.8,14,d)
- const right=4.43-.097*d-.58*sm(8.3,9.22,d)*(1-sm(11.54,12.56,d))
- return [clamp(x,left,right),d]
+// Camera clearances include the curved parapet, planters and steps.
+const {split,front,middle,west,east,house,bin,boxes}=plan
+const obstacles=[bin,...boxes]
+function inner(d){
+ if(d>front-2.26)return house(max(front,d))+.416
+ return middle(d)+.762
 }
-function constrain(x,d){
- ;[x,d]=bounds(x,d)
- for(const [u,w,r] of world.obstacles){
-  let a=x-u,b=d-w,m=hypot(a,b)
-  if(m<r){if(m<1e-5){a=1;b=0;m=1}x=u+a*r/m;d=w+b*r/m}
+const lowEdge=d=>middle(d)-.43
+function constrain(x,d,side){
+ d=clamp(d,-5.1,34.6)
+ const lo=west(d)+.49,hi=east(d)-.53
+ x=clamp(x,lo,hi)
+ if(d>split-.35){
+  const lower=side===undefined?x<middle(d):side<0
+  if(lower)x=min(x,lowEdge(d))
+  else{
+   x=max(x,inner(d))
+   for(const [u,z,r] of obstacles){
+    const a=x-u,b=d-z,length=hypot(a,b)
+    if(length<r){x=u+(length<1e-6?1:a/length)*r;d=z+b/max(1e-6,length)*r}
+   }
+   x=clamp(x,inner(d),east(d)-.53)
+  }
  }
- return bounds(x,d)
+ return [x,d]
 }
 function navigate(dx,dz){
- let [x,d]=constrain(state.x+dx,state.d+dz)
- const delta=hypot(x-state.x,d-state.d)
- state.x=x;state.d=d;dirty=2
- return delta
+ let {x,d}=state
+ let side=x<middle(d)?-1:1
+ let q=constrain(x+dx,d+dz,d>split-.35?side:undefined)
+ // Keep a short stick movement from jumping sideways at the end of the wall.
+ if(hypot(q[0]-x,q[1]-d)>hypot(dx,dz)+.011){
+  if(d<=split-.35)q=constrain(x+dx,min(d+dz,split-.35))
+  else if(d<=front-2.26&&side>0&&x<house(front)+.416)
+    q=constrain(x+dx,min(d+dz,front-2.26),side)
+  else q=constrain(x+dx,d,side)
+ }
+ state.x=q[0];state.d=q[1];dirty=2
+ return hypot(q[0]-x,q[1]-d)
 }
-// Find a short unobstructed route past the freestanding planters.
-// Manual movement uses the same footprints and interrupts the route.
+// The same boundaries drive the joystick and double-tap navigation.
+// Route between streets via the accessible tip of the fork, never through a wall.
 function pathTo(x,d){
  const start=[state.x,state.d],end=constrain(x,d)
  const dist=(a,b)=>hypot(a[0]-b[0],a[1]-b[1])
  function clear(a,b){
-  const dx=b[0]-a[0],dz=b[1]-a[1]
-  for(let [u,w,r] of world.obstacles){
-   let l=clamp(((u-a[0])*dx+(w-a[1])*dz)/max(.00001,dx*dx+dz*dz))
-   if(hypot(a[0]+l*dx-u,a[1]+l*dz-w)<r-.003)return false
+  const n=Math.ceil(dist(a,b)*13)
+  for(let i=1;i<n;i++){
+   const q=[mix(a[0],b[0],i/n),mix(a[1],b[1],i/n)]
+   if(dist(q,constrain(...q))>.001)return false
   }
   return true
  }
  if(clear(start,end))return [end]
- const nodes=[start,end]
- for(const [u,v,r] of world.obstacles){
-  for(let i=0;i<16;i++){
-   const a=TWO*i/16
-   nodes.push(constrain(u+(r+.19)*cos(a),v+(r+.19)*sin(a)))
+ const nodes=[start,end,[-1,12.56],[.28,12.63],[1.62,12.55],[2.84,14.7],[3.31,18.85],[3.66,19.84],[3.61,20.77],[-1.91,16.5],[-2.53,21.25],[-3.26,25], [4.23,23.75],[5.28,28.3]]
+ for(const [u,z,r] of obstacles){
+  for(let i=0;i<10;i++){
+   const a=TWO*i/10,q=[u+(r+.14)*cos(a),z+(r+.14)*sin(a)]
+   if(dist(q,constrain(...q))<.001)nodes.push(q)
   }
  }
  const score=nodes.map(()=>Infinity),prev=[],used=new Set()
@@ -177,11 +190,11 @@ function pathTo(x,d){
  while(true){
   let i=-1
   for(let j=0;j<nodes.length;j++)if(!used.has(j)&&score[j]<(score[i]??Infinity))i=j
-  if(i<0)return [end]
+  if(i<0)return []
   if(i===1)break
   used.add(i)
   for(let j=1;j<nodes.length;j++)if(!used.has(j)){
-   let l=score[i]+dist(nodes[i],nodes[j])
+   const l=score[i]+dist(nodes[i],nodes[j])
    if(l<score[j]&&clear(nodes[i],nodes[j])){score[j]=l;prev[j]=i}
   }
  }
@@ -216,7 +229,8 @@ function draw(){
  cameraSetup(entrance?.remaining)
  renderer.render(scene,camera);dirty--
  const distance=hypot(state.x,state.d)
- let text=distance<.06?'Camera position':distance.toFixed(1)+' m from camera'
+ const lane=state.d>split?(state.x<middle(state.d)?'Via della Cava':'Via Malabranca'):'Via Filippeschi'
+ let text=distance<.06?'Camera position':lane+' · '+distance.toFixed(1)+' m from camera'
  if($('dist').textContent!==text)$('dist').textContent=text
 }
 function animate(t){
@@ -243,11 +257,11 @@ function target(x,y){
  cameraSetup(entrance?.remaining)
  let dir=new T.Vector3(x/vw*2-1,1-y/vh*2,.3).unproject(camera).sub(camera.position).normalize()
  let angle=dir.y
- if(angle>-.035){message('Choose a spot on the paving.',1900);return}
- let lo=0,hi=30
+ if(angle>.11){message('Choose a spot on the paving.',1900);return}
+ let lo=0,hi=39
  for(let i=0;i<14;i++){
   const r=(lo+hi)*.5,d=-camera.position.z-dir.z*r
-  if(camera.position.y+eye+dir.y*r>grade(d))lo=r;else hi=r
+  if(camera.position.y+eye+dir.y*r>streetHeight(camera.position.x+dir.x*r,d))lo=r;else hi=r
  }
  let u=(lo+hi)*.5
  interrupt();go=pathTo(camera.position.x+dir.x*u,-camera.position.z-dir.z*u)
@@ -323,12 +337,12 @@ async function load(){
  const tmp=document.createElement('canvas');tmp.width=2460;tmp.height=Math.round(im.naturalHeight*2460/im.naturalWidth)
  tmp.getContext('2d').drawImage(im,0,0,tmp.width,tmp.height);bitmap=tmp}
  let map=tex[key]=new T.Texture(bitmap);map.needsUpdate=true
- map.anisotropy=coarse?4:5
+ map.anisotropy=coarse?2:5
  }))
  size()
- const msaa=renderer.getContext().getContextAttributes().antialias
- world=window.makeCourt({T,scene,tex,time,eye,F,CX,CY,FW,FH,coarse,msaa})
+ world=window.makeStreets({T,scene,tex,time,eye,F,CX,CY,FW,FH,coarse})
  makeRain()
+ MuseumVisit.addSplats?.('split-decision',scene,renderer,camera)
  ready=true
  can.addEventListener('webglcontextlost',e=>{e.preventDefault();ready=false;showError()})
  can.addEventListener('webglcontextrestored',()=>{failed=false;$('notice').style.display='none';ready=true;home()})

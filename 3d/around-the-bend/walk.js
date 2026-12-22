@@ -3,13 +3,13 @@
 const $=id=>document.getElementById(id),T=THREE,can=$('view'),paper=$('print'),body=document.body
 const PI=Math.PI,TWO=2*PI,{min,max,cos,sin,atan2,hypot,abs,pow,sqrt}=Math
 const clamp=(x,a=0,b=1)=>max(a,min(b,x)),mix=(a,b,t)=>a+(b-a)*t,sm=(a,b,x)=>{let t=clamp((x-a)/(b-a));return t*t*(3-2*t)}
-// Coordinates are in metres, looking along -Z. The photograph is cropped
-// slightly off centre and includes considerably more sky than paving.
-const F=1410,CX=1050,CY=864,FW=2048,FH=1366,eye=1.54,slope=0
+// Metres, looking along -Z. Work on a 1,180-unit reference grid to
+// preserve the upright correction and optical centre of the finished frame.
+const F=814,CX=590,CY=423,FW=1180,FH=1180*2134/3200,eye=2.48
 const tex={},scene=new T.Scene(),camera=new T.PerspectiveCamera(),time={value:0}
-const streetHeight=()=>-eye
+const grade=d=>.87*(1-sm(.65,4.57,d))
+const streetHeight=(x,d)=>grade(d)-.87
 let renderer,ready=false,want=false,failed=false,world
-const {mirrorTarget,reflectionSize,reflect}=window.piazzaReflection(scene,camera,eye,slope)
 function makeRain(){
  let lines=[],seed=973
  const rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}
@@ -54,8 +54,7 @@ function checkOrientation(){
 }
 $('dismiss').onclick=()=>{dismissed=true;hideTip()}
 
-// Keep the museum timing while crossing eight metres of the piazza. The dolly offsets only the rendered camera,
-// leaving the visitor's movement and look controls live during the reveal.
+// Keep the shared 1.65 second arrival. Approach from the upper landing.
 function finishEntrance(){
  entrance=null
  body.classList.remove('arriving')
@@ -74,17 +73,18 @@ function lens(){
  const s=clamp(vw/vh,.7,2.05)
  let scale=vh/FH*min(1,1.86/s)*mix(.74,1,sm(.53,1.40,s))
  if(vw/vh>2.05)scale*=min(1.26,Math.sqrt(vw/vh/2.05))
- return {scale,center:mix(1240,1024,sm(.55,1.27,s))}
+ return {scale,center:mix(572,590,sm(.55,1.27,s))}
 }
 function cameraSetup(remaining=0){
  let {x,d,yaw,pitch,zoom}=state
- d-=8*remaining
+ d-=3.78*remaining
  zoom*=1-.19*remaining
- camera.position.set(x,streetHeight(x,d)+eye,-d);camera.rotation.set(pitch,-yaw,0,'YXZ')
+ camera.position.set(x,streetHeight(x,d),-d);camera.rotation.set(pitch,-yaw,0,'YXZ')
  const {scale,center}=lens(),f=F*scale*zoom
  let o=vw*.5-(center-CX)*f/F,top=vh*.5+(CY-FH/2)*f/F
- const q=.047/f
- camera.projectionMatrix.makePerspective(-o*q,(vw-o)*q,top*q,(top-vh)*q,.047,330)
+ // Keep precision on the fine stonework and still enclose the 208 m sky.
+ const near=.1,q=near/f
+ camera.projectionMatrix.makePerspective(-o*q,(vw-o)*q,top*q,(top-vh)*q,near,240)
  camera.projectionMatrixInverse.copy(camera.projectionMatrix);camera.projectionMatrixInverse.invert()
  camera.updateMatrixWorld()
  if(world)world.update(camera,departure)
@@ -129,79 +129,65 @@ function home(){
  $('dist').textContent='Camera position'
  if(ready)draw()
 }
-// The raised rim is longer and wider on the staircase side. Resolve contact
-// along the outward normal so walking diagonally slides along the stone.
-function navigate(dx,dz){
- let x=clamp(state.x+dx,-15,14.8),z=clamp(state.d+dz,-8.55,19.85)
- const {cx,cz,c,s}=world.pool
- let a=(x-cx)*c+(z-cz)*s,b=(z-cz)*c-(x-cx)*s
- const A=9.27,B=b>0?5.83:4.22
- const r=hypot(a/A,b/B)
- if(r<1){
-   let nx=a/(A*A),nz=b/(B*B),m=(1-r)*r/max(.00001,nx*nx+nz*nz)
-   a+=nx*m;b+=nz*m
-   x=cx+a*c-b*s;z=cz+b*c+a*s
+// The retaining wall draws in toward the far end. Reserve space for
+// the row of pots on its foot and the two doorstep projections opposite.
+function bounds(x,d){
+ d=clamp(d,-3.08,14.92)
+ const left=-4.19+.115*d+.52*sm(8.75,10,d)+.18*sm(12.8,14,d)
+ const right=4.43-.097*d-.58*sm(8.3,9.22,d)*(1-sm(11.54,12.56,d))
+ return [clamp(x,left,right),d]
+}
+function constrain(x,d){
+ ;[x,d]=bounds(x,d)
+ for(const [u,w,r] of world.obstacles){
+  let a=x-u,b=d-w,m=hypot(a,b)
+  if(m<r){if(m<1e-5){a=1;b=0;m=1}x=u+a*r/m;d=w+b*r/m}
  }
- z=min(z,19.85-3.3*sm(5.4,10,-x))
- x=max(x,-15+2.1*sm(10,17,z))
- let delta=hypot(state.x-x,state.d-z)
- state.x=x;state.d=z;dirty=2
+ return bounds(x,d)
+}
+function navigate(dx,dz){
+ let [x,d]=constrain(state.x+dx,state.d+dz)
+ const delta=hypot(x-state.x,d-state.d)
+ state.x=x;state.d=d;dirty=2
  return delta
 }
-// Plan a path on the paving once per double-tap. The ring is a little
-// outside the collision boundary so a visitor can round either prow.
+// Find a short unobstructed route past the freestanding planters.
+// Manual movement uses the same footprints and interrupts the route.
 function pathTo(x,d){
- const {cx,cz,c,s}=world.pool
- function local(u,v){
-  return [(u-cx)*c+(v-cz)*s,(v-cz)*c-(u-cx)*s]
- }
- const xy=(a,b)=>[cx+a*c-b*s,cz+b*c+a*s]
+ const start=[state.x,state.d],end=constrain(x,d)
  const dist=(a,b)=>hypot(a[0]-b[0],a[1]-b[1])
- const radial=([a,b])=>hypot(a/9.27,b/(b>0?5.83:4.22))
- const start=local(state.x,state.d)
- x=clamp(x,-15,14.8);d=clamp(d,-8.55,19.85-3.3*sm(5.4,10,-x))
- x=max(x,-15+2.1*sm(10,17,d))
- let end=local(x,d)
  function clear(a,b){
-  let n=Math.ceil(dist(a,b)*4)
-  for(let i=1;i<n;i++){
-   const u=mix(a[0],b[0],i/n),v=mix(a[1],b[1],i/n)
-   if(radial([u,v])<.9999)return false
+  const dx=b[0]-a[0],dz=b[1]-a[1]
+  for(let [u,w,r] of world.obstacles){
+   let l=clamp(((u-a[0])*dx+(w-a[1])*dz)/max(.00001,dx*dx+dz*dz))
+   if(hypot(a[0]+l*dx-u,a[1]+l*dz-w)<r-.003)return false
   }
   return true
  }
- if(radial(end)<1){
-  // Taps on water stop at the near rail.
-  let lo=0,hi=1
-  for(let i=0;i<14;i++){
-   const f=(lo+hi)*.5
-   if(radial([mix(start[0],end[0],f),mix(start[1],end[1],f)])<1.035)hi=f
-   else lo=f
-  }
-  end=[mix(start[0],end[0],lo),mix(start[1],end[1],lo)]
- }
- if(clear(start,end))return [xy(...end)]
- const ring=Array.from({length:48},(_,i)=>{
-  const t=TWO*i/48
-  return [9.78*cos(t),(sin(t)>0?6.31:4.7)*sin(t)]
- })
- let best=Infinity,path
- for(let i=0;i<ring.length;i++){
-  if(!clear(start,ring[i]))continue
-  for(const dir of [-1,1]){
-   let a=i,len=dist(start,ring[a]),points=[ring[a]]
-   while(points.length<=ring.length&&len<best){
-    const score=len+dist(ring[a],end)
-    if(score<best&&clear(ring[a],end)){
-     best=score;path=[...points,end]
-     break
-    }
-    const next=(a+dir+ring.length)%ring.length
-    len+=dist(ring[a],ring[next]);a=next;points.push(ring[a])
-   }
+ if(clear(start,end))return [end]
+ const nodes=[start,end]
+ for(const [u,v,r] of world.obstacles){
+  for(let i=0;i<16;i++){
+   const a=TWO*i/16
+   nodes.push(constrain(u+(r+.19)*cos(a),v+(r+.19)*sin(a)))
   }
  }
- return (path||[end]).map(v=>xy(...v))
+ const score=nodes.map(()=>Infinity),prev=[],used=new Set()
+ score[0]=0
+ while(true){
+  let i=-1
+  for(let j=0;j<nodes.length;j++)if(!used.has(j)&&score[j]<(score[i]??Infinity))i=j
+  if(i<0)return [end]
+  if(i===1)break
+  used.add(i)
+  for(let j=1;j<nodes.length;j++)if(!used.has(j)){
+   let l=score[i]+dist(nodes[i],nodes[j])
+   if(l<score[j]&&clear(nodes[i],nodes[j])){score[j]=l;prev[j]=i}
+  }
+ }
+ const out=[]
+ for(let i=1;i>0;i=prev[i])out.unshift(nodes[i])
+ return out
 }
 function step(dt){
  const key=s=>keys.has(s)?1:0
@@ -211,7 +197,7 @@ function step(dt){
   // Double-tap travel has its own eased approach, like the museum.
   let vx=0,vz=0
   let a=go[0][0]-state.x,b=go[0][1]-state.d,r=hypot(a,b)
-  if(r<(go.length>1?.42:.12)){
+  if(r<(go.length>1?.24:.1)){
    go.shift()
    if(!go.length)go=null
   }else{
@@ -228,7 +214,7 @@ function step(dt){
 }
 function draw(){
  cameraSetup(entrance?.remaining)
- if(dirty>0)reflect(renderer);renderer.render(scene,camera);dirty--
+ renderer.render(scene,camera);dirty--
  const distance=hypot(state.x,state.d)
  let text=distance<.06?'Camera position':distance.toFixed(1)+' m from camera'
  if($('dist').textContent!==text)$('dist').textContent=text
@@ -256,9 +242,14 @@ function target(x,y){
  if(!walking)return
  cameraSetup(entrance?.remaining)
  let dir=new T.Vector3(x/vw*2-1,1-y/vh*2,.3).unproject(camera).sub(camera.position).normalize()
- let angle=dir.y-slope*dir.z
+ let angle=dir.y
  if(angle>-.035){message('Choose a spot on the paving.',1900);return}
- let u=min(35,-eye/angle)
+ let lo=0,hi=30
+ for(let i=0;i<14;i++){
+  const r=(lo+hi)*.5,d=-camera.position.z-dir.z*r
+  if(camera.position.y+eye+dir.y*r>grade(d))lo=r;else hi=r
+ }
+ let u=(lo+hi)*.5
  interrupt();go=pathTo(camera.position.x+dir.x*u,-camera.position.z-dir.z*u)
 }
 const navigation=MuseumVisit.controls(can,{
@@ -276,7 +267,7 @@ can.onwheel=e=>{if(!walking||e.ctrlKey)return;e.preventDefault();interrupt();sta
 function rain(){
  if(!ready)return
  let r=scene.userData.rain;r.visible=!r.visible
- $('rain').setAttribute('aria-pressed',r.visible);scene.userData.surface.material.uniforms.raining.value=+r.visible;dirty=2}
+ $('rain').setAttribute('aria-pressed',r.visible);world.raining.value=+r.visible;dirty=2}
 async function full(){
  try{
  if(document.fullscreenElement||document.webkitFullscreenElement)await (document.exitFullscreen||document.webkitExitFullscreen).call(document)
@@ -332,12 +323,13 @@ async function load(){
  const tmp=document.createElement('canvas');tmp.width=2460;tmp.height=Math.round(im.naturalHeight*2460/im.naturalWidth)
  tmp.getContext('2d').drawImage(im,0,0,tmp.width,tmp.height);bitmap=tmp}
  let map=tex[key]=new T.Texture(bitmap);map.needsUpdate=true
- if(key==='basalt'||key==='stones'){map.wrapS=map.wrapT=T.MirroredRepeatWrapping;map.anisotropy=4}
- else map.anisotropy=coarse?2:4
+ map.anisotropy=coarse?4:5
  }))
  size()
- world=window.makePiazza({T,scene,tex,time,eye,F,CX,CY,FW,FH,mirrorTarget,reflectionSize})
+ const msaa=renderer.getContext().getContextAttributes().antialias
+ world=window.makeCourt({T,scene,tex,time,eye,F,CX,CY,FW,FH,coarse,msaa})
  makeRain()
+ MuseumVisit.addSplats?.('around-the-bend',scene,renderer,camera)
  ready=true
  can.addEventListener('webglcontextlost',e=>{e.preventDefault();ready=false;showError()})
  can.addEventListener('webglcontextrestored',()=>{failed=false;$('notice').style.display='none';ready=true;home()})
@@ -355,7 +347,6 @@ MuseumVisit.connect(load)
 window.addEventListener('pagehide', () => {
  if (!MuseumVisit.embedded) return
  cancelAnimationFrame(frame)
- mirrorTarget.dispose()
  scene.traverse(o=>{o.geometry?.dispose();o.material?.dispose()})
  for(const m of Object.values(tex))m.dispose()
  renderer?.dispose()

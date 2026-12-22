@@ -1,5 +1,5 @@
 /*
- * Keyhole ocean. Local Three.js r160 port of OceanSim and fullscreen passes.
+ * Keyhole ocean. Local Three.js port of OceanSim and fullscreen passes.
  * https://github.com/IanCadle/Ultra-Water/tree/30ea65ecb0a66b137aa200d099965634bdd84d51/src
  *
  * MIT License
@@ -67,6 +67,16 @@ window.createKeyholeOcean = function(renderer,uniforms,mobile) {
     flat.needsUpdate=true;
     displacement.value=gradients.value=flat;
     return {advance(){},dispose(){flat.dispose()}};
+  }
+
+  // A visitor may still have the previous r160 global in cache.
+  function pairedTarget(width, height, options) {
+    if (THREE.WebGLMultipleRenderTargets) {
+      const target = new THREE.WebGLMultipleRenderTargets(width, height, 2, options);
+      target.textures ??= target.texture;
+      return target;
+    }
+    return new THREE.WebGLRenderTarget(width, height, { ...options, count: 2 });
   }
 
   // One big triangle covering the viewport; shared by every fullscreen pass.
@@ -352,22 +362,22 @@ window.createKeyholeOcean = function(renderer,uniforms,mobile) {
       // the IFFT stages are bandwidth-bound; fp16 halves that, and its ~1e-3 relative
       // error is about a millimetre of displacement on the largest cascade
       const half = { ...fft, type: THREE.HalfFloatType };
-      this.ping = new THREE.WebGLMultipleRenderTargets(N, H, 2, half);
-      this.pong = new THREE.WebGLMultipleRenderTargets(N, H, 2, half);
+      this.ping = pairedTarget(N, H, half);
+      this.pong = pairedTarget(N, H, half);
 
       const out = {
         type: THREE.HalfFloatType, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter,
         wrapS: THREE.RepeatWrapping, wrapT: THREE.ClampToEdgeWrapping, generateMipmaps: true,
         anisotropy: mobile ? 1 : Math.min(2,renderer.capabilities.getMaxAnisotropy()), depthBuffer: false,
       };
-      this.out = [0,1].map(() => new THREE.WebGLMultipleRenderTargets(N, 4*(N+16), 2, out));
+      this.out = [0,1].map(() => pairedTarget(N, 4*(N+16), out));
 
       // turbulence starts at 1 (no foam)
       const prevClear = renderer.getClearColor(new THREE.Color()), prevAlpha = renderer.getClearAlpha();
       renderer.setClearColor(0x000000, 1);
       for (const rt of this.out) {
-        rt.texture[0].generateMipmaps=false;
-        rt.texture[0].minFilter=THREE.LinearFilter;
+        rt.textures[0].generateMipmaps=false;
+        rt.textures[0].minFilter=THREE.LinearFilter;
         renderer.setRenderTarget(rt);
         renderer.clear(true, false, false);
       }
@@ -431,22 +441,22 @@ window.createKeyholeOcean = function(renderer,uniforms,mobile) {
         fu.uVertical.value = dir;
         for (let s = 1; s <= LOG_N; s++) {
           fu.uSub.value = 1 << s;
-          fu.uIn0.value = src.texture[0];
-          fu.uIn1.value = src.texture[1];
+          fu.uIn0.value = src.textures[0];
+          fu.uIn1.value = src.textures[1];
           q.render(r, dst);
           [src, dst] = [dst, src];
         }
       }
 
       const au = this.assembleMat.uniforms;
-      au.uIn0.value = src.texture[0];
-      au.uIn1.value = src.texture[1];
+      au.uIn0.value = src.textures[0];
+      au.uIn1.value = src.textures[1];
       au.uLambda.value = p.choppiness;
       au.uDt.value = dt;
       au.uFoamRecovery.value = p.foamRecovery;
       q.material = this.assembleMat;
       const next = this.parity ^ 1;
-      au.uPrev.value = this.out[this.parity].texture[0];
+      au.uPrev.value = this.out[this.parity].textures[0];
       q.render(r, this.out[next]);
       this.parity = next;
     }
@@ -470,8 +480,8 @@ window.createKeyholeOcean = function(renderer,uniforms,mobile) {
     try{
       sim.update(elapsed);
       elapsed=0;
-      displacement.value=sim.out[sim.parity].texture[0];
-      gradients.value=sim.out[sim.parity].texture[1];
+      displacement.value=sim.out[sim.parity].textures[0];
+      gradients.value=sim.out[sim.parity].textures[1];
     }finally{renderer.setRenderTarget(target)}
   }
   return {advance,dispose(){
