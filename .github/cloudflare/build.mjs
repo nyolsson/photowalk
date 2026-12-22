@@ -14,6 +14,8 @@ for (const visit of visits) {
   if (!visit.isDirectory()) continue;
   const base = '/experiences/' + visit.name + '/';
   config.worker.assets.runWorkerFirst.push(base, base + 'index.html', base + 'textures.js');
+  // The online Pantheon uses separate Sharp maps. Keep the same crawler policy as the offline pack.
+  if (visit.name === 'pantheon') config.worker.assets.runWorkerFirst.push(base + 'assets/*');
 }
 await mkdir(bundle, { recursive: true });
 for (const file of modules) await copyFile(file, join(bundle, file));

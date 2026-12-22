@@ -1,0 +1,101 @@
+{
+  "packedBytes": 9714255,
+  "desktopBytes": 7285258,
+  "mobileBytes": 4395126,
+  "maps": {
+    "basalt": {
+      "src": "assets/basalt.webp",
+      "width": 1254,
+      "height": 1254,
+      "bytes": 592260,
+      "sha": "6167cb36f0c23d669942bc91dbd80e4f2fd11443a1ac38e3bf3cadbf6dcdba11"
+    },
+    "cars": {
+      "src": "assets/cars.webp",
+      "width": 1536,
+      "height": 1024,
+      "bytes": 285930,
+      "sha": "6a7d20d3c2ddf438c25755df2e7850a6a0dd5fcf89e5b116addeda9582d49f26"
+    },
+    "east": {
+      "src": "assets/east.webp",
+      "width": 1860,
+      "height": 845,
+      "bytes": 384944,
+      "sha": "deaa8e2efbdcb76de1c0c5885d45328138e2e8b31d0574e4751e4fdc1f835218"
+    },
+    "north": {
+      "src": "assets/north.webp",
+      "width": 1942,
+      "height": 809,
+      "bytes": 386462,
+      "sha": "9473504959cdb3a6a542990a5cc305ff9b2d4d0f039d52b73359f85d58f09d71",
+      "mobile": "assets/mobile/north.webp",
+      "mobileBytes": 208596
+    },
+    "portico": {
+      "src": "assets/portico.webp",
+      "width": 2160,
+      "height": 1648,
+      "bytes": 828676,
+      "sha": "76476ce7dd9f1b7f4ccddb0ec02a3a2a217deb2f43a1295f90d1a3b38e80c95a",
+      "mobile": "assets/mobile/portico.webp",
+      "mobileBytes": 352100
+    },
+    "print": {
+      "src": "assets/print.jpg",
+      "width": 4000,
+      "height": 2667,
+      "bytes": 847136,
+      "sha": "1c998a15becd125be37d1e6451b38fe0644d558708d5567c1d81079b703fca05",
+      "mobile": "assets/mobile/print.webp",
+      "mobileBytes": 518648
+    },
+    "recess": {
+      "src": "assets/recess.webp",
+      "width": 1818,
+      "height": 842,
+      "bytes": 457996,
+      "sha": "e90b8a40c7156410b1e89e617d5e098b6cfa3dbaea6f5d49a3ef79b4ab962f41"
+    },
+    "side": {
+      "src": "assets/side.webp",
+      "width": 1254,
+      "height": 1254,
+      "bytes": 468654,
+      "sha": "bdacd2b2066b9afd3baf4eb9bf1f3c2d8ea5d9667c29af69dc3af7b2b91ad63a"
+    },
+    "stones": {
+      "src": "assets/stones.webp",
+      "width": 1536,
+      "height": 1536,
+      "bytes": 227394,
+      "sha": "da9b48c2951179517c739c50a655c06b675854f0ed37602b61c638a5ed52dbe2"
+    },
+    "street": {
+      "src": "assets/street.webp",
+      "width": 4060,
+      "height": 1250,
+      "bytes": 938550,
+      "sha": "b730af2c8c0996eb200ba4fa1915930412a9d3fb7000feb305c24b7f1762e3b5",
+      "mobile": "assets/mobile/street.webp",
+      "mobileBytes": 210750
+    },
+    "west": {
+      "src": "assets/west.webp",
+      "width": 1860,
+      "height": 845,
+      "bytes": 375162,
+      "sha": "c5eb9cedf5b314aa49fbf2b619443c4cb86930986a8ceb49d880b9caeb9a3a8e"
+    },
+    "wide": {
+      "src": "assets/wide.webp",
+      "width": 4060,
+      "height": 2744,
+      "bytes": 1492094,
+      "sha": "84d26e16ae6e7f9f8c9002804eaf3cd2433b347923268dee469ffa65bbbabb65",
+      "mobile": "assets/mobile/wide.webp",
+      "mobileBytes": 312692
+    }
+  }
+}
