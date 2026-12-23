@@ -16,7 +16,8 @@ const blocked = new RegExp('\\b(' + crawlers.join('|') + ')\\b', 'i');
 const robots = [
   ...crawlers.map(name => 'User-agent: ' + name),
   'Disallow: /', '',
-  'User-agent: *', 'Allow: /', ''
+  'User-agent: *', 'Allow: /', '',
+  'Sitemap: https://nathanolsson.com/sitemap.xml', ''
 ].join('\n');
 
 export default {

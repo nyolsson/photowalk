@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { getWorkerBundleDir, writeAssets, writeRootConfig, writeWorkerConfig } from '@cloudflare/build-output-utils';
 import config from './cloudflare.config.ts';
 import { walks } from './routes.mjs';
-import { publishPaths } from './paths.mjs';
+import { publishPaths, writeSitemap } from './paths.mjs';
 import {packTerrain} from './terrain.mjs';
 
 // Keep server modules separate from the public museum files.
@@ -13,6 +13,7 @@ const mainModule = 'worker.mjs';
 const modules = [mainModule, 'requests.mjs', 'counts.mjs', 'routes.mjs'];
 await packTerrain(join(root, 'public'));
 await publishPaths(join(root, 'public'));
+await writeSitemap(join(root, 'public'));
 for (const id of Object.keys(walks)) {
   config.worker.assets.runWorkerFirst.push('/3d/'+id, '/3d/'+id+'/*');
 }

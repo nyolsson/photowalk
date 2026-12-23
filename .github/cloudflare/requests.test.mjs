@@ -9,6 +9,7 @@ const request = (path, agent) => new Request('https://example.com' + path, {
 
 test('the published policy agrees with the collection filter', async () => {
   const policy = await (await worker.fetch(request('/robots.txt', 'GPTBot'))).text();
+  assert.ok(policy.split('\n').includes('Sitemap: https://nathanolsson.com/sitemap.xml'));
   for (const agent of crawlers) {
     assert.ok(policy.includes('User-agent: ' + agent + '\n'));
     const response = await worker.fetch(request('/gallery/prints/30.js', 'Mozilla/5.0 (compatible; ' + agent.toLowerCase() + '/1.2)'));

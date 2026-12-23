@@ -1,4 +1,4 @@
-import { readFile, writeFile, rename } from 'node:fs/promises';
+import { glob, readFile, writeFile, rename } from 'node:fs/promises';
 import { join } from 'node:path';
 import { walks } from './routes.mjs';
 
@@ -24,4 +24,20 @@ export async function publishPaths(root) {
       '<meta name="walk-id" content="'+id+'">\n</head>')
       .replace('activity.js?v=', 'activity.js?rev=paths1&v='));
   }
+}
+
+// Discover pages after public renames so redirects and unpublished files stay out.
+export async function writeSitemap(root) {
+  const paths = [];
+  for await (const file of glob('**/*.html', { cwd: root })) {
+    const path = file.replace(/(^|\/)index\.html$/, '$1').replace(/\.html$/, '');
+    paths.push('/' + path.split('/').map(encodeURIComponent).join('/'));
+  }
+  if (!paths.includes('/')) throw new Error('Missing sitemap homepage');
+  await writeFile(join(root, 'sitemap.xml'), [
+    '<?xml version="1.0" encoding="UTF-8"?>',
+    '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
+    ...paths.sort().map(path => '  <url><loc>https://nathanolsson.com' + path + '</loc></url>'),
+    '</urlset>', ''
+  ].join('\n'));
 }
