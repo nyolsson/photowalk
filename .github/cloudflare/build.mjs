@@ -2,13 +2,20 @@ import { mkdir, copyFile, readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { getWorkerBundleDir, writeAssets, writeRootConfig, writeWorkerConfig } from '@cloudflare/build-output-utils';
 import config from './cloudflare.config.ts';
+import { walks } from './routes.mjs';
+import { publishPaths } from './paths.mjs';
 import {packTerrain} from './terrain.mjs';
 
 // Keep server modules separate from the public museum files.
 const root = process.cwd();
 const bundle = getWorkerBundleDir(root);
 const mainModule = 'worker.mjs';
-const modules = [mainModule, 'requests.mjs', 'counts.mjs'];
+const modules = [mainModule, 'requests.mjs', 'counts.mjs', 'routes.mjs'];
+await packTerrain(join(root, 'public'));
+await publishPaths(join(root, 'public'));
+for (const id of Object.keys(walks)) {
+  config.worker.assets.runWorkerFirst.push('/3d/'+id, '/3d/'+id+'/*');
+}
 // Protect the photos in each walk without invoking the Worker for scene code.
 const visits = await readdir(join(root, 'public/3d'), { withFileTypes: true });
 config.worker.assets.runWorkerFirst.push('/3d/', '/3d/index.html', '/3d/thumbs/*');
@@ -21,7 +28,6 @@ for (const visit of visits) {
 }
 await mkdir(bundle, { recursive: true });
 for (const file of modules) await copyFile(file, join(bundle, file));
-await packTerrain(join(root, 'public'));
 await writeAssets({ root, sourceDirectory: join(root, 'public') });
 await writeWorkerConfig({
   root, config: config.worker,

@@ -12,7 +12,7 @@ window.createMuseumVisit = function ({ stop, canPrepare, redraw, motionEnabled, 
   const onDisk = location.protocol === 'file:';
   const base = new URL('./', document.baseURI);
   const preview = base.pathname.includes('/preview/') || base.pathname.startsWith('/phone/');
-  const url = entry => new URL('3d/' + entry.id + '/' + (onDisk || preview ? 'index.html' : ''), base).href;
+  const url = entry => new URL('3d/' + (window.walkPaths?.[entry.id] || entry.id) + '/' + (onDisk || preview ? 'index.html' : ''), base).href;
   // Keep print requests relative to the gallery when the address bar shows a walk.
   if (!onDisk && !document.querySelector('base')) {
     const anchor = document.createElement('base');

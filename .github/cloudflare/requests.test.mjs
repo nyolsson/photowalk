@@ -84,3 +84,20 @@ test('counts are write-only, same-origin, limited to aggregate counters', async 
   assert.equal(await send(batch), 429);
   assert.deepEqual(received, [batch]);
 });
+
+test('old addresses redirect once and keep queries and asset paths', async () => {
+  const env = {ASSETS:{fetch:req=>req}};
+  for (const [old, current] of [
+    ['3d/the-keyhole','3d/keyhole/'], ['3d/beyond-the-parapet/','3d/parapet/'],
+    ['3d/spanish-steps/index.html','3d/spanishsteps/'], ['3d/around-the-bend/','3d/bend/'],
+    ['3d/the-golden-path/','3d/goldenpath/'], ['3d/split-decision/','3d/splitdecision/'],
+    ['3d/the-keyhole/assets/entry.js','3d/keyhole/assets/entry.js'],
+    ['films/finding-puglia.mp4','films/findingpuglia.mp4']
+  ]) {
+    const res = await worker.fetch(request('/'+old+'?v=1','Mozilla'),env);
+    assert.equal(res.status,308);
+    const next = request('/'+current+'?v=1','Mozilla');
+    assert.equal(res.headers.get('location'),next.url);
+    assert.equal(await worker.fetch(next,env),next);
+  }
+});

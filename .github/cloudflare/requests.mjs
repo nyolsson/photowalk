@@ -1,3 +1,4 @@
+import { redirectPath } from './routes.mjs';
 import { collect } from './counts.mjs';
 
 // Google-Extended and Applebot-Extended are opt-out tokens. Their ordinary
@@ -20,7 +21,8 @@ const robots = [
 
 export default {
   async fetch(request, env, ctx) {
-    const { pathname } = new URL(request.url);
+    const url = new URL(request.url);
+    const { pathname } = url;
     if (pathname === '/robots.txt') {
       return new Response(robots, {
         headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'public, max-age=3600' }
@@ -31,6 +33,11 @@ export default {
       return new Response('Automated collection is not supported.', {
         status: 403, headers: { 'Cache-Control': 'no-store' }
       });
+    }
+    const destination = redirectPath(pathname);
+    if (destination) {
+      url.pathname = destination;
+      return Response.redirect(url.href, 308);
     }
     if (pathname === '/counts') return collect(request, env, ctx);
     // The viewer requests a single file per print. Keep the burst limit off

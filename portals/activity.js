@@ -9,7 +9,7 @@
   const walks = { pantheon: 42, 'spanish-steps': 18, 'around-the-bend': 22,
     'split-decision': 23, 'the-golden-path': 46, 'beyond-the-parapet': 30,
     'the-keyhole': 66 };
-  const slug = location.pathname.split('/')[2];
+  const slug = document.querySelector?.('meta[name="walk-id"]')?.content || location.pathname.split('/')[2];
   const direct = Object.hasOwn(walks, slug) ? walks[slug] : 0;
   // A mismatched or older page must never turn a walk into a viewer visit.
   const areas = new Map(Object.values(walks).map((number, i) => [number, 7 + i]));

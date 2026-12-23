@@ -46,8 +46,9 @@ function warm(id){
 }
 for(const {id,photo} of window.exhibits){
  const a=document.createElement('a')
- a.href=id+'/'+(disk?'index.html':'')
- a.onpointerenter=a.onfocus=a.onpointerdown=()=>warm(id)
+ const slug=window.walkPaths?.[id]||id
+ a.href=slug+'/'+(disk?'index.html':'')
+ a.onpointerenter=a.onfocus=a.onpointerdown=()=>warm(slug)
  const figure=document.createElement('figure'),image=new Image(),caption=document.createElement('figcaption')
  image.src='thumbs/'+id+'.webp';image.alt=''
  const arrow=document.createElement('span')
