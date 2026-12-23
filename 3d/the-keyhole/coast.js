@@ -673,9 +673,11 @@ window.createCoast = async function (renderer, camera, tex, mobile) {
   }
   const pos=new Float32Array(3*vertices),uvs=new Float32Array(2*vertices);
   const properties=new Float32Array(2*vertices),idx=new Uint32Array(indices);
+  const stoneRanges=[];
   let offset=0,cursor=0;
   for(const [index,[x,d,w,h,remote]] of stones.entries()){
     if((index&15)===0)await checkpoint();
+    const first=offset,start=cursor;
     const talus=index>=startOfTalus;
     const bed=ground(x,d),y=max(bed-h*.085,-.066);
     const root=max(0,y-bed+h*.085);
@@ -722,13 +724,45 @@ window.createCoast = async function (renderer, camera, tex, mobile) {
       }
     }
     offset+=N*(M+1);
+    const box=new T.Box3().setFromArray(pos.subarray(first*3,offset*3)).expandByScalar(.01);
+    stoneRanges.push({box,start,end:cursor});
   }
   await checkpoint();
   const rocks=new T.BufferGeometry();
   rocks.setAttribute('position',new T.BufferAttribute(pos,3));
   rocks.setAttribute('uv',new T.BufferAttribute(uvs,2));
   rocks.setAttribute('relief',new T.BufferAttribute(properties,2));
-  rocks.setIndex(new T.BufferAttribute(idx,1));rocks.computeVertexNormals();mesh(rocks,rockMat);
+  rocks.setIndex(new T.BufferAttribute(idx,1));rocks.computeVertexNormals();
+  await checkpoint();
+  // Keep tight bounds for the fixed scenery only. In particular, the
+  // bounding sphere of the wide inland wall reaches into the ocean view.
+  const fixed=scene.children.filter(obj=>obj.isMesh&&obj!==sky);
+  for(const obj of fixed){
+    obj.geometry.computeBoundingBox();
+    obj.geometry.boundingBox.expandByScalar(.01);
+  }
+  // Array material enables draw groups sharing one shader and index buffer.
+  mesh(rocks,[rockMat]);
+  const frustum=new T.Frustum(),project=new T.Matrix4();
+  // Three calls this separately for the visitor and the reflected camera.
+  // Stones stay in their seeded order in one immutable index buffer.
+  scene.onBeforeRender=(_renderer,_scene,view)=>{
+    frustum.setFromProjectionMatrix(project.multiplyMatrices(view.projectionMatrix,view.matrixWorldInverse));
+    for(const obj of fixed)obj.visible=frustum.intersectsBox(obj.geometry.boundingBox);
+    rocks.clearGroups();
+    let first=-1,last=0;
+    for(const {box,start,end} of stoneRanges){
+      if(!frustum.intersectsBox(box))continue;
+      // Bridge gaps of up to 6,000 triangles to keep nearby gravel
+      // together instead of starting a separate draw for every stone.
+      if(first<0||start-last>6000*3){
+        if(first>=0)rocks.addGroup(first,last-first,0);
+        first=start;
+      }
+      last=end;
+    }
+    if(first>=0)rocks.addGroup(first,last-first,0);
+  };
   // Sun glints on suspended spray. The brightest points stay near the
   // impact zone and settle back into the white water with gravity.
   const drops=new T.BufferGeometry(),seeds=[];
@@ -809,7 +843,11 @@ window.createCoast = async function (renderer, camera, tex, mobile) {
   function dispose(){
     tide.dispose();tracks.dispose();noise.dispose();lineTex.dispose();aperture.dispose();
     altocumulus.field.dispose();
-    scene.traverse(o=>{o.geometry?.dispose();o.material?.dispose()});
+    scene.traverse(o=>{
+      o.geometry?.dispose();
+      if(Array.isArray(o.material))o.material.forEach(m=>m.dispose());
+      else o.material?.dispose();
+    });
   }
   const eye=H-ground(0,0);
   return {render,dispose,ground,shore,eye,tilt,obstacles,tracks,advanceSurf:tide.advance};

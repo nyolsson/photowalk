@@ -42,6 +42,42 @@ window.keyholeWash=window.keyholeSwell+`
     return mix(rock,c,sat(foam*(.26+.25*hit+.62*froth+.17*surge)));
   }
 `;
+// The beach is one indexed grid, including the water out to the horizon.
+// Cull blocks of cells, keeping shared edges and the original draw order.
+function beachVisibility(T,geometry,nx,ny){
+  const {position,uv}=geometry.attributes;
+  const size=16, blocks=[], point=new T.Vector3();
+  for(let y=0;y<ny;y+=size){
+    const end=Math.min(ny,y+size);
+    for(let x=0;x<nx;x+=size){
+      const right=Math.min(nx,x+size),box=new T.Box3();
+      let run=-Infinity;
+      for(let j=y;j<=end;j++)for(let i=x;i<=right;i++){
+        const k=j*(nx+1)+i;
+        point.fromBufferAttribute(position,k);
+        point.y=Math.max(0,point.y);
+        box.expandByPoint(point);
+        run=Math.max(run,uv.getX(k));
+      }
+      // Include horizontal chop, the breaking lip and vertical run-up.
+      // Through run=8 the longest swell has zero weight. Offshore the
+      // largest band peaks below 5 m over the 300 s loop on both grids.
+      // Recheck these margins if the spectrum or displacement changes.
+      box.expandByScalar(run<=8?4:10);
+      blocks.push({box,first:y*nx+x,last:(end-1)*nx+right});
+    }
+  }
+  // Trim only the ends of the row-major mesh. One contiguous range lets
+  // the GPU keep the original index buffer through every camera turn.
+  return function update(frustum){
+    let first=nx*ny,last=0;
+    for(const block of blocks)if(frustum.intersectsBox(block.box)){
+      first=Math.min(first,block.first);
+      last=Math.max(last,block.last);
+    }
+    geometry.setDrawRange(first*6,Math.max(0,last-first)*6);
+  };
+}
 // Project a second view from below sea level into the moving swash.
 // The same local depth field drives water, returning foam and footfalls.
 window.createTide=async function({checkpoint,T,scene,renderer,camera,uniforms,shader,grid,ground,shore,mobile,stones,shadows,waterline,detailGLSL}){
@@ -585,11 +621,13 @@ window.createTide=async function({checkpoint,T,scene,renderer,camera,uniforms,sh
   const spread=(x,centre)=>centre*x+Math.sign(x)*Math.pow(Math.max(0,Math.abs(x)-.74)/.26,3)*410;
   // Reserve the finest cells for the crests crossing the bright aperture.
   const refine=(t,r)=>t*(1-.52*Math.exp(-((t/r)**2)));
-  const surface=await grid(mobile?230:364,mobile?224:344,(u,v)=>{
+  const nx=mobile?230:364,ny=mobile?224:344;
+  const surface=await grid(nx,ny,(u,v)=>{
     const x=refine(spread(2*u-1,52),6),d=40+refine(spread(2*v-1,57)-26,5.5);
     return [x,ground(x,d),d,d-shore(x),0];
   },mat);
   surface.renderOrder=3;
+  const updateBeach=beachVisibility(T,surface.geometry,nx,ny);
   // Break the curved shoreline into conservative bounds, including the
   // highest run-up and the reflective film left behind it. Looking inland,
   // avoid a full second rendering of the cliffs and the open-ocean FFT.
@@ -600,13 +638,17 @@ window.createTide=async function({checkpoint,T,scene,renderer,camera,uniforms,sh
     for(let i=x;i<=x+12;i++)edge=Math.min(edge,shore(i)-10);
     waterBounds.push(new T.Box3(new T.Vector3(x-1,-4,-500),new T.Vector3(x+13,4,-edge)));
   }
-  function seesWater(){
-    frustum.setFromProjectionMatrix(project.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
-    for(const box of waterBounds)if(frustum.intersectsBox(box))return true;
-    return false;
-  }
+  const previous=new T.Matrix4();
+  let seesWater;
   function draw(){
-    if(!seesWater())return;
+    project.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
+    if(seesWater===undefined||!project.equals(previous)){
+      previous.copy(project);
+      frustum.setFromProjectionMatrix(project);
+      updateBeach(frustum);
+      seesWater=waterBounds.some(box=>frustum.intersectsBox(box));
+    }
+    if(!seesWater)return;
     ocean.advance(seaTime);seaTime=0;
     fish.draw();
     mirror.projectionMatrix.copy(camera.projectionMatrix);
