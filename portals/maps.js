@@ -49,22 +49,21 @@ window.WalkMaps = (() => {
     return canvas;
   }
 
-  // Do not compete with dragging, zooming or held movement keys.
-  const held = new Set(), pointers = new Set();
+  // Prefer pauses in actual input. A held button or walking into a wall
+  // must never strand the preview maps. Even continuous input gets one
+  // upload at a time, spaced out to keep the controls responsive.
   let quietAt = 0;
   const moving = () => { quietAt = performance.now() + 200; };
-  window.addEventListener('keydown', e => { held.add(e.code); moving(); }, true);
-  window.addEventListener('keyup', e => { held.delete(e.code); moving(); }, true);
-  window.addEventListener('pointerdown', e => { pointers.add(e.pointerId); moving(); }, true);
-  for (const type of ['pointerup', 'pointercancel']) {
-    window.addEventListener(type, e => { pointers.delete(e.pointerId); moving(); }, true);
-  }
-  window.addEventListener('blur', () => { held.clear(); pointers.clear(); });
+  window.addEventListener('keydown', moving, true);
+  window.addEventListener('pointermove', e => {
+    if (e.buttons || e.pointerType === 'touch') moving();
+  }, true);
   window.addEventListener('wheel', moving, {capture:true, passive:true});
   async function quietFrame() {
+    const deadline = performance.now() + 400;
     do {
       await new Promise(requestAnimationFrame);
-    } while (!ended && (held.size || pointers.size || performance.now() < quietAt));
+    } while (!ended && performance.now() < Math.min(quietAt, deadline));
   }
 
   // Keep material bindings and sampler settings. Three needs new GPU storage
