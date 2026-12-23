@@ -67,7 +67,7 @@ window.museumCollection = {
     "Folded Gold",
     "The Keyhole",
     "Headlights Under Stars",
-    "IMG_1311"
+    "Stay"
   ],
   "displaySizes": [
     [
@@ -346,6 +346,7 @@ window.museumCollection = {
   "previews": {
     "width": 3528,
     "height": 3984,
+    "studioSlots": 1,
     "tiles": [
       [
         12,
@@ -755,7 +756,6 @@ window.museumCollection = {
         320,
         480
       ]
-    ],
-    "studioSlots": 1
+    ]
   }
 };
