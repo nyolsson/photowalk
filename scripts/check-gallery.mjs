@@ -91,12 +91,25 @@ export function checkGallery(catalog, read) {
       'const model = architecture();' +
       section(museum, '  blockers.length = 0;', '  uploadSigns(gl, texture, model);') +
       'map();');
-  assert.equal(get('mapLocation').textContent,'Through the Frame','Arrival gallery');
+  assert.equal(get('mapLocation').textContent,'In Passing','Arrival gallery');
   assert(run('clear(x,z) && clearSegment({x:x-360,z},{x,z})'),'Obstructed entrance');
+  assert(run(`(() => {
+    const ray = rayAt(innerWidth/2,innerHeight/2);
+    const distance = (interactive.x0-x)/ray.dx;
+    return distance>0 && Number.isFinite(distance) && ray.dy===0 &&
+      Math.abs(z+ray.dz*distance-interactive.z0)<1 &&
+      clearSegment({x,z},{x:interactive.x0+80,z:interactive.z0});
+  })()`),'Opening sightline must be level and centred on the doorway');
   const featured=catalog.walks.find(w=>w.featured);
   const centre=run('interactive.tour.filter(p=>mainSequence.includes(p)).map(p=>p.id+1)');
   if (featured && centre.includes(featured.print)) {
-    assert.equal(run('pickPhoto(rayAt(innerWidth/2,innerHeight/2))+1'),featured.print,'Opening sightline');
+    assert.equal(run(`(() => {
+      const p=photos[${featured.print-1}];
+      const dx=p.x-x, dz=p.z-z;
+      const side=(dx*Math.cos(yaw)+dz*Math.sin(yaw))/(dx*Math.sin(yaw)-dz*Math.cos(yaw));
+      const screenX=innerWidth/2+side*focalLength();
+      return screenX>0 && screenX<innerWidth && pickPhoto(rayAt(screenX,innerHeight/2))+1;
+    })()`),featured.print,'Featured print visible through the doorway');
   }
   const names = ['Land and Tide','In Passing','Human Geometry','Foyer','Through the Frame'];
   assert.equal(drawing.children.filter(node=>node.tag==='polygon').length, names.length);

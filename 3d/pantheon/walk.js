@@ -889,7 +889,11 @@ window.addEventListener('keydown',e=>{
  if(e.repeat)return
  if(name==='KeyH')toggleClean()
  if(name==='KeyT'&&walking)rain()
- if(name==='KeyR')home()
+ if(name==='KeyR'&&walking){
+  clearMotion()
+  state.pitch=0
+  state.zoom=1
+ }
  if(name==='KeyF')full()
  if(name==='Slash')help()
  if(name==='Escape'&&clean)toggleClean(false)

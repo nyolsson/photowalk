@@ -246,7 +246,12 @@
     if(e.repeat)return;
     if(k==='KeyG'&&active)tour();
     if(k==='KeyH')controls();
-    if(k==='KeyR')home();
+    if(k==='KeyR'&&active){
+      cancel();clear();
+      framed=false;
+      tripod=true; // Preserve the current height if a tour was interrupted.
+      state.pitch=0;state.zoom=1;
+    }
     if(k==='KeyF')full();
     if(k==='Slash')help();
     if(k==='Escape'&&clean)controls(false);

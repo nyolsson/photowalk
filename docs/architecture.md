@@ -18,7 +18,7 @@ The registry includes exact titles for compatibility with [placard matching](../
 
 ## What visitors see
 
-Visitors arrive in **Through the Frame** facing The Keyhole (66). The centre wall is authored in Studio’s middle row, east of the In Passing doorway. The renderer assigns it to physical room 4. The same wall coordinates set the opening view, the arch, the map outline and the collision boundary. The threshold still gives a wide view of all seven walks.
+Visitors start in **In Passing** facing the “Step Through the Frame” doorway. The Keyhole (66) is visible through the opening. The centre wall is authored in Studio’s middle row, east of the In Passing doorway. The renderer assigns it to physical room 4. The same wall coordinates set the featured shortcut, the arch, the map outline and the collision boundary. The threshold still gives a wide view of all seven walks.
 
 The numbered Index follows `mainSequence`, including the centre print. Its featured card leads to the same hanging. The six other walks occupy the angled bays and the separate Index strip. Inside the exhibition, `interactive.tour` inserts the centre print between slots 3 and 4 for the arrow keys. In the three traditional halls, `hallTour` follows the 60 prints there.
 

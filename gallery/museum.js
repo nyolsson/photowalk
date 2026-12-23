@@ -226,8 +226,9 @@ function smallSculptures(write, startWork) {
 
 const obstacles = [sculpture, ...smallWorks];
 
-// Look down the axis of the room from just under the suspended aperture.
-let {x,z,yaw} = interactive.arrival, pitch = 0;
+// Start in In Passing. Keep the featured print shortcut inside the arch.
+const hallStart = {x:interactive.x0-1600, z:interactive.z0+500};
+let {x,z} = hallStart, yaw = Math.atan2(interactive.x0-x,z-interactive.z0), pitch = 0;
 
 function inGallery() {
   return x >= middleWidth && Math.abs(z-interactive.z0) < run/2;
@@ -755,8 +756,9 @@ window.onkeydown = (e)=>{
   if (!e.repeat) showPressedKey(e, true);
   if (e.key.toLowerCase() === 'r') {
     route = [];
+    navigation.reset();
     galleryZoom = 1;
-    pitch = yaw = 0;
+    pitch = 0;
     schedule();
     return;
   }
@@ -2014,7 +2016,7 @@ function uploadSigns(gl, texture, model) {
         for (let j = -66; j <= 66; j++) ctx.lineTo(w / 2 + j, 48 + i * 14 + 4.5 * Math.sin(j * .125));
         ctx.stroke();
       }
-      line(interactive.name, 158, '500 77px Arial, sans-serif', '#fff6e4', 10);
+      line('Step ' + interactive.name, 158, '500 74px Arial, sans-serif', '#fff6e4', 8);
     } else if (t.guideSign) {
       line('Main galleries', 53, '500 26px Arial, sans-serif', '#edc889', 4);
       line(rooms[1].name, 118, '500 53px Arial, sans-serif', '#fff8e6', 6);
@@ -3121,7 +3123,7 @@ function aimGuideAtHelp() {
   guide.style.transformOrigin = x + 'px ' + y + 'px';
 }
 
-// The opening dolly follows the exhibition axis. Help never moves the camera.
+// The opening dolly approaches the doorway from the hall. Help never moves the camera.
 function finishEntrance() {
   if (!entrance) return;
   x = entrance.endX;
@@ -3151,7 +3153,7 @@ function stepEntrance(now) {
   const remaining = t < .9 ? 1 - t * t / .9 : 10 * (1 - t) ** 2;
   x = entrance.endX - 360 * remaining;
   entrance.zoom = 1 - .19 * remaining;
-  // The opening view takes in the ceiling before settling on the feature wall.
+  // The opening view takes in the ceiling before settling on the doorway.
   const reveal = Math.min(1, Math.max(0, (innerWidth / innerHeight - .84) / .78));
   const pan = Math.min(1, Math.max(0, (t - .28) / .72));
   pitch = entrance.endPitch + .34 * reveal * (1 - pan*pan*(3-2*pan));

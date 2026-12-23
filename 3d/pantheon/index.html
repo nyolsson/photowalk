@@ -16,7 +16,7 @@
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js","three/addons/postprocessing/Pass.js":"../../vendor/Pass.js","@sparkjsdev/spark":"../../vendor/spark.js"}}</script>
 <link rel="modulepreload" href="vendor/three.core.min.js">
 <link rel="modulepreload" href="vendor/three.module.min.js">
-<link rel="modulepreload" href="spark-walk.js?v=3">
+<link rel="modulepreload" href="spark-walk.js?v=4">
 <link rel="preload" href="camera/calibration.json" as="fetch" crossorigin>
 <link rel="preload" href="assets/maps.json" as="fetch" crossorigin>
 <link rel="preload" href="blender/columns.bin" as="fetch" crossorigin>
@@ -69,7 +69,7 @@
       </span>
     </div>
   <div class="actions">
-  <button id="home" title="Original frame (R)" aria-label="Return to the original photograph"><svg viewBox="0 0 24 24"><path d="M3 8h4l2-3h6l2 3h4v12H3z"/><circle cx="12" cy="13.5" r="3.6"/></svg><span>Original frame</span></button>
+  <button id="home" title="Original frame" aria-label="Return to the original photograph"><svg viewBox="0 0 24 24"><path d="M3 8h4l2-3h6l2 3h4v12H3z"/><circle cx="12" cy="13.5" r="3.6"/></svg><span>Original frame</span></button>
   <button id="enter" title="Explore on foot (Enter)" aria-label="Explore on foot"><svg viewBox="0 0 24 24"><path d="M3 12h17m-7-7 7 7-7 7"/></svg><span id="enterText">Explore</span></button>
   <button id="rain" title="Toggle rain (T)" aria-label="Toggle rain" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M6 14a4 4 0 0 1 0-8 6 6 0 0 1 11.6 1A3.5 3.5 0 0 1 18 14zM8 17l-1 3m6-3-1 4m6-4-1 3"/></svg><span>Rain</span></button>
   <span class="divide" aria-hidden="true"></span>
@@ -89,7 +89,7 @@
     <p>Tap the eye to hide the controls. Tap the scene to bring them back.</p>
   </div>
   <div id="desktopHelp">
-  <p><b>Grab the air</b> by clicking and dragging to look around. The camera button or <b>R</b> returns to the original photograph.</p>
+  <p><b>Grab the air</b> by clicking and dragging to look around. Press <b>R</b> to level your view and reset zoom in place. The camera button returns to the original photograph.</p>
   <p><b>Move</b> with WASD or the arrow keys. Double-click the paving to walk there. Hold Shift to move faster. Q and E turn. Scroll to zoom.</p>
   <p><b>T</b> toggles rain. <b>F</b> toggles full screen. <b>H</b> hides the controls. Tap to restore them.</p>
   </div>
@@ -122,9 +122,9 @@
     if (location.protocol === 'file:' || !HTMLScriptElement.supports?.('importmap')) {
       await Promise.all([load('../../vendor/three.min.js?v=188'), load('textures.js')])
       await load('vehicles.js?v=1')
-      await load('walk.js?type=2&v=still2')
+      await load('walk.js?type=2&v=still3')
     } else {
-      await import('./spark-walk.js?v=3')
+      await import('./spark-walk.js?v=4')
     }
   }
   startPantheon().catch(error => {

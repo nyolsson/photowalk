@@ -178,7 +178,12 @@
         if (e.repeat) return;
         if (name === 'KeyH') this.toggleClean();
         if (name === 'KeyT' && hooks.walking) rain?.();
-        if (name === 'KeyR') home();
+        if (name === 'KeyR' && hooks.walking) {
+          clearMotion();
+          hooks.state.pitch = 0;
+          hooks.state.zoom = 1;
+          refresh(3);
+        }
         if (name === 'KeyF') full();
         if (name === 'Slash') help();
         if (name === 'Escape' && this.clean) this.toggleClean(false);
