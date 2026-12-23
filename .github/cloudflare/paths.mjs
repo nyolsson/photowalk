@@ -24,12 +24,4 @@ export async function publishPaths(root) {
       '<meta name="walk-id" content="'+id+'">\n</head>')
       .replace('activity.js?v=', 'activity.js?rev=paths1&v='));
   }
-  await edit('films/finding-puglia.html', html => html.replaceAll('../3d/around-the-bend/', '../3d/bend/')
-    .replaceAll('href="finding-puglia.mp4"', 'href="findingpuglia.mp4"')
-    .replaceAll('src="finding-puglia.mp4"', 'src="findingpuglia.mp4"')
-    .replaceAll('https://nyolsson.github.io/photowalk/films/finding-puglia.jpg', 'https://nathanolsson.com/films/findingpuglia.jpg')
-    .replaceAll('poster="finding-puglia.jpg"', 'poster="findingpuglia.jpg"'));
-  for (const ext of ['html','mp4','jpg']) {
-    await rename(join(root,'films/finding-puglia.'+ext),join(root,'films/findingpuglia.'+ext));
-  }
 }

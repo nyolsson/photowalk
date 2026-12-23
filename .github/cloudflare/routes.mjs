@@ -14,6 +14,4 @@ export function redirectPath(path) {
     const suffix = rest.join('/');
     return '/3d/' + walks[id] + '/' + (suffix === 'index.html' ? '' : suffix);
   }
-  if (group === 'films' && /^finding-puglia(?:\.(?:html|mp4|jpg))?$/.test(id) && !rest.length)
-    return path.replace('finding-puglia','findingpuglia').replace(/\.html$/,'');
 }

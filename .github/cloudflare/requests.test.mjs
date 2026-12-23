@@ -92,7 +92,6 @@ test('old addresses redirect once and keep queries and asset paths', async () =>
     ['3d/spanish-steps/index.html','3d/spanishsteps/'], ['3d/around-the-bend/','3d/bend/'],
     ['3d/the-golden-path/','3d/goldenpath/'], ['3d/split-decision/','3d/splitdecision/'],
     ['3d/the-keyhole/assets/entry.js','3d/keyhole/assets/entry.js'],
-    ['films/finding-puglia.mp4','films/findingpuglia.mp4']
   ]) {
     const res = await worker.fetch(request('/'+old+'?v=1','Mozilla'),env);
     assert.equal(res.status,308);

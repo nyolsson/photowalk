@@ -37,7 +37,7 @@ jobs:
       - name: Prepare public files from this commit
         run: |
           mkdir public
-          git -C "$GITHUB_WORKSPACE" archive "$GITHUB_SHA" -- index.html 3d films gallery portals vendor | tar -x -C public
+          git -C "$GITHUB_WORKSPACE" archive "$GITHUB_SHA" -- index.html 3d gallery portals vendor | tar -x -C public
           test -s public/index.html
           if find public \( -type l -o -name '.*' -o -iname '*.cr3' -o -iname '*.xmp' -o -iname '*.lrcat' \) -print -quit | grep -q .; then
             echo "::error::The public files contain a link, hidden file or photo source."

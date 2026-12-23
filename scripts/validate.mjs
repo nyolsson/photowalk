@@ -7,7 +7,7 @@ import { catalogPath, checkCatalog, printPath, trackedWalks } from './catalog-co
 import { changes, read, root } from './catalog.mjs';
 import { checkGallery } from './check-gallery.mjs';
 
-const publicRoots = ['index.html','3d','films','gallery','portals','vendor'];
+const publicRoots = ['index.html','3d','gallery','portals','vendor'];
 export function inventory(base) {
   const paths = new Set();
   function visit(path) {

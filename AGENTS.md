@@ -24,7 +24,7 @@ This is the public museum in `nyolsson/photowalk`. Start at the repository root.
 - Keep direct links, local file opening, gallery entry and return, the photographed camera pose, keyboard and touch controls, reduced motion and still viewing working together. Use the Codex in-app browser for previews.
 - Prefer the shared walk lifecycle for new scenes. Scene geometry, camera limits, collisions, lighting and art direction belong to the individual walk. Check all consumers of a shared change, including custom paths.
 - Match the finished frame first. Use fSpy for appropriate perspective guides, Blender for geometry and lil-gui for local tuning when useful. Keep authoring tools out of visitor code. Check smooth movement on the intended devices and prioritize fidelity where visitors can approach.
-- The deploy workflow selects `index.html`, `3d/`, `films/`, `gallery/`, `portals/` and `vendor/`. Keep authoring tools, tests and documentation outside those paths.
+- The deploy workflow selects `index.html`, `3d/`, `gallery/`, `portals/` and `vendor/`. Keep authoring tools, tests and documentation outside those paths.
 
 ## Verify and hand off
 

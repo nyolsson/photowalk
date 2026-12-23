@@ -34,6 +34,9 @@ export default {
         status: 403, headers: { 'Cache-Control': 'no-store' }
       });
     }
+    if (/^\/films\/finding-?puglia(?:\.(?:html|mp4|jpg))?\/?$/i.test(pathname)) {
+      return new Response('Gone', {status: 410});
+    }
     const destination = redirectPath(pathname);
     if (destination) {
       url.pathname = destination;
