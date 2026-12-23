@@ -66,7 +66,8 @@ window.museumCollection = {
     "Valley in Reflection",
     "Folded Gold",
     "The Keyhole",
-    "Headlights Under Stars"
+    "Headlights Under Stars",
+    "IMG_1311"
   ],
   "displaySizes": [
     [
@@ -336,11 +337,15 @@ window.museumCollection = {
     [
       4300,
       3381
+    ],
+    [
+      2000,
+      3000
     ]
   ],
   "previews": {
     "width": 3528,
-    "height": 3480,
+    "height": 3984,
     "tiles": [
       [
         12,
@@ -743,7 +748,14 @@ window.museumCollection = {
         1023,
         480,
         377
+      ],
+      [
+        12,
+        3492,
+        320,
+        480
       ]
-    ]
+    ],
+    "studioSlots": 1
   }
 };
