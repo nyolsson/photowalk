@@ -60,7 +60,13 @@ jobs:
       - name: Verify the portfolio and crawler rules on both domains
         run: |
           matches() {
-            curl -fsS --max-time 10 -A "$1" "https://$host/$2?deploy=$GITHUB_SHA" | cmp -s - "public/$3"
+            local response="$RUNNER_TEMP/museum-check"
+            curl -fsS --max-time 10 -A "$1" "https://$host/$2?deploy=$GITHUB_SHA" -o "$response" || return 1
+            # Cloudflare adds a per-request challenge precursor before the closing body.
+            if [[ "$3" == *.html ]]; then
+              sed -i 's|<script>window\.__CF\$cv\$params=[^<]*/cdn-cgi/challenge-platform/scripts/precursor/main\.js[^<]*</script></body>|</body>|' "$response"
+            fi
+            cmp "$response" "public/$3"
           }
           blocked() {
             test "$(curl -sS --max-time 10 -o /dev/null -w '%{http_code}' -A 'GPTBot/1.0' "https://$host/$1")" = 403

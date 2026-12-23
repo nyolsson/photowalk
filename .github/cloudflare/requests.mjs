@@ -49,8 +49,10 @@ export default {
     let asset;
     try { asset = decodeURIComponent(pathname).replace(/\/{2,}/g, '/'); }
     catch { return new Response('Invalid path', { status: 400 }); }
+    // Studio uses a service binding with neither a browser UA nor a client IP.
+    const anonymousClient = !agent && request.headers.has('CF-Connecting-IP');
     if (trainer.test(agent) || (photoPaths.some(pattern => pattern.test(asset)) &&
-        (!agent || blocked.test(agent) || automated.test(agent)))) {
+        (anonymousClient || blocked.test(agent) || automated.test(agent)))) {
       return new Response('Automated collection is not supported.', {
         status: 403, headers: { 'Cache-Control': 'no-store' }
       });

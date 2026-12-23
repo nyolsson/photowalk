@@ -52,6 +52,16 @@ test('search and social bots cannot fetch image packs, but visitors can', async 
   }
 });
 
+test('Studio service reads work while anonymous edge requests are denied', async () => {
+  const env = { ASSETS: { fetch: req => req } };
+  for (const path of ['/gallery/materials.js', '/gallery/prints/01.js']) {
+    const req = new Request('https://nathanolsson.com' + path);
+    assert.equal(await worker.fetch(req, env), req);
+    const edge = new Request(req, {headers: {'CF-Connecting-IP': '192.0.2.1'}});
+    assert.equal((await worker.fetch(edge, env)).status, 403);
+  }
+});
+
 test('a burst of print requests leaves navigation and previews available', async () => {
   const counts = new Map();
   const env = {
