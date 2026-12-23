@@ -2,9 +2,15 @@ import { redirectPath } from './routes.mjs';
 import { collect } from './counts.mjs';
 
 // Google-Extended and Applebot-Extended are opt-out tokens. Their ordinary
-// search crawlers, social previews and user-requested ChatGPT visits remain open.
+// search crawlers and ordinary social previews remain open. AI fetchers are blocked.
 export const crawlers = [
   'GPTBot', 'OAI-SearchBot', 'Google-Extended', 'Applebot-Extended',
+  'ChatGPT-User', 'Claude-User', 'Perplexity-User', 'meta-externalfetcher',
+  'MistralAI-User', 'MistralAI-Index', 'AmazonBuyForMe', 'Amzn-SearchBot',
+  'Google-CloudVertexBot', 'GoogleOther', 'GoogleOther-Image', 'GoogleOther-Video',
+  'DuckAssistBot', 'YouBot', 'cohere-training-data-crawler',
+  'AI2Bot-Dolma', 'Timpibot', 'omgili', 'omgilibot', 'FriendlyCrawler',
+  'QualifiedBot', 'PanguBot', 'GrokBot',
   'ClaudeBot', 'Claude-SearchBot', 'Claude-Web', 'anthropic-ai',
   'CCBot', 'Bytespider', 'Amazonbot', 'meta-externalagent', 'FacebookBot',
   'PerplexityBot', 'cohere-ai', 'Diffbot', 'ImagesiftBot', 'AI2Bot',
@@ -14,9 +20,12 @@ export const crawlers = [
 
 const blocked = new RegExp('\\b(' + crawlers.join('|') + ')\\b', 'i');
 const robots = [
+  '# Photographs copyright Nathan Olsson. All rights reserved.',
+  '# No permission for AI collection, storage, archiving, training, fine-tuning,',
+  '# dataset creation or use as input to AI systems.',
   ...crawlers.map(name => 'User-agent: ' + name),
   'Disallow: /', '',
-  'User-agent: *', 'Allow: /', '',
+  'User-agent: *', 'Content-Signal: search=yes, ai-train=no, ai-input=no', 'Allow: /', '',
   'Sitemap: https://nathanolsson.com/sitemap.xml', ''
 ].join('\n');
 

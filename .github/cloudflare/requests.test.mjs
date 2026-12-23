@@ -10,6 +10,15 @@ const request = (path, agent) => new Request('https://example.com' + path, {
 test('the published policy agrees with the collection filter', async () => {
   const policy = await (await worker.fetch(request('/robots.txt', 'GPTBot'))).text();
   assert.ok(policy.split('\n').includes('Sitemap: https://nathanolsson.com/sitemap.xml'));
+  assert.match(policy, /User-agent: \*\nContent-Signal: search=yes, ai-train=no, ai-input=no\nAllow: \//);
+  const denied = policy.split('\n\n')[0];
+  assert.ok(denied.endsWith('Disallow: /'));
+  for (const agent of ['GPTBot', 'ChatGPT-User', 'Claude-User', 'Perplexity-User', 'meta-externalfetcher']) {
+    assert.ok(denied.includes('User-agent: ' + agent + '\n'));
+    for (const path of ['/gallery/prints/30.js', '/3d/thumbs/beyond-the-parapet.webp', '/3d/parapet/assets/entry.js']) {
+      assert.equal((await worker.fetch(request(path, agent + '/1.0'))).status, 403);
+    }
+  }
   for (const agent of crawlers) {
     assert.ok(policy.includes('User-agent: ' + agent + '\n'));
     const response = await worker.fetch(request('/gallery/prints/30.js', 'Mozilla/5.0 (compatible; ' + agent.toLowerCase() + '/1.2)'));
@@ -18,9 +27,9 @@ test('the published policy agrees with the collection filter', async () => {
   }
 });
 
-test('visitors, normal search, link previews and ChatGPT users reach static assets', async () => {
+test('visitors, normal search, and link previews reach static assets', async () => {
   const env = { ASSETS: { fetch: req => req } };
-  for (const agent of ['Mozilla/5.0 (iPhone)', 'Googlebot', 'Bingbot', 'Applebot', 'facebookexternalhit', 'ChatGPT-User/1.0']) {
+  for (const agent of ['Mozilla/5.0 (iPhone)', 'Googlebot', 'Bingbot', 'Applebot', 'facebookexternalhit']) {
     const req = request('/3d/pantheon/textures.js?v=1', agent);
     assert.equal(await worker.fetch(req, env), req);
   }
