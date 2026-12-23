@@ -13,14 +13,16 @@ test('the published policy agrees with the collection filter', async () => {
   assert.match(policy, /User-agent: \*\nContent-Signal: search=yes, ai-train=no, ai-input=no\nAllow: \//);
   const denied = policy.split('\n\n')[0];
   assert.ok(denied.endsWith('Disallow: /'));
+  assert.ok(denied.includes('User-agent: GPTBot\n'));
+  assert.equal((await worker.fetch(request('/', 'GPTBot'))).status, 403);
   for (const agent of ['GPTBot', 'ChatGPT-User', 'Claude-User', 'Perplexity-User', 'meta-externalfetcher']) {
-    assert.ok(denied.includes('User-agent: ' + agent + '\n'));
+    assert.ok(crawlers.includes(agent));
     for (const path of ['/gallery/prints/30.js', '/3d/thumbs/beyond-the-parapet.webp', '/3d/parapet/assets/entry.js']) {
       assert.equal((await worker.fetch(request(path, agent + '/1.0'))).status, 403);
     }
   }
+  assert.ok(policy.includes('Disallow: /gallery/prints/'));
   for (const agent of crawlers) {
-    assert.ok(policy.includes('User-agent: ' + agent + '\n'));
     const response = await worker.fetch(request('/gallery/prints/30.js', 'Mozilla/5.0 (compatible; ' + agent.toLowerCase() + '/1.2)'));
     assert.equal(response.status, 403);
     assert.equal(response.headers.get('cache-control'), 'no-store');
@@ -29,8 +31,23 @@ test('the published policy agrees with the collection filter', async () => {
 
 test('visitors, normal search, and link previews reach static assets', async () => {
   const env = { ASSETS: { fetch: req => req } };
-  for (const agent of ['Mozilla/5.0 (iPhone)', 'Googlebot', 'Bingbot', 'Applebot', 'facebookexternalhit']) {
-    const req = request('/3d/pantheon/textures.js?v=1', agent);
+  for (const agent of ['Mozilla/5.0 (iPhone)', 'Googlebot', 'Bingbot', 'Applebot', 'facebookexternalhit', 'ChatGPT-User', 'OAI-SearchBot', 'Claude-SearchBot']) {
+    const req = request('/', agent);
+    assert.equal(await worker.fetch(req, env), req);
+  }
+});
+
+test('search and social bots cannot fetch image packs, but visitors can', async () => {
+  const env = { ASSETS: { fetch: req => req } };
+  const policy = await (await worker.fetch(request('/robots.txt', 'Googlebot'))).text();
+  for (const path of ['/gallery/materials.js', '/gallery/light-afterlight.js', '/3d/pantheon/vehicles.js',
+    '/gallery/prints/01.js', '/3d/parapet/textures.js', '/3d/keyhole/assets/entry.js', '/3d/thumbs/a.webp']) {
+    assert.ok(policy.split('\n').some(line => line.startsWith('Disallow: /') && line.length > 11 &&
+      new RegExp('^' + line.slice(10).replace('*', '[^/]+')).test(path)));
+    for (const agent of ['Googlebot-Image', 'Bingbot', 'facebookexternalhit', 'ChatGPT-User', 'ExampleSpider']) {
+      assert.equal((await worker.fetch(request(path + '?v=1', agent), env)).status, 403);
+    }
+    const req = request(path, 'Mozilla/5.0');
     assert.equal(await worker.fetch(req, env), req);
   }
 });

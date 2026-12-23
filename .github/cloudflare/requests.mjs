@@ -1,8 +1,7 @@
 import { redirectPath } from './routes.mjs';
 import { collect } from './counts.mjs';
 
-// Google-Extended and Applebot-Extended are opt-out tokens. Their ordinary
-// search crawlers and ordinary social previews remain open. AI fetchers are blocked.
+// All named agents are denied photographic assets. Search tools may read layout.
 export const crawlers = [
   'GPTBot', 'OAI-SearchBot', 'Google-Extended', 'Applebot-Extended',
   'ChatGPT-User', 'Claude-User', 'Perplexity-User', 'meta-externalfetcher',
@@ -19,13 +18,21 @@ export const crawlers = [
 ];
 
 const blocked = new RegExp('\\b(' + crawlers.join('|') + ')\\b', 'i');
+const training = ['GPTBot', 'Google-Extended', 'Applebot-Extended', 'ClaudeBot', 'CCBot',
+  'Bytespider', 'meta-externalagent', 'cohere-training-data-crawler', 'AI2Bot', 'AI2Bot-Dolma'];
+const trainer = new RegExp('\\b(' + training.join('|') + ')\\b', 'i');
+const automated = /bot|crawler|spider|slurp|facebookexternalhit|preview|scraper|headlesschrome|python-requests|curl\/|wget\//i;
+const photos = ['/gallery/prints/', '/gallery/materials.js', '/gallery/light-afterlight.js',
+  '/3d/thumbs/', '/3d/*/textures.js', '/3d/*/assets/', '/3d/pantheon/vehicles.js'];
+const photoPaths = photos.map(path => new RegExp('^' + path.replaceAll('.', '\\.').replace('*', '[^/]+'), 'i'));
 const robots = [
   '# Photographs copyright Nathan Olsson. All rights reserved.',
   '# No permission for AI collection, storage, archiving, training, fine-tuning,',
   '# dataset creation or use as input to AI systems.',
-  ...crawlers.map(name => 'User-agent: ' + name),
+  ...training.map(name => 'User-agent: ' + name),
   'Disallow: /', '',
-  'User-agent: *', 'Content-Signal: search=yes, ai-train=no, ai-input=no', 'Allow: /', '',
+  'User-agent: *', 'Content-Signal: search=yes, ai-train=no, ai-input=no', 'Allow: /',
+  ...photos.map(path => 'Disallow: ' + path), '',
   'Sitemap: https://nathanolsson.com/sitemap.xml', ''
 ].join('\n');
 
@@ -39,7 +46,11 @@ export default {
       });
     }
     const agent = request.headers.get('User-Agent') || '';
-    if (blocked.test(agent)) {
+    let asset;
+    try { asset = decodeURIComponent(pathname).replace(/\/{2,}/g, '/'); }
+    catch { return new Response('Invalid path', { status: 400 }); }
+    if (trainer.test(agent) || (photoPaths.some(pattern => pattern.test(asset)) &&
+        (!agent || blocked.test(agent) || automated.test(agent)))) {
       return new Response('Automated collection is not supported.', {
         status: 403, headers: { 'Cache-Control': 'no-store' }
       });
