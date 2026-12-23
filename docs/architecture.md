@@ -18,9 +18,11 @@ The registry includes exact titles for compatibility with [placard matching](../
 
 ## What visitors see
 
-`mainSequence` captures main wall order. The six angled bays each take one separate print. `routeOrder` combines those sequences before the renderer sorts for lookup. The numbered Index contains the main sequence, with the room in a separate unnumbered strip. A featured card repeats a main-wall link without adding a hanging. Map geometry comes from the same coordinates and the room’s planes. The map draws rooms, obstacles and special-room marks, without a second photo list.
+Visitors arrive in **Through the Frame** facing The Keyhole (66). The centre wall is authored in Studio’s middle row, east of the In Passing doorway. The renderer assigns it to physical room 4. The same wall coordinates set the opening view, the arch, the map outline and the collision boundary. The threshold still gives a wide view of all seven walks.
 
-The current edition has 61 main prints and six room prints. Print 66, The Keyhole, also has a featured card. The directory contains all seven walks. The slideshow starts on print 01 and displays permanent print number over total, so `67 / 67` can occur before the end. Keeping those numbers stable protects existing assets, links and reporting.
+The numbered Index follows `mainSequence`, including the centre print. Its featured card leads to the same hanging. The six other walks occupy the angled bays and the separate Index strip. Inside the exhibition, `interactive.tour` inserts the centre print between slots 3 and 4 for the arrow keys. In the three traditional halls, `hallTour` follows the 60 prints there.
+
+For the slideshow, `routeOrder` combines the 61 numbered entries with the six side bays before sorting for lookup. The directory contains all seven walks. The slideshow starts on print 01 and displays permanent print number over total, so `67 / 67` can occur before the end. Keeping those numbers stable protects existing assets, links and reporting.
 
 The gallery and viewer use areas 0–6. Each walk has its own permanent number starting at 7. Path keys 0–168 retain the original 13-column layout. Adding area `k` appends its incoming and outgoing paths from `k²` through `(k+1)² − 1`. Reports decode both formats without rewriting stored rows. A preloaded frame does not start a timer. Embedded time starts when the museum reveals the walk.
 

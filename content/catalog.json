@@ -83,14 +83,15 @@
     {"row":1,"name":"Over the Rooftops","ids":[31],"x":6300,"z":4610,"X":6300,"Z":5700,"w":640,"h":447,"scale":1},
     {"row":1,"name":"Over the Rooftops","ids":[32],"x":6300,"z":7180,"X":6300,"Z":8270,"w":608,"h":415,"scale":1},
     {"row":1,"name":"Last Light","ids":[21,41,40,39],"x":4680,"z":8440,"X":1620,"Z":8440,"w":500,"h":346,"scale":1},
+    {"row":1,"name":"Big Sur","ids":[66],"x":9380,"z":5818,"X":9380,"Z":7178,"w":852,"h":566,"scale":1},
     {"row":0,"name":"Weather in Silver","ids":[43,45,44],"x":0,"z":3820,"X":0,"Z":180,"w":642,"h":420,"scale":1},
-    {"row":0,"name":"The High Road","ids":[47,48,49,50,51,52,53,54],"x":236,"z":0,"X":9364,"Z":0,"w":640,"h":416,"scale":1},
+    {"row":0,"name":"The High Road","ids":[47,48,49,50,51,52,54],"x":236,"z":0,"X":9364,"Z":0,"w":640,"h":416,"scale":1},
     {"row":0,"name":"Last Light on Water","ids":[55,56,57],"x":9600,"z":180,"X":9600,"Z":3820,"w":640,"h":425,"scale":1},
     {"row":0,"name":"Along the Tide Line","ids":[58,59,60],"x":9380,"z":4000,"X":5640,"Z":4000,"w":615,"h":399,"scale":1},
     {"row":0,"name":"Along the Tide Line","ids":[61,62,63],"x":4614,"z":4000,"X":1686,"Z":4000,"w":615,"h":399,"scale":1},
     {"row":0,"name":"The Sierra","ids":[64],"x":3200,"z":2000,"s":-1,"w":705,"h":455,"scale":1},
     {"row":0,"name":"The Sierra","ids":[65],"x":3200,"z":2000,"s":1,"w":705,"h":455,"scale":1},
-    {"row":0,"name":"Pacific Dusk","ids":[66],"x":6400,"z":2000,"s":-1,"w":705,"h":455,"scale":1},
+    {"row":0,"name":"Pacific Dusk","ids":[53],"x":6400,"z":2000,"s":-1,"w":705,"h":455,"scale":1},
     {"row":0,"name":"Pacific Dusk","ids":[67],"x":6400,"z":2000,"s":1,"w":705,"h":455,"scale":1}
   ],
   "walks": [

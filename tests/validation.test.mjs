@@ -23,6 +23,17 @@ test('a broken file-only walk route fails independently of the web route', () =>
   assert.throws(()=>checkGallery(catalog,load), /Walk directory link/);
 });
 
+test('the opening camera must face the featured print through the arch', () => {
+  const load = replaceIn('gallery/interactive.js','yaw:Math.PI/2','yaw:0');
+  assert.throws(()=>checkGallery(catalog,load), /Opening sightline/);
+});
+
+test('a side-bay shortcut must glide to its own print', () => {
+  const load = replaceIn('gallery/museum.js','if (inGallery()) approach(p.slot, true)',
+    'if (inGallery()) approach(interactive.prints[0].slot, true)');
+  assert.throws(()=>checkGallery(catalog,load), /Approach to print/);
+});
+
 test('a map shortcut must arrive at the room named on its button', () => {
   const load = replaceIn('gallery/museum.js', 'mapRoom(id,east);', 'mapRoom(3,east);');
   assert.throws(()=>checkGallery(catalog,load), /Map destination/);

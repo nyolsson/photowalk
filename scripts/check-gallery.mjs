@@ -19,7 +19,7 @@ function element(tag) {
     get firstElementChild() { return this.children[0]; },
     querySelector(key) { return this[key] ??= element(key); },
     setAttribute(key,value) { this[key] = value; },
-    showModal() { this.open = true; },
+    showModal() { this.open = true; }, close() { this.open = false; },
     toDataURL:() => 'data:',
     removeAttribute(key) { delete this[key]; },
     focus() {}
@@ -69,23 +69,35 @@ export function checkGallery(catalog, read) {
       createElementNS:(_,tag)=>element(tag), head:get('head')},
     guide:get('guide'), index:get('index'), schedule() {},
     sheet:{addEventListener() {}}, stage:get('stage'), viewer:get('viewer'), big:get('big'),
-    stopInput() {}, visitGallery() {}, clearTimeout() {}, setTimeout() {}, loadPrint() {}
+    stopInput() {}, clearTimeout() {}, setTimeout() {}, loadPrint() {},
+    navigator:{connection:{saveData:true}}, innerWidth:1280, innerHeight:720,
+    walls:{warm() {},has:id=>catalog.walks.some(w=>w.print===id+1)}, motionEnabled:()=>false
   });
   const run = (code,filename='gallery/museum.js') => runInContext(code,context,{filename,timeout:3000});
   for (const file of ['gallery/collection.js','3d/registry.js','gallery/interactive.js','gallery/afterlight.js','gallery/art.js']) {
     run(read(file),file);
   }
   const museum = read('gallery/museum.js');
-  run(section(museum, 'const { photoTitles,', 'let x = left,'));
+  run(section(museum, 'const { photoTitles,', 'const keys ='));
   // Run the production room buttons and position indicator in museum coordinates.
   const plan = get('#plan'), drawing = get('mapDrawing');
   plan.getBoundingClientRect = ()=>({left:20,width:43});
   get('openWalks').lastElementChild = element('span');
-  run(section(museum,'let x = left,','function clear(') +
+  run(section(museum,'const blockers =', '// One visitor preference') +
+      section(museum,'function travel(', 'function selectPhoto(') +
       section(museum,'const angleDelta =','\n') + '\n' +
       section(museum,'function mapRoom(', 'function returnToHall(') +
       section(museum,'function createPlan()', 'function createProgram(') +
-      'let selectedPhoto, walkOverview, galleryZoom; map();');
+      'const model = architecture();' +
+      section(museum, '  blockers.length = 0;', '  uploadSigns(gl, texture, model);') +
+      'map();');
+  assert.equal(get('mapLocation').textContent,'Through the Frame','Arrival gallery');
+  assert(run('clear(x,z) && clearSegment({x:x-360,z},{x,z})'),'Obstructed entrance');
+  const featured=catalog.walks.find(w=>w.featured);
+  const centre=run('interactive.tour.filter(p=>mainSequence.includes(p)).map(p=>p.id+1)');
+  if (featured && centre.includes(featured.print)) {
+    assert.equal(run('pickPhoto(rayAt(innerWidth/2,innerHeight/2))+1'),featured.print,'Opening sightline');
+  }
   const names = ['Land and Tide','In Passing','Human Geometry','Foyer','Through the Frame'];
   assert.equal(drawing.children.filter(node=>node.tag==='polygon').length, names.length);
   for (const node of drawing.children) {
@@ -123,7 +135,7 @@ export function checkGallery(catalog, read) {
   const main = [...catalog.walls].sort((a,b) => b.row-a.row).flatMap(w => w.ids);
   const room = roomWalks(catalog).map(w => w.print);
   const route = [...main, ...room];
-  const faces = Array.from(run('architecture().faces.filter(f => f.hanging).map(f => f.index+1)'));
+  const faces = Array.from(run('model.faces.filter(f => f.hanging).map(f => f.index+1)'));
   assert.deepEqual(faces.sort((a,b) => a-b), ids, 'Expected exactly one 3D frame per print');
   assert.deepEqual(Array.from(run('routeOrder.map(p=>p.id+1)')), route, 'Slideshow route differs from the wall order');
 
@@ -139,7 +151,23 @@ export function checkGallery(catalog, read) {
   assert.deepEqual(Array.from(run("$('list').children.filter(row=>row.tag==='button').map(row=>{row.onclick();return current+1})")),
     main, 'Each Index button must open the corresponding photograph');
   assert.deepEqual(get('walkStrip').children.map(row => row.children[0].dataset.print), room, 'Through the Frame strip');
-  assert.equal(get('featuredWalk').firstElementChild?.dataset.print, catalog.walks.find(w => w.featured)?.print, 'Featured shortcut');
+  assert.equal(get('featuredWalk').firstElementChild?.dataset.print, featured?.print, 'Featured shortcut');
+  assert.deepEqual(Array.from(run('interactive.tour.map(p=>p.id+1)')),
+    [...room.slice(0,3),...centre,...room.slice(3)],'Arrow order around the arch');
+
+  // Exercise real Index approaches with the gallery's instant travel option.
+  const links = get('walkStrip').children.map((button,i)=>[button,room[i]]);
+  if(featured)links.unshift([get('featuredWalk'),featured.print]);
+  for(const [w,h] of [[1280,720],[390,844],[844,390]]){
+    context.innerWidth=w;
+    context.innerHeight=h;
+    for(const [button,id] of links){
+      button.onclick();
+      assert(run('route.length>0'), 'No clear route to print '+id);
+      run('followPath(0)');
+      assert.equal(run('pickPhoto(rayAt(innerWidth/2,innerHeight/2))+1'),id,'Approach to print '+id);
+    }
+  }
 
   // Play starts at print 01, even when an editor moves it to another wall.
   run("$('slideshow').onclick()");
