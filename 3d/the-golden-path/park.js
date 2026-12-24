@@ -4,7 +4,7 @@
 window.makePark=function({T,scene,tex,time,eye,F,CX,CY,FW,FH,coarse}){
 const {sin,cos,sqrt,pow,PI,min,max,abs,hypot}=Math,TAU=2*PI
 const mix=(a,b,t)=>a+(b-a)*t,clamp=(x,a=0,b=1)=>min(b,max(a,x))
-const raining={value:0},obstacles=[]
+const obstacles=[]
 function v(x,h,d,u=0,y=0,l=1,q=1){return [x,h,d,u,y,l,q]}
 const row=(x,d)=>Math.floor(d/18)
 const {tri,quad,grid,build}=window.walkGeometry(eye,{bark:row,foliage:row})
@@ -58,7 +58,7 @@ void main(){
 }`
 
 // Sky seen through the photographed leaves uses exactly the same light as
-// the open sky. Apply the rain grade once, at the end of each shader.
+// the open sky.
 const skyColor=`
 vec3 skyColor(vec3 r){
     float h=smoothstep(-.016,.748,r.y);
@@ -73,7 +73,7 @@ vec3 skyColor(vec3 r){
 const fragment=`
 ${skyColor}
 uniform sampler2D frame,wide,trees,emptyPath,leaves,fountain;
-uniform float tm,rain;
+uniform float tm;
 varying vec3 q,l,pt;
 float hash(vec2 p){
  vec3 v=fract(p.xyx*vec3(.1031,.1030,.0973));
@@ -284,7 +284,6 @@ void main(){
  #endif
  c+=filterLight*(vec3(.877,.484,.182)*flare+vec3(.879,.92,1.)*exp(-angle*54.));
  c=mix(c,vec3(.99,.993,.986),filterLight*(1.-smoothstep(.004,.009,angle)));
- c=mix(c,c*vec3(.68,.784,.91)+.023,rain*.76);
  float opacity=1.;
  #ifdef MAT_grove
   // See the next tree through the gaps in the near one.
@@ -305,7 +304,7 @@ void main(){
 function material(k){
  const transparent=k==='contact'||k==='basin'||k==='grove'
  const mat=new T.ShaderMaterial({side:T.DoubleSide,transparent,depthWrite:!transparent,
-  uniforms:{tm:time,frame:{value:tex.print},wide:{value:tex.wide},trees:{value:tex.trees},emptyPath:{value:tex.clear},leaves:{value:tex.leaf},fountain:{value:tex.fountain},rain:raining},
+  uniforms:{tm:time,frame:{value:tex.print},wide:{value:tex.wide},trees:{value:tex.trees},emptyPath:{value:tex.clear},leaves:{value:tex.leaf},fountain:{value:tex.fountain}},
   defines:{['MAT_'+k]:1},vertexShader:vertex,fragmentShader:fragment})
  return mat
 }
@@ -540,13 +539,12 @@ for(let side of [-1,1]){
 }
 function horizon(){
  const sky=new T.Mesh(new T.SphereGeometry(202,48,32),new T.ShaderMaterial({
-  side:T.BackSide,depthWrite:false,uniforms:{frame:{value:tex.print},rain:raining},
+  side:T.BackSide,depthWrite:false,uniforms:{frame:{value:tex.print}},
   vertexShader:`varying vec3 dir;void main(){dir=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
   fragmentShader:`${skyColor}
-   uniform float rain;varying vec3 dir;
+   varying vec3 dir;
    void main(){
     vec3 sky=skyColor(normalize(dir-cameraPosition));
-    sky=mix(sky,sky*vec3(.68,.784,.91)+.023,rain*.76);
     gl_FragColor=vec4(sky,1.);
    }`
  }))
@@ -575,11 +573,10 @@ function horizon(){
   const f=clamp(hypot(camera.position.x,camera.position.z)/1.46)
   opacity.value=(1-f*f*(3-2*f))*(1-departure*departure*(3-2*departure))
   overlay.visible=opacity.value>.001
-  if(scene.userData.rain)scene.userData.rain.renderOrder=21
  }
 }
 
 build(scene,material)
 const update=horizon()
-return {update,raining,obstacles}
+return {update,obstacles}
 }

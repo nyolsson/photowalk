@@ -20,20 +20,18 @@ window.piazzaReflection = function (scene, camera, eye, slope) {
   mirror.matrixAutoUpdate = mirror.matrixWorldAutoUpdate = false;
 
   function reflect(renderer) {
-    const { surface, rain } = scene.userData;
+    const { surface } = scene.userData;
     if (!surface) return;
     mirror.projectionMatrix.copy(camera.projectionMatrix);
     mirror.projectionMatrixInverse.copy(camera.projectionMatrixInverse);
     mirror.matrixWorld.copy(flip).multiply(camera.matrixWorld);
     mirror.matrixWorldInverse.copy(mirror.matrixWorld).invert();
-    const wet = rain.visible;
-    surface.visible = rain.visible = false;
+    surface.visible = false;
     renderer.setRenderTarget(mirrorTarget);
     renderer.render(scene, mirror);
     renderer.setRenderTarget(null);
     renderer.getDrawingBufferSize(reflectionSize);
     surface.visible = true;
-    rain.visible = wet;
   }
 
   return { reflect, mirrorTarget, reflectionSize };
@@ -86,16 +84,3 @@ window.piazzaLights = function (scene, profile) {
   }
   return { add, build };
 };
-
-// Short-lived concentric impacts, with independent start times per cobble.
-window.rainRipples = `
-vec2 rainImpact(vec2 p, float time) {
-  vec2 cell = p * 4.;
-  float seed = fract(dot(floor(cell), vec2(.75487767,.56984029)));
-  float age = fract(time * 1.96 + 31. * seed);
-  vec2 delta = fract(cell) - .5 + .13 * sin(vec2(77.,45.) * seed);
-  float radius = length(delta);
-  float wave = radius - age * .34;
-  return (delta / max(.012,radius)) * sin(81.*wave)
-    * exp(-440.*wave*wave) * (1.-age) * smoothstep(0.,.13,age);
-}`;

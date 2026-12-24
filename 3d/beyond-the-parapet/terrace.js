@@ -5,7 +5,7 @@ window.makeTerrace=function({T,scene,tex,time,eye,F,CX,CY,FW,FH,coarse,D}){
 const {sin,cos,sqrt,pow,PI,min,max,abs,hypot}=Math,TAU=2*PI
 const mix=(a,b,t)=>a+(b-a)*t,clamp=(x,a=0,b=1)=>min(b,max(a,x))
 const X=(u,d)=>(u-CX)*d/F,H=(y,d)=>eye+(CY-y)*d/F,U=(x,d)=>CX+x*F/d,V=(h,d)=>CY+(eye-h)*F/d
-const raining={value:0},obstacles=[]
+const obstacles=[]
 // Texture coordinates carried in homogeneous form keep the masonry, the
 // paving and the projecting details registered along the same camera rays.
 function v(x,h,d,u=0,y=0,l=1,q=1){return [x,h,d,u,y,l,q]}
@@ -64,7 +64,7 @@ void main(){
 }`
 const fragment=`
 uniform sampler2D photoMap,base,cliff,roof,lettering;
-uniform float tm,rain,away;
+uniform float tm,away;
 varying vec3 q,l,pt;
 const vec2 corner=vec2(${casa.right},${casa.front});
 const vec2 passage=vec2(${casa.aisle},${casa.end});
@@ -230,7 +230,6 @@ void main(){
   rgb*=mix(vec3(.72,.719,.772),vec3(1.),smoothstep(-.036,.036,world.x-corner.x-(world.z-corner.y)*.71));
  #elif defined(MAT_ground)
   rgb=ground(uv);
-  if(rain>.1)rgb=mix(rgb,vec3(.54,.61,.68),.22+.06*sin(4.*tm+noise(p*106.)*6.));
  #elif defined(MAT_lime)
   if(world.x<corner.x+.03){
    // Fine plaster grain on the shaded walls. Using the elevation for
@@ -356,11 +355,6 @@ void main(){
   rgb=mix(rgb,photo(a),blend*(1.-away));
  }
  #endif
- if(rain>0.){
-  float lum=dot(rgb,vec3(.27,.6,.13));
-  rgb=mix(rgb,mix(rgb*.77,lum*vec3(.71,.78,.9),.54),rain);
-  rgb=mix(rgb,vec3(.53,.59,.657),rain*smoothstep(8.,210.,length(pt-cameraPosition))*.68);
- }
  gl_FragColor=vec4(rgb,alpha);
 }
 `
@@ -604,7 +598,7 @@ build(scene,name=>{
  const mat=new T.ShaderMaterial({
   side:T.DoubleSide,transparent:overlay,depthWrite:!overlay,
   defines:{['MAT_'+name]:1},
-  uniforms:{photoMap:{value:tex.print},base:{value:tex[name]||(name==='sky'?tex.casa:name==='belfry'?tex.bell:(name==='pane'||name==='glazing')?tex.fields:tex.print)},cliff:{value:tex.cliff},roof:{value:tex.roof},lettering:{value:tex.sign},tm:time,rain:raining,away},
+  uniforms:{photoMap:{value:tex.print},base:{value:tex[name]||(name==='sky'?tex.casa:name==='belfry'?tex.bell:(name==='pane'||name==='glazing')?tex.fields:tex.print)},cliff:{value:tex.cliff},roof:{value:tex.roof},lettering:{value:tex.sign},tm:time,away},
   vertexShader:vertex,fragmentShader:fragment
  })
  return mat
@@ -614,5 +608,5 @@ for(const mesh of scene.children){
  else if(mesh.name==='fields'||mesh.name==='gorge')mesh.renderOrder=4
  else if(mesh.material.transparent)mesh.renderOrder=4
 }
-return {raining,obstacles,casa,update(camera,travel){away.value=travel}}
+return {obstacles,casa,update(camera,travel){away.value=travel}}
 }

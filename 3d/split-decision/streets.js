@@ -22,7 +22,6 @@ const {split,front,middle,west,east,house,grade,high,ground,bin,boxes}=plan
 const {sin,cos,sqrt,pow,PI,min,max,abs,hypot}=Math,TAU=2*PI
 const mix=(a,b,t)=>a+(b-a)*t,clamp=(x,a=0,b=1)=>min(b,max(a,x))
 const X=(u,d)=>(u-CX)*d/F,H=(y,d)=>eye+(CY-y)*d/F,U=(x,d)=>CX+x*F/d,V=(h,d)=>CY+(eye-h)*F/d
-const raining={value:0}
 // Texture coordinates carried in homogeneous form keep the masonry, the
 // paving and the projecting details registered along the same camera rays.
 function v(x,h,d,u=0,y=0,l=1,q=1){return [x,h,d,u,y,l,q]}
@@ -79,7 +78,7 @@ void main(){
 }`
 const fragment=`
 uniform sampler2D base,frame,rocks,paving;
-uniform float tm,rain;
+uniform float tm;
 varying vec3 q,l,pt;
 float hash(vec2 p){
  vec3 a=fract(p.xyx*vec3(.1329,.1433,.1527));a+=dot(a,a.yzx+33.33);return fract((a.x+a.y)*a.z);
@@ -162,10 +161,6 @@ void main(){
   mask=max(mask,safe*(1.-smoothstep(1055.,1098.,c.y)));
   mask*=clearSide*smoothstep(3.,4.,d);
   rgb=mix(rgb,shot(c),mask*.95);
-  if(rain>.0){
-    float puddle=smoothstep(.34,.72,noise(a*1.96)+noise(15.*a)*.23);
-    rgb=rgb*(.68+.063*sin(d*52.))+puddle*vec3(.104,.172,.2);
-  }
  #elif defined(MAT_tuff)
   rgb=blocks(uv)*(.879+.189*noise(uv*.69));
  #elif defined(MAT_lime)
@@ -226,7 +221,7 @@ function material(k){
  const transparent=k==='contact'||!!vista
  const base=tex[vista||k]||tex.print
  const mat=new T.ShaderMaterial({side:T.DoubleSide,transparent,depthWrite:!transparent,
-  uniforms:{tm:time,base:{value:base},frame:{value:tex.print},rocks:{value:tex.shutter},paving:{value:tex.lane},rain:raining},
+  uniforms:{tm:time,base:{value:base},frame:{value:tex.print},rocks:{value:tex.shutter},paving:{value:tex.lane}},
   defines:{['MAT_'+k]:1},vertexShader:vertex,fragmentShader:fragment})
  return mat
 }
@@ -453,7 +448,6 @@ function horizon(){
   const f=clamp(hypot(camera.position.x,camera.position.z)/1.46)
   opacity.value=(1-f*f*(3-2*f))*(1-departure*departure*(3-2*departure))
   overlay.visible=opacity.value>.001
-  if(scene.userData.rain)scene.userData.rain.renderOrder=21
  }
 }
 
@@ -462,5 +456,5 @@ hero()
 window.orvietoBuildings({v,p,tri,quad,grid,tint,box,bar,lathe,wall,plane,X,H,U,V,panel,patch,greens,pot,shade,random,clay,ink,bronze,moss,plan,coarse})
 const update=horizon()
 build(scene,material)
-return {update,raining}
+return {update}
 }

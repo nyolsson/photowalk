@@ -575,10 +575,9 @@ function environment(){
   const x=xs[i%xs.length],d=ds[Math.floor(i/xs.length)]
   a.setXYZ(i,x,streetHeight(x,d),-d)
  }
- const floor=new T.Mesh(g,new T.ShaderMaterial({uniforms:{mirror:{value:mirrorTarget.texture},resolution:{value:reflectionSize},ext:{value:tex.wide},stone:{value:tex.basalt},cobbles:{value:tex.stones},tm:time,raining:{value:0},wetGain:{value:1}},
+ const floor=new T.Mesh(g,new T.ShaderMaterial({uniforms:{mirror:{value:mirrorTarget.texture},resolution:{value:reflectionSize},ext:{value:tex.wide},stone:{value:tex.basalt},cobbles:{value:tex.stones},tm:time,wetGain:{value:1}},
  vertexShader:sharedVert,
- fragmentShader:`varying vec3 w;uniform sampler2D ext,stone,cobbles,mirror;uniform vec2 resolution;uniform float tm,raining,wetGain;
- ${window.rainRipples}
+ fragmentShader:`varying vec3 w;uniform sampler2D ext,stone,cobbles,mirror;uniform vec2 resolution;uniform float tm,wetGain;
    float sq(float x){return x*x;}
  float spec(vec3 light,vec3 v,vec3 n,float width){
  vec3 L=light-w;
@@ -598,8 +597,7 @@ function environment(){
  float adj=texture2D(stone,uv+vec2(-.001,.002)).r;
  float g=texture2D(stone,p*.081).r;
  float gloss=clamp((h-.082)*3.7,0.,1.);
- vec2 rip=raining > 0. ? .092*rainImpact(p,tm):vec2(0.);
- vec3 n=normalize(vec3(clamp((h-alt)*1.45,-.4,.4)+rip.x,1.,clamp((adj-h)*1.2-.044,-.4,.4)+rip.y));
+ vec3 n=normalize(vec3(clamp((h-alt)*1.45,-.4,.4),1.,clamp((adj-h)*1.2-.044,-.4,.4)));
  
  vec3 diffuse=(vec3(.056,.045,.049)+wet*.43)*(.42+h*1.66+g*.53);
  float dark=1.-.34*(1.-smoothstep(6.4,9.0,length(p-vec2(5.51,20.48))));
@@ -695,28 +693,6 @@ function environment(){
  scene.add(floor)
  scene.userData.surface=floor
 }
-function makeRain(){
- let lines=[],seed=973
- const rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}
- for(let i=0;i<3600;i++){
- let x=rand()*26-13,y=rand()*12,z=rand()*26-13
- lines.push(x,y,z,x+.013,y-.11-rand()*.09,z)}
- const geom=new T.BufferGeometry()
- geom.setAttribute('position',new T.Float32BufferAttribute(lines,3))
- const rain=new T.LineSegments(geom,new T.ShaderMaterial({
- transparent:true,depthWrite:false,blending:T.AdditiveBlending,
- uniforms:{tm:time},vertexShader:`uniform float tm;varying float alpha;
- void main(){vec3 p=position;vec3 o=cameraPosition;
- p.xz=mod(p.xz-o.xz+vec2(tm*.45,0.)+13.,26.)-13.;
- p.y=mod(p.y-tm*6.,12.)-2.;
- float r=length(p);
- alpha=.124*smoothstep(.6,2.,r)*(1.-smoothstep(5.,12.,r))*smoothstep(-1.5,-.4,p.y);
- gl_Position=projectionMatrix*viewMatrix*vec4(p+o,1.);}`,
- fragmentShader:`varying float alpha;void main(){gl_FragColor=vec4(.75,.81,.93,alpha);}`}))
- rain.frustumCulled=false;rain.visible=false;scene.add(rain);scene.userData.rain=rain
-}
-
-
 const coarse=matchMedia('(pointer: coarse)').matches,keys=new Set(),info=$('info'),hint=$('hint')
 const originalPose=()=>({x:0,d:0,yaw:0,pitch:0,zoom:1})
 let state=originalPose(),walking=false,go=null
@@ -795,7 +771,6 @@ function enter(initial=false){
 }
 function home(){
  if(info.open)info.close()
- if(ready&&scene.userData.rain.visible)rain()
  want=false;walking=false;clearMotion();toggleClean(false);state=originalPose()
  body.classList.remove('walk','opening')
  finishEntrance()
@@ -841,7 +816,7 @@ function draw(){
  if(dirty>0)reflect(renderer)
  lab?.beforeDraw(time.value)
  renderer.render(scene,camera)
- lab?.afterDraw(state,dirty>0||scene.userData.rain.visible)
+ lab?.afterDraw(state,dirty>0)
  dirty--
  const distance=hypot(state.x,state.d)
  let text=distance<.06?'Camera position':distance.toFixed(1)+' m from camera'
@@ -852,7 +827,7 @@ function animate(t){
  let dt=clamp((t-clock)*.001,0,.06);clock=t
  if(!ready||!walking||info.open||lab?.paused()||document.hidden)return
  navigation.step(dt,t);step(dt);time.value+=dt
- let moving=dirty>0||scene.userData.rain.visible
+ let moving=dirty>0
  // Retain the museum's idle rate except at the fountain, where small droplets need smooth motion.
  const spray=lab?.settings.spark&&lab.settings.strength>0&&hypot(state.x-FX,state.d-D)<14
  if(!moving&&t-prevDraw<(spray?32:95))return
@@ -882,10 +857,6 @@ const navigation=MuseumVisit.controls(can,{
  target
 })
 can.onwheel=e=>{if(!walking||e.ctrlKey||lab?.paused())return;e.preventDefault();interrupt();state.zoom=clamp(state.zoom*Math.exp(-e.deltaY*.0012),.8,1.6);dirty=3}
-function rain(){
- if(!ready)return
- let r=scene.userData.rain;r.visible=!r.visible
- $('rain').setAttribute('aria-pressed',r.visible);scene.userData.surface.material.uniforms.raining.value=+r.visible;dirty=2}
 async function full(){
  try{
  if(document.fullscreenElement||document.webkitFullscreenElement)await (document.exitFullscreen||document.webkitExitFullscreen).call(document)
@@ -898,7 +869,7 @@ function help(){
  if(info.open)info.close()
  else info.showModal()}
 $('enter').onclick=()=>enter()
-$('rain').onclick=()=>{rain();can.focus({preventScroll:true})};$('home').onclick=home;$('fs').onclick=full;$('help').onclick=help
+$('home').onclick=home;$('fs').onclick=full;$('help').onclick=help
 $('clean').onclick=()=>toggleClean();$('close').onclick=help
 info.onclick=e=>{if(e.target===info){let b=info.getBoundingClientRect();if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)info.close()}}
 document.addEventListener('fullscreenchange',()=>{body.classList.toggle('fullscreen',!!document.fullscreenElement);size()})
@@ -913,7 +884,6 @@ window.addEventListener('keydown',e=>{
  if(walking){interrupt();keys.add(name);showKeys()}return}
  if(e.repeat)return
  if(name==='KeyH')toggleClean()
- if(name==='KeyT'&&walking)rain()
  if(name==='KeyR'&&walking){
   clearMotion()
   state.pitch=0
@@ -944,7 +914,7 @@ async function load(){
  }
  size();lettering()
  const columns=await loadColumns(T,scene,facadeMaterial,cal).catch(e=>{console.warn('Using JS columns',e);return null})
- temple(columns);fountain();streets();lamps.build();build(scene,facadeMaterial);environment();makeRain()
+ temple(columns);fountain();streets();lamps.build();build(scene,facadeMaterial);environment()
  lab=mountLab({scene,camera,renderer,cal,atlas,mobile,paper,columns,can,time,
    refresh(){dirty=3},
    stop:clearMotion,

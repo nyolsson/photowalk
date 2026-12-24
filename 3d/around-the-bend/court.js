@@ -6,7 +6,7 @@ const {sin,cos,sqrt,pow,PI,min,max,abs,hypot}=Math,TAU=2*PI
 const mix=(a,b,t)=>a+(b-a)*t,clamp=(x,a=0,b=1)=>min(b,max(a,x))
 const X=(u,d)=>(u-CX)*d/F,H=(y,d)=>eye+(CY-y)*d/F,U=(x,d)=>CX+x*F/d,V=(h,d)=>CY+(eye-h)*F/d
 const atGround=(u,y,h=0)=>{let d=F*(eye-h)/(y-CY);return [X(u,d),d]}
-const raining={value:0},obstacles=[]
+const obstacles=[]
 // Texture coordinates carried in homogeneous form keep the masonry, the
 // paving and the projecting details registered along the same camera rays.
 function v(x,h,d,u=0,y=0,l=1,q=1){return [x,h,d,u,y,l,q]}
@@ -60,7 +60,7 @@ void main(){
 }`
 const fragment=`
 uniform sampler2D base,shadeView,sunView;
-uniform float tm,rain;
+uniform float tm;
 varying vec3 q,l,pt;
 float hash(vec2 p){
  vec3 a=fract(p.xyx*vec3(.1329,.1433,.1527));a+=dot(a,a.yzx+33.33);return fract((a.x+a.y)*a.z);
@@ -196,7 +196,6 @@ void main(){
   c*=.84+.16*smoothstep(0.,1.28,17.25-a.y);
   c*=.87+.13*smoothstep(0.,.84,abs(a.x-(3.55-.1*a.y)));
   rgb=mix(c,registered(p),vis*.94);
-  rgb*=1.-.15*rain;
  #elif defined(MAT_stone)
   rgb=travertine(surface(world));
  #elif defined(MAT_step)
@@ -328,7 +327,7 @@ function material(k){
  const defines={['MAT_'+(k==='grass'?'plant':k)]:1}
  if(alphaToCoverage)defines.LEAF_MSAA=1
  const mat=new T.ShaderMaterial({side:T.DoubleSide,transparent,depthWrite:!transparent,alphaToCoverage,
-  uniforms:{tm:time,base:{value:k==='bark'?tex.park:tex[k]||tex.print},shadeView:{value:tex.shadeView},sunView:{value:tex.sunView},rain:raining},
+  uniforms:{tm:time,base:{value:k==='bark'?tex.park:tex[k]||tex.print},shadeView:{value:tex.shadeView},sunView:{value:tex.sunView}},
   defines,vertexShader:vertex,fragmentShader:fragment})
  return mat
 }
@@ -634,7 +633,6 @@ function air(){
   const f=clamp(hypot(camera.position.x,camera.position.z)/.49)
   opacity.value=(1-f*f*(3-2*f))*(1-departure*departure*(3-2*departure))
   overlay.visible=opacity.value>.001
-  if(scene.userData.rain)scene.userData.rain.renderOrder=21
  }
 }
 const update=air()
@@ -642,5 +640,5 @@ houses()
 extensions()
 window.addGarden({T,tex,v,p,grid,quad,tri,plane,lathe,box,wall,bar,shadow,tint,atGround,X,H,U,V,left,right,green,steel,dark,obstacles,coarse})
 build(scene,material)
-return {update,obstacles,raining}
+return {update,obstacles}
 }

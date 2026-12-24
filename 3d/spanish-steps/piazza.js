@@ -936,7 +936,7 @@ function condotti(){
 
 const shared=`varying vec3 pt;
  void main(){pt=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(pt,1.);}`
-const reflected={mirror:{value:mirrorTarget.texture},resolution:{value:reflectionSize},raining:{value:0},tm:time}
+const reflected={mirror:{value:mirrorTarget.texture},resolution:{value:reflectionSize},tm:time}
 function environment(){
  // Cover the entire viewport, including at maximum portrait zoom. Recover
  // the ray from the off-axis lens for both the eye and the mirrored view.
@@ -973,8 +973,7 @@ function environment(){
   uniforms:{...reflected,basalt:{value:tex.basalt},stones:{value:tex.stones},wide:{value:tex.wide},plate:{value:tex.print}},
   vertexShader:shared,
   fragmentShader:`varying vec3 pt;uniform sampler2D mirror,basalt,stones,wide,plate;
-  uniform vec2 resolution;uniform float tm,raining;
-  ${window.rainRipples}
+  uniform vec2 resolution;uniform float tm;
   float sq(float a){return a*a;}
   float bulb(vec3 lamp,vec3 V,vec3 N,float width){
    vec3 toLight=lamp-pt;
@@ -992,8 +991,7 @@ function environment(){
    float g=texture2D(basalt,p/16.).r;
    vec3 granite=texture2D(stones,p*.27).rgb;
    float wet=clamp((h-.064)*4.7,.025,1.)*(.82+g*.9);
-   vec2 drop=raining > 0. ? .095*rainImpact(p,tm):vec2(0.);
-   vec3 n=normalize(vec3(clamp((h-a)*1.6,-.47,.47)+drop.x,1.,clamp((c-h)*1.52,-.47,.47)+drop.y));
+   vec3 n=normalize(vec3(clamp((h-a)*1.6,-.47,.47),1.,clamp((c-h)*1.52,-.47,.47)));
    vec3 base=(vec3(.085,.060,.065)+granite*.64)*(.3+2.4*h+g*.44);
    float edge=length(b/vec2(7.22,3.06));
    float rim=length(b/vec2(8.73,5.03));
@@ -1074,7 +1072,6 @@ function environment(){
  return (camera,departure)=>{
   opacity.value=(1-smooth(0,1,departure))*(1-smooth(.014,.79,hypot(camera.position.x,camera.position.z)))
   registration.visible=opacity.value>0
-  if(scene.userData.rain)scene.userData.rain.renderOrder=20
  }
 }
 const update=environment()

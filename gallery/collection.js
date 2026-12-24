@@ -41,7 +41,7 @@ window.museumCollection = {
     "Valley Afterglow",
     "Castle Above the Trees",
     "Colosseum at Blue Hour",
-    "Rain at the Pantheon",
+    "Pantheon at Dawn",
     "Whiteout",
     "Silver Edge",
     "At the Water’s Edge",

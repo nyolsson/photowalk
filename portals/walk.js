@@ -112,7 +112,7 @@
 
     bindControls(hooks) {
       const {canvas,info,keys} = this;
-      const {enter,home,rain,size,interrupt,target,clearMotion,refresh} = hooks;
+      const {enter,home,size,interrupt,target,clearMotion,refresh} = hooks;
       this.navigation = MuseumVisit.controls(canvas,{
         active:() => hooks.walking && !info.open,
         change:() => interrupt(),
@@ -148,7 +148,6 @@
         else info.showModal();
       };
       $('enter').onclick = () => enter();
-      if (rain) $('rain').onclick = () => { rain(); canvas.focus({preventScroll:true}); };
       $('home').onclick = home;
       $('fs').onclick = full;
       $('help').onclick = $('close').onclick = help;
@@ -177,7 +176,6 @@
         }
         if (e.repeat) return;
         if (name === 'KeyH') this.toggleClean();
-        if (name === 'KeyT' && hooks.walking) rain?.();
         if (name === 'KeyR' && hooks.walking) {
           clearMotion();
           hooks.state.pitch = 0;

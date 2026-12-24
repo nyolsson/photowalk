@@ -8,28 +8,6 @@ const F=1070,CX=367,CY=592,FW=734,FH=734*3300/2201,eye=1.65
 const tex={},scene=new T.Scene(),camera=new T.PerspectiveCamera(),time={value:0}
 const plan=window.orvietoPlan,streetHeight=plan.ground
 let world
-function makeRain(){
- let lines=[],seed=973
- const rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}
- for(let i=0;i<3600;i++){
- let x=rand()*26-13,y=rand()*12,z=rand()*26-13
- lines.push(x,y,z,x+.013,y-.11-rand()*.09,z)}
- const geom=new T.BufferGeometry()
- geom.setAttribute('position',new T.Float32BufferAttribute(lines,3))
- const rain=new T.LineSegments(geom,new T.ShaderMaterial({
- transparent:true,depthWrite:false,blending:T.AdditiveBlending,
- uniforms:{tm:time},vertexShader:`uniform float tm;varying float alpha;
- void main(){vec3 p=position;vec3 o=cameraPosition;
- p.xz=mod(p.xz-o.xz+vec2(tm*.45,0.)+13.,26.)-13.;
- p.y=mod(p.y-tm*6.,12.)-2.;
- float r=length(p);
- alpha=.124*smoothstep(.6,2.,r)*(1.-smoothstep(5.,12.,r))*smoothstep(-1.5,-.4,p.y);
- gl_Position=projectionMatrix*viewMatrix*vec4(p+o,1.);}`,
- fragmentShader:`varying float alpha;void main(){gl_FragColor=vec4(.75,.81,.93,alpha);}`}))
- rain.frustumCulled=false;rain.visible=false;scene.add(rain);scene.userData.rain=rain
-}
-
-
 const player=new PhotoWalk()
 const {coarse,keys,info}=player
 const originalPose=()=>({x:0,d:0,yaw:0,pitch:0,zoom:1})
@@ -108,7 +86,6 @@ function enter(initial=false){
 }
 function home(){
  if(info.open)info.close()
- if(player.ready&&scene.userData.rain.visible)rain()
  player.want=false;walking=false;clearMotion();player.toggleClean(false);state=originalPose();departure=0
  body.classList.remove('walk','opening')
  finishEntrance()
@@ -235,9 +212,9 @@ function animate(t){
   departure=MuseumVisit.motionEnabled?min(1,departure+dt/.205):1
   dirty=2
  }
- let moving=dirty>0||scene.userData.rain.visible
+ let moving=dirty>0
  if(!moving&&t-prevDraw<(MuseumVisit.motionEnabled?33:95))return
- if(!MuseumVisit.motionEnabled&&!scene.userData.rain.visible)time.value=0
+ if(!MuseumVisit.motionEnabled)time.value=0
  if(moving&&t>walkStart+1800&&dt>0){
  dtAvg=mix(dtAvg||dt,dt,.045)
  if(dtAvg>.027&&quality>.68&&t-mp>3500){mp=t;quality*=.88;size();dtAvg=.018}}
@@ -257,13 +234,9 @@ function target(x,y){
  let u=(lo+hi)*.5
  interrupt();go=pathTo(camera.position.x+dir.x*u,-camera.position.z-dir.z*u)
 }
-function rain(){
- if(!player.ready)return
- let r=scene.userData.rain;r.visible=!r.visible
- $('rain').setAttribute('aria-pressed',r.visible);world.raining.value=+r.visible;dirty=2}
 
 player.mount({
-  id:'split-decision', scene,camera,tex,size,draw,animate,checkOrientation,enter,home,rain,
+  id:'split-decision', scene,camera,tex,size,draw,animate,checkOrientation,enter,home,
   interrupt,target,clearMotion,
   get state(){return state},
   get walking(){return walking},
@@ -271,7 +244,6 @@ player.mount({
   refresh(frames=3){dirty=frames},
   build(){
     world=window.makeStreets({T,scene,tex,time,eye,F,CX,CY,FW,FH,coarse})
-    makeRain()
   }
 })
 })();

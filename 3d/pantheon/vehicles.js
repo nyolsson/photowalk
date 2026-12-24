@@ -1,4 +1,4 @@
-// Rain at the Pantheon. Fit each body to its three elevations in the 1536 × 1024 atlas.
+// Pantheon at Dawn. Fit each body to its three elevations in the 1536 × 1024 atlas.
 // Row coordinates are side y, tail x, nose x, half width, front y and rear y.
 // The final two values track features (glass, lamps, bumper) around each corner.
 window.pantheonVehicles = function(scene, tex, streetHeight, lamps) {

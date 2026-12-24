@@ -118,10 +118,10 @@ svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.55;strok
 .actions{display:flex;align-items:center;justify-content:space-between;min-height:44px;padding:0 7px;gap:1px}
 .actions button{min-width:34px;height:34px;font:inherit;letter-spacing:normal;white-space:nowrap;border-radius:8px;gap:6px}
 .actions svg{width:18px;height:18px;stroke-width:1.7}
-#home,#enter,#rain{padding-inline:7px}
+#home,#enter{padding-inline:7px}
 #enter{margin-right:auto}
 .divide{height:19px;width:1px;background:#ffffff2e;margin:0 4px;flex:none}
-body:not(.walk) #instructions,#fs svg+svg,.fullscreen #fs svg:first-child,.walk #enter,body:not(.walk) #home,body:not(.walk) #rain{display:none}
+body:not(.walk) #instructions,#fs svg+svg,.fullscreen #fs svg:first-child,.walk #enter,body:not(.walk) #home{display:none}
 .fullscreen #fs svg+svg{display:block}
 .walk #hint{bottom:calc(var(--bottom) + 116px)}
 @media(hover:hover){button:hover{background:#fff9ed20}}
@@ -150,11 +150,10 @@ dialog b{color:#fcfaf1;font-weight:600}
  .walk #hint{bottom:calc(var(--bottom) + var(--bar) + 124px)}
  #instructions{display:none}
  #dock{transform:none;max-width:calc(100% - var(--left) - 12px);width:308px;font-size:12px}
- #rain span{display:none}
  .actions{min-height:47px;padding:0 4px;gap:0}
  .divide{margin:0 2px}
  .actions button{height:44px;min-width:44px;gap:5px}
- #home,#enter,#rain{padding-inline:4px}
+ #home,#enter{padding-inline:4px}
 }
 @media(max-width:650px),(max-height:510px){
  :root{--edge:14px;--bottom:max(14px,calc(env(safe-area-inset-bottom) + 8px))}
@@ -175,7 +174,7 @@ dialog b{color:#fcfaf1;font-weight:600}
  #orientation{font-size:12px}
 }
 @media(max-width:306px){
- #home span,#rain span{display:none}
+ #home span{display:none}
  #instructions .mouse{gap:4px;font-size:11px}
 }
 @media(max-height:440px) and (orientation:landscape){
