@@ -1,0 +1,5 @@
+#info .capture{display:block;margin:20px 0;font-size:15px;line-height:1.5}
+#info dt{margin-top:14px;font-weight:600;color:#faf7ef}
+#info dd{margin:2px 0 0;color:#d3d5d8}
+#info details{border-top:1px solid #ffffff26}
+#info summary{cursor:pointer;padding:12px 0;font-size:14px;color:#d8c5a9}

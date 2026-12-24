@@ -13,6 +13,7 @@
 <link rel="stylesheet" href="../../portals/navigation.css?v=2">
 <link rel="stylesheet" href="../../gallery/type.css?v=2">
 <script type="importmap">{"imports":{"three":"../../vendor/three-bridge.mjs","three/addons/postprocessing/Pass.js":"../../vendor/Pass.js","@sparkjsdev/spark":"../../vendor/spark.js"}}</script>
+<link rel="stylesheet" href="../info.css">
 </head>
 <body class="opening">
 <main id="stage">
@@ -71,8 +72,15 @@
 <div id="notice" role="alert"></div>
 <dialog id="info" aria-labelledby="aboutTitle">
   <button id="close" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M6 18 18 6"/></svg></button>
-  <small>Umbria &nbsp; · &nbsp; 29 April 2025</small><h2 id="aboutTitle">Split Decision</h2>
-  <div class="meta">Canon EOS R5 &nbsp; · &nbsp; 35 mm &nbsp; · &nbsp; ƒ/8 &nbsp; · &nbsp; 1/2500 s &nbsp; · &nbsp; ISO 800</div>
+  <h2 id="aboutTitle">Split Decision</h2>
+  <div class="meta">Orvieto, Umbria, Italy<br>April 29, 2025 · 4:34 AM</div>
+  <dl class="capture">
+    <dt>Camera</dt><dd>Canon EOS R5</dd>
+    <dt>Lens</dt><dd>Canon RF 24–70mm f/2.8L IS USM</dd>
+    <dt>Settings</dt><dd>35mm · ƒ/8 · 1/2500s · ISO 800</dd>
+  </dl>
+  <details>
+    <summary>Controls</summary>
   <div id="mobileHelp" hidden>
     <div id="touchGuide"></div>
     <p>Double-tap the paving to walk there. Tap the camera to return to the original photo.</p>
@@ -83,12 +91,14 @@
   <p><b>Move</b> with WASD or the arrow keys. Double-click the paving to walk there. Hold Shift to move faster. Q and E turn. Scroll to zoom.</p>
   <p><b>F</b> toggles full screen. <b>H</b> hides the controls. Tap to restore them.</p>
   </div>
-  <p>At the balcony, follow Via della Cava downhill to the left or take Via Malabranca up to the right. Return to the fork to switch streets.</p>
-  <p>The original frame is Nathan Olsson’s finished photograph. The walk combines it with his other pictures from Orvieto. The slopes, side streets and views beyond the frame are estimates. The pedestrians and cars appear in the original frame.</p>
+  </details>
   <p id="spark-credit" hidden></p>
   <div class="meta" id="dist">Camera position</div>
+  <details>
+    <summary>References</summary>
   <p id="sources">Local references<br>
   <a href="https://guide.umbriaonline.com/news/cosa-vedere/palazzo-filippeschi-simoncelli.html" target="_blank" rel="noopener noreferrer">Umbria OnLine · The junction</a> · <a href="https://www.orvietoviva.com/en/the-churches-of-orvieto/" target="_blank" rel="noopener noreferrer">OrvietoViva · On foot</a> · <a href="https://www.youtube.com/watch?v=Dt_cUfxQnwk&amp;t=6876s" target="_blank" rel="noopener noreferrer">Walking tour</a></p>
+  </details>
 </dialog>
 <script src="../../portals/activity.js?v=4.7"></script>
 <script src="../../portals/print-view.js?v=2"></script>
