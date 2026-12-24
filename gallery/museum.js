@@ -527,8 +527,6 @@ const visit = createMuseumVisit({
   stop: stopInput,
   joystick: () => joystickEnabled,
   walkPercent: () => speed.valueAsNumber,
-  canPrepare: () => !moving && !route.length && !entrance && !document.hidden &&
-    !viewer.open && !index.open && !guide.open,
   redraw: schedule,
   motionEnabled
 });

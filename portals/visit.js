@@ -1,7 +1,7 @@
 'use strict';
 // The gallery owns one child at a time. Scripts can download on approach,
-// and a stopped visitor can warm one frame before starting the walk.
-window.createMuseumVisit = function ({ stop, canPrepare, redraw, motionEnabled, joystick, walkPercent }) {
+// but building the hidden WebGL scene would stall the gallery ripple.
+window.createMuseumVisit = function ({ stop, redraw, motionEnabled, joystick, walkPercent }) {
   const museum = document.getElementById('museum');
   const stage = document.getElementById('crossing');
   const target = document.getElementById('destination');
@@ -20,7 +20,7 @@ window.createMuseumVisit = function ({ stop, canPrepare, redraw, motionEnabled, 
     document.head.prepend(anchor);
   }
   let mode = 'gallery', item = null, child = null, ready = false;
-  let timer, deadline, prepareTimer, clickedAt, firstPaint;
+  let timer, deadline, clickedAt, firstPaint;
   let progress = 0, lastFrame, crossing = false;
   let fade, settleFrame, blackAt, drawnAt;
   // Opt out of all speculative scene work for a repeatable on-demand visit.
@@ -30,7 +30,6 @@ window.createMuseumVisit = function ({ stop, canPrepare, redraw, motionEnabled, 
   function clearTimers() {
     clearTimeout(timer);
     clearTimeout(deadline);
-    clearTimeout(prepareTimer);
     cancelAnimationFrame(settleFrame);
   }
 
@@ -41,7 +40,6 @@ window.createMuseumVisit = function ({ stop, canPrepare, redraw, motionEnabled, 
   }
 
   function unload() {
-    clearTimeout(prepareTimer);
     if (child) child.remove();
     child = null;
     preloaded = null;
@@ -67,15 +65,6 @@ window.createMuseumVisit = function ({ stop, canPrepare, redraw, motionEnabled, 
     target.append(frame);
   }
 
-  function prepare() {
-    if (!child || mode !== 'gallery' || navigator.connection?.saveData) return;
-    if (preloaded.button.hidden || !canPrepare()) {
-      prepareTimer = setTimeout(prepare, 240);
-      return;
-    }
-    child.contentWindow.postMessage({ museumVisit: 'prepare' }, onDisk ? '*' : location.origin);
-  }
-
   function showStatus(message) {
     status.textContent = message;
     waiting.hidden = false;
@@ -95,8 +84,8 @@ window.createMuseumVisit = function ({ stop, canPrepare, redraw, motionEnabled, 
     if (!ready || mode !== 'entering') return;
     if (!crossing) return beginWalk();
     if (progress < .54) return;
-    // Keep the ripple visible during network waits. A cold scene's WebGL
-    // setup and the switch from a prepared scene both happen under black.
+    // Keep the ripple visible during network waits. WebGL setup starts
+    // once the curtain covers the gallery.
     mode = 'closing';
     curtain.style.opacity = '1';
     fade = curtain.animate([{ opacity: 0 }, { opacity: 1 }],
@@ -174,7 +163,6 @@ window.createMuseumVisit = function ({ stop, canPrepare, redraw, motionEnabled, 
     stop();
     item = next;
     restoreButton = keyboard;
-    clearTimeout(prepareTimer);
     mode = 'entering';
     museum.inert = true;
     stage.hidden = false;
@@ -248,8 +236,7 @@ window.createMuseumVisit = function ({ stop, canPrepare, redraw, motionEnabled, 
     const message = e.data?.museumVisit;
     if (message === 'ready') {
       ready = true;
-      if (mode === 'gallery') prepareTimer = setTimeout(prepare, 220);
-      else launch();
+      launch();
     } else if (message === 'live' && mode === 'starting') {
       clearTimers();
       waiting.hidden = true;
