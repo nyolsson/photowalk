@@ -197,6 +197,7 @@ window.createCoast = async function (renderer, camera, tex, mobile) {
       float match=exp(-sq(eye.x/(6.3-.115*d))-.036*sq(eye.y)-.00093*sq(d));
       float region=smoothstep(536.,584.,q.x)*(1.-smoothstep(767.,828.,q.x))*
         smoothstep(502.,548.,q.y)*(1.-smoothstep(662.,682.,q.y));
+      if(q.x<535.||q.x>829.||q.y<501.||q.y>688.)return c;
       vec2 uv=(q-vec2(580.76055,518.16779))/vec2(232.5793,194.083);
       vec3 envelope=clamp(textureLod(portal,uv,3.18).rgb+warmth(uv),0.,1.);
       vec3 ink=recorded(q);
@@ -223,9 +224,10 @@ window.createCoast = async function (renderer, camera, tex, mobile) {
       float hot=smoothstep(.28,.74,c.r-c.b)*smoothstep(.41,.85,c.r);
       float cloud=hot*smoothstep(576.,615.,coord.y)*smoothstep(295.,520.,coord.x)
         *(1.-smoothstep(732.,755.,coord.x));
-      vec3 vein=schist(P,g);
+      if(cloud>0.){vec3 vein=schist(P,g);
       vec3 dark=vein*vec3(.67,.47,.4)+vec3(.094,.046,.031);
-      c=mix(c,dark,cloud);
+      c=mix(c,dark,cloud);}
+      if(alignLight==1.)return c;
       float side=1.-alignLight;
       vec3 cracks=texture2D(joint,P.xy*vec2(.076,-.083)+P.z*.026).rgb;
       vec3 cut=texture2D(joint,P.zy*vec2(.103,-.097)+P.x*.025).rgb;
@@ -744,11 +746,40 @@ window.createCoast = async function (renderer, camera, tex, mobile) {
   // Array material enables draw groups sharing one shader and index buffer.
   mesh(rocks,[rockMat]);
   const frustum=new T.Frustum(),project=new T.Matrix4();
+  // Keep the original immutable index order. Cache conservative bounds
+  // on consecutive blocks, then trim only contiguous invisible ends.
+  const spans=new Map(), point=new T.Vector3()
+  for(const {geometry:g} of fixed){
+    if(!g.index||g.index.count<12288||g.groups.length||spans.has(g))continue
+    const array=g.index.array,blocks=[]
+    for(let first=0;first<array.length;first+=3072){
+      const last=Math.min(first+3072,array.length),box=new T.Box3()
+      for(let j=first;j<last;j++)box.expandByPoint(point.fromBufferAttribute(g.attributes.position,array[j]))
+      blocks.push({first,last,box:box.expandByScalar(.02)})
+    }
+    spans.set(g,blocks)
+  }
   // Three calls this separately for the visitor and the reflected camera.
   // Stones stay in their seeded order in one immutable index buffer.
   scene.onBeforeRender=(_renderer,_scene,view)=>{
     frustum.setFromProjectionMatrix(project.multiplyMatrices(view.projectionMatrix,view.matrixWorldInverse));
-    for(const obj of fixed)obj.visible=frustum.intersectsBox(obj.geometry.boundingBox);
+    // Restrict the mirror culling frustum to its sampled rows.
+    const rt=_renderer.getRenderTarget()
+    if(view!==camera && rt?.scissorTest && rt.scissor.y>0){
+      const e=project.elements,y=2*(rt.scissor.y-2)/rt.height-1
+      frustum.planes[2].setComponents(e[1]-y*e[3],e[5]-y*e[7],e[9]-y*e[11],e[13]-y*e[15]).normalize()
+    }
+    for(const obj of fixed){
+      const g=obj.geometry
+      obj.visible=frustum.intersectsBox(g.boundingBox)
+      const blocks=spans.get(g)
+      if(!obj.visible||!blocks)continue
+      let start=0,end=blocks.length-1
+      while(start<=end&&!frustum.intersectsBox(blocks[start].box))start++
+      while(end>=start&&!frustum.intersectsBox(blocks[end].box))end--
+      if(start>end)obj.visible=false
+      else g.setDrawRange(blocks[start].first,blocks[end].last-blocks[start].first)
+    }
     rocks.clearGroups();
     let first=-1,last=0;
     for(const {box,start,end} of stoneRanges){
@@ -830,8 +861,46 @@ window.createCoast = async function (renderer, camera, tex, mobile) {
     stones,shadows:west.contacts.concat(inland.contacts,north.contacts),waterline});
   await checkpoint();
   const tracks=makeTracks(T,uniforms,shore,tide.height,ground);
+  // Touch both render pipelines without advancing the simulation.
+  const test=renderer.getScissorTest(),rect=renderer.getScissor(new T.Vector4())
+  const original=scene.onBeforeRender
+  const saved=scene.children.map(o=>[o,o.frustumCulled,o.visible])
+  const scratch=new T.WebGLRenderTarget(4,4)
+  try{
+    scene.onBeforeRender=()=>{}
+    for(const [o] of saved){o.frustumCulled=false;o.visible=true}
+    rocks.addGroup(0,rocks.index.count,0)
+    renderer.setRenderTarget(scratch)
+    renderer.render(scene,camera)
+    renderer.setRenderTarget(null)
+    renderer.setScissor(0,0,4,4)
+    renderer.setScissorTest(true)
+    renderer.render(scene,camera)
+  }finally{
+    renderer.setRenderTarget(null)
+    scratch.dispose()
+    rocks.clearGroups()
+    scene.onBeforeRender=original
+    for(const [o,c,v] of saved){o.frustumCulled=c;o.visible=v}
+    renderer.setScissor(rect)
+    renderer.setScissorTest(test)
+  }
   window.MuseumVisit?.addSplats?.('the-keyhole',scene,renderer,camera);
+  // Load the entry maps before visitors can rotate. Detail maps replace
+  // these one per quiet frame. Upload each replacement while it is new.
+  const photos=Object.values(tex).filter(t=>t.isTexture&&!t.isDataTexture)
+  const versions=photos.map(()=>-1)
+  function prepareMaps(){
+    for(let i=0;i<photos.length;i++){
+      const t=photos[i]
+      if(t.version!==versions[i]){
+        renderer.initTexture(t)
+        versions[i]=t.version
+      }
+    }
+  }
   function render(t) {
+    prepareMaps()
     uniforms.clock.value=t;
     const x=camera.position.x, d=-camera.position.z;
     // Align sightline to the inner jamb. Side views gradually lose the sun.

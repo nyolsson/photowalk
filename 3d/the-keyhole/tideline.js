@@ -154,6 +154,18 @@ window.makeShoal=function(T,renderer,camera,uniforms,shore,mobile){
     fish.scale.setScalar(.81+.39*Math.sin(i*19+j*4)**2);
     scene.add(fish);groups.push({fish,i,j});
   }
+  // Prepare the shoal program before a pan first reveals the fish.
+  // Its normal pass clears this texture before any surf draw.
+  const priorTarget=renderer.getRenderTarget()
+  const sample=groups[0].fish
+  try{
+    sample.frustumCulled=false
+    renderer.setRenderTarget(target)
+    renderer.render(scene,camera)
+  }finally{
+    sample.frustumCulled=true
+    renderer.setRenderTarget(priorTarget)
+  }
   function draw(){
     const t=uniforms.clock.value;
     let anyVisible=false;

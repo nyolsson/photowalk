@@ -123,7 +123,7 @@ window.MuseumVisit = (() => {
     afterEntry(async () => {
       if (ended) return;
       try {
-        const {attach} = await import('./splats/start.js');
+        const {attach} = await (id==='the-keyhole' ? import('./splats/start.js?v=2') : import('./splats/start.js'));
         if (ended) return;
         dispose = await attach(id, scene, renderer, camera);
         if (ended) dispose();
