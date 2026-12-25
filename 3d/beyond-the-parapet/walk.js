@@ -11,8 +11,20 @@ const tex={},scene=new T.Scene(),camera=new T.PerspectiveCamera(),time={value:0}
 let world
 const player=new PhotoWalk()
 const {coarse,keys,info}=player
-const originalPose=()=>({x:0,d:0,yaw:0,pitch:0,zoom:1})
-let state=originalPose(),walking=false,entrance=null,go=null
+const stations={
+ palace:[-2,2,1.04,.395],lancets:[5,9,.68,.81],
+ gate:[12.17,-14,0,.15],inside:[12.17,-8,.17,.29],
+ vault:[11.32,2.67,3.04,.38],vault2:[15.96,2.63,-2.75,.51],
+ bend:[-39,3,1.51,.09],row:[10,-15.8,3.14,.31], street:[0,0,-1.57],chapel:[-6,5.6,1.57,.22],court:[6.6,-19,.478,.24],
+ tower:[7.5,-19.3,.596,.478],facade:[12,-18.92,.135,.24],iron:[5,-18.8,.62,.15],hotel:[-4,2,-.74,.09],back:[0,2,-2.63,.31],
+ stair:[-34.3,7.7,2.63,.19],shop:[-36.8,.84,3.14,.025],lane:[5.4,-3.2,3.14,.02],
+ valley:[.2,12.03,.18,-.23],return:[-25,5,1.57,.13]
+}
+const originalPose=()=>{
+ const [x,d,yaw,pitch=0]=Object.hasOwn(stations,location.hash.slice(1))?stations[location.hash.slice(1)]:[0,0,0]
+ return {x,d,yaw,pitch,zoom:1,departure:0}
+}
+let state=originalPose(),walking=false,go=null
 let vel=[0,0],dtAvg=0,prevDraw=0,walkStart=0,clock=0,quality=1,dirty=1,mp=0
 let vw=innerWidth,vh=innerHeight,density=1
 const tip=$('orientation')
@@ -24,47 +36,42 @@ function hideTip(){
  setTimeout(()=>{tip.hidden=true},360)
 }
 function checkOrientation(){
- if(!player.ready||!walking||entrance||dismissed||!tip.hidden)return
+ if(location.hash||!player.ready||!walking||dismissed||!tip.hidden)return
  tip.querySelector('span').textContent=(coarse?'Double-tap':'Double-click')+' the wall to walk to the overlook.'
  tip.hidden=false
  tipTimer=setTimeout(hideTip,5600)
 }
 $('dismiss').onclick=hideTip
 
-function finishEntrance(){
- entrance=null
- body.classList.remove('arriving')
- dirty=3
- checkOrientation()
-}
-function stepEntrance(now){
- if(!entrance)return
- entrance.start??=now
- const t=clamp((now-entrance.start)/1650)
- if(t>=1){finishEntrance();return}
- entrance.remaining=t<.9?1-t*t/.9:10*(1-t)**2
- dirty=2
-}
-// Keep the walking lens and horizon fixed from the first frame.
-// Lean over the coping only as the visitor reaches the overlook.
-function cameraSetup(remaining=0){
+// At the print eye use the photograph's off-centre principal point.
+// Open the lens gradually with travel, keeping inspection views independent.
+function cameraSetup(){
  const {x,d,yaw,pitch,zoom}=state
  const atWall=sm(D-3.3,D-.08,d)*(world?sm(world.casa.right,world.casa.right+1.65,x):1)
  const face=sm(.42,1,cos(yaw))*sm(.92,.15,abs(pitch))
  const lean=atWall*face
- const f=max(vh*.52,min(vw*.78,vh*1.095))*zoom
- const o=vw*.5,top=vh*.5
+ const turn=abs(sin(yaw/2))*2+abs(pitch)
+ const travel=max(hypot(x,d),turn*5,max(0,-Math.log(zoom))*4)
+ // Finish opening the frame even if the visitor stops after one step.
+ // Keep lens changes tied to actual movement.
+ const now=performance.now()
+ if(travel>.04&&!state.departure)state.departure=now
+ const fade=state.departure?sm(0,560,now-state.departure):0
+ if(state.departure&&fade<1)dirty=max(dirty,2)
+ const release=sm(.03,3.8,travel)
+ const fit=min(vw/FW,vh/FH)
+ const f=mix(F*fit,max(vh*.52,min(vw*.78,vh*1.095)),release)*zoom
+ const o=vw*.5,top=vh*.5+(CY-FH*.5)*fit*(1-release)*zoom
+ const crop=1-max(fade,release)
+ const mask=crop>0?'inset('+max(0,vh-FH*fit*zoom)*crop*.5+'px '+max(0,vw-FW*fit*zoom)*crop*.5+'px)':'none'
+ if(can.style.clipPath!==mask)can.style.clipPath=mask
  const q=.04/f
- camera.position.set(x,.14*atWall+(world?.casa.elevation(x,d)||0),-d+remaining*2.7)
- camera.rotation.set(clamp(pitch-.192*lean-.047,-1.53,1.27),-yaw+.248*lean,0,'YXZ')
+ camera.position.set(x,.14*atWall+(world?world.casa.elevation(x,d)+world.streetHeight(x):0),-d)
+ camera.rotation.set(clamp(pitch-.192*lean-.047*release,-1.53,1.27),-yaw+.248*lean,0,'YXZ')
  camera.projectionMatrix.makePerspective(-o*q,(vw-o)*q,top*q,(top-vh)*q,.04,890)
  camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert()
  camera.updateMatrixWorld()
- // Distance and turning only fade the traveler and her shadow.
- if(world){
-  const turn=abs(sin(yaw/2))*2+abs(pitch)
-  world.update(camera,sm(.05,1.65,max(hypot(x,d),turn*5)))
- }
+ if(world)world.update(camera,max(fade,sm(.04,1.7,travel)))
 }
 function size(){
  vw=innerWidth;vh=innerHeight
@@ -72,44 +79,57 @@ function size(){
  let maxpix=coarse?2120000:4160000
  density=min(devicePixelRatio,coarse?1.85:2,sqrt(maxpix/(vw*vh)))*quality
  player.renderer?.setSize(Math.round(vw*density),Math.round(vh*density),false)
- dirty=3;cameraSetup(entrance?.remaining)
+ dirty=3;cameraSetup()
 }
 function clearMotion(){keys.clear();player.showKeys();vel=[0,0];player.navigation.reset();go=null;dirty=2}
 function interrupt(){hideTip();if(go)vel=[0,0];go=null;player.message('');dirty=2}
-function enter(initial=false){
+function enter(){
  if(player.failed){player.showError();return}
  if(!player.ready){player.want='walk';return}
  if(walking)return
  clearMotion();player.toggleClean(false);walking=true;state=originalPose()
- entrance=initial&&!MuseumVisit.embedded&&MuseumVisit.motionEnabled?{start:null,remaining:1}:null
- body.classList.toggle('arriving',!!entrance)
  body.classList.add('walk')
  size();draw();walkStart=performance.now();prevDraw=0
  can.focus({preventScroll:true})
 }
+window.addEventListener('hashchange',()=>{
+ if(!walking)return
+ clearMotion();state=originalPose();checkOrientation()
+})
 function home(){
+ if(location.hash)history.replaceState(null,'',location.pathname)
+
  hideTip()
  if(info.open)info.close()
  player.want=false;walking=false;clearMotion();player.toggleClean(false);state=originalPose()
  body.classList.remove('walk','opening')
- finishEntrance()
+ checkOrientation()
  $('dist').textContent='Camera position'
  if(player.ready)draw()
 }
 // The walkable square wraps around the building and through the two
 // outer arches. Project each step back to the nearest clear side.
 function bounds(x,d){
- x=clamp(x,world.casa.left+.56,7.48)
- d=clamp(d,-4.44,limit)
- for(const [a,b,c,e] of world.casa.solids){
-  if(x<=a||x>=b||d<=c||d>=e)continue
-  const nearest=min(x-a,b-x,d-c,e-d)
-  if(nearest===x-a)x=a
-  else if(nearest===b-x)x=b
-  else if(nearest===d-c)d=c
-  else d=e
+ x=clamp(x,-42,16)
+ d=clamp(d,-19.45,limit)
+ const solids=world.casa.solids
+ const valid=(u,z)=>!solids.some(([a,b,c,e])=>u>a&&u<b&&z>c&&z<e)
+ if(valid(x,d))return [x,d]
+ // A projection onto one face can be inside an adjoining building.
+ // Test exposed faces and their intersections, including reentrant corners.
+ const xs=[x],ds=[d]
+ for(const [a,b,c,e] of solids){
+  if(a>=-42&&a<=16)xs.push(a)
+  if(b>=-42&&b<=16)xs.push(b)
+  if(c>=-19.45&&c<=limit)ds.push(c)
+  if(e>=-19.45&&e<=limit)ds.push(e)
  }
- return [x,d]
+ let best=Infinity,result=[0,0]
+ for(const u of xs)for(const z of ds){
+  const distance=(u-x)**2+(z-d)**2
+  if(distance<best&&valid(u,z)){result=[u,z];best=distance}
+ }
+ return result
 }
 function constrain(x,d){
  ;[x,d]=bounds(x,d)
@@ -193,7 +213,7 @@ function step(dt){
  if(turn||up){state.yaw+=turn*dt*1.16;state.pitch=clamp(state.pitch+up*dt,-1.54,1.03);dirty=2}
 }
 function draw(){
- cameraSetup(entrance?.remaining)
+ cameraSetup()
  player.renderer.render(scene,camera);dirty--
  const distance=hypot(state.x,state.d)
  const where=world.casa.inside(state.x,state.d)?'Casa del Pellegrino · ':state.d>limit-.24?'At the parapet · ':''
@@ -204,7 +224,7 @@ function animate(t){
  player.frame=requestAnimationFrame(animate)
  let dt=clamp((t-clock)*.001,0,.06);clock=t
  if(!player.ready||!walking||info.open||document.hidden)return
- stepEntrance(t);player.navigation.step(dt,t);step(dt);time.value+=dt
+ player.navigation.step(dt,t);step(dt);time.value+=dt
  let moving=dirty>0
  if(!moving&&(!MuseumVisit.motionEnabled||t-prevDraw<44))return
  if(!MuseumVisit.motionEnabled)time.value=0
@@ -215,10 +235,16 @@ function animate(t){
 }
 function target(x,y){
  if(!walking)return
- if(entrance)finishEntrance()
  cameraSetup()
  const dir=new T.Vector3(x/vw*2-1,1-y/vh*2,.3).unproject(camera).sub(camera.position).normalize()
- const plane=dir.y<-.002?-(eye+camera.position.y)/dir.y:Infinity
+ // Intersect the flat square and the downhill road separately.
+ const {grade,crest}=world
+ const above=eye+camera.position.y
+ let plane=dir.y<-.002?-above/dir.y:Infinity
+ if(state.x+plane*dir.x < crest)plane=Infinity
+ const slope=dir.y-grade*dir.x
+ const road=(grade*(state.x-crest)-above)/slope
+ if(slope<-.002&&road>0&&state.x+road*dir.x<=crest)plane=min(plane,road)
  const rim=dir.z<-.001?(D-state.d)/-dir.z:Infinity
  const {casa}=world
  if(dir.z<-.001&&state.d<casa.front){
@@ -246,15 +272,16 @@ function target(x,y){
 }
 
 player.mount({
-  id:'beyond-the-parapet', scene,camera,tex,size,draw,animate,checkOrientation,enter,home,
+  id:'beyond-the-parapet', splats:false, scene,camera,tex,size,draw,animate,checkOrientation,enter,home,
   interrupt,target,clearMotion,
   get state(){return state},
   get walking(){return walking},
-  stopArrival(){if(entrance)finishEntrance()},
+  stopArrival(){},
   refresh(frames=3){dirty=frames},
   disposeStandalone:true,
-  build(){
-    world=window.makeTerrace({T,scene,tex,time,eye,F,CX,CY,FW,FH,coarse,D})
+  dispose(){world?.dispose()},
+  build(renderer){
+    world=window.makeTerrace({renderer,T,scene,tex,time,eye,F,CX,CY,FW,FH,coarse,D})
   }
 })
 })();

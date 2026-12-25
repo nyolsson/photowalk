@@ -329,10 +329,10 @@ window.addCasa=function({v,quad,wall,plane,box,bar,lathe,shadow,tint,D,obstacles
  // at each jamb, at the menu stand and in front of the door handles.
  const apron=front-.36,inner=deep+.36
  const solids=[
-  [-Infinity,aisle+.35,apron,Infinity],
+  [left-.43,aisle+.35,apron,Infinity],
   [entry-.33,level+.33,apron,inner],
   [end-.33,right+.36,apron,Infinity],
-  [-Infinity,menu+.56,front+.53,front+1.18]
+  [aisle,menu+.56,front+.53,front+1.18]
  ]
  const corners=[]
  for(const [a,b,c,d] of solids){

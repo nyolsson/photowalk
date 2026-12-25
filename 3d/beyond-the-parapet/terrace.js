@@ -1,14 +1,19 @@
 'use strict'
 // Beyond the Parapet. Units are metres, with positive d toward the ridge.
 // All atlas coordinates refer to Nathan's print or his other photographs.
-window.makeTerrace=function({T,scene,tex,time,eye,F,CX,CY,FW,FH,coarse,D}){
+window.makeTerrace=function({renderer,T,scene,tex,time,eye,F,CX,CY,FW,FH,coarse,D}){
 const {sin,cos,sqrt,pow,PI,min,max,abs,hypot}=Math,TAU=2*PI
 const mix=(a,b,t)=>a+(b-a)*t,clamp=(x,a=0,b=1)=>min(b,max(a,x))
 const X=(u,d)=>(u-CX)*d/F,H=(y,d)=>eye+(CY-y)*d/F,U=(x,d)=>CX+x*F/d,V=(h,d)=>CY+(eye-h)*F/d
 const obstacles=[]
 // Texture coordinates carried in homogeneous form keep the masonry, the
 // paving and the projecting details registered along the same camera rays.
-function v(x,h,d,u=0,y=0,l=1,q=1){return [x,h,d,u,y,l,q]}
+let buildingStreet=false
+function v(x,h,d,u=0,y=0,l=1,q=1){
+ if(buildingStreet)h+=streetHeight(x)
+ return [x,h,d,u,y,l,q]
+}
+const grade=.082,crest=-15.8,streetHeight=x=>grade*min(0,x-crest)
 const district=(x,d)=>d>18?2:d<1?0:1
 const {tri,quad,grid,build}=window.walkGeometry(eye,{paint:district,leaf:district,canopy:district,pantile:(x,d)=>Math.floor(x/5)})
 const tint=(color,s)=>typeof color==='number'?color*s:color.map(c=>c*s)
@@ -63,8 +68,23 @@ void main(){
  gl_Position=projectionMatrix*modelViewMatrix*vec4(pt,1.);
 }`
 const fragment=`
+uniform mat4 lightMatrix;
+uniform float texel;
+uniform sampler2D sunMap,patina;
 uniform sampler2D photoMap,base,cliff,roof,lettering;
 uniform float tm,away;
+#if defined(MAT_pane) || defined(MAT_glazing)
+uniform samplerCube squareView;
+uniform vec3 probeEye;
+// Approximate the intersection with the far side of the square before
+// looking up the reflection, so separate windows see different buildings.
+vec3 reflectedSquare(vec3 p,vec3 r){
+ vec3 box=vec3(19.,17.,22.);
+ vec3 offset=clamp(p-probeEye,-box+.1,box-.1);
+ vec3 t=(box-sign(r)*offset)/max(abs(r),vec3(.0001));
+ return textureCube(squareView,offset+r*min(t.x,min(t.y,t.z)),1.25).rgb;
+}
+#endif
 varying vec3 q,l,pt;
 const vec2 corner=vec2(${casa.right},${casa.front});
 const vec2 passage=vec2(${casa.aisle},${casa.end});
@@ -90,6 +110,17 @@ vec3 chip(vec2 uv){
 vec3 stone(vec2 p,vec2 size,float mortar){
  float row=floor(p.y/size.y);
  vec2 st=p/size+vec2(hash(vec2(row,49.))*1.78,0.);
+ #ifdef MAT_ashlar
+  // Offset each shared vertical joint once to keep adjoining stones fitted.
+  float cell=floor(st.x);
+  float x0=cell+.44*(hash(vec2(cell,row))-.5);
+  if(st.x<x0)cell-=1.;
+  else if(st.x>cell+1.+.44*(hash(vec2(cell+1.,row))-.5))cell+=1.;
+  float start=cell+.44*(hash(vec2(cell,row))-.5);
+  float span=cell+1.+.44*(hash(vec2(cell+1.,row))-.5)-start;
+  st.x=cell+(st.x-start)/span;
+  size.x*=span;
+ #endif
  vec2 seed=floor(st),f=fract(st);
  vec2 joint=(.5-abs(f-.5))*size;
  vec2 off=vec2(hash(seed),hash(seed+8.));
@@ -97,6 +128,15 @@ vec3 stone(vec2 p,vec2 size,float mortar){
  c*=.958+.066*off.x+.04*(noise(p*2.3)-.5);
  c+=vec3(.04,.016,-.013)*(off.y-.43);
  float a=min(joint.x,joint.y)+.0016*(noise(87.*p)-.5);
+ #ifdef MAT_ashlar
+  // Beds vary in porosity and iron content. Erosion breaks the arrises first.
+  float shell=noise(21.*p+off*17.)*.6+noise(64.*p)*.4;
+  float erosion=smoothstep(.54,.86,shell);
+  a-=.008*erosion;
+  c*=.946+.108*off.y+.13*(shell-.5);
+  c-=vec3(.073,.094,.113)*smoothstep(.65,.88,noise(p*4.1+off)+.15*shell);
+  c*=1.-(.076+.15*erosion)*(1.-smoothstep(.002,.016,a));
+ #endif
  float aa=clamp(max(fwidth(p.x),fwidth(p.y))*.39,.0004,.009);
  float seam=1.-smoothstep(.0018-aa,.0026+aa,a);
  float bevel=1.-smoothstep(.004-aa,.005+aa,a);
@@ -118,19 +158,9 @@ vec3 ground(vec2 p){
  else if(band>1.888)c=stone(pos.yx,vec2(.445,.224),.85)*vec3(.928,.933,.95);
  float dust=(noise(p*6.)-.45)*.024+(noise(p*121.)-.4)*.024;
  c+=dust;
- float edge=min(min(12.34-p.y,8.19-p.x),min(p.x-(${casa.left}),p.y+7.2));
+ float edge=min(min(12.34-p.y,8.19-p.x),min(p.x+53.,p.y+7.2));
  edge=min(edge,length(max((p-corner)*vec2(1.,-1.),0.)));
  c*=.88+.12*smoothstep(-.015,.34,edge);
- float wing=min(p.x+20.3,1.82-p.y);
- float gable=min(wing,-9.3-p.x+.71*p.y);
- float light=smoothstep(-.09,.09,min(p.y+4.9,min(p.y+.36*p.x+9.6,-gable)));
- c*=mix(vec3(.62,.69,.8),vec3(1.),light);
- // The loggia casts a short shadow across its own return.
- vec2 delta=p-corner;
- if(delta.x>-.005&&delta.y>-.005){
-  float sun=smoothstep(-.024,.024,delta.x-delta.y*.71);
-  c*=mix(vec3(.69,.686,.722),vec3(1.),sun);
- }
  return c;
 }
 vec3 clouds(vec2 p){
@@ -210,8 +240,8 @@ void main(){
   rgb=texture2D(base,inv(uv/vec2(4096.,640.))).rgb;
  #elif defined(MAT_glazing)
   vec3 ray=normalize(pt-cameraPosition);
-  vec2 hills=vec2(.56+.32*ray.x,.31-.48*ray.y);
-  vec3 sky=texture2D(base,inv(hills)).rgb;
+  vec3 faceNormal=normalize(cross(dFdx(pt),dFdy(pt)));
+  vec3 sky=reflectedSquare(pt,reflect(ray,faceNormal));
   float edge=min(min(uv.x,1.-uv.x),min(uv.y,1.-uv.y));
   float pleat=sin(uv.x*34.+world.x*4.+.16*sin(uv.y*8.));
   float curtain=smoothstep(.42,.5,uv.x+.025*uv.y)*(.76+.24*pleat);
@@ -228,8 +258,67 @@ void main(){
  #elif defined(MAT_cap)
   rgb=stone(uv,vec2(.771,.402),.85)*vec3(1.065,1.064,1.061);
   rgb*=mix(vec3(.72,.719,.772),vec3(1.),smoothstep(-.036,.036,world.x-corner.x-(world.z-corner.y)*.71));
+ #elif defined(MAT_road)
+  rgb=ground(uv);
+  // Worn wheel tracks and limestone gutters down the incline.
+  if(world.x< -14.){
+   float lane=smoothstep(14.,19.,-world.x);
+   float gutter=abs(world.z-3.45);
+   float grain=noise(uv*117.)*.12+noise(uv*23.)*.055;
+   float track=abs(abs(world.z-3.45)-1.03);
+   vec3 road=vec3(.558,.536,.514)+grain+.072*noise(uv*.64)-.046*(1.-smoothstep(.08,.49,track));
+   float edge=5.49+.033*noise(uv*9.);
+   rgb=mix(rgb,road,lane*(1.-smoothstep(edge,edge+.038,gutter)));
+   rgb*=1.-lane*.16*(1.-smoothstep(.0,.24,abs(edge-gutter)));
+  }
  #elif defined(MAT_ground)
   rgb=ground(uv);
+  if(world.z< -6.5){
+   float dist=min(abs(world.x-3.3),abs(world.x-7.78));
+   if(dist<.13)rgb=stone(uv.yx,vec2(.41,.13),.71)*.78;
+  }
+ #elif defined(MAT_cut) || defined(MAT_rubble) || defined(MAT_ashlar) || defined(MAT_plaster) || defined(MAT_outcrop)
+  vec3 normal=normalize(cross(dFdx(world),dFdy(world)));
+  vec2 surface=abs(normal.y)>.72?world.xz:vec2(abs(normal.x)>abs(normal.z)?world.z:world.x,world.y);
+  vec2 drift=vec2(noise(surface*.74),noise(surface*.46+12.));
+  vec2 worn=fold(surface*vec2(.32,.242)+.135*drift);
+  vec3 aged=texture2D(patina,inv(worn)).rgb;
+  float weather=dot(aged,vec3(.35,.54,.11));
+  vec2 fine=surface+.022*noise(4.1*surface)+.009*noise(surface*19.);
+  float stain=noise(.71*surface)+.33*noise(5.1*surface);
+  #if defined(MAT_rubble) || defined(MAT_outcrop)
+   rgb=vec3(.84,.808,.756)*(.94+.083*stain+.085*(weather-.5));
+   #if defined(MAT_outcrop)
+    rgb*=vec3(.85,.79,.68)*(.67+.55*noise(surface*.81)+.24*noise(surface*5.4));
+   #endif
+  #elif defined(MAT_ashlar)
+   rgb=stone(fine*.52+surface*.48,vec2(.55,.287),.741)*(.93+.093*stain);
+   rgb*=vec3(.91,.939,.956)*(.73+.29*weather);
+  #elif defined(MAT_cut)
+   rgb=chip(surface*.9)*(.951+.064*stain+.036*(noise(surface*83.)-.5));
+  #else
+   // Broken limewash with narrow rain trails over a wider undercoat.
+   vec2 washUV=surface*vec2(1.,.39)+.075*drift;
+   float runoff=noise(washUV*vec2(19.,1.7))*.56+noise(washUV*vec2(54.,3.))*.44;
+   float damp=smoothstep(.54,.9,.49*noise(washUV*2.3)+.26*runoff+.25*noise(surface*9.));
+   float lime=noise(surface*7.2+.35*drift)*.55+noise(surface*31.)*.28+.17*noise(surface*103.);
+   float chipEdge=smoothstep(.65,.78,lime+.21*(.55-weather));
+   rgb=mix(aged,vec3(.934,.858,.794),.62)*(.948+.07*stain);
+   rgb*=1.+.17*(lime-.5)-.075*(runoff-.5);
+   rgb-=vec3(.103,.109,.105)*damp+vec3(.094,.108,.112)*chipEdge;
+  #endif
+  rgb*=mix(.82,1.,smoothstep(0.,.56,world.y-.082*min(0.,world.x+15.8)));
+ #elif defined(MAT_timber)
+  vec2 wood=vec2(world.x+world.z,world.y);
+  float board=floor(wood.x*6.);
+  float fibre=wood.x+.005*noise(wood*vec2(11.,2.1))+.014*noise(wood*1.6);
+  float curl=noise(vec2(fibre*38.,wood.y*1.8));
+  float rings=noise(vec2(fibre*167.+2.8*curl,wood.y*4.));
+  float fineGrain=noise(vec2(fibre*485.,wood.y*13.));
+  float closeUp=1.-smoothstep(.001,.009,fwidth(fibre));
+  float grain=.22*(curl-.5)+closeUp*(.33*(rings-.5)+.14*(fineGrain-.5));
+  rgb=vec3(1.01+.105*(hash(vec2(board,2.))-.5))+grain*vec3(.91,1.08,1.21);
+  rgb*=.81+.19*smoothstep(.03,.47,world.y);
  #elif defined(MAT_lime)
   if(world.x<corner.x+.03){
    // Fine plaster grain on the shaded walls. Using the elevation for
@@ -243,6 +332,18 @@ void main(){
     float shadow=smoothstep(-.082,.067,side*.71-world.z*.61+world.y+16.);
     rgb*=mix(vec3(.56,.602,.69),vec3(.941,.96,.99),shadow);
   }
+ #elif defined(MAT_towerStone)
+  vec2 course=uv+.009*noise(uv*14.);
+  rgb=stone(course,vec2(.63,.31),.77)*vec3(.968,.977,.99);
+  rgb*=.932+.116*noise(world.xy+world.z);
+  rgb*=.95+.09*noise(uv*5.3)+.09*(noise(uv*29.)-.5);
+ #elif defined(MAT_wrought) || defined(MAT_bronze)
+  vec2 steel=vec2(world.x+world.z,world.y);
+  float scale=noise(steel*74.)*.54+noise(steel*13.)*.46;
+  rgb=vec3(.83+.36*scale);
+  #ifdef MAT_wrought
+   rgb+=vec3(.42,.134,.031)*smoothstep(.67,.86,scale);
+  #endif
  #elif defined(MAT_paint)
   rgb=vec3(.968+.052*noise(p*11.)+.026*noise(p*105.));
  #elif defined(MAT_leaf)
@@ -303,7 +404,17 @@ void main(){
   float fresnel=1.-abs(dot(dir,normal));
   float curtain=.43+.36*sin(uv.x*37.)+.21*sin(uv.x*19.);
   rgb=vec3(.054,.053,.053)+mix(vec3(dot(view,vec3(.3,.55,.15))),view,.22)*(.18+.32*fresnel)+.034*curtain;
-  rgb*=.63+.37*smoothstep(.0,.14,min(uv.x,1.-uv.x));
+  float skyShare=smoothstep(-.11,.39,reflection.y);
+  vec3 skyTint=mix(vec3(.41,.48,.53),vec3(.16,.36,.49),smoothstep(.08,.82,reflection.y));
+  float glassVariation=.78+.26*noise(floor(world.xz*1.53)+floor(world.y*.3));
+  rgb=mix(rgb,skyTint*glassVariation,.48*skyShare+.13*fresnel);
+  if(world.z<20. || (pt.x>8.25 && abs(normal.x)>.95 && world.y>4.)){
+   vec3 reflected=reflectedSquare(pt,reflection);
+   float F=.042+.958*pow(clamp(fresnel,0.,1.),5.);
+   // Combine transmitted interior and reflected light in linear space.
+   rgb=sqrt(mix(rgb*rgb*.67,reflected*reflected,min(.72,F+.044)));
+  }
+  rgb*=.59+.41*smoothstep(.0,.14,min(uv.x,1.-uv.x));
  #elif defined(MAT_pantile)
   float clay=hash(vec2(floor(uv.x),floor(world.y*2.+.45)));
   rgb=mix(vec3(.558,.277,.177),vec3(.806,.478,.321),clay);
@@ -311,6 +422,12 @@ void main(){
  #elif defined(MAT_tile)
   float tile=fract(uv.x*8.3);
   rgb=vec3(.71,.418,.283)*(.74+.36*sin(3.14159*tile)+.22*hash(vec2(floor(uv.x*8.3),floor(uv.y*2.5))));
+ #elif defined(MAT_overhang)
+  // Contact below projecting stone, falling away faster near the ends.
+  float ends=1.-smoothstep(.74,1.,abs(uv.x));
+  float shade=exp(-4.9*uv.y)*(1.-smoothstep(.73,1.,uv.y));
+  float streak=noise(vec2((world.x+world.z)*32.,world.y*1.9));
+  gl_FragColor=vec4(.135,.113,.117,l.x*ends*shade*(.78+.41*streak));return;
  #elif defined(MAT_contact)
   gl_FragColor=vec4(.16,.124,.15,l.x*pow(max(0.,1.-dot(uv,uv)),1.55));return;
  #elif defined(MAT_shadow)
@@ -345,13 +462,48 @@ void main(){
    rgb*=.76+.24*smoothstep(.0,.23,world.y);
   }
  #endif
+ #if !defined(MAT_sky) && !defined(MAT_fields) && !defined(MAT_gorge) && !defined(MAT_head) && !defined(MAT_ledge) && !defined(MAT_cap)
+  vec3 N=normalize(cross(dFdx(pt),dFdy(pt)));
+  vec3 L=normalize(vec3(-.825,1.,.355));
+  float facing=dot(N,L);
+  vec3 sc=(lightMatrix*vec4(pt+N*(1.24*texel*63.),1.)).xyz*.5+.5;
+  if(all(lessThan(abs(sc.xy-.5),vec2(.498)))){
+   float shade=0.;
+   for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++){
+    float blocker=texture2D(sunMap,sc.xy+vec2(float(i),float(j))*texel*.89).r;
+    shade+=smoothstep(.00008,.00031,sc.z-blocker);
+   }
+   float occlusion=shade/9.;
+   #if defined(MAT_ground)
+    rgb*=mix(vec3(1.),vec3(.636,.688,.795),occlusion);
+   #elif defined(MAT_cut) || defined(MAT_ashlar) || defined(MAT_plaster) || defined(MAT_rubble) || defined(MAT_timber) || defined(MAT_outcrop)
+    float shadowed=max(occlusion,1.-smoothstep(-.3,.25,facing));
+    rgb*=mix(vec3(1.05,1.033,1.018),vec3(.723,.764,.829),shadowed);
+   #else
+    rgb*=mix(vec3(1.),vec3(.845,.865,.904),occlusion);
+   #endif
+  }
+ #endif
+ // Project the source onto the matching terrain and roof surfaces.
+ #if defined(MAT_sky) || defined(MAT_fields) || defined(MAT_gorge) || defined(MAT_room) || defined(MAT_coping)
+ if(away<1. && world.z>0.){
+  vec2 pixel=vec2(800.,594.)+vec2(pt.x,-pt.y)*2490./world.z;
+  vec2 edge=min(pixel,vec2(1600.,1066.6667)-pixel);
+  #if defined(MAT_sky) || defined(MAT_fields) || defined(MAT_gorge)
+   // Keep near silhouettes off the more distant relief during parallax.
+   float limitX=mix(1500.,1188.,smoothstep(498.,531.,pixel.y));
+   pixel.x=limitX-abs(pixel.x-limitX);
+   if(pixel.y>588. && abs(pixel.x-782.)<52.)pixel.x+=112.;
+  #endif
+  rgb=mix(rgb,photo(pixel),(1.-away)*smoothstep(-1.,1.+180.*sqrt(away),min(edge.x,edge.y)));
+ }
+ #endif
  // Register the traveler and the cast shadow on the wall and paving.
  // Keep the surrounding square and skyline continuous in the wide view.
  #if defined(MAT_ground) || defined(MAT_ledge) || defined(MAT_cap) || defined(MAT_lime)
- if(away<1. && world.z>11. && world.z<12.8){
+ if(away<1. && world.z>0. && world.z<12.8){
   vec2 a=vec2(800.,594.)+vec2(pt.x,-pt.y)*2490./world.z;
-  float edges=smoothstep(580.,730.,a.x)*(1.-smoothstep(1080.,1220.,a.x));
-  float blend=edges*(1.-smoothstep(936.,999.,a.y));
+  float blend=smoothstep(-1.,1.+180.*sqrt(away),min(min(a.x,1600.-a.x),1066.67-a.y));
   rgb=mix(rgb,photo(a),blend*(1.-away));
  }
  #endif
@@ -381,7 +533,7 @@ function hillside(k,start,end,steps,coordinate){
 }
 hillside('gorge',-PI,PI,288,(s,b,a)=>{
  const u=foldAngle(s*6+.33),y=.207+.78*b
- return [u,y,-.022+.011*sin(a*13)+.002*sin(a*95)-.97*b,280-212*b+.61*sin(a*43)*b,.96]
+ return [u,y,-.022-.06*clamp((.52-abs(a))/.19)+.011*sin(a*13)+.002*sin(a*95)-.97*b,280-212*b+.61*sin(a*43)*b,.96]
 })
 function foldAngle(s){return Math.abs((s+2)%2-1)}
 // Run the ridge behind both buildings. Ease the left end of the photograph
@@ -392,11 +544,17 @@ hillside('fields',-1.87,1.62,360,(s,b,a)=>{
  const y=mix(start,1.13,b)
  const h=(.393-y)*1.035-.013*(1+sin(6*a))+.00072*sin(155*a)+.0013*sin(a*47.)
  const r=222-175*b+8*sin(4*a)*(1-b)
- return [u,y,h,r,1]
+ // Trace the print horizon in image space, then send each bearing to
+ // its own distance. Keep the valley below it continuous on both sides.
+ const px=CX+F*Math.tan(clamp(a,-.6,.6))
+ const ridge=interpolate([[0,537],[70,551],[166,548],[260,560],[370,553],[550,568],[740,581],[905,598],[1030,601],[1200,595],[1600,610]],px)
+ const match=clamp((.52-abs(a))/.19)
+ const crest=(CY-ridge)*cos(a)/F+.00038*sin(231*a)
+ return [u,y,mix(h,crest-b*.73,match),r,1]
 })
 // Edge of the limestone square. Each coping slab has a bevel and a
 // separate return at the back. The line of paving meets the print.
-plane('ground',casa.left-.04,8.26,-7.1,D+.01,0)
+
 wall('ledge',casa.join,D,8.22,D,-.02,t-.093)
 wall('ledge',casa.join,D+.376,8.22,D+.376,-19,t-.08,.74)
 function coping(x,d,X,Z){
@@ -566,39 +724,67 @@ function roofWalk(){
  end.border(2,L,.226,west)
  // A plaster utility room with its own roof slab, recessed door and
  // downpipe. The lower railing in the source shot belongs in front of it.
- // Keep the cap inside x=8.2 and clear of the rear parapet.
- const room=face(loc(5.45,5.42),c,s)
+ // Align the outer left corner to the roof at print x=1196.
+ const room=face(loc(2.84,1.68),c,s)
  const warm=[.943,.882,.798],cream=[.468,.451,.429]
- room.slab('room',0,2.08,h,2.27,.69,1.82,warm)
- room.slab('room',0,.184,h,2.27,0,.69,warm)
- room.slab('room',1.233,2.08,h,2.27,0,.69,warm)
- room.slab('room',.184,1.233,1.035,2.27,0,.69,warm)
+ room.slab('room',0,2.08,h,2.16,.69,1.82,warm)
+ room.slab('room',0,.184,h,2.16,0,.69,warm)
+ room.slab('room',1.233,2.08,h,2.16,0,.69,warm)
+ room.slab('room',.184,1.233,.705,2.16,0,.69,warm)
+ room.slab('room',2.08,5.77,h,2.16,0,1.82,tint(warm,.79))
+ room.slab('coping',2.164,5.85,2.16,2.274,-.12,1.89,[.804,.744,.685])
  const shade=tint(warm,.43)
- room.slab('room',.183,.19,h,1.035,.003,.68,shade)
- room.slab('room',1.227,1.234,h,1.035,.003,.68,shade)
- room.slab('room',.184,1.233,1.03,1.036,.003,.68,shade)
- room.slab('coping',-.074,2.164,2.27,2.392,-.12,1.89,[.804,.744,.685])
- room.slab('paint',.184,1.233,h,1.035,.661,.686,[.154,.139,.129])
+ room.slab('room',.183,.19,h,.705,.003,.68,shade)
+ room.slab('room',1.227,1.234,h,.705,.003,.68,shade)
+ room.slab('room',.184,1.233,.70,.706,.003,.68,shade)
+ room.slab('coping',-.074,2.164,2.16,2.274,-.12,1.89,[.804,.744,.685])
+ room.slab('paint',.184,1.233,h,.705,.661,.686,[.154,.139,.129])
  for(const u of [.208,.71]){
-  room.slab('paint',u,u+.487,h+.065,.974,.646,.66,cream)
-  room.slab('paint',u+.035,u+.456,h+.146,.91,.639,.645,tint(cream,.954))
+  room.slab('paint',u,u+.487,h+.065,.644,.646,.66,cream)
+  room.slab('paint',u+.035,u+.456,h+.146,.58,.639,.645,tint(cream,.954))
  }
- room.slab('coping',.134,1.291,1.035,1.137,-.174,-.003,warm)
+ room.slab('coping',.134,1.291,.705,.807,-.174,-.003,warm)
  room.slab('coping',.084,1.322,h,h+.068,-.13,.68,shade)
  bar(room.point(.74,h+1.1,.61),room.point(.854,h+1.1,.61),.017,metal)
- room.pipe(1.935,h,2.27,-.092,.045)
+ room.pipe(5.68,h,2.16,-.092,.045)
 
 }
 
 roofWalk()
-window.addVillage({v,quad,tri,grid,wall,plane,box,bar,lathe,shadow,obstacles,tint,random,coarse,casa})
+// The square stays level. Carry the grade through the paving, street
+// furniture and camera, leaving the hotel and distant valley level.
+buildingStreet=true
+window.addSquare({v,quad,tri,grid,wall,plane,box,bar,lathe,shadow,obstacles,tint,random,coarse,casa})
+buildingStreet=false
+// The valley sits beyond a broken shelf below the roof, well below the coping.
+wall('rubble',casa.left,12.62,casa.join,12.62,-24,.04,.81)
+wall('rubble',8.22,12.32,26,12.32,-24,0,.77)
+function shelf(x,b){
+ const ledge=Math.sin(x*.34+b*2)+.48*cos(1.4*x-b*12)+.21*sin(4*x+29*b)
+ return [x,-5.7-47*b-17*b*b+ledge*(.74+b),12+46*b+ledge*.64]
+}
+grid('outcrop',220,50,(u,b)=>v(...shelf(u*94-65,b),u*12,b*8,.89))
+for(let j=0;j<180;j++){
+ const u=random()*78-55,b=random()*.54
+ const [x,h,d]=shelf(u,b)
+ if(x>-.6&&x<17&&d<35)continue
+ const R=1.3+random()*2.6
+ grid('canopy',10,6,(s,t)=>{
+  const q=s*TAU,r=sin(PI*t)*(1+.146*sin(5*q+j))
+  return v(x+R*r*cos(q),h+1.26+R*.69*cos(PI*t),d+R*r*sin(q),r*cos(q),r*sin(q),1.11-.56*t)
+ })
+}
 // Batch per surface. All materials share clocks and the original camera.
+const sunMap={value:null},lightMatrix={value:null},texel={value:0}
+const squareView={value:null},probeEye={value:new T.Vector3(0,3.25,3)}
+const pbr=window.parapetPBR(T,scene,renderer,fragment,coarse,tex)
 build(scene,name=>{
- const overlay=['contact','shadow','head'].includes(name)
- const mat=new T.ShaderMaterial({
+ const overlay=['contact','shadow','head','overhang'].includes(name)
+ const uniforms={squareView,probeEye,sunMap,lightMatrix,texel,patina:{value:tex.patina},photoMap:{value:tex.print},base:{value:tex[name]||(name==='sky'?tex.casa:name==='belfry'?tex.bell:(name==='pane'||name==='glazing')?tex.fields:tex.print)},cliff:{value:tex.cliff},roof:{value:tex.roof},lettering:{value:tex.sign},tm:time,away}
+ const mat=pbr.make(name,uniforms)||new T.ShaderMaterial({
   side:T.DoubleSide,transparent:overlay,depthWrite:!overlay,
   defines:{['MAT_'+name]:1},
-  uniforms:{photoMap:{value:tex.print},base:{value:tex[name]||(name==='sky'?tex.casa:name==='belfry'?tex.bell:(name==='pane'||name==='glazing')?tex.fields:tex.print)},cliff:{value:tex.cliff},roof:{value:tex.roof},lettering:{value:tex.sign},tm:time,away},
+  uniforms,
   vertexShader:vertex,fragmentShader:fragment
  })
  return mat
@@ -608,5 +794,22 @@ for(const mesh of scene.children){
  else if(mesh.name==='fields'||mesh.name==='gorge')mesh.renderOrder=4
  else if(mesh.material.transparent)mesh.renderOrder=4
 }
-return {obstacles,casa,update(camera,travel){away.value=travel}}
+const sunlight=window.sunStudy(T,renderer,scene,coarse)
+sunMap.value=sunlight.target.depthTexture
+lightMatrix.value=sunlight.matrix
+texel.value=1/sunlight.n
+pbr.install()
+// One static capture, with no recursive reflections or print projection.
+let capture
+if(renderer){
+ capture=new T.WebGLCubeRenderTarget(coarse?128:256,{generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter})
+ const cube=new T.CubeCamera(.08,890,capture)
+ cube.position.copy(probeEye.value)
+ const hidden=scene.children.filter(m=>m.visible&&['pane','glazing','head'].includes(m.name))
+ for(const m of hidden)m.visible=false
+ away.value=1
+ try{cube.update(renderer,scene);squareView.value=capture.texture}
+ finally{away.value=0;for(const m of hidden)m.visible=true}
+}
+return {dispose(){capture?.dispose();pbr.dispose();sunlight.target.dispose()},obstacles,casa,streetHeight,grade,crest,update(camera,travel){away.value=travel}}
 }
