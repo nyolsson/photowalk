@@ -702,9 +702,191 @@ function updateWalkControls(inMotion) {
   controlsTimer = setTimeout(() => walkControls.classList.toggle('moving', inMotion), 800);
 }
 
+// Small transparent sprites follow the museum camera. Their idle clock never
+// wakes WebGL, the map, print loading or the crossing into a photograph.
+function museumGuests() {
+  const groups = [
+    // Two neighbouring prints, party heights, phase and pace.
+    [48,50,[351,322],4,17], [58,59,[338],11,19],
+    [34,36,[354,218,324],2,16], [41,40,[334],8,18],
+    [8,9,[354,216,326],3,17], [15,14,[328,344],10,20]
+  ].map(([a,b,heights,phase,period],id)=>{
+    const from=photos[a-1], to=photos[b-1];
+    const [nx,,nz]=from.n;
+    const dx=to.x-from.x, dz=to.z-from.z, length=Math.hypot(dx,dz);
+    return {from,nx,nz,dx,dz,length,phase,period,id,
+      people:heights.map((height,i)=>({height,i,offset:(i-(heights.length-1)/2)*188}))};
+  });
+  const smooth=t=>{ t=Math.max(0,Math.min(1,t)); return t*t*(3-2*t); };
+  let timer=0, focus;
+  function hide(p) {
+    if (p.canvas && !p.canvas.hidden) p.canvas.hidden=true;
+  }
+  function stop() {
+    clearTimeout(timer);
+    for (const group of groups) for (const p of group.people) hide(p);
+  }
+
+  // Paint a low-resolution mask only when the pose changes. Forward and
+  // lateral offsets are projected separately so a turn changes the outline.
+  function pose(p,side,walk,step,action,amount) {
+    const key=[side,walk,step,action,amount].join('/');
+    if (key===p.key) return;
+    p.key=key;
+    const ctx=p.canvas.getContext('2d');
+    ctx.clearRect(0,0,144,176);
+    ctx.save();
+    ctx.translate(72,160);
+    ctx.scale(.72,-.72);
+    ctx.fillStyle=ctx.strokeStyle='#0b0a10';
+    ctx.lineCap=ctx.lineJoin='round';
+    const oval=(x,y,w,h)=>{
+      ctx.beginPath(); ctx.ellipse(x,y,w,h,0,0,Math.PI*2); ctx.fill();
+    };
+    const line=(x,y,u,v,w)=>{
+      ctx.lineWidth=w; ctx.beginPath(); ctx.moveTo(x,y); ctx.lineTo(u,v); ctx.stroke();
+    };
+    const front=Math.sqrt(Math.max(0,1-side*side)), child=p.height<260;
+    const beat=step*Math.PI/6, bounce=walk*(2*Math.sin(beat)**2-2);
+    const head=side*(5+walk*3+amount*2), coat=p.height<335 && !child;
+    ctx.fillStyle='rgba(0,0,0,.32)';
+    oval(0,1,48,5);
+    ctx.fillStyle='#0b0a10';
+    for (const k of [-1,1]) {
+      const stride=k*walk*Math.cos(beat), lift=walk*Math.max(0,k*Math.sin(beat))*14;
+      const foot=side*stride*33+k*front*12;
+      const knee=foot*.5+side*(lift+3)+k*front*5;
+      line(k*front*10,104+bounce,knee,54+lift*.55,19);
+      line(knee,54+lift*.55,foot,9+lift,13);
+      oval(foot+5*side,5+lift,7+6*Math.abs(side),5);
+    }
+    ctx.translate(0,bounce);
+    const w=(child?21:18)+7*front;
+    ctx.beginPath();
+    ctx.moveTo(-8,182);
+    ctx.quadraticCurveTo(-w-7,180,-w,150);
+    ctx.lineTo(-w+2,128); ctx.lineTo(-w-(coat?8:1),coat?72:98);
+    ctx.lineTo(w+(coat?5:1),coat?74:98); ctx.lineTo(w-2,130);
+    ctx.quadraticCurveTo(w+8,179,8,182); ctx.fill();
+    line(0,175,head,195,16);
+    oval(head,199,child?17:13,child?18:16);
+    oval(head+side*7,194,8,9);
+    if (coat) oval(head-side*12,207,7,8);
+    for (const k of [-1,1]) {
+      const shoulder=k*front*(w-3), swing=-k*walk*Math.cos(beat)*side*22;
+      let ex=shoulder*1.18+swing*.6, ey=137, hx=shoulder*1.25+swing+side*5, hy=104;
+      if (amount) {
+        // Elbow and wrist targets for pointing, folded arms, chin and camera.
+        const targets=[
+          [side*35+k*front*32,183,side*66+k*front*55,202],
+          [side*18+k*front*30,135,side*29-k*front*18,151],
+          [side*27+k*front*24,148,side*17+k*front*6,187],
+          [side*30+k*front*36,164,side*32+k*front*12,198]
+        ];
+        const target=targets[action===2 && k<0?1:action];
+        const t=action===0 && k<0?0:amount;
+        ex+=(target[0]-ex)*t; ey+=(target[1]-ey)*t;
+        hx+=(target[2]-hx)*t; hy+=(target[3]-hy)*t;
+        if (action===3 && k===1 && amount>.25) {
+          ctx.fillRect(hx-13,hy-6,22,14);
+          oval(hx+side*11,hy,5,5);
+        }
+        if (action===0 && k>0 && t>.7) line(hx,hy,hx+8*(side+front),hy+5,4);
+      }
+      line(shoulder,166,ex,ey,15);
+      line(ex,ey,hx,hy,11); oval(hx,hy,6,7);
+    }
+    ctx.restore();
+  }
+
+  function update(now, idle=false) {
+    clearTimeout(timer);
+    if (document.hidden || visit.active || entrance || guide.open || viewer.open || index.open ||
+        !motionEnabled() || inGallery() || z>=depth || !render.ready?.()) return stop();
+    const room=Math.floor((z+thick/2)/M);
+    const s=Math.sin(yaw), c=Math.cos(yaw), sp=Math.sin(pitch), cp=Math.cos(pitch);
+    const F=focalLength(), half=innerWidth/2, mid=innerHeight/2;
+    if (!idle) focus=hangings[pickPhoto({dx:s*cp,dy:sp,dz:-c*cp})];
+    let delay=500;
+    for (const g of groups) {
+      if (room!==g.from.row) {
+        for (const p of g.people) hide(p);
+        continue;
+      }
+      for (const p of g.people) {
+        const time=now/1000+g.phase-p.i*.31;
+        const leg=Math.floor(time/g.period), t=time-leg*g.period;
+        const direction=leg%2?-1:1;
+        const duration=g.length/205+1;
+        const ramp=Math.max(0,Math.min(1,t,duration-t));
+        const distance=t<1?t*t/2:t<duration-1?t-.5:duration-1-Math.max(0,duration-t)**2/2;
+        const u=direction>0?distance/(duration-1):1-distance/(duration-1);
+        const gap=600+(p.height<260?-105:p.i*42);
+        const X=g.from.x+g.dx*u+g.nx*gap+g.nz*p.offset;
+        const Z=g.from.z+g.dz*u+g.nz*gap-g.nx*p.offset;
+        const dx=X-x,dz=Z-z, forward=dx*s-dz*c, lateral=dx*c+dz*s;
+        const base=forward*cp-cameraHeight*sp, top=base+p.height*sp;
+        const far=Math.hypot(dx,dz);
+        if (forward<300 || far>5500 || Math.min(base,top)<200 ||
+            Math.abs(lateral)>half*Math.max(base,top)/F+140) { hide(p); continue; }
+        const bottom=mid+F*(cameraHeight*cp+forward*sp)/base;
+        const h=F*p.height*forward/(base*top);
+        const centre=half+F*lateral/((base+top)/2);
+        // Leave the sightline to the print and its label clear.
+        let clearance=1;
+        if (focus) {
+          const [nx,,nz]=focus.n;
+          const toward=-(dx*nx+dz*nz);
+          const wall=(x-focus.x)*nx+(z-focus.z)*nz;
+          if (toward>0 && wall>=toward) {
+            // Project the print edges back onto the plane through this guest.
+            const ratio=toward/wall;
+            const offset=(dx-(focus.x-x)*ratio)*nz-(dz-(focus.z-z)*ratio)*nx;
+            const edge=focus.width/2+(offset>0?145:0);
+            clearance=smooth((Math.abs(offset)-edge*ratio-85)/145);
+          }
+        }
+        for (const work of obstacles) {
+          const t=((work.x-x)*dx+(work.z-z)*dz)/(far*far);
+          if (t>0 && t<1) clearance*=smooth((Math.hypot(x+t*dx-work.x,z+t*dz-work.z)-work.r)/110);
+        }
+        const alpha=clearance*smooth((far-360)/480)*smooth((5500-far)/1200)*
+          smooth((Math.abs(centre-half)-h*.22)/(half*.14+h*.13));
+        if (!alpha || bottom<0 || bottom-h>innerHeight ||
+            !visibleTo({dx,dz,dy:p.height*.5-cameraHeight},1,.01)) { hide(p); continue; }
+        if (!p.canvas) {
+          const el=p.canvas=document.createElement('canvas');
+          el.width=144; el.height=176;
+          el.setAttribute('aria-hidden','true');
+          el.style.cssText='position:fixed;left:0;top:0;pointer-events:none;transform-origin:0 0;filter:blur(1.6px)';
+          view.after(el);
+        }
+        const turn=smooth(ramp);
+        const facing=(g.dx*c+g.dz*s)*direction/g.length;
+        const gaze=(-g.nx*c-g.nz*s)*.95-p.offset/850;
+        const side=Math.round(Math.max(-1,Math.min(1,gaze+(facing-gaze)*turn))*10)/10;
+        const rest=t-duration-p.i*.24;
+        const amount=Math.round(8*smooth((rest-.6)/.8)*smooth((4.9-rest)/.8))/8;
+        const action=p.height<260?0:1+Math.abs(g.id+leg+p.i)%3;
+        const step=ramp?Math.floor(distance*12*(p.height<260?1.55:1))%12:0;
+        pose(p,side,Math.round(turn*5)/5,step,action,amount);
+        const scale=h/155;
+        if (p.canvas.hidden) p.canvas.hidden=false;
+        p.canvas.style.transform='translate3d('+(centre-72*scale)+'px,'+(bottom-160*scale)+'px,0) scale('+scale+')';
+        p.canvas.style.opacity=String(alpha*(.75-.24*turn));
+        delay=Math.min(delay,ramp || (rest<5 && amount<1) || t>g.period-.5 ? 42 : 180);
+      }
+    }
+    timer=setTimeout(()=>update(performance.now(),true),delay);
+  }
+  return {update,stop};
+}
+const guests=museumGuests();
+
 function frame(now) {
   raf = 0;
   if (visit.active) {
+    guests.stop();
     if (visit.advance(now)) {
       render(eye);
       schedule();
@@ -728,6 +910,7 @@ function frame(now) {
   if (dz && clear(x, z + dz)) z += dz;
   cameraHeight = eye + jumpOffset(now);
   draw(cameraHeight);
+  guests.update(now);
   if (edgePhone && !leftArrival && !inGallery()) {
     leftArrival = true;
     // Check again beyond the doorway, including arrivals by map or glide.
@@ -2949,6 +3132,7 @@ sheet.src = asset('atlas');
 let render = makeInterior();
 view.addEventListener('webglcontextlost', (event)=>{
   event.preventDefault();
+  guests.stop();
   render.dispose();
   render = ()=>{};
 });

@@ -1,0 +1,90 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { createContext, runInContext } from 'node:vm';
+
+function museum() {
+  const read=name=>readFileSync(new URL('../gallery/'+name+'.js',import.meta.url),'utf8');
+  const src=read('museum');
+  function part(start,end) {
+    const a=src.indexOf(start), b=src.indexOf(end,a+1);
+    assert(a>=0 && b>a);
+    return src.slice(a,b);
+  }
+  const sprites=[], timers=new Set();
+  const brush=new Proxy({strokes:0,stroke(){this.strokes++;}}, {get:(obj,key)=>obj[key] ?? (()=>{})});
+  const env=createContext({
+    window:{}, document:{
+      querySelector:()=>({after:el=>sprites.push(el)}),getElementById:()=>({}),
+      createElement:()=>({style:{},setAttribute(){},getContext:()=>brush})
+    },
+    render:{ready:()=>true}, innerWidth:1280,innerHeight:720,
+    visit:{active:false},guide:{},viewer:{},index:{},motionEnabled:()=>true,
+    setTimeout(fn){timers.add(fn);return fn;},clearTimeout:fn=>timers.delete(fn)
+  });
+  const run=code=>runInContext(code,env);
+  for(const file of ['collection','../3d/registry','interactive'])run(read(file));
+  run(part('const { photoTitles,','const keys =')+
+    part('const blockers =','// One visitor preference')+
+    part('function museumGuests()', 'function frame(now)'));
+  run('x=photos[8].x; z=photos[8].z+2070; yaw=.48; pitch=-.075');
+  function visible(){
+    run('guests.update(5900)');
+    return sprites.filter(el=>!el.hidden);
+  }
+  return {env,run,visible,timers,brush};
+}
+
+test('museum parties are decorative, clear the focused photograph and allow passing through',()=>{
+  const {run,visible}=museum();
+  const family=visible();
+  assert.equal(family.length,3);
+  for (const el of family) assert.match(el.style.cssText,/pointer-events:none/);
+  run('yaw=0');
+  assert.equal(visible().length,0);
+  run('yaw=.48; z=photos[8].z+495');
+  assert(run('clear(x,z)'));
+  assert.equal(visible().length,0);
+});
+
+test('guest clock is independent of rendering and stops outside active museum viewing',()=>{
+  const {env,visible,timers,run}=museum();
+  for(const target of [env.visit,env.guide,env.index,env.viewer,env.document]) {
+    const key=target===env.visit?'active':target===env.document?'hidden':'open';
+    assert.equal(visible().length,3);
+    assert.equal(timers.size,1);
+    target[key]=true;
+    assert.equal(visible().length,0);
+    assert.equal(timers.size,0);
+    target[key]=false;
+  }
+  env.motionEnabled=()=>false;
+  assert.equal(visible().length,0);
+  assert.equal(timers.size,0);
+  env.motionEnabled=()=>true;
+  run('x=middleWidth+500;z=interactive.z0');
+  assert.equal(visible().length,0);
+  assert.equal(timers.size,0);
+});
+
+test('after a single camera frame the guest timer animates poses and walking by itself',()=>{
+  const {env,visible,timers,brush}=museum();
+  const family=visible(), before=family.map(el=>el.style.transform);
+  const strokes=brush.strokes;
+  // The mock scene has no frame scheduler, WebGL draw, or network API.
+  function tick(time) {
+    assert.equal(timers.size,1);
+    env.performance={now:()=>time};
+    const [wake]=timers;
+    timers.delete(wake);
+    wake();
+  }
+  tick(8600);
+  assert(brush.strokes>strokes,'the resting pose should change');
+  tick(15500);
+  assert.notDeepEqual(family.map(el=>el.style.transform),before);
+  env.visit.active=true;
+  tick(15600);
+  assert.equal(timers.size,0);
+  assert(family.every(el=>el.hidden));
+});
