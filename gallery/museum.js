@@ -706,17 +706,23 @@ function updateWalkControls(inMotion) {
 // wakes WebGL, the map, print loading or the crossing into a photograph.
 function museumGuests() {
   const groups = [
-    // Two neighbouring prints, party heights, phase and pace.
+    // Start and end prints, heights, phase, seconds per leg and wall distance.
     [48,50,[351,322],4,17], [58,59,[338],11,19],
     [34,36,[354,218,324],2,16], [41,40,[334],8,18],
-    [8,9,[354,216,326],3,17], [15,14,[328,344],10,20]
-  ].map(([a,b,heights,phase,period],id)=>{
+    [8,9,[354,216,326],3,17], [15,14,[328,344],10,20],
+    // Side walls give the new parties their own routes, away from the centre.
+    [43,45,[343,229],7,21,735], [55,56,[329],14,16,510],
+    [24,25,[339,353],12,17,545], [29,28,[326,233],5,20,740],
+    [1,2,[345,319,243],9,19,670], [11,12,[332,358],1,18,535]
+  ].map(([a,b,heights,phase,period,standOff=600],id)=>{
     const from=photos[a-1], to=photos[b-1];
     const [nx,,nz]=from.n;
     const dx=to.x-from.x, dz=to.z-from.z, length=Math.hypot(dx,dz);
-    return {from,nx,nz,dx,dz,length,phase,period,id,
+    return {from,nx,nz,dx,dz,length,phase,period,id,standOff,
       people:heights.map((height,i)=>({height,i,offset:(i-(heights.length-1)/2)*188}))};
   });
+  const byRoom=rooms.map((_,row)=>groups.filter(g=>g.from.row===row));
+  let active=[];
   const smooth=t=>{ t=Math.max(0,Math.min(1,t)); return t*t*(3-2*t); };
   let timer=0, focus;
   function hide(p) {
@@ -724,7 +730,8 @@ function museumGuests() {
   }
   function stop() {
     clearTimeout(timer);
-    for (const group of groups) for (const p of group.people) hide(p);
+    for (const group of active) for (const p of group.people) hide(p);
+    active=[];
   }
 
   // Paint a low-resolution mask only when the pose changes. Forward and
@@ -808,11 +815,11 @@ function museumGuests() {
     const F=focalLength(), half=innerWidth/2, mid=innerHeight/2;
     if (!idle) focus=hangings[pickPhoto({dx:s*cp,dy:sp,dz:-c*cp})];
     let delay=500;
-    for (const g of groups) {
-      if (room!==g.from.row) {
-        for (const p of g.people) hide(p);
-        continue;
-      }
+    if (active!==byRoom[room]) {
+      stop();
+      active=byRoom[room] ?? [];
+    }
+    for (const g of active) {
       for (const p of g.people) {
         const time=now/1000+g.phase-p.i*.31;
         const leg=Math.floor(time/g.period), t=time-leg*g.period;
@@ -821,7 +828,7 @@ function museumGuests() {
         const ramp=Math.max(0,Math.min(1,t,duration-t));
         const distance=t<1?t*t/2:t<duration-1?t-.5:duration-1-Math.max(0,duration-t)**2/2;
         const u=direction>0?distance/(duration-1):1-distance/(duration-1);
-        const gap=600+(p.height<260?-105:p.i*42);
+        const gap=g.standOff+(p.height<260?-105:p.i*42);
         const X=g.from.x+g.dx*u+g.nx*gap+g.nz*p.offset;
         const Z=g.from.z+g.dz*u+g.nz*gap-g.nx*p.offset;
         const dx=X-x,dz=Z-z, forward=dx*s-dz*c, lateral=dx*c+dz*s;

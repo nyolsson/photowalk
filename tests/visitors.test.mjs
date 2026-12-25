@@ -23,16 +23,16 @@ function museum() {
     setTimeout(fn){timers.add(fn);return fn;},clearTimeout:fn=>timers.delete(fn)
   });
   const run=code=>runInContext(code,env);
-  for(const file of ['collection','../3d/registry','interactive'])run(read(file));
+  for(const file of ['collection','../3d/registry','interactive','afterlight'])run(read(file));
   run(part('const { photoTitles,','const keys =')+
     part('const blockers =','// One visitor preference')+
-    part('function museumGuests()', 'function frame(now)'));
+    part('function museumGuests()', 'function frame(now)').replace('return {update,stop}', 'return {update,stop,byRoom}'));
   run('x=photos[8].x; z=photos[8].z+2070; yaw=.48; pitch=-.075');
   function visible(){
     run('guests.update(5900)');
     return sprites.filter(el=>!el.hidden);
   }
-  return {env,run,visible,timers,brush};
+  return {env,run,visible,timers,brush,build:()=>run(part('function architecture()', 'function createProgram(')+'architecture();')};
 }
 
 test('museum parties are decorative, clear the focused photograph and allow passing through',()=>{
@@ -87,4 +87,29 @@ test('after a single camera frame the guest timer animates poses and walking by 
   tick(15600);
   assert.equal(timers.size,0);
   assert(family.every(el=>el.hidden));
+});
+
+test('four small parties per hall have separate, unobstructed routes',()=>{
+  const {run,build}=museum();
+  build();
+  const clear=run('clear'), halls=run('guests.byRoom');
+  assert.deepEqual(Array.from(halls,h=>h.reduce((n,g)=>n+g.people.length,0)),[6,8,10]);
+  for (const hall of halls) {
+    assert.equal(hall.length,4);
+    const prior=[];
+    for (const group of hall) {
+      const {from,dx,dz,nx,nz,people,standOff}=group;
+      assert(people.length<=3);
+      const path=[];
+      for (const p of people) for(let i=0;i<=32;i++) {
+        const gap=standOff+(p.height<260?-105:p.i*42);
+        const X=from.x+dx*i/32+nx*gap+nz*p.offset;
+        const Z=from.z+dz*i/32+nz*gap-nx*p.offset;
+        assert(clear(X,Z),'blocked near print '+(from.id+1));
+        assert(prior.every(([a,b])=>Math.hypot(X-a,Z-b)>500),'crowded near print '+(from.id+1));
+        path.push([X,Z]);
+      }
+      prior.push(...path);
+    }
+  }
 });
