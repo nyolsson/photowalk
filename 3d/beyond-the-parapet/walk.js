@@ -43,8 +43,7 @@ function checkOrientation(){
 }
 $('dismiss').onclick=hideTip
 
-// At the print eye use the photograph's off-centre principal point.
-// Open the lens gradually with travel, keeping inspection views independent.
+// Keep one walking lens. Travel only fades the projected print.
 function cameraSetup(){
  const {x,d,yaw,pitch,zoom}=state
  const atWall=sm(D-3.3,D-.08,d)*(world?sm(world.casa.right,world.casa.right+1.65,x):1)
@@ -52,25 +51,16 @@ function cameraSetup(){
  const lean=atWall*face
  const turn=abs(sin(yaw/2))*2+abs(pitch)
  const travel=max(hypot(x,d),turn*5,max(0,-Math.log(zoom))*4)
- // Finish opening the frame even if the visitor stops after one step.
- // Keep lens changes tied to actual movement.
+ // Finish the print fade even after a short step.
  const now=performance.now()
  if(travel>.04&&!state.departure)state.departure=now
  const fade=state.departure?sm(0,560,now-state.departure):0
  if(state.departure&&fade<1)dirty=max(dirty,2)
- const release=sm(.03,3.8,travel)
- // Match the loading image crop on phones. A CSS clip
- // would also exclude those pixels from joystick and look hit testing.
- const fullView=coarse||vh>=vw
- const fit=fullView?max(vw/FW,vh/FH):min(vw/FW,vh/FH)
- const f=mix(F*fit,max(vh*.52,min(vw*.78,vh*1.095)),release)*zoom
- const o=vw*.5,top=vh*.5+(CY-FH*.5)*fit*(1-release)*zoom
- const crop=fullView?0:1-max(fade,release)
- const mask=crop>0?'inset('+max(0,vh-FH*fit*zoom)*crop*.5+'px '+max(0,vw-FW*fit*zoom)*crop*.5+'px)':'none'
- if(can.style.clipPath!==mask)can.style.clipPath=mask
+ const f=max(vh*.52,min(vw*.78,vh*1.095))*zoom
+ const o=vw*.5,top=vh*.5
  const q=.04/f
  camera.position.set(x,.14*atWall+(world?world.casa.elevation(x,d)+world.streetHeight(x):0),-d)
- camera.rotation.set(clamp(pitch-.192*lean-.047*release,-1.53,1.27),-yaw+.248*lean,0,'YXZ')
+ camera.rotation.set(clamp(pitch-.192*lean-.047,-1.53,1.27),-yaw+.248*lean,0,'YXZ')
  camera.projectionMatrix.makePerspective(-o*q,(vw-o)*q,top*q,(top-vh)*q,.04,890)
  camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert()
  camera.updateMatrixWorld()

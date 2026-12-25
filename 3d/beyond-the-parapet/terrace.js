@@ -495,7 +495,7 @@ void main(){
    pixel.x=limitX-abs(pixel.x-limitX);
    if(pixel.y>588. && abs(pixel.x-782.)<52.)pixel.x+=112.;
   #endif
-  rgb=mix(rgb,photo(pixel),(1.-away)*smoothstep(-1.,1.+180.*sqrt(away),min(edge.x,edge.y)));
+  rgb=mix(rgb,photo(pixel),(1.-away)*smoothstep(-1.,mix(96.,181.,sqrt(away)),min(edge.x,edge.y)));
  }
  #endif
  // Register the traveler and the cast shadow on the wall and paving.
@@ -503,7 +503,7 @@ void main(){
  #if defined(MAT_ground) || defined(MAT_ledge) || defined(MAT_cap) || defined(MAT_lime)
  if(away<1. && world.z>0. && world.z<12.8){
   vec2 a=vec2(800.,594.)+vec2(pt.x,-pt.y)*2490./world.z;
-  float blend=smoothstep(-1.,1.+180.*sqrt(away),min(min(a.x,1600.-a.x),1066.67-a.y));
+  float blend=smoothstep(-1.,mix(96.,181.,sqrt(away)),min(min(a.x,1600.-a.x),1066.67-a.y));
   rgb=mix(rgb,photo(a),blend*(1.-away));
  }
  #endif
