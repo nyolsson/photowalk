@@ -35,14 +35,21 @@ function museum() {
   return {env,run,visible,timers,brush,build:()=>run(part('function architecture()', 'function createProgram(')+'architecture();')};
 }
 
-test('museum parties are decorative, clear the focused photograph and allow passing through',()=>{
+test('museum parties stay visible in front of a focused photograph and allow passing through',()=>{
   const {run,visible}=museum();
   const family=visible();
   assert.equal(family.length,3);
   for (const el of family) assert.match(el.style.cssText,/pointer-events:none/);
+  const opacity=family.map(el=>el.style.opacity);
   run('yaw=0');
+  assert.deepEqual(visible().map(el=>el.style.opacity),opacity);
+  run('galleryZoom=2');
   assert.equal(visible().length,0);
-  run('yaw=.48; z=photos[8].z+495');
+  run('galleryZoom=1; z=photos[8].z+1480');
+  assert.equal(visible().length,0);
+  run('yaw=.48');
+  assert.equal(visible().length,3);
+  run('z=photos[8].z+495');
   assert(run('clear(x,z)'));
   assert.equal(visible().length,0);
 });

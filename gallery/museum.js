@@ -837,26 +837,26 @@ function museumGuests() {
         const bottom=mid+F*(cameraHeight*cp+forward*sp)/base;
         const h=F*p.height*forward/(base*top);
         const centre=half+F*lateral/((base+top)/2);
-        // Leave the sightline to the print and its label clear.
+        // Clear the print and label only on approach or zoom, independent of screen centre.
         let clearance=1;
         if (focus) {
           const [nx,,nz]=focus.n;
           const toward=-(dx*nx+dz*nz);
           const wall=(x-focus.x)*nx+(z-focus.z)*nz;
-          if (toward>0 && wall>=toward) {
+          const close=smooth((1900-wall/galleryZoom)/400);
+          if (close && toward>0 && wall>=toward) {
             // Project the print edges back onto the plane through this guest.
             const ratio=toward/wall;
             const offset=(dx-(focus.x-x)*ratio)*nz-(dz-(focus.z-z)*ratio)*nx;
             const edge=focus.width/2+(offset>0?145:0);
-            clearance=smooth((Math.abs(offset)-edge*ratio-85)/145);
+            clearance=1-close*(1-smooth((Math.abs(offset)-edge*ratio-85)/145));
           }
         }
         for (const work of obstacles) {
           const t=((work.x-x)*dx+(work.z-z)*dz)/(far*far);
           if (t>0 && t<1) clearance*=smooth((Math.hypot(x+t*dx-work.x,z+t*dz-work.z)-work.r)/110);
         }
-        const alpha=clearance*smooth((far-360)/480)*smooth((5500-far)/1200)*
-          smooth((Math.abs(centre-half)-h*.22)/(half*.14+h*.13));
+        const alpha=clearance*smooth((far-360)/480)*smooth((5500-far)/1200);
         if (!alpha || bottom<0 || bottom-h>innerHeight ||
             !visibleTo({dx,dz,dy:p.height*.5-cameraHeight},1,.01)) { hide(p); continue; }
         if (!p.canvas) {
