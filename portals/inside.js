@@ -49,7 +49,12 @@ window.MuseumVisit = (() => {
 
   function showControls() {
     const mobile = matchMedia('(pointer: coarse)').matches;
-    document.getElementById('desktopHelp').hidden = mobile;
+    const desktop = document.getElementById('desktopHelp');
+    desktop.hidden = mobile;
+    if (!mobile) {
+      const legend = document.getElementById('instructions');
+      desktop.replaceChildren(...legend.cloneNode(true).childNodes);
+    }
     document.getElementById('mobileHelp').hidden = !mobile;
     if (mobile) describeTouch(document.getElementById('touchGuide'), joystick);
   }

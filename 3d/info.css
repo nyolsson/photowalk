@@ -3,3 +3,82 @@
 #info dd{margin:2px 0 0;color:#d3d5d8}
 #info details{border-top:1px solid #ffffff26}
 #info summary{cursor:pointer;padding:12px 0;font-size:14px;color:#d8c5a9}
+
+/* The walk dock and its desktop guide share the same keyboard and mouse layout. */
+.walkLegend {
+  display: grid;
+  grid-template-columns: repeat(9,minmax(0,1fr));
+  align-items: center;
+  padding-top: 11px;
+  font: 12.5px/1.35 Arial,sans-serif;
+}
+#instructions::after {
+  content: "";
+  grid-column: 1 / -1;
+  margin: 10px var(--inset) 0;
+  border-bottom: 1px solid #ffffff2e;
+}
+.walkLegend .keyCluster {
+  grid-column: 1 / 4;
+  grid-row: 1 / 3;
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  border-right: 1px solid #ffffff2e;
+}
+.walkLegend .keys {
+  display: grid;
+  grid-template-columns: repeat(3,21px);
+  gap: 3px;
+}
+.walkLegend .keys kbd:first-child {
+  grid-column: 2;
+}
+.walkLegend .keys kbd:nth-child(2) {
+  grid-column: 1;
+}
+.walkLegend .bindings,.walkLegend .binding,.walkLegend .mouse {
+  display: flex;
+  align-items: center;
+}
+.walkLegend .bindings,.walkLegend .mouse {
+  grid-column: 4 / -1;
+  justify-content: center;
+}
+.walkLegend .bindings {
+  gap: 21px;
+}
+.walkLegend .binding {
+  gap: 6px;
+}
+.walkLegend kbd {
+  border: 1px solid #ffffff4a;
+  border-radius: 5px;
+  padding: 0 5px;
+  font: 600 11px/19px Arial,sans-serif;
+  background: #ffffff0e;
+  box-shadow: 0 1px #ffffff25;
+  text-align: center;
+}
+.walkLegend .keys kbd {
+  padding: 0;
+}
+.walkLegend .mouse {
+  gap: 8px;
+}
+.walkLegend .mouse svg{flex:none;width:22px;height:18px;stroke-width:1.3}
+.walkLegend kbd{transition:background .12s,color .12s}
+.walkLegend kbd.pressed{background:#f3f2ef;color:#232426}
+
+#info #desktopHelp {
+  margin: 2px 0 16px;
+  padding: 14px 0;
+  border: 1px solid #ffffff2b;
+  border-radius: 13px;
+  background: #ffffff08;
+  color: #f3f2ef;
+}
+@media (max-width: 420px) {
+  #desktopHelp .bindings {gap: 10px}
+  #desktopHelp .mouse {gap: 4px; font-size: 11px}
+}

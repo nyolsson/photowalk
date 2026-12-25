@@ -8,12 +8,12 @@
 <link rel="icon" type="image/png" sizes="512x512" href="../../gallery/no-512.png?v=7">
 <link rel="icon" type="image/svg+xml" sizes="any" href="../../gallery/no-icon.svg?v=6">
 <link rel="apple-touch-icon" sizes="180x180" href="../../gallery/no-touch.png?v=7">
-<link rel="stylesheet" href="walk.css?v=dawn1">
+<link rel="stylesheet" href="walk.css?legend=2&amp;v=dawn1">
 <link rel="stylesheet" href="../../portals/inside.css?v=3">
 <link rel="stylesheet" href="../../portals/navigation.css?v=2">
 <link rel="stylesheet" href="../../gallery/type.css?v=2">
 <script type="importmap">{"imports":{"three":"../../vendor/three-bridge.mjs","three/addons/postprocessing/Pass.js":"../../vendor/Pass.js","@sparkjsdev/spark":"../../vendor/spark.js"}}</script>
-<link rel="stylesheet" href="../info.css">
+<link rel="stylesheet" href="../info.css?v=2">
 </head>
 <body class="opening">
 <main id="stage">
@@ -40,7 +40,7 @@
 <div id="hint" role="status"></div>
 <div class="thumbpad" id="stick" hidden aria-hidden="true"><span></span></div>
 <nav id="dock" aria-label="Walk controls">
-    <div id="instructions" aria-label="How to move">
+    <div id="instructions" class="walkLegend" aria-label="How to move">
       <div class="keyCluster">
         <span class="keys"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></span>
         Walk
@@ -84,11 +84,7 @@
     <p>Double-tap the paving or the parapet to walk there. Tap the camera to return to the original photo.</p>
     <p>Tap the eye to hide the controls. Tap the scene to bring them back.</p>
   </div>
-  <div id="desktopHelp">
-  <p><b>Look around</b> by clicking and dragging. Press <b>R</b> to level your view and reset zoom in place. The camera button returns to the original photograph.</p>
-  <p><b>Move</b> with WASD or the arrow keys. Double-click the paving or the parapet to walk there. Hold Shift to move faster. Q and E turn. Scroll to zoom.</p>
-  <p><b>F</b> toggles full screen. <b>H</b> hides the controls. Tap to restore them.</p>
-  </div>
+  <div id="desktopHelp" class="walkLegend" aria-label="How to move"></div>
   </details>
   <p id="spark-credit" hidden></p>
   <div class="meta" id="dist">Camera position</div>
@@ -96,7 +92,7 @@
 <script src="../../portals/activity.js?v=4.7"></script>
 <script src="../../portals/print-view.js?v=2"></script>
 <script src="../../portals/navigation.js?v=3"></script>
-<script src="../../portals/inside.js?v=6"></script>
+<script src="../../portals/inside.js?v=8"></script>
 <script src="../../vendor/three.min.js?v=188"></script>
 <script src="../../portals/geometry.js?v=1"></script>
 <script src="assets/entry.js?v=1"></script>
