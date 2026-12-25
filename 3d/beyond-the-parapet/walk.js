@@ -59,10 +59,13 @@ function cameraSetup(){
  const fade=state.departure?sm(0,560,now-state.departure):0
  if(state.departure&&fade<1)dirty=max(dirty,2)
  const release=sm(.03,3.8,travel)
- const fit=min(vw/FW,vh/FH)
+ // Match the loading image crop on phones. A CSS clip
+ // would also exclude those pixels from joystick and look hit testing.
+ const fullView=coarse||vh>=vw
+ const fit=fullView?max(vw/FW,vh/FH):min(vw/FW,vh/FH)
  const f=mix(F*fit,max(vh*.52,min(vw*.78,vh*1.095)),release)*zoom
  const o=vw*.5,top=vh*.5+(CY-FH*.5)*fit*(1-release)*zoom
- const crop=1-max(fade,release)
+ const crop=fullView?0:1-max(fade,release)
  const mask=crop>0?'inset('+max(0,vh-FH*fit*zoom)*crop*.5+'px '+max(0,vw-FW*fit*zoom)*crop*.5+'px)':'none'
  if(can.style.clipPath!==mask)can.style.clipPath=mask
  const q=.04/f
