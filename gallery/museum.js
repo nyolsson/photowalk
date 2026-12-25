@@ -532,7 +532,6 @@ const visit = createMuseumVisit({
 });
 const walls = createExhibitWalls({
   photos, eye, visibleTo, visit,
-  lookingAt: () => hangings[pickPhoto(rayAt(innerWidth / 2, innerHeight / 2))]?.id,
   closeDistance: p => viewingSpot(p).distance
 });
 
@@ -598,8 +597,7 @@ function viewingSpot(p) {
 function approach(id, quick = false) {
   const p = hangings[id];
   galleryZoom = 1;
-  // Start the chosen print and its walk while moving toward the wall.
-  walls.warm(p.id);
+  // Load the print on approach. The walk waits for its own click.
   if (!navigator.connection?.saveData) MuseumArt.url(p.id).catch(() => {});
   const { offset, distance } = viewingSpot(p);
   const [nx, , nz] = p.n;

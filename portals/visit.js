@@ -1,6 +1,6 @@
 'use strict';
-// The gallery owns one child at a time. Scripts can download on approach,
-// but building the hidden WebGL scene would stall the gallery ripple.
+// Create a single walk frame only on explicit entry. Hover, focus and camera
+// movement must never load a document or consume a walk rate-limit slot.
 window.createMuseumVisit = function ({ stop, redraw, motionEnabled, joystick, walkPercent }) {
   const museum = document.getElementById('museum');
   const stage = document.getElementById('crossing');
@@ -8,6 +8,7 @@ window.createMuseumVisit = function ({ stop, redraw, motionEnabled, joystick, wa
   const curtain = document.getElementById('curtain');
   const waiting = document.getElementById('waiting');
   const status = document.getElementById('progress');
+  const direct = document.getElementById('directWalk');
   const cancel = document.getElementById('cancelWalk');
   const onDisk = location.protocol === 'file:';
   const base = new URL('./', document.baseURI);
@@ -20,16 +21,18 @@ window.createMuseumVisit = function ({ stop, redraw, motionEnabled, joystick, wa
     document.head.prepend(anchor);
   }
   let mode = 'gallery', item = null, child = null, ready = false;
-  let timer, deadline, clickedAt, firstPaint;
+  let timer, transition, deadline, handshake, clickedAt, firstPaint;
   let progress = 0, lastFrame, crossing = false;
   let fade, settleFrame, blackAt, drawnAt;
-  // Opt out of all speculative scene work for a repeatable on-demand visit.
+  // Retain the existing timing diagnostic for on-demand visits.
   const onDemand = new URLSearchParams(location.search).get('preload') === 'off';
-  let preloaded = null, restoreButton = false;
+  let restoreButton = false;
 
   function clearTimers() {
     clearTimeout(timer);
+    clearTimeout(transition);
     clearTimeout(deadline);
+    clearTimeout(handshake);
     cancelAnimationFrame(settleFrame);
   }
 
@@ -42,25 +45,36 @@ window.createMuseumVisit = function ({ stop, redraw, motionEnabled, joystick, wa
   function unload() {
     if (child) child.remove();
     child = null;
-    preloaded = null;
     ready = false;
   }
 
-  function warm(next) {
-    if (mode !== 'gallery' || preloaded === next || onDemand || navigator.connection?.saveData) return;
-    load(next);
-  }
-
   function load(next) {
-    if (preloaded === next) return;
-    unload();
     const frame = document.createElement('iframe');
     frame.title = next.p.title;
     frame.allowFullscreen = true;
     frame.tabIndex = -1;
     frame.inert = true;
     frame.src = url(next.entry) + '#museum';
-    preloaded = next;
+    // A blocked page can still fire load. A working walk marks its document
+    // synchronously in inside.js, before sending the asynchronous ready event.
+    let loadedDocument;
+    if (!onDisk) frame.onload = () => {
+      if (frame !== child || mode === 'leaving') return;
+      const doc = frame.contentDocument;
+      if (doc?.URL === 'about:blank') return;
+      // An embedded walk never navigates. Detach a replacement document
+      // instead of allowing an unexpected frame reload to repeat.
+      if ((loadedDocument && loadedDocument !== doc) ||
+          !doc?.documentElement.classList.contains('in-museum')) {
+        if (mode === 'inside') return leave();
+        return fail();
+      }
+      loadedDocument = doc;
+      // A blocked script can leave a valid shell without a ready message.
+      if (!ready) handshake = setTimeout(() => {
+        if (frame === child && !ready) fail();
+      }, 2500);
+    };
     child = frame;
     target.append(frame);
   }
@@ -74,9 +88,11 @@ window.createMuseumVisit = function ({ stop, redraw, motionEnabled, joystick, wa
   function fail() {
     clearTimers();
     resetCurtain();
+    target.classList.remove('live');
     mode = 'error';
     crossing = false;
-    showStatus('Couldn’t open “' + item.p.title + '”. Check that the walk folder is available, then try again.');
+    direct.hidden = false;
+    showStatus('Couldn’t open “' + item.p.title + '”. Return to the museum and try again in a moment.');
     unload();
   }
 
@@ -84,18 +100,24 @@ window.createMuseumVisit = function ({ stop, redraw, motionEnabled, joystick, wa
     if (!ready || mode !== 'entering') return;
     if (!crossing) return beginWalk();
     if (progress < .54) return;
+    clearTimeout(transition);
     // Keep the ripple visible during network waits. WebGL setup starts
     // once the curtain covers the gallery.
     mode = 'closing';
     curtain.style.opacity = '1';
     fade = curtain.animate([{ opacity: 0 }, { opacity: 1 }],
       { duration: 260, easing: 'ease-in-out' });
-    fade.onfinish = () => {
+    // WebKit may suspend animation callbacks. Never depend on a paint
+    // or an animation finish event to send the start message.
+    const finish = () => {
       if (mode !== 'closing') return;
+      clearTimeout(transition);
       blackAt = performance.now();
       crossing = false;
       beginWalk();
     };
+    fade.onfinish = finish;
+    transition = setTimeout(finish, 400);
   }
 
   function beginWalk() {
@@ -114,15 +136,22 @@ window.createMuseumVisit = function ({ stop, redraw, motionEnabled, joystick, wa
     // time to present it before lifting the curtain, even on a warm entry.
     mode = 'settling';
     let frames = 0;
+    function finishReveal() {
+      if (mode !== 'settling') return;
+      clearTimeout(transition);
+      cancelAnimationFrame(settleFrame);
+      resetCurtain();
+      fade = curtain.animate([{ opacity: 1 }, { opacity: 0 }],
+        { duration: 320, easing: 'ease-in-out' });
+      reveal();
+    }
+    transition = setTimeout(finishReveal, 350);
     function settle(now) {
       if (++frames < 2 || now - blackAt < 90) {
         settleFrame = requestAnimationFrame(settle);
         return;
       }
-      resetCurtain();
-      fade = curtain.animate([{ opacity: 1 }, { opacity: 0 }],
-        { duration: 320, easing: 'ease-in-out' });
-      reveal();
+      finishReveal();
     }
     settleFrame = requestAnimationFrame(settle);
   }
@@ -169,7 +198,16 @@ window.createMuseumVisit = function ({ stop, redraw, motionEnabled, joystick, wa
     progress = 0;
     lastFrame = clickedAt;
     crossing = motionEnabled() && !!curtain.animate;
-    if (crossing) redraw();
+    direct.href = url(next.entry);
+    direct.hidden = true;
+    if (crossing) {
+      redraw();
+      transition = setTimeout(() => {
+        if (mode !== 'entering') return;
+        progress = Math.max(progress, .54);
+        launch();
+      }, 650);
+    }
     if (onDemand) {
       const click = clickedAt;
       requestAnimationFrame(() => requestAnimationFrame(() => {
@@ -178,11 +216,12 @@ window.createMuseumVisit = function ({ stop, redraw, motionEnabled, joystick, wa
     }
     load(next);
     // Keep a way back if an asset fails to arrive.
-    deadline = setTimeout(fail, 45000);
+    deadline = setTimeout(fail, 20000);
     timer = setTimeout(() => {
-      status.textContent = '';
+      direct.hidden = false;
+      status.textContent = 'Opening “' + item.p.title + '”…';
       waiting.hidden = false;
-    }, 4000);
+    }, 1500);
     launch();
   }
 
@@ -235,14 +274,14 @@ window.createMuseumVisit = function ({ stop, redraw, motionEnabled, joystick, wa
     if (!child || e.source !== child.contentWindow || (!onDisk && e.origin !== location.origin)) return;
     const message = e.data?.museumVisit;
     if (message === 'ready') {
+      clearTimeout(handshake);
       ready = true;
       launch();
     } else if (message === 'live' && mode === 'starting') {
       clearTimers();
       waiting.hidden = true;
       showWalk();
-    } else if (message === 'failed' && mode === 'gallery') {
-      unload();
+
     } else if (message === 'failed' && ['entering','closing','starting'].includes(mode)) {
       fail();
     } else if (message === 'return' && mode === 'inside') {
@@ -250,7 +289,7 @@ window.createMuseumVisit = function ({ stop, redraw, motionEnabled, joystick, wa
     }
   });
   return {
-    warm, start, url, advance,
+    start, url, advance,
     get active() { return mode !== 'gallery'; },
     get inside() { return mode === 'inside' && !child.contentDocument?.querySelector('dialog[open]'); },
     get print() { return item?.p.id; },
