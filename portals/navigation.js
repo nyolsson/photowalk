@@ -9,7 +9,7 @@ window.WalkPace = Object.freeze({
   }
 });
 
-// The museum and all six walks use the same screen-space input. Each scene
+// The museum and walks use the same screen-space input. Each scene
 // still owns its speed, pitch limits, collisions and tap destinations.
 window.createNavigation = function (view, {
   active = () => true, joystick = () => true, reserveWalk = () => false,
@@ -91,7 +91,7 @@ window.createNavigation = function (view, {
     }
     p.moved = true;
     lastTap = null;
-    change(e);
+    change(e, p === stick ? 'move' : 'look');
   };
 
   view.onpointerup = view.onpointercancel = view.onlostpointercapture = e => {

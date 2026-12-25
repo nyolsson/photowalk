@@ -20,34 +20,70 @@
   pointer-events: auto;
   user-select: none;
   -webkit-user-select: none;
-  border: 4px solid #c3a267;
-  border-radius: 11px;
-  color: #fff5de;
-  background: linear-gradient(125deg, #2a3644 0%, #171e29 61%, #111821 100%);
+  border: 5px solid #ffdfa5;
+  border-radius: 21px;
+  color: #151e2d;
+  background: linear-gradient(135deg, #ffe5b2, #edbc74);
   text-align: left;
   box-shadow: 0 6px 0 #745336, 0 11px 0 #403324, 4px 18px 18px #140e1260,
               inset 0 0 0 3px #ffdc9d26, inset 0 4px 2px #ffffff20;
   padding: 0 35px;
-  /* Match the 2× title-card lettering on this 4× wall surface. */
-  font: 600 36px/44px Arial, sans-serif;
-  letter-spacing: 2.5px;
-  text-transform: uppercase;
+  font: 750 68px/1.1 Arial, sans-serif;
+  letter-spacing: 1px;
   white-space: nowrap;
 }
 .portalSign[hidden] { display: none; }
 .portalSign svg {
   display: block;
   width: 100%;
-  margin-bottom: 23px;
-  color: #f6cd85;
+  margin-bottom: 28px;
 }
-.portalSign:focus-visible, .portalSign:hover {
-  background: linear-gradient(125deg, #42566a, #1d2a39 70%);
-  border-color: #ffe1a3;
-  color: white;
+.portalSign:is(:focus-visible,:hover), #enterWalk:is(:focus-visible,:hover) {
+  background: #ffebc9;
+  border-color: #fff8e7;
 }
 .portalSign:focus-visible { outline: 6px solid white; outline-offset: 10px; }
 .portalSign:active { box-shadow: 0 4px 0 #403324, 2px 9px 12px #140e1250; }
+#enterWalk, #walkHint {
+  position:absolute;
+  left:50%;
+  bottom:max(36px,env(safe-area-inset-bottom));
+  transform:translateX(-50%);
+  display:flex;
+  align-items:center;
+  gap:12px;
+  padding:14px 22px;
+  white-space:nowrap;
+  border:1px solid #ffe6b5;
+  border-radius:100px;
+  font:650 18px/1.2 system-ui,sans-serif;
+  letter-spacing:.02em;
+  box-shadow:0 3px 0 #80582f,0 6px 20px #06080f66;
+}
+#enterWalk {
+  pointer-events:auto;
+  color:#172132;
+  background:linear-gradient(120deg,#ffe6b9,#efbe78);
+}
+#enterWalk:active { box-shadow:0 1px 0 #80582f; }
+#walkHint {
+  background:#101b2def;
+  color:#ffe3ad;
+  border-color:#c5a57688;
+  box-shadow:0 4px 18px #05080d40;
+}
+@media (max-width:960px) {
+  #enterWalk, #walkHint { font-size:16px; padding:11px 16px; gap:8px; }
+}
+@media (max-width:900px) and (orientation:landscape) {
+  #enterWalk, #walkHint { left:60%; bottom:max(18px,env(safe-area-inset-bottom)); }
+}
+@media (max-width:760px) and (orientation:portrait), (max-width:700px) {
+  #enterWalk, #walkHint {
+    left:50%; bottom:calc(112px + env(safe-area-inset-bottom));
+    font-size:clamp(13px,4vw,16px);
+  }
+}
 #museum header, #museum footer, #plaques { transition: opacity .22s; }
 #museum[inert] :is(header,footer,#plaques) { opacity: 0; }
 

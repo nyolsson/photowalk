@@ -8,7 +8,7 @@
   // Generated from the catalogue in permanent analytics area order.
   const walks = { pantheon: 42, 'spanish-steps': 18, 'around-the-bend': 22,
     'split-decision': 23, 'the-golden-path': 46, 'beyond-the-parapet': 30,
-    'the-keyhole': 66 };
+    'the-keyhole': 66, 'arches-after-dark': 2, 'colosseum-at-blue-hour': 41 };
   const slug = document.querySelector?.('meta[name="walk-id"]')?.content || location.pathname.split('/')[2];
   const direct = Object.hasOwn(walks, slug) ? walks[slug] : 0;
   // A mismatched or older page must never turn a walk into a viewer visit.

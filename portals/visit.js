@@ -1,7 +1,7 @@
 'use strict';
 // Create a single walk frame only on explicit entry. Hover, focus and camera
 // movement must never load a document or consume a walk rate-limit slot.
-window.createMuseumVisit = function ({ stop, redraw, motionEnabled, joystick, walkPercent }) {
+window.createMuseumVisit = function ({ stop, redraw, land, motionEnabled, joystick, walkPercent }) {
   const museum = document.getElementById('museum');
   const stage = document.getElementById('crossing');
   const target = document.getElementById('destination');
@@ -26,7 +26,7 @@ window.createMuseumVisit = function ({ stop, redraw, motionEnabled, joystick, wa
   let fade, settleFrame, blackAt, drawnAt;
   // Retain the existing timing diagnostic for on-demand visits.
   const onDemand = new URLSearchParams(location.search).get('preload') === 'off';
-  let restoreButton = false;
+  let restoreButton = false, destination = null;
 
   function clearTimers() {
     clearTimeout(timer);
@@ -191,6 +191,7 @@ window.createMuseumVisit = function ({ stop, redraw, motionEnabled, joystick, wa
     firstPaint = blackAt = null;
     stop();
     item = next;
+    destination = next;
     restoreButton = keyboard;
     mode = 'entering';
     museum.inert = true;
@@ -237,6 +238,13 @@ window.createMuseumVisit = function ({ stop, redraw, motionEnabled, joystick, wa
     if (!wasLive) resetCurtain();
     if (child) child.inert = true;
     crossing = false;
+    // Keep the entry URL and history intact until popstate. Repaint the
+    // destination underneath the live frame before the crossfade begins.
+    if (wasLive && destination !== item) {
+      progress = 0;
+      item = destination;
+      land(item.p);
+    }
     target.classList.remove('live');
     waiting.hidden = true;
     const finish = () => {
@@ -248,7 +256,7 @@ window.createMuseumVisit = function ({ stop, redraw, motionEnabled, joystick, wa
       museum.inert = false;
       const focus = restoreButton && !item.button.hidden ? item.button : document.getElementById('view');
       focus.focus({ preventScroll: true });
-      item = null;
+      item = destination = null;
       redraw();
     };
     if (wasLive && motionEnabled()) setTimeout(finish, 360);
@@ -284,6 +292,9 @@ window.createMuseumVisit = function ({ stop, redraw, motionEnabled, joystick, wa
 
     } else if (message === 'failed' && ['entering','closing','starting'].includes(mode)) {
       fail();
+    } else if (message === 'arrive' && mode === 'inside') {
+      if (e.data.id === item.entry.id) destination = item;
+      else if (item.partner && e.data.id === item.partner.entry.id) destination = item.partner;
     } else if (message === 'return' && mode === 'inside') {
       leave();
     }

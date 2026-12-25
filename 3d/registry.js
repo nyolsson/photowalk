@@ -7,5 +7,7 @@ window.exhibits = [
   { id: 'split-decision', photo: 'Split Decision' },
   { id: 'the-golden-path', photo: 'The Golden Path' },
   { id: 'beyond-the-parapet', photo: 'Beyond the Parapet' },
-  { id: 'the-keyhole', photo: 'The Keyhole', featured: true }
+  { id: 'the-keyhole', photo: 'The Keyhole', featured: true },
+  { id: 'arches-after-dark', photo: 'Arches After Dark' },
+  { id: 'colosseum-at-blue-hour', photo: 'Colosseum at Blue Hour' }
 ];

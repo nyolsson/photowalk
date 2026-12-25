@@ -6,7 +6,7 @@ window.MuseumVisit = (() => {
   const embedded = parent !== window && location.hash === '#museum';
   document.documentElement.classList.toggle('in-museum', embedded);
   const origin = location.protocol === 'file:' ? '*' : location.origin;
-  const send = event => parent.postMessage({ museumVisit: event }, origin);
+  const send = (event, detail) => parent.postMessage({ museumVisit: event, ...detail }, origin);
   let started = false, motion = true, joystick = true;
 
   let walkPercent = 50, activate;
@@ -59,8 +59,25 @@ window.MuseumVisit = (() => {
     if (mobile) describeTouch(document.getElementById('touchGuide'), joystick);
   }
 
+  // The last camera reached determines the way out, even midway back.
+  // Ordinary standalone walks never opt into a museum return control.
+  let arrival;
+  function arrive(id) {
+    const slug = document.querySelector('meta[name="walk-id"]')?.content;
+    const source = window.exhibits?.find(entry => entry.id === slug);
+    const stop = window.exhibits?.find(entry => entry.id === id);
+    if (!source || !stop || (source !== stop &&
+        (source.partner !== stop.id || stop.partner !== source.id))) return false;
+    if (arrival === id) return true;
+    if (embedded) send('arrive', { id });
+    else if (!arrival) addReturnControl();
+    arrival = id;
+    return true;
+  }
+
   function leave() {
     if (embedded) send('return');
+    else if (arrival) location.assign('../../index.html#walk=' + encodeURIComponent(arrival));
   }
 
   const printNumber = Number(document.currentScript.dataset.print);
@@ -102,8 +119,7 @@ window.MuseumVisit = (() => {
     };
   }
 
-  function connect(start) {
-    if (!embedded) { return directEntry(start); }
+  function addReturnControl() {
     const button = document.createElement('button');
     button.id = 'returnToMuseum';
     button.type = 'button';
@@ -115,11 +131,16 @@ window.MuseumVisit = (() => {
     document.body.append(button);
     window.addEventListener('keydown', event => {
       if (event.key !== 'Escape' || event.defaultPrevented || event.repeat ||
-          document.fullscreenElement || document.querySelector('dialog[open]') ||
+          document.fullscreenElement || document.webkitFullscreenElement || document.querySelector('dialog[open]') ||
           document.body.classList.contains('clean')) return;
       event.preventDefault();
       leave();
     }, true);
+  }
+
+  function connect(start) {
+    if (!embedded) { return directEntry(start); }
+    addReturnControl();
     let loading;
     function begin() {
       loading = Promise.resolve().then(start).catch(error => {
@@ -176,5 +197,5 @@ window.MuseumVisit = (() => {
       }
     });
   }
-  return { standby, afterEntry, addSplats, connect, leave, controls, walk, embedded, get motionEnabled() { return motion; } };
+  return { standby, afterEntry, addSplats, connect, arrive, leave, controls, walk, embedded, get motionEnabled() { return motion; } };
 })();

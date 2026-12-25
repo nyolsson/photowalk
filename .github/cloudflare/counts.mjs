@@ -1,7 +1,7 @@
 // Only totals leave the browser. Keys are bounded integers for known prints,
 // rooms, walk entrances and cells in the museum plan.
 // Generated from content/catalog.json in permanent analytics area order.
-export const walkPrints = [42,18,22,23,46,30,66];
+export const walkPrints = [42,18,22,23,46,30,66,2,41];
 export const walkAreas = walkPrints.map((print, i) => ({ area: i + 7, print }));
 
 // Inverse of portals/activity.js pathKey. Original paths stay in 0..168.

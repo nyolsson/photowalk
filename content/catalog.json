@@ -72,7 +72,7 @@
     {"id":68,"title":"Stay","asset":"gallery/prints/68.js","size":[2000,3000],"tile":[12,3492,320,480]}
   ],
   "walls": [
-    {"row":2,"name":"Spiral and Stone","ids":[1,2,3],"x":0,"z":12675,"X":0,"Z":9085,"w":649,"h":449,"scale":1},
+    {"row":2,"name":"Spiral and Stone","ids":[1,23,3],"x":0,"z":12675,"X":0,"Z":9085,"w":649,"h":449,"scale":1},
     {"row":2,"name":"Built for Speed","ids":[5,4,6],"x":1675,"z":8880,"X":4625,"Z":8880,"w":603,"h":396,"scale":1},
     {"row":2,"name":"Built for Speed","ids":[8,9,7],"x":5640,"z":8880,"X":9360,"Z":8880,"w":603,"h":396,"scale":1},
     {"row":2,"name":"Lines of Flight","ids":[10,12,11],"x":9600,"z":9057,"X":9600,"Z":12703,"w":590,"h":464,"scale":1},
@@ -83,7 +83,7 @@
     {"row":1,"name":"In Good Company","ids":[38],"x":5520,"z":4440,"X":6300,"Z":4440,"w":440,"h":330,"scale":1},
     {"row":1,"name":"Over the Rooftops","ids":[31],"x":6300,"z":4610,"X":6300,"Z":5700,"w":640,"h":447,"scale":1},
     {"row":1,"name":"Over the Rooftops","ids":[32],"x":6300,"z":7180,"X":6300,"Z":8270,"w":608,"h":415,"scale":1},
-    {"row":1,"name":"Last Light","ids":[21,41,40,39],"x":4680,"z":8440,"X":1620,"Z":8440,"w":500,"h":346,"scale":1},
+    {"row":1,"name":"Last Light","ids":[21,22,40,39],"x":4680,"z":8440,"X":1620,"Z":8440,"w":500,"h":346,"scale":1},
     {"row":1,"name":"Big Sur","ids":[66],"x":9380,"z":5818,"X":9380,"Z":7178,"w":852,"h":566,"scale":1},
     {"row":0,"name":"Weather in Silver","ids":[43,45,44],"x":0,"z":3820,"X":0,"Z":180,"w":642,"h":420,"scale":1},
     {"row":0,"name":"The High Road","ids":[51,47,48,49,50,52,54],"x":236,"z":0,"X":9364,"Z":0,"w":640,"h":416,"scale":1},
@@ -98,10 +98,12 @@
   "walks": [
     {"id":"pantheon","print":42,"slot":4,"area":7},
     {"id":"spanish-steps","print":18,"slot":5,"area":8},
-    {"id":"around-the-bend","print":22,"slot":2,"area":9},
-    {"id":"split-decision","print":23,"slot":1,"area":10},
-    {"id":"the-golden-path","print":46,"slot":6,"area":11},
+    {"id":"around-the-bend","print":22,"area":9},
+    {"id":"split-decision","print":23,"area":10},
+    {"id":"the-golden-path","print":46,"slot":2,"area":11},
     {"id":"beyond-the-parapet","print":30,"slot":3,"area":12},
-    {"id":"the-keyhole","print":66,"featured":true,"area":13}
+    {"id":"the-keyhole","print":66,"featured":true,"area":13},
+    {"id":"arches-after-dark","print":2,"slot":1,"area":14,"partner":"colosseum-at-blue-hour"},
+    {"id":"colosseum-at-blue-hour","print":41,"slot":6,"area":15,"partner":"arches-after-dark"}
   ]
 }

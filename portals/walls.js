@@ -3,8 +3,13 @@
 // Each is a real link in the exact perspective of its caption card.
 window.createExhibitWalls = function ({ photos, eye, visibleTo, visit, closeDistance }) {
   const entries = new Map();
-  const folders = new Set();
+  const folders = new Map();
   const signs = document.getElementById('plaques');
+  const enterWalk = document.getElementById('enterWalk');
+  let focused;
+  enterWalk.onclick = event => {
+    if (focused) visit.start(focused, event.detail === 0);
+  };
   const signWidth = 116, signHeight = 80, scale = 4;
   const rightEdge = 20, labelHeight = 48, gap = 14;
   for (const entry of window.exhibits) {
@@ -22,14 +27,14 @@ window.createExhibitWalls = function ({ photos, eye, visibleTo, visit, closeDist
     button.className = 'portalSign';
     button.style.width = signWidth * scale + 'px';
     button.style.height = signHeight * scale + 'px';
-    button.setAttribute('aria-label', 'Step inside the photo — ' + p.title);
+    button.setAttribute('aria-label', 'Walk in 3D — ' + p.title);
     button.innerHTML = `
-      <svg viewBox="0 0 108 21" aria-hidden="true" fill="none" stroke="currentColor"
-           stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M1 5q4-4 8 0t8 0t8 0t8 0M1 10.5q4-4 8 0t8 0t8 0t8 0M1 16q4-4 8 0t8 0t8 0t8 0"/>
-        <path d="M90 17 104 3M92 3h12v12" stroke-width="2.2"/>
+      <svg viewBox="0 0 84 24" aria-hidden="true" fill="none" stroke="currentColor"
+           stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <use href="#walkCube"/>
+        <path d="M63 12h18m-7-7 7 7-7 7"/>
       </svg>
-      <span>Step inside<br>the photo</span>`;
+      <span>Walk in 3D</span>`;
     const item = { entry, p, button, inView: false };
     button.onclick = event => {
       if (event.button || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
@@ -42,7 +47,13 @@ window.createExhibitWalls = function ({ photos, eye, visibleTo, visit, closeDist
     };
     signs.append(button);
     entries.set(p.id, item);
-    folders.add(entry.id);
+    folders.set(entry.id, item);
+  }
+
+  // A shared walk can only exit through its own two registered placards.
+  for (const item of folders.values()) {
+    const other = folders.get(item.entry.partner);
+    if (other?.entry.partner === item.entry.id) item.partner = other;
   }
 
   // Same camera basis and near clip as the vertex shader. Project the wall's
@@ -75,8 +86,9 @@ window.createExhibitWalls = function ({ photos, eye, visibleTo, visit, closeDist
     return true;
   }
 
-  function update(v, prints) {
+  function update(v, prints, centeredId) {
     const closePrints = [];
+    let next;
     for (const [id, item] of entries) {
       const { p, button } = item;
 
@@ -102,13 +114,19 @@ window.createExhibitWalls = function ({ photos, eye, visibleTo, visit, closeDist
       // A tap-to-approach stops here even on a phone. Keep the existing
       // high-detail trigger for larger screens and oblique views as well.
       if (!seen || !facing || dist >= 1450) continue;
+      if (id === centeredId) next = item;
       if (dist > closeDistance(p) + 10 && !prints.requestsFull(v, p)) continue;
       closePrints.push(p.id);
+    }
+    if (next !== focused) {
+      focused = next;
+      enterWalk.hidden = !next;
+      if (next) enterWalk.setAttribute('aria-label', 'Walk inside this photo in 3D — ' + next.p.title);
     }
     return closePrints;
   }
 
   return {
-    has: id => entries.has(id), update
+    has: id => entries.has(id), bySlug: slug => folders.get(slug), update
   };
 };

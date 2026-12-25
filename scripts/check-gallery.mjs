@@ -40,7 +40,7 @@ function checkLinks(catalog, read, photos) {
       Image:class {}, photos
     });
     const run = (code,filename) => runInContext(code,context,{filename,timeout:3000});
-    for (const name of ['3d/registry.js','portals/visit.js','portals/walls.js']) run(read(name),name);
+    for (const name of ['3d/registry.js','3d/partners.js','portals/visit.js','portals/walls.js']) run(read(name),name);
     run(listing,'3d/index.html');
     run('window.createExhibitWalls({photos,visit:window.createMuseumVisit({})})','portals/walls.js');
     assert.equal(main.children.length,catalog.walks.length,'3d/index.html — walk count');
@@ -50,7 +50,10 @@ function checkLinks(catalog, read, photos) {
       const link = main.children[i], [image,caption] = link.firstElementChild.children;
       const destination = id + '/' + (protocol==='file:'?'index.html':'');
       assert.equal(link.href,destination,'Walk directory link for '+id);
-      assert.equal(plaques.children[i].href,new URL('3d/'+destination,baseURI).href,'Placard link for '+id);
+      const plaque = plaques.children[i];
+      assert.equal(plaque.href,new URL('3d/'+destination,baseURI).href,'Placard link for '+id);
+      assert.match(plaque.innerHTML,/>\s*Walk in 3D\s*</,'Placard text for '+id);
+      assert.equal(plaque['aria-label'],'Walk in 3D — '+catalog.prints[print-1].title,'Placard label for '+id);
       assert.equal(image.src.split('?')[0],'thumbs/'+id+'.webp','Walk thumbnail for '+id);
       assert.equal(caption.children[0],catalog.prints[print-1].title,'Walk caption for '+id);
       if (protocol==='https:') assert.equal(head.children[i]?.href.split('?')[0],id+'/assets/entry.js','Walk prefetch for '+id);
@@ -74,7 +77,7 @@ export function checkGallery(catalog, read) {
     walls:{warm() {},has:id=>catalog.walks.some(w=>w.print===id+1)}, motionEnabled:()=>false
   });
   const run = (code,filename='gallery/museum.js') => runInContext(code,context,{filename,timeout:3000});
-  for (const file of ['gallery/collection.js','3d/registry.js','gallery/interactive.js','gallery/afterlight.js','gallery/art.js']) {
+  for (const file of ['gallery/collection.js','3d/registry.js','3d/partners.js','gallery/interactive.js','gallery/afterlight.js','gallery/art.js']) {
     run(read(file),file);
   }
   const museum = read('gallery/museum.js');
@@ -165,8 +168,17 @@ export function checkGallery(catalog, read) {
     main, 'Each Index button must open the corresponding photograph');
   assert.deepEqual(get('walkStrip').children.map(row => row.children[0].dataset.print), room, 'Through the Frame strip');
   assert.equal(get('featuredWalk').firstElementChild?.dataset.print, featured?.print, 'Featured shortcut');
-  assert.deepEqual(Array.from(run('interactive.tour.map(p=>p.id+1)')),
+  const tour = run('interactive.tour');
+  assert.deepEqual(Array.from(tour,p=>p.id+1),
     [...room.slice(0,3),...centre,...room.slice(3)],'Arrow order around the arch');
+  const headings = run('model.faces.filter(f=>f.text?.feature).map(f=>f.text)');
+  assert.equal(headings.length,tour.length,'Through the Frame heading count');
+  for (const p of tour) {
+    const matches = headings.filter(h=>h.feature===p);
+    assert.equal(matches.length,1,'Expected one wall heading for '+p.title);
+    // The centre print uses the wall name. Each side bay needs its own location.
+    if (room.includes(p.id+1)) assert(matches[0].location?.trim(),'Missing location for '+p.title);
+  }
 
   // Exercise real Index approaches with the gallery's instant travel option.
   const links = get('walkStrip').children.map((button,i)=>[button,room[i]]);

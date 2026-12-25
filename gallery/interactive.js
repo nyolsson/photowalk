@@ -16,8 +16,16 @@ window.createInteractiveGallery = function({photos, place, exhibits, kit, displa
   });
   // Looking in from In Passing, negative u is to the visitor's left.
   // Keep the six Index cards in order. The arrow tour also visits the arch.
-  const sequence = ['split-decision','around-the-bend','beyond-the-parapet',
-    'pantheon','spanish-steps','the-golden-path'];
+  const sequence = ['arches-after-dark','the-golden-path','beyond-the-parapet',
+    'pantheon','spanish-steps','colosseum-at-blue-hour'];
+  // Locations travel with the walk when the room is rehung. The gallery
+  // name on the print itself still belongs to the Index and tour.
+  const locations = {
+    'arches-after-dark':'Rome', 'colosseum-at-blue-hour':'Rome',
+    'split-decision':'Orvieto', 'around-the-bend':'Monte Sant’Angelo',
+    'beyond-the-parapet':'Monte Sant’Angelo', pantheon:'Rome',
+    'spanish-steps':'Rome', 'the-golden-path':'Madrid'
+  };
   const prints=sequence.map((key,i)=>{
     const item=exhibits.find(e=>e.id===key);
     const p=photos.find(f=>f.title===item.photo);
@@ -26,6 +34,7 @@ window.createInteractiveGallery = function({photos, place, exhibits, kit, displa
     const frame=place(p.id+1,4,name,start+d-58*n[2]+n[0]*12,z0+u+58*n[0]+n[2]*12,n,
       Math.min(length-274,620),ph>pw?475:412);
     plane.frame=frame;
+    plane.location=locations[key];
     return frame;
   });
   const tour=[...prints.slice(0,3),...centre,...prints.slice(3)];
@@ -156,6 +165,7 @@ window.createInteractiveGallery = function({photos, place, exhibits, kit, displa
       }
       const center=[frame.x,eye,frame.z];
       picture(frame,frame.id);
+      letters(at(eye+frame.height/2+107,3,-58),n,744,167,{feature:frame,location:p.location});
       for (const s of [-1,1]){
         const r=add(center,n,20.35);
         face(add(r,vert,s*(frame.height/2-1.6)),n,frame.width,2.6,accent,27);

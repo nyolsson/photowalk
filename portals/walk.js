@@ -115,7 +115,10 @@
       const {enter,home,size,interrupt,target,clearMotion,refresh} = hooks;
       this.navigation = MuseumVisit.controls(canvas,{
         active:() => hooks.walking && !info.open,
-        change:() => interrupt(),
+        change:(_, gesture) => {
+          if (gesture === 'look' && hooks.lookAround) hooks.lookAround();
+          else interrupt();
+        },
         rotate:(turn,tilt) => {
           hooks.state.yaw += turn;
           hooks.state.pitch = clamp(hooks.state.pitch+tilt,-1.54,1.04);
@@ -127,7 +130,8 @@
       canvas.onwheel = e => {
         if (!hooks.walking || e.ctrlKey) return;
         e.preventDefault();
-        interrupt();
+        if (hooks.lookAround) hooks.lookAround();
+        else interrupt();
         hooks.state.zoom = clamp(hooks.state.zoom*Math.exp(-e.deltaY*.0012),.8,1.6);
         refresh(3);
       };

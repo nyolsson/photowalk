@@ -56,11 +56,15 @@ export function checkCatalog(catalog) {
     const [row,x,z,s] = key.split('/');
     check(panels.has([row,x,z,-s].join('/')), 'Missing second face of panel ' + key);
   }
-  for (const { id, print, slot, area, featured } of walks) {
+  for (const { id, print, slot, area, featured, partner } of walks) {
     check(validSlug(id) && !slugs.has(id), 'Invalid or duplicate walk ID ' + id);
     check(positive(print) && print <= prints.length && !linked.has(print), 'Invalid or duplicate walk print ' + print + ' for ' + id);
     check(positive(area), 'Assign a permanent analytics area to ' + id);
     check(featured === undefined || typeof featured === 'boolean', 'Invalid featured flag for ' + id);
+    if (partner !== undefined) {
+      check(partner !== id && walks.some(w => w.id === partner && w.partner === id),
+        'Walk partners must be reciprocal and distinct for ' + id);
+    }
     if (slot != null) {
       check(!featured && positive(slot), 'A room slot cannot be featured on a main wall (' + id + ').');
       place(print, 'Through the Frame slot ' + slot);
@@ -121,6 +125,15 @@ export function renderRegistry(catalog) {
     'window.exhibits = [\n' + entries.join(',\n') + '\n];\n';
 }
 
+// Studio checks the registry byte for byte. Keep walk connections separate.
+function renderPartners({walks}) {
+  const pairs = walks.filter(w => w.partner).map(({id,partner}) => [id,partner]);
+  return '// Generated from content/catalog.json. Load after registry.js.\n' +
+    '{\n  const partners = new Map(' + JSON.stringify(pairs) + ');\n' +
+    '  for (const entry of window.exhibits) {\n' +
+    '    if (partners.has(entry.id)) entry.partner = partners.get(entry.id);\n  }\n}\n';
+}
+
 // Preserve the existing classic scripts and the hand-written code around data sections.
 export function generatedFiles(catalog, read) {
   checkCatalog(catalog);
@@ -136,6 +149,7 @@ export function generatedFiles(catalog, read) {
     'gallery/museum.js': renderWalls(read('gallery/museum.js'), catalog.walls),
     'gallery/interactive.js': replaceOnce(read('gallery/interactive.js'), /^  const sequence = \[[^\]]*\];/gm, sequence, 'room sequence'),
     '3d/registry.js': renderRegistry(catalog),
+    '3d/partners.js': renderPartners(catalog),
     'portals/activity.js': replaceOnce(read('portals/activity.js'), /^  const walks = \{[^}]*\};/gm, mapping, 'walk counters'),
     [worker]: replaceOnce(read(worker), /^export const walkPrints = \[[^\]]*\];/gm, prints, 'report counters')
   };

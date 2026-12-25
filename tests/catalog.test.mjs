@@ -9,6 +9,22 @@ import { checkPage, checkPrint, inventory, validate } from '../scripts/validate.
 
 const base = JSON.parse(read(catalogPath));
 const draft = () => structuredClone(base);
+test('two entrances to one walk name each other and retain separate wall prints', () => {
+  const c = draft();
+  const a = c.walks.find(w => w.print === 2), b = c.walks.find(w => w.print === 41);
+  assert.equal(a.partner,b.id);
+  assert.equal(b.partner,a.id);
+  const window = {};
+  runInNewContext(read('3d/registry.js'),{window});
+  const entries = window.exhibits;
+  assert.ok(entries.every(e => !('partner' in e)), 'Keep the Studio registry format');
+  runInNewContext(read('3d/partners.js'),{window});
+  for (const w of [a,b]) assert.equal(entries.find(e => e.id === w.id).partner,w.partner);
+  for (const id of [a.id,'unknown',undefined]) {
+    a.partner = id;
+    assert.throws(() => checkCatalog(c),/reciprocal/);
+  }
+});
 const project = catalog => {
   const output = generatedFiles(catalog,read);
   return name => output[name] ?? read(name);
@@ -18,7 +34,7 @@ test('catalogue round trip and clean generated sections', () => {
   assert.deepEqual(JSON.parse(formatCatalog(base)),base);
   assert.deepEqual(changes(base),[]);
   for (const path of Object.keys(generatedFiles(base,read))) {
-    const load = name => name === path ? read(name).replace(/(hang\(\d,|const sequence = \[|const walks = \{|export const walkPrints = \[|window.exhibits = \[|"photoTitles": \[)/,'$1 ') : read(name);
+    const load = name => name === path ? read(name).replace(/(hang\(\d,|const partners = new Map|const sequence = \[|const walks = \{|export const walkPrints = \[|window.exhibits = \[|"photoTitles": \[)/,'$1 ') : read(name);
     assert.deepEqual(changes(base,load).map(([file]) => file),[path]);
   }
 });

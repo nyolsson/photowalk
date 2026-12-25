@@ -56,8 +56,8 @@ function hang(row, wall, numbers, x0,z0, x1,z1, maxSize=535, maxHeight=368) {
 }
 const a=left+door, b=right-door, c=right+door;
 const B=2*(run+thick), M=run+thick, E=M+run;
-// Studio [{"row":2,"name":"Spiral and Stone","ids":[1,2,3],"x":0,"z":12675,"X":0,"Z":9085,"w":649,"h":449,"scale":1},{"row":2,"name":"Built for Speed","ids":[5,4,6],"x":1675,"z":8880,"X":4625,"Z":8880,"w":603,"h":396,"scale":1},{"row":2,"name":"Built for Speed","ids":[8,9,7],"x":5640,"z":8880,"X":9360,"Z":8880,"w":603,"h":396,"scale":1},{"row":2,"name":"Lines of Flight","ids":[10,12,11],"x":9600,"z":9057,"X":9600,"Z":12703,"w":590,"h":464,"scale":1},{"row":2,"name":"City Light","ids":[13,15,14,17,16,19,20],"x":9410,"z":12880,"X":1735,"Z":12880,"w":620,"h":415,"scale":1},{"row":1,"name":"On the Wing","ids":[24,25,26,27,28,29],"x":0,"z":8330,"X":0,"Z":4550,"w":448,"h":340,"scale":1},{"row":1,"name":"In Good Company","ids":[33],"x":0,"z":4440,"X":780,"Z":4440,"w":440,"h":330,"scale":1},{"row":1,"name":"In Good Company","ids":[34,36,35,68,37],"x":1620,"z":4440,"X":4680,"Z":4440,"w":480,"h":338,"scale":1},{"row":1,"name":"In Good Company","ids":[38],"x":5520,"z":4440,"X":6300,"Z":4440,"w":440,"h":330,"scale":1},{"row":1,"name":"Over the Rooftops","ids":[31],"x":6300,"z":4610,"X":6300,"Z":5700,"w":640,"h":447,"scale":1},{"row":1,"name":"Over the Rooftops","ids":[32],"x":6300,"z":7180,"X":6300,"Z":8270,"w":608,"h":415,"scale":1},{"row":1,"name":"Last Light","ids":[21,41,40,39],"x":4680,"z":8440,"X":1620,"Z":8440,"w":500,"h":346,"scale":1},{"row":1,"name":"Big Sur","ids":[66],"x":9380,"z":5818,"X":9380,"Z":7178,"w":852,"h":566,"scale":1},{"row":0,"name":"Weather in Silver","ids":[43,45,44],"x":0,"z":3820,"X":0,"Z":180,"w":642,"h":420,"scale":1},{"row":0,"name":"The High Road","ids":[51,47,48,49,50,52,54],"x":236,"z":0,"X":9364,"Z":0,"w":640,"h":416,"scale":1},{"row":0,"name":"Last Light on Water","ids":[55,56,57],"x":9600,"z":180,"X":9600,"Z":3820,"w":640,"h":425,"scale":1},{"row":0,"name":"Along the Tide Line","ids":[58,59,60],"x":9380,"z":4000,"X":5640,"Z":4000,"w":615,"h":399,"scale":1},{"row":0,"name":"Along the Tide Line","ids":[61,62,63],"x":4614,"z":4000,"X":1686,"Z":4000,"w":615,"h":399,"scale":1},{"row":0,"name":"The Sierra","ids":[64],"x":3200,"z":2000,"s":-1,"w":705,"h":455,"scale":1},{"row":0,"name":"The Sierra","ids":[65],"x":3200,"z":2000,"s":1,"w":705,"h":455,"scale":1},{"row":0,"name":"Pacific Dusk","ids":[53],"x":6400,"z":2000,"s":-1,"w":705,"h":455,"scale":1},{"row":0,"name":"Pacific Dusk","ids":[67],"x":6400,"z":2000,"s":1,"w":705,"h":455,"scale":1}]
-hang(2,"Spiral and Stone",[1,2,3],0,12675,0,9085,649,449);
+// Studio [{"row":2,"name":"Spiral and Stone","ids":[1,23,3],"x":0,"z":12675,"X":0,"Z":9085,"w":649,"h":449,"scale":1},{"row":2,"name":"Built for Speed","ids":[5,4,6],"x":1675,"z":8880,"X":4625,"Z":8880,"w":603,"h":396,"scale":1},{"row":2,"name":"Built for Speed","ids":[8,9,7],"x":5640,"z":8880,"X":9360,"Z":8880,"w":603,"h":396,"scale":1},{"row":2,"name":"Lines of Flight","ids":[10,12,11],"x":9600,"z":9057,"X":9600,"Z":12703,"w":590,"h":464,"scale":1},{"row":2,"name":"City Light","ids":[13,15,14,17,16,19,20],"x":9410,"z":12880,"X":1735,"Z":12880,"w":620,"h":415,"scale":1},{"row":1,"name":"On the Wing","ids":[24,25,26,27,28,29],"x":0,"z":8330,"X":0,"Z":4550,"w":448,"h":340,"scale":1},{"row":1,"name":"In Good Company","ids":[33],"x":0,"z":4440,"X":780,"Z":4440,"w":440,"h":330,"scale":1},{"row":1,"name":"In Good Company","ids":[34,36,35,68,37],"x":1620,"z":4440,"X":4680,"Z":4440,"w":480,"h":338,"scale":1},{"row":1,"name":"In Good Company","ids":[38],"x":5520,"z":4440,"X":6300,"Z":4440,"w":440,"h":330,"scale":1},{"row":1,"name":"Over the Rooftops","ids":[31],"x":6300,"z":4610,"X":6300,"Z":5700,"w":640,"h":447,"scale":1},{"row":1,"name":"Over the Rooftops","ids":[32],"x":6300,"z":7180,"X":6300,"Z":8270,"w":608,"h":415,"scale":1},{"row":1,"name":"Last Light","ids":[21,22,40,39],"x":4680,"z":8440,"X":1620,"Z":8440,"w":500,"h":346,"scale":1},{"row":1,"name":"Big Sur","ids":[66],"x":9380,"z":5818,"X":9380,"Z":7178,"w":852,"h":566,"scale":1},{"row":0,"name":"Weather in Silver","ids":[43,45,44],"x":0,"z":3820,"X":0,"Z":180,"w":642,"h":420,"scale":1},{"row":0,"name":"The High Road","ids":[51,47,48,49,50,52,54],"x":236,"z":0,"X":9364,"Z":0,"w":640,"h":416,"scale":1},{"row":0,"name":"Last Light on Water","ids":[55,56,57],"x":9600,"z":180,"X":9600,"Z":3820,"w":640,"h":425,"scale":1},{"row":0,"name":"Along the Tide Line","ids":[58,59,60],"x":9380,"z":4000,"X":5640,"Z":4000,"w":615,"h":399,"scale":1},{"row":0,"name":"Along the Tide Line","ids":[61,62,63],"x":4614,"z":4000,"X":1686,"Z":4000,"w":615,"h":399,"scale":1},{"row":0,"name":"The Sierra","ids":[64],"x":3200,"z":2000,"s":-1,"w":705,"h":455,"scale":1},{"row":0,"name":"The Sierra","ids":[65],"x":3200,"z":2000,"s":1,"w":705,"h":455,"scale":1},{"row":0,"name":"Pacific Dusk","ids":[53],"x":6400,"z":2000,"s":-1,"w":705,"h":455,"scale":1},{"row":0,"name":"Pacific Dusk","ids":[67],"x":6400,"z":2000,"s":1,"w":705,"h":455,"scale":1}]
+hang(2,"Spiral and Stone",[1,23,3],0,12675,0,9085,649,449);
 hang(2,"Built for Speed",[5,4,6],1675,8880,4625,8880,603,396);
 hang(2,"Built for Speed",[8,9,7],5640,8880,9360,8880,603,396);
 hang(2,"Lines of Flight",[10,12,11],9600,9057,9600,12703,590,464);
@@ -68,7 +68,7 @@ hang(1,"In Good Company",[34,36,35,68,37],1620,4440,4680,4440,480,338);
 hang(1,"In Good Company",[38],5520,4440,6300,4440,440,330);
 hang(1,"Over the Rooftops",[31],6300,4610,6300,5700,640,447);
 hang(1,"Over the Rooftops",[32],6300,7180,6300,8270,608,415);
-hang(1,"Last Light",[21,41,40,39],4680,8440,1620,8440,500,346);
+hang(1,"Last Light",[21,22,40,39],4680,8440,1620,8440,500,346);
 hang(1,"Big Sur",[66],9380,5818,9380,7178,852,566);
 hang(0,"Weather in Silver",[43,45,44],0,3820,0,180,642,420);
 hang(0,"The High Road",[51,47,48,49,50,52,54],236,0,9364,0,640,416);
@@ -505,7 +505,7 @@ function pathTo(destination) {
   }
   return route;
 }
-let route = [], selectedPhoto = -1;
+let route = [], guideView = true, selectedPhoto = -1;
 // One visitor preference controls the gallery, the crossing and the walk.
 // Storage can be unavailable for local files or private browsing.
 const motionEffects = $('motionEffects');
@@ -525,6 +525,7 @@ const angleDelta = (a)=>Math.atan2(Math.sin(a), Math.cos(a));
 // The crossing uses its own projection and leaves the visitor's pose intact.
 const visit = createMuseumVisit({
   stop: stopInput,
+  land: landAtPrint,
   joystick: () => joystickEnabled,
   walkPercent: () => speed.valueAsNumber,
   redraw: schedule,
@@ -539,6 +540,7 @@ function travel(point, heading, quick = false) {
   const steps = pathTo(point);
   if (!steps.length) return;
   stopInput();
+  guideView = true;
   route = steps.map((p, i)=>{
     const last = steps[i - 1] || {
       x,
@@ -562,7 +564,7 @@ function followPath(dt) {
     const end = route[route.length - 1];
     x = end.x;
     z = end.z;
-    yaw = end.heading;
+    if (guideView) yaw = end.heading;
     route = [];
     return;
   }
@@ -571,11 +573,11 @@ function followPath(dt) {
   const k = Math.min(speed * dt / Math.max(1, Math.hypot(dx, dz)), 1 - Math.exp(-dt * easing));
   x += dx * k;
   z += dz * k;
-  yaw += angleDelta(p.heading - yaw) * (1 - Math.exp(-dt * 5));
-  if (Math.hypot(p.x - x, p.z - z, 500 * angleDelta(p.heading - yaw)) >= 2) return;
+  if (guideView) yaw += angleDelta(p.heading - yaw) * (1 - Math.exp(-dt * 5));
+  if (Math.hypot(p.x - x, p.z - z, guideView ? 500 * angleDelta(p.heading - yaw) : 0) >= 2) return;
   x = p.x;
   z = p.z;
-  yaw = p.heading;
+  if (guideView) yaw = p.heading;
   route.shift();
 }
 
@@ -594,19 +596,33 @@ function viewingSpot(p) {
   return { offset, distance };
 }
 
-function approach(id, quick = false) {
-  const p = hangings[id];
+function preparePrintView(p) {
   galleryZoom = 1;
   // Load the print on approach. The walk waits for its own click.
   if (!navigator.connection?.saveData) MuseumArt.url(p.id).catch(() => {});
   const { offset, distance } = viewingSpot(p);
   const [nx, , nz] = p.n;
-  selectedPhoto = id;
+  selectedPhoto = p.slot;
   pitch = 0;
-  travel({
+  return {
     x: p.x + distance * nx + offset * nz,
-    z: p.z + distance * nz - offset * nx
-  }, Math.atan2(-nx, nz), quick);
+    z: p.z + distance * nz - offset * nx,
+    yaw: Math.atan2(-nx, nz)
+  };
+}
+
+function approach(id, quick = false) {
+  const { x, z, yaw } = preparePrintView(hangings[id]);
+  travel({ x, z }, yaw, quick);
+}
+
+function landAtPrint(p) {
+  stopInput();
+  walkOverview = false;
+  cameraHeight = eye;
+  ({ x, z, yaw } = preparePrintView(p));
+  // The normal frame loop is paused while a walk covers the gallery.
+  draw(cameraHeight);
 }
 
 function selectPhoto(id) {
@@ -706,12 +722,12 @@ function museumGuests() {
   const groups = [
     // Start and end prints, heights, phase, seconds per leg and wall distance.
     [48,50,[351,322],4,17], [58,59,[338],11,19],
-    [34,36,[354,218,324],2,16], [41,40,[334],8,18],
+    [34,36,[354,218,324],2,16], [22,40,[334],8,18],
     [8,9,[354,216,326],3,17], [15,14,[328,344],10,20],
     // Side walls give the new parties their own routes, away from the centre.
     [43,45,[343,229],7,21,735], [55,56,[329],14,16,510],
     [24,25,[339,353],12,17,545], [29,28,[326,233],5,20,740],
-    [1,2,[345,319,243],9,19,670], [11,12,[332,358],1,18,535]
+    [1,23,[345,319,243],9,19,670], [11,12,[332,358],1,18,535]
   ].map(([a,b,heights,phase,period,standOff=600],id)=>{
     const from=photos[a-1], to=photos[b-1];
     const [nx,,nz]=from.n;
@@ -956,6 +972,7 @@ window.onkeydown = (e)=>{
     }
     return;
   }
+  if (/^[wasd]$/i.test(e.key)) route = [];
   keys.add(e.key.toLowerCase());
   if (e.key === 'Shift' && !e.repeat) updatePace();
   schedule();
@@ -992,8 +1009,9 @@ const navigation = createNavigation(view, {
     yaw += turn;
     pitch = Math.max(-1.3, Math.min(1.3, pitch + tilt));
   },
-  change(e) {
-    route = [];
+  change(e, gesture) {
+    if (gesture === 'look') guideView = false;
+    else route = [];
     if (e.pointerType === 'mouse') view.style.cursor = 'grabbing';
     schedule();
   },
@@ -2143,7 +2161,7 @@ function loadMaterials(gl) {
   return { texture, neutral, bind, ready: ()=>!pending, dispose: ()=>{ disposed = true; } };
 }
 
-const atlasWidth = 2048, atlasHeight = 2048;
+const atlasWidth = 2048, atlasHeight = 2560;
 
 function uploadSigns(gl, texture, model) {
   // A single transparent atlas is used for all typesetting in the building.
@@ -2207,10 +2225,17 @@ function uploadSigns(gl, texture, model) {
       line('Main galleries', 53, '500 26px Arial, sans-serif', '#edc889', 4);
       line(rooms[1].name, 118, '500 53px Arial, sans-serif', '#fff8e6', 6);
     } else if (t.feature) {
-      line(t.feature.title, 72, '400 72px Georgia, serif', '#fff4dd', 5);
-      line(t.feature.wall.toUpperCase(), 139, '500 23px Arial, sans-serif', '#e5bd83', 9);
+      // Match the museum's small caps and fit the entire line without stretching it.
+      const titleFont = size => '600 '+size+'px -apple-system, BlinkMacSystemFont, system-ui, "Helvetica Neue", Arial, sans-serif';
+      ctx.font = 'small-caps '+titleFont(68);
+      ctx.letterSpacing = '2px';
+      const fit = Math.min(1, w * .94 / ctx.measureText(t.feature.title).width);
+      line(t.feature.title, 70, titleFont(68 * fit), '#fff4dd', 2 * fit);
+      const place = (t.location ?? t.feature.wall).toUpperCase();
+      line(place, 139, '500 23px Arial, sans-serif', '#e5bd83', 9);
+      const inset = Math.max(121, ctx.measureText(place).width / 2 + 34);
       ctx.fillStyle='#bc925d';
-      for (const s of [-1,1]) ctx.fillRect(w/2+s*166-45,137,90,1.6);
+      for (const s of [-1,1]) ctx.fillRect(w/2+s*(inset+45)-45,137,90,1.6);
     } else if (t.sign) {
       ctx.shadowBlur = 6;
       ctx.shadowOffsetY = 5;
@@ -2507,12 +2532,17 @@ function uploadGeometry(gl, model, sculptureMesh) {
     count: (sculptureMesh.starts[i + 1] ?? sculptureMesh.data.length / stride) - start
   }));
   const scene = { halls, floor, works };
-  // The offline mesh occlusion is keyed by this exact vertex stream.
+  // All shaded surfaces precede the lettering. The original bake includes
+  // the old labels but predates the six new side headings, each one quad.
   const shade=window.furnitureShade ? atob(window.furnitureShade) : '';
-  if(shade.length===vertices.length/stride)for(let i=0;i<at;i+=stride) {
-    const k=shade.charCodeAt(i/stride)/255;
-    if(k===1)continue;
-    for(let channel=6;channel<9;channel++)vertices[i+channel]*=k;
+  const headings = text.filter(q=>q.text?.location).length * 6;
+  const shadedEnd = (floor.first + floor.count) * stride;
+  if(shade.length===vertices.length/stride || shade.length+headings===vertices.length/stride) {
+    for(let i=0;i<shadedEnd;i+=stride) {
+      const k=shade.charCodeAt(i/stride)/255;
+      if(k===1)continue;
+      for(let channel=6;channel<9;channel++)vertices[i+channel]*=k;
+    }
   }
   // Compact in place after the light bake. An index still addresses the
   // original triangle stream, so the section and print offsets stay valid.
@@ -3000,7 +3030,12 @@ function makeInterior() {
       const v = lastView = camera(F, eyeHeight, heading, tilt);
       v.halls = scene.halls.filter(g=>v.visible(g));
       v.works = scene.works.filter(throughDoors);
-      v.closePrints = t > 0 ? [] : walls.update(v, prints);
+      if (t > 0) v.closePrints = [];
+      else {
+        const centered = hangings[pickPhoto({dx:v.s*v.cp, dy:v.sp, dz:-v.c*v.cp}, false)];
+        v.closePrints = walls.update(v, prints, centered?.id);
+        $('walkHint').hidden = !atDoor();
+      }
       gl.uniform3f(u.eyePos,x,eyeHeight,z);
       // Each visit takes its light from the local hour. Lighting never touches a print.
       const hour=new Date().getHours();
@@ -3631,7 +3666,14 @@ window.PortfolioActivity?.museum(() => {
   if (p) return (p.id + 1) * 10;
 });
 
-// The welcome guide opens over the featured wall.
-showGuide(true);
+// Returning from a standalone walk lands at the print, without reopening
+// the welcome guide or loading the walk again.
+const arrival = walls.bySlug(new URLSearchParams(location.hash.slice(1)).get('walk'));
+if (arrival) {
+  describeControls(primaryTouch());
+  updateScreenControl();
+  landAtPrint(arrival.p);
+  view.focus({ preventScroll: true });
+} else showGuide(true);
 schedule();
 })();

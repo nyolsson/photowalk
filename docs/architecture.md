@@ -10,6 +10,7 @@ Each print has an explicit one-based `id`, `title`, `asset`, `size` in pixels an
 | --- | --- | --- |
 | Print title, size and tile | [gallery/collection.js](../gallery/collection.js) | Frames, labels, thumbnails, still viewer |
 | Main wall coordinates, panel faces and ordered IDs | [gallery/museum.js](../gallery/museum.js) from `// Studio` up to `const mainSequence=` | 3D geometry, Studio, main Index rows, keyboard route |
+| Reciprocal walk connections | [3d/partners.js](../3d/partners.js) | Museum and linked walk exits, separate from the Studio registry |
 | Walk ID and linked print number | [3d/registry.js](../3d/registry.js) | Directory, brass placards, featured shortcut |
 | Walk `slot`, left to right | `sequence` in [gallery/interactive.js](../gallery/interactive.js) | Through the Frame, Index strip, room markers, slideshow tail |
 | Walk `area` | `walks` in [portals/activity.js](../portals/activity.js) and `walkPrints` in [counts.mjs](../.github/cloudflare/counts.mjs) | Direct and embedded walk counters, Worker bounds and Studio reports |
@@ -20,9 +21,9 @@ The registry includes exact titles for compatibility with [placard matching](../
 
 Visitors start in **In Passing** facing the “Step Through the Frame” doorway. The Keyhole (66) is visible through the opening. The centre wall is authored in Studio’s middle row, east of the In Passing doorway. The renderer assigns it to physical room 4. The same wall coordinates set the featured shortcut, the arch, the map outline and the collision boundary. The threshold still gives a wide view of all seven walks.
 
-The numbered Index follows `mainSequence`, including the centre print. Its featured card leads to the same hanging. The six other walks occupy the angled bays and the separate Index strip. Inside the exhibition, `interactive.tour` inserts the centre print between slots 3 and 4 for the arrow keys. In the three traditional halls, `hallTour` follows the 60 prints there.
+The numbered Index follows `mainSequence`, including the centre print. Its featured card leads to the same hanging. Six walks occupy the angled bays and the separate Index strip. Arches After Dark and Colosseum at Blue Hour flank the room. Each of the seven photographs has a title and location above its frame. Inside the exhibition, `interactive.tour` inserts the centre print between slots 3 and 4 for the arrow keys. In the three traditional halls, `hallTour` follows 61 prints, including the walks for Split Decision in Human Geometry and Around the Bend in In Passing.
 
-For the slideshow, `routeOrder` combines the 61 numbered entries with the six side bays before sorting for lookup. The directory contains all seven walks. The slideshow starts on print 01 and displays permanent print number over total, so `67 / 67` can occur before the end. Keeping those numbers stable protects existing assets, links and reporting.
+For the slideshow, `routeOrder` combines the 62 numbered entries with the six side bays before sorting for lookup. The directory contains all nine walks. The slideshow starts on print 01 and displays permanent print number over total, so `68 / 68` can occur before the end. Keeping those numbers stable protects existing assets, links and reporting.
 
 The gallery and viewer use areas 0–6. Each walk has its own permanent number starting at 7. Path keys 0–168 retain the original 13-column layout. Adding area `k` appends its incoming and outgoing paths from `k²` through `(k+1)² − 1`. Reports decode both formats without rewriting stored rows. A preloaded frame does not start a timer. Embedded time starts when the museum reveals the walk.
 

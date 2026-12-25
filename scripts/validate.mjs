@@ -131,6 +131,7 @@ function checkWalk(walk, catalog, files, refs, load, binary) {
     assert(html.includes('id="'+key+'"'), page + ' — missing #'+key);
   }
   assert(refs.filter(path => path === thumb).length === 2 && refs.includes('portals/inside.css') && refs.includes(dir+'walk.css'), page + ' — check both thumbnail images and styles');
+  if (walk.partner) ordered(refs,['3d/registry.js','3d/partners.js','portals/inside.js'],page);
   ordered(refs,['portals/activity.js','portals/print-view.js','portals/navigation.js','portals/inside.js',dir+'assets/entry.js','portals/maps.js'],page);
   const entry = mapKeys(load(dir+'assets/entry.js'),dir+'assets/entry.js');
   const full = mapKeys(load(dir+'textures.js'),dir+'textures.js');
@@ -197,7 +198,7 @@ export function validate({load=read, binary=path=>readFileSync(join(root,path)),
     const folder = path.match(/^3d\/([^/]+)\//)?.[1];
     if (folder && folder !== 'thumbs') assert(catalog.walks.some(w=>w.id===folder),'Unregistered walk folder: '+folder);
   }
-  ordered(pages.get('index.html'),['3d/registry.js','portals/walls.js','portals/visit.js','gallery/collection.js','gallery/materials.js','gallery/art.js','gallery/afterlight.js','gallery/interactive.js','portals/navigation.js','gallery/museum.js'],'index.html');
+  ordered(pages.get('index.html'),['3d/registry.js','3d/partners.js','portals/walls.js','portals/visit.js','gallery/collection.js','gallery/materials.js','gallery/art.js','gallery/afterlight.js','gallery/interactive.js','portals/navigation.js','gallery/museum.js'],'index.html');
   ordered(pages.get('3d/index.html'),['3d/registry.js'],'3d/index.html');
   for (const p of catalog.prints) {
     expectFile(files,p.asset,catalogPath);
