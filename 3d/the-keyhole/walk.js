@@ -263,12 +263,13 @@
   document.addEventListener('fullscreenchange',()=>{body.classList.toggle('fullscreen',!!document.fullscreenElement);size()});
   async function load(){
     try{
-      // The full original is only needed by the camera control.
-      const original=document.createElement('script');
-      original.src='../../gallery/prints/66.js?v=2';
-      original.fetchPriority='low';
-      original.onload=()=>MuseumArt.url(65).then(WalkMaps.showPrint);
-      document.head.append(original);
+      if (MuseumVisit.embedded) {
+        const original=document.createElement('script');
+        original.src='../../gallery/prints/66.js?v=2';
+        original.fetchPriority='low';
+        original.onload=()=>MuseumArt.url(65).then(WalkMaps.showPrint);
+        document.head.append(original);
+      }
       const images=await WalkMaps.first();
       renderer=new T.WebGLRenderer({canvas:view,antialias:true,powerPreference:'high-performance'});
       const limit=min(mobile?2900:4300,renderer.capabilities.maxTextureSize);

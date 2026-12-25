@@ -89,3 +89,29 @@ test('entry starts once and reveals even if all animation callbacks stall',()=>{
   assert.equal(nodes.waiting.hidden,true);
   assert.equal(timers.size,0);
 });
+
+test('direct links request the matching print and wait for Explore', async () => {
+  const read = path => readFileSync(new URL('../'+path,import.meta.url),'utf8');
+  for (const {id,print} of JSON.parse(read('content/catalog.json')).walks) {
+    const html = read('3d/'+id+'/index.html');
+    const number = html.match(/inside\.js[^>]*data-print="(\d+)"/)[1];
+    assert.equal(Number(number),print);
+    const nodes = {}, scripts = [];
+    const window = {addEventListener(){},removeEventListener(){}};
+    const document = {
+      currentScript:{dataset:{print:number}},documentElement:{classList:{toggle(){}}},
+      body:{classList:{remove(){}}}, head:{append(script){scripts.push(script)}},
+      createElement:()=>({}), getElementById:key=>nodes[key]??={
+        replaceChildren(){},cloneNode:()=>({childNodes:[]})
+      }
+    };
+    runInNewContext(read('portals/inside.js'),{window,parent:window,document,
+      location:new URL('https://museum.invalid/3d/'+id+'/'),matchMedia:()=>({matches:false})});
+    let starts = 0;
+    window.MuseumVisit.connect(()=>starts++);
+    assert.equal(starts,0);
+    assert.equal(scripts[0].src.split('?')[0],'../../gallery/prints/'+print+'.js');
+    await nodes.enter.onclick();
+    assert.equal(starts,1);
+  }
+});

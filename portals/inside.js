@@ -63,8 +63,47 @@ window.MuseumVisit = (() => {
     if (embedded) send('return');
   }
 
+  const printNumber = Number(document.currentScript.dataset.print);
+  function directEntry(start) {
+    showControls();
+    const button = document.getElementById('enter');
+    const label = document.getElementById('enterText');
+    const originalClick = button.onclick;
+    document.body.classList.remove('opening');
+
+    // Keep the preview visible if the full gallery print is unavailable.
+    if (printNumber) {
+      const script = document.createElement('script');
+      script.src = '../../gallery/prints/' + String(printNumber).padStart(2, '0') +
+        (printNumber === 66 ? '.js?v=2' : '.js');
+      script.onload = () => MuseumArt.url(printNumber - 1).then(WalkMaps.showPrint);
+      document.head.append(script);
+    }
+
+    function keyboard(event) {
+      if (event.key !== 'Enter' || event.repeat || event.altKey || event.metaKey || event.ctrlKey ||
+          event.target.closest?.('button,a,input,summary') || document.querySelector('dialog[open]')) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      button.click();
+    }
+    window.addEventListener('keydown', keyboard, true);
+    button.onclick = async () => {
+      window.removeEventListener('keydown', keyboard, true);
+      button.disabled = true;
+      label.textContent = 'Loading…';
+      try {
+        await start();
+      } finally {
+        button.onclick = originalClick;
+        label.textContent = 'Explore';
+        button.disabled = false;
+      }
+    };
+  }
+
   function connect(start) {
-    if (!embedded) { showControls(); start(); return; }
+    if (!embedded) { return directEntry(start); }
     const button = document.createElement('button');
     button.id = 'returnToMuseum';
     button.type = 'button';
