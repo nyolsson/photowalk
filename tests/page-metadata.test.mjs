@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { runInNewContext } from 'node:vm';
 import { walks as aliases } from '../.github/cloudflare/routes.mjs';
 import { catalogPath } from '../scripts/catalog-core.mjs';
 import { read } from '../scripts/catalog.mjs';
@@ -42,5 +43,35 @@ test('visitor pages permit zoom and walk help buttons identify their dialogs', (
     assert.match(html, /<button id="help"[^>]*aria-haspopup="dialog"[^>]*aria-controls="info"/, file);
     assert.match(html, /<dialog id="info"/, file);
     assert.match(html, /href="walk\.css[^"]*"[^>]*>[\s\S]*href="\.\.\/\.\.\/portals\/inside\.css/, file);
+  }
+});
+
+test('both Rome help dialogs already show the capture details used on entry and arrival', () => {
+  const THREE = runInNewContext(read('vendor/three.min.js')+'\nTHREE');
+  const passage = read('3d/arches-after-dark/passage.js');
+  const noop = () => {};
+  const arches = 'arches-after-dark', blue = 'colosseum-at-blue-hour';
+  for (const [id, partner] of [[arches,blue],[blue,arches]]) {
+    const window = {}, nodes = {};
+    const element = key => key === 'returnToMuseum' ? null :
+      nodes[key] ??= { setAttribute:noop, querySelector:() => element('h1') };
+    const document = { getElementById:element, body:{classList:{add:noop}} };
+    runInNewContext(passage, {window, document, THREE, MuseumVisit:{arrive:noop, motionEnabled:false}});
+    const walk = window.romePassage({
+      ready:true, canvas:{focus:noop}, renderer:{render:noop}, keys:new Set(),
+      navigation:{reset:noop}, showKeys:noop
+    }, {id});
+    function checkHelp(stop) {
+      const file = '3d/'+stop+'/index.html';
+      const dialog = single(read(file), /<dialog id="info" aria-labelledby="aboutTitle">([\s\S]*?)<\/dialog>/g, file);
+      for (const field of ['aboutTitle','time','lens','settings']) {
+        const initial = single(dialog, new RegExp('id="'+field+'">([^<]*)<','g'), file);
+        assert.equal(initial, nodes[field].textContent, file+' — '+field);
+      }
+    }
+    walk.enter();
+    checkHelp(id);
+    nodes.path.onclick();
+    checkHelp(partner);
   }
 });
