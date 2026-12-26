@@ -57,10 +57,11 @@ jobs:
           : "${CLOUDFLARE_API_TOKEN:?Missing API token in cloudflare-production}"
           ./node_modules/.bin/cf deploy --prebuilt --message "Photowalk $GITHUB_SHA"
 
-      - name: Verify the portfolio and crawler rules on both domains
+      - name: Verify both portfolio domains and the deployed Worker crawler rules
         run: |
           matches() {
             local response="$RUNNER_TEMP/museum-check"
+            echo "Checking https://$host/$2 as $1"
             curl -fsS --max-time 10 -A "$1" "https://$host/$2?deploy=$GITHUB_SHA" -o "$response" || return 1
             # Cloudflare adds a per-request challenge precursor before the closing body.
             if [[ "$3" == *.html ]]; then
@@ -69,17 +70,32 @@ jobs:
             cmp "$response" "public/$3"
           }
           blocked() {
-            test "$(curl -sS --max-time 10 -o /dev/null -w '%{http_code}' -A 'GPTBot/1.0' "https://$host/$1")" = 403
+            local response="$RUNNER_TEMP/blocked-check"
+            test "$(curl -sS --max-time 10 -o "$response" -w '%{http_code}' -A 'GPTBot/1.0' "https://$host/$1")" = 403 || return 1
+            if [[ "$host" == photowalk.nyolsson.workers.dev ]]; then
+              grep -Fxq "Automated collection is not supported." "$response"
+            fi
           }
-          for host in nathanolsson.com www.nathanolsson.com; do
+          # Cloudflare challenges simulated browsers and crawlers from Actions.
+          # Identify the release check on the zone and exercise crawler identities
+          # directly against the same deployed Worker.
+          agent='Photowalk-ReleaseCheck/1.0'
+          verify() {
+            if [[ "$host" == photowalk.nyolsson.workers.dev ]]; then
+              matches 'ChatGPT-User/1.0' '' index.html &&
+              matches 'Googlebot/2.1' '' index.html &&
+              blocked 'gallery/prints/01.js' && blocked '3d/parapet/textures.js'
+            else
+              matches "$agent" '' index.html &&
+              matches "$agent" '3d/parapet/' '3d/parapet/index.html' &&
+              matches "$agent" 'gallery/prints/01.js' 'gallery/prints/01.js' &&
+              curl -fsS --max-time 10 -A "$agent" "https://$host/robots.txt" | grep -q 'User-agent: GPTBot' &&
+              blocked 'gallery/prints/01.js' && blocked '3d/parapet/textures.js'
+            fi
+          }
+          for host in nathanolsson.com www.nathanolsson.com photowalk.nyolsson.workers.dev; do
             for attempt in {1..12}; do
-              if matches 'Mozilla/5.0' '' index.html &&
-                 matches 'ChatGPT-User/1.0' '' index.html &&
-                 matches 'Googlebot/2.1' '' index.html &&
-                 matches 'Mozilla/5.0' '3d/parapet/' '3d/parapet/index.html' &&
-                 matches 'Mozilla/5.0' 'gallery/prints/01.js' 'gallery/prints/01.js' &&
-                 curl -fsS --max-time 10 "https://$host/robots.txt" | grep -q 'User-agent: GPTBot' &&
-                 blocked 'gallery/prints/01.js' && blocked '3d/parapet/textures.js'; then
+              if verify; then
                 echo "Verified https://$host/"
                 break
               fi
