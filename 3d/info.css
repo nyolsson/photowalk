@@ -1,7 +1,12 @@
 #info .capture{display:block;margin:20px 0;font-size:15px;line-height:1.5}
 #info dt{margin-top:14px;font-weight:600;color:#faf7ef}
 #info dd{margin:2px 0 0;color:#d3d5d8}
-#info details{border-top:1px solid #ffffff26}
+#info details{border-top:1px solid #ffffff26;container-type:inline-size}
+#info,#title{overflow-wrap:anywhere}
+#dock .actions{flex-wrap:wrap}
+@media (pointer:fine) {
+  #dock {min-width: min(14em, (100% - var(--left) - 8px) / .783)}
+}
 #info summary{cursor:pointer;padding:12px 0;font-size:14px;color:#d8c5a9}
 
 /* The walk dock and its desktop guide share the same keyboard and mouse layout. */
@@ -28,7 +33,7 @@
 }
 .walkLegend .keys {
   display: grid;
-  grid-template-columns: repeat(3,21px);
+  grid-template-columns: repeat(3,max(21px,1.1em));
   gap: 3px;
 }
 .walkLegend .keys kbd:first-child {
@@ -46,7 +51,8 @@
   justify-content: center;
 }
 .walkLegend .bindings {
-  gap: 21px;
+  flex-wrap: wrap;
+  gap: 5px 21px;
 }
 .walkLegend .binding {
   gap: 6px;
@@ -55,7 +61,7 @@
   border: 1px solid #ffffff4a;
   border-radius: 5px;
   padding: 0 5px;
-  font: 600 11px/19px Arial,sans-serif;
+  font: 600 11px/max(19px,1.15em) Arial,sans-serif;
   background: #ffffff0e;
   box-shadow: 0 1px #ffffff25;
   text-align: center;
@@ -81,4 +87,13 @@
 @media (max-width: 420px) {
   #desktopHelp .bindings {gap: 10px}
   #desktopHelp .mouse {gap: 4px; font-size: 11px}
+}
+/* Stack the guide when enlarged text leaves too little room for two columns. */
+@container (max-width: 16em) {
+  #desktopHelp {grid-template-columns: 1fr; row-gap: 12px}
+  #desktopHelp .keyCluster, #desktopHelp .bindings, #desktopHelp .mouse {
+    grid-column: 1;
+    grid-row: auto;
+    border: 0;
+  }
 }

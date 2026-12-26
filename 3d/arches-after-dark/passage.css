@@ -110,21 +110,22 @@ dialog b{color:#fcfaf1;font-weight:600}
 }
 .motion-off *,.motion-off #stage::after{transition:none!important;animation:none!important}
 .sr{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden;white-space:nowrap}
-#path{position:absolute;top:max(16px,calc(env(safe-area-inset-top) + 10px));right:max(18px,calc(env(safe-area-inset-right) + 10px));height:60px;padding:6px 15px 6px 6px;border-radius:13px;border:var(--line);background:var(--glass);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);box-shadow:0 3px 20px #0002;gap:12px;text-align:left;touch-action:manipulation}
+#path,body #returnToMuseum.paired{height:auto;min-height:60px;max-width:calc(50% - 22px);overflow-wrap:anywhere}
+#path{position:absolute;top:max(16px,calc(env(safe-area-inset-top) + 10px));right:max(18px,calc(env(safe-area-inset-right) + 10px));padding:6px 15px 6px 6px;border-radius:13px;border:var(--line);background:var(--glass);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);box-shadow:0 3px 20px #0002;gap:12px;text-align:left;touch-action:manipulation}
 #path img{height:46px;width:69px;border-radius:7px;object-fit:cover}
 #path span span,#returnToMuseum span span{display:block}
 #action,#exitAction{font-size:10px;color:var(--champagne);letter-spacing:.13em;text-transform:uppercase;margin-bottom:5px}
 #destination,#exitPrint{font-size:14px;letter-spacing:0}
 #path svg{width:17px}
 #path:hover{background:rgba(14,18,24,.92)}
-body #returnToMuseum.paired{height:60px;border-radius:13px;text-align:left;background:var(--glass);color:var(--ivory);gap:12px}
+body #returnToMuseum.paired{border-radius:13px;text-align:left;background:var(--glass);color:var(--ivory);gap:12px}
 body #returnToMuseum.paired:hover{background:rgba(14,18,24,.92)}
 .clean #path,.opening #path,body:not(.walk) #path{display:none}
 #stage::after{content:'';position:absolute;inset:0;pointer-events:none;background:linear-gradient(transparent 72%,#03060bb0);opacity:1;transition:opacity .35s}
 .walk #stage::after,.clean #stage::after{opacity:0}
 #notice{z-index:2}
 @media(max-width:730px),(max-height:500px){
- #path,body #returnToMuseum.paired{height:48px;gap:7px;padding:5px 10px;top:max(12px,calc(env(safe-area-inset-top) + 8px))}
+ #path,body #returnToMuseum.paired{min-height:48px;gap:7px;padding:5px 10px;top:max(12px,calc(env(safe-area-inset-top) + 8px))}
  #path{right:max(12px,env(safe-area-inset-right));padding-left:5px}
  #path img{width:48px;height:36px}
  #destination,#exitPrint{font-size:12px}
@@ -132,10 +133,11 @@ body #returnToMuseum.paired:hover{background:rgba(14,18,24,.92)}
 }
 @media(max-width:510px){
  #path img{display:none}
- #path,body #returnToMuseum.paired{max-width:calc(50% - 14px);height:54px;font-size:12px;line-height:1.05;padding:5px 9px;gap:6px}
+ #path,body #returnToMuseum.paired{max-width:calc(50% - 14px);min-height:54px;font-size:12px;line-height:1.05;padding:5px 9px;gap:6px}
  #path svg,body #returnToMuseum.paired svg{flex:none;width:14px}
  #exitAction,#action{letter-spacing:.06em}
 }
 @media(max-width:360px){
+ #path,body #returnToMuseum.paired{padding-inline:4px}
  #path svg,body #returnToMuseum.paired svg{display:none}
 }
