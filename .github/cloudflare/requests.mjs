@@ -1,4 +1,4 @@
-import { redirectPath } from './routes.mjs';
+import { galleryPhotoPacks, redirectPath } from './routes.mjs';
 import { collect } from './counts.mjs';
 
 // All named agents are denied photographic assets. Search tools may read layout.
@@ -22,7 +22,7 @@ const training = ['GPTBot', 'Google-Extended', 'Applebot-Extended', 'ClaudeBot',
   'Bytespider', 'meta-externalagent', 'cohere-training-data-crawler', 'AI2Bot', 'AI2Bot-Dolma'];
 const trainer = new RegExp('\\b(' + training.join('|') + ')\\b', 'i');
 const automated = /bot|crawler|spider|slurp|facebookexternalhit|preview|scraper|headlesschrome|python-requests|curl\/|wget\//i;
-const photos = ['/gallery/prints/', '/gallery/materials.js', '/gallery/light-afterlight.js',
+const photos = ['/gallery/prints/', ...galleryPhotoPacks,
   '/3d/thumbs/', '/3d/*/textures.js', '/3d/*/assets/'];
 const photoPaths = photos.map(path => new RegExp('^' + path.replaceAll('.', '\\.').replace('*', '[^/]+'), 'i'));
 const robots = [

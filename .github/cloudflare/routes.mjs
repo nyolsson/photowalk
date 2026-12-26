@@ -1,3 +1,9 @@
+// The Worker route list, request filter and robots.txt must cover the same packs.
+export const galleryPhotoPacks = [
+  '/gallery/materials.js', '/gallery/light-afterlight.js',
+  '/gallery/foyer-art.js', '/gallery/foyer-photos.js'
+];
+
 // Public addresses only. Scene IDs, Studio folders and analytics stay stable.
 export const walks = {
   'the-keyhole': 'keyhole',

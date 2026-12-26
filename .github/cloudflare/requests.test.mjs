@@ -40,7 +40,8 @@ test('visitors, normal search, and link previews reach static assets', async () 
 test('search and social bots cannot fetch image packs, but visitors can', async () => {
   const env = { ASSETS: { fetch: req => req } };
   const policy = await (await worker.fetch(request('/robots.txt', 'Googlebot'))).text();
-  for (const path of ['/gallery/materials.js', '/gallery/light-afterlight.js', '/3d/pantheon/assets/cars.webp',
+  for (const path of ['/gallery/materials.js', '/gallery/light-afterlight.js', '/gallery/foyer-photos.js',
+    '/gallery/foyer-art.js', '/3d/pantheon/assets/cars.webp',
     '/gallery/prints/01.js', '/3d/parapet/textures.js', '/3d/keyhole/assets/entry.js', '/3d/thumbs/a.webp']) {
     assert.ok(policy.split('\n').some(line => line.startsWith('Disallow: /') && line.length > 11 &&
       new RegExp('^' + line.slice(10).replace('*', '[^/]+')).test(path)));
@@ -54,7 +55,7 @@ test('search and social bots cannot fetch image packs, but visitors can', async 
 
 test('Studio service reads work while anonymous edge requests are denied', async () => {
   const env = { ASSETS: { fetch: req => req } };
-  for (const path of ['/gallery/materials.js', '/gallery/prints/01.js']) {
+  for (const path of ['/gallery/materials.js', '/gallery/prints/01.js', '/gallery/foyer-photos.js', '/gallery/foyer-art.js']) {
     const req = new Request('https://nathanolsson.com' + path);
     assert.equal(await worker.fetch(req, env), req);
     const edge = new Request(req, {headers: {'CF-Connecting-IP': '192.0.2.1'}});
@@ -83,6 +84,8 @@ test('a burst of print requests leaves navigation and previews available', async
   assert.equal((await open('/gallery/prints/02.js', '192.0.2.11')).status, 200);
   assert.equal((await open('/')).status, 200);
   assert.equal((await open('/gallery/collection.js')).status, 200);
+  assert.equal((await open('/gallery/foyer-photos.js?v=4')).status, 200);
+  assert.equal((await open('/gallery/foyer-art.js?v=2')).status, 200);
   assert.equal((await open('/3d/pantheon/assets/print.jpg')).status, 200);
 });
 

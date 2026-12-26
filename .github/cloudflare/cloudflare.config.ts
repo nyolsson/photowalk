@@ -1,4 +1,5 @@
 import { bindings, defineConfig, exports } from "cf/config"
+import { galleryPhotoPacks } from "./routes.mjs"
 
 // Cloudflare manages the two custom domains separately. The deployment
 // credential only needs permission to publish the existing Worker.
@@ -24,8 +25,7 @@ export default defineConfig({
     assets: {
       runWorkerFirst: [
         "/", "/index.html", "/robots.txt", "/counts", "/gallery/prints/*",
-        "/gallery/light-afterlight.js",
-        "/gallery/materials.js", "/gallery/collection.js", "/films/*"
+        ...galleryPhotoPacks, "/gallery/collection.js", "/films/*"
       ]
     },
     workersDev: true,
