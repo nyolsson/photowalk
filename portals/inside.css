@@ -17,8 +17,8 @@ body, dialog { touch-action: manipulation; }
   padding: 0 17px 0 14px;
   border-radius: 24px;
   border: 1px solid #d5e2ef50;
-  background: rgba(20,23,28,.7);
-  color: #f5f7fa;
+  background: rgba(38,41,44,.88);
+  color: #d1d6da;
   box-shadow: 0 3px 16px #0002;
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
@@ -27,8 +27,8 @@ body, dialog { touch-action: manipulation; }
   touch-action: manipulation;
 }
 #returnToMuseum svg { width: 18px; height: 18px; }
-#returnToMuseum:hover { color: #14171c; background: #d5e2ef; }
-#returnToMuseum:active { color: #14171c; background: #bcdcff; }
+#returnToMuseum:hover { color: #e0e4e7; background: #474e55; }
+#returnToMuseum:active { color: #e0e4e7; background: #3d444b; }
 #returnToMuseum:focus-visible { outline: 2px solid #abd4ff; outline-offset: 3px; }
 body.clean #returnToMuseum, body.opening #returnToMuseum { visibility: hidden; }
 body.arriving #returnToMuseum { animation: museumReturn .4s 1.25s ease-out both; }

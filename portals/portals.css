@@ -38,7 +38,7 @@
   width: 100%;
   margin-bottom: 28px;
 }
-.portalSign:is(:focus-visible,:hover) {
+.portalSign:is(:focus-visible,:hover), #enterWalk:is(:focus-visible,:hover) {
   background: #ffebc9;
   border-color: #fff8e7;
 }
@@ -54,23 +54,22 @@
   gap:12px;
   padding:14px 22px;
   white-space:nowrap;
-  border:1px solid #e6edf5;
+  border:1px solid #ffe6b5;
   border-radius:100px;
   font:650 18px/1.2 system-ui,sans-serif;
   letter-spacing:.02em;
-  box-shadow:0 3px 0 #596471,0 6px 20px #06080f66;
+  box-shadow:0 3px 0 #80582f,0 6px 20px #06080f66;
 }
 #enterWalk {
   pointer-events:auto;
-  color:#14171c;
-  background:var(--ui-accent);
+  color:#172132;
+  background:linear-gradient(120deg,#ffe6b9,#efbe78);
 }
-#enterWalk:is(:focus-visible,:hover) { background:var(--ui-ink); }
-#enterWalk:active { background:var(--ui-active); box-shadow:0 1px 0 #596471; }
+#enterWalk:active { box-shadow:0 1px 0 #80582f; }
 #walkHint {
-  background:#14171cf5;
-  color:var(--ui-accent);
-  border-color:#b9c2cd88;
+  background:#101b2def;
+  color:#ffe3ad;
+  border-color:#c5a57688;
   box-shadow:0 4px 18px #05080d40;
 }
 @media (max-width:960px) {

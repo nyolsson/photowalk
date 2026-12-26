@@ -26,7 +26,7 @@
   margin-block: 16px;
   font: 400 14px/1.38 -apple-system,BlinkMacSystemFont,system-ui,sans-serif;
   letter-spacing: -.01em;
-  color: #b9c2cd;
+  color: #a7adb3;
   text-wrap: pretty;
 }
 .gestures > div { flex: 1; }
@@ -34,7 +34,7 @@
 .gestures > div:has(+ div) { padding-right: 16px; }
 .gestures strong {
   display: block;
-  color: #f5f7fa;
+  color: #cbd0d4;
   font-size: 17px;
   letter-spacing: -.025em;
   margin: 5px 0 3px;
@@ -44,7 +44,7 @@
   width: 96px;
   height: 56px;
   margin: 0 auto 8px;
-  color: #d5e2ef;
+  color: #b5c1cb;
   fill: none;
   stroke: currentColor;
   stroke-width: 1.8;
@@ -76,11 +76,11 @@
   transform: translateX(-50%);
   width: max-content;
   max-width: calc(100vw - 64px);
-  border: 1px solid #d5e2ef38;
+  border: 1px solid #ffe2b438;
   border-radius: 10px;
   padding: 11px 17px;
-  color: #f5f7fa;
-  background: #14171cf5;
+  color: #fff7e8;
+  background: #201d1af5;
   font: 500 14px/1.45 system-ui, sans-serif;
   text-align: center;
   letter-spacing: normal;

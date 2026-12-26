@@ -1,13 +1,13 @@
 /* The walk controls and Help share one palette across all entrances. */
 :root {
-  --walk-text: #f5f7fa;
-  --walk-muted: #b9c2cd;
-  --walk-accent: #d5e2ef;
-  --walk-focus: #abd4ff;
-  --walk-pressed: #bcdcff;
-  --walk-panel: #14171cf5;
-  --walk-glass: #14171ccb;
-  --walk-line: 1px solid #d5e2ef40;
+  --walk-text: #cbd0d4;
+  --walk-muted: #a7adb3;
+  --walk-accent: #b5c1cb;
+  --walk-focus: #a9bfd2;
+  --walk-pressed: #bfd1df;
+  --walk-panel: #2b2d30fa;
+  --walk-glass: #26292ce0;
+  --walk-line: 1px solid #b5c1cb40;
 }
 #info :is(summary,a):focus-visible{outline:2px solid var(--walk-focus);outline-offset:2px}
 #info .capture{display:block;margin:20px 0;font-size:15px;line-height:1.5}
