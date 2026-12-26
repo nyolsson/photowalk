@@ -27,7 +27,6 @@ window.romePassage = function romePassage(player, {id, step}) {
     if (!walking && stop!==origin && window.walkTextures) WalkMaps.showPrint(window.walkTextures.other);
   };
   const ground = d => .9482 * Math.max(0,1-d/54);
-  const reduce = () => !MuseumVisit.motionEnabled || matchMedia('(prefers-reduced-motion: reduce)').matches;
   at(origin);
 
   // The two photographs have different crops and vertical lens shifts.
@@ -325,7 +324,8 @@ window.romePassage = function romePassage(player, {id, step}) {
     }
     points.push(new T.Vector2(end.x,end.d));
     const route = new T.SplineCurve(points), length = route.getLength();
-    trip = {i,start,route,time:0,duration:reduce() ? 0 : Math.max(2,length/6.35)};
+    // Like the other walks, use the museum's own motion switch for navigation.
+    trip = {i,start,route,time:0,duration:MuseumVisit.motionEnabled ? Math.max(2,length/6.35) : 0};
     $('action').textContent = 'Pause walk';
     $('direction').setAttribute('d','M8 5v14M16 5v14');
     player.canvas.focus({preventScroll:true});
@@ -385,7 +385,7 @@ window.romePassage = function romePassage(player, {id, step}) {
     if (length<.1) return;
     clearMotion();
     trip = {route:new T.LineCurve(new T.Vector2(state.x,state.d),new T.Vector2(point.x,-point.z)),
-      time:0,duration:reduce() ? 0 : length/4};
+      time:0,duration:MuseumVisit.motionEnabled ? length/4 : 0};
   }
 
   function animate(now) {

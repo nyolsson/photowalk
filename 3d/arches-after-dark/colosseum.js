@@ -113,6 +113,26 @@ window.romeColosseum = function romeColosseum(T,scene,uniforms) {
       float over=max(0.,uv.y-1.);
       return vec2(uv.x+.1*over,min(1.,uv.y)-depth*over/(depth+over));
     }
+    // A colour key at infinity cuts a second, stationary silhouette into
+    // the clouds. Fade entirely within clear sky in the *sampled* UVs,
+    // leaving room for filtering on both the entry and full-size prints.
+    float clearNight(vec2 uv) {
+      // 02 has a lamp on the left and only 4% sky above the highest pier.
+      float side=smoothstep(.062,.121,min(uv.x,1.-uv.x));
+      float left=(1.-smoothstep(.13,.224,uv.x))*smoothstep(.482,.585,uv.y);
+      float right=smoothstep(.864,.925,uv.x)*smoothstep(.72,.82,uv.y);
+      float high=.852+.14*smoothstep(.24,.64,uv.x);
+      return side*max(max(left,right),smoothstep(high,high+.114,uv.y));
+    }
+    float clearDusk(vec2 uv) {
+      // 41 has unobstructed cloud above v=.819 on the west and .494
+      // over the lower galleries. Keep the open sky at both margins.
+      float high=.65+.204*smoothstep(.04,.285,uv.x);
+      float west=(1.-smoothstep(.0,.066,uv.x))*smoothstep(.33,.49,uv.y);
+      float low=.525-.218*smoothstep(.791,.975,uv.x);
+      float east=smoothstep(.389,.469,uv.x)*smoothstep(low,low+.14,uv.y);
+      return max(max(west,east),smoothstep(high,high+.13,uv.y));
+    }
     float lattice(vec3 p) {
       p+=dot(p,p.yzx+33.33);
       return fract((p.x+p.y)*p.z);
@@ -165,19 +185,13 @@ window.romeColosseum = function romeColosseum(T,scene,uniforms) {
         dark+=vec3(.18,.056,.048)*duskGlow*exp(-h*6.)*veil*glow;
         vec4 f=lensA*vec4(dir,0.);
         vec2 q=.5+.5*f.xy/max(.1,f.w);
-        vec3 pa=texture2D(printA,skyStrip(q,.026),4.*smoothstep(1.,1.042,q.y)).rgb;
-        // Let the rose clouds through on the left of 02. The blue key
-        // for the stonework rejects these, even far above the trees.
-        float left=(1.-smoothstep(.13,.249,q.x))*smoothstep(.39,.553,q.y);
-        float right=smoothstep(.834,.926,q.x)*smoothstep(.6,.73,q.y);
-        float edgeA=max(max(left,right),smoothstep(.88,.976,q.y));
-        float side=smoothstep(.034,.121,min(q.x,1.-q.x));
-        float clearA=smoothstep(.061,.097,pa.b)*smoothstep(.025,.059,pa.b-pa.g);
-        float skyWeight=step(.1,f.w)*edgeA*side*(1.-smoothstep(.983,1.+.047*span,q.y));
-        dark=mix(dark,pa,skyWeight*clearA);
+        vec2 strip=skyStrip(q,.026);
+        vec3 pa=texture2D(printA,strip,3.*smoothstep(1.,1.042,q.y)).rgb;
+        float weight=step(.1,f.w)*(1.-smoothstep(.983,1.+.047*span,q.y));
+        dark=mix(dark,pa,weight*clearNight(strip));
       }
       if(phase>0.) {
-        blue=mix(vec3(.113,.151,.307),vec3(.137,.281,.556),smoothstep(.095,.68,h));
+        blue=mix(vec3(.113,.151,.307),vec3(.115,.233,.481),smoothstep(.095,.68,h));
         blue=mix(blue,vec3(.065,.167,.39),smoothstep(.65,1.,h));
         blue=mix(blue,vec3(.427,.301,.346),belt);
         blue*=1.+veil*.9;
@@ -191,20 +205,9 @@ window.romeColosseum = function romeColosseum(T,scene,uniforms) {
         float over=abs(strip.x-side);
         strip.x=side+(side-strip.x)*.035/(.035+over);
         float spill=length(vec2(over,max(0.,r.y-1.)));
-        // Carry the clear strip beside the steep west wall behind the
-        // projected stone. Parallax can expose this area on the approach.
-        float west=smoothstep(.036,.098,strip.x)*(1.-smoothstep(.109,.196,strip.x));
-        strip.x-=.03*west*(1.-smoothstep(.57,.718,strip.y));
-        vec3 pb=texture2D(printB,strip,4.*smoothstep(0.,.091,spill)).rgb;
-        // Follow the high attic and the lower galleries separately so
-        // the feather never draws their outline against the moving view.
-        float attic=.262+.456*smoothstep(.046,.133,r.x)+.085*smoothstep(.144,.272,r.x);
-        float gallery=.482-.21*smoothstep(.757,.957,r.x);
-        float roof=mix(attic,gallery,smoothstep(.313,.394,r.x));
-        float edgeB=smoothstep(roof-.051,roof+.069,r.y);
-        float clearB=smoothstep(.22,.37,pb.b)*smoothstep(.028,.085,pb.b-pb.g);
-        float skyWeight=step(.1,g.w)*edgeB*(1.-smoothstep(0.,.153*span,spill));
-        blue=mix(blue,pb,skyWeight*clearB);
+        vec3 pb=texture2D(printB,strip,3.*smoothstep(0.,.091,spill)).rgb;
+        float weight=step(.1,g.w)*(1.-smoothstep(0.,.153*span,spill));
+        blue=mix(blue,pb,weight*clearDusk(strip));
       }
       return mix(dark,blue,phase);
     }
@@ -270,6 +273,9 @@ window.romeColosseum = function romeColosseum(T,scene,uniforms) {
         // Only the small apertures and damaged upper edge of the attic
         // meet the sky. Keep blue shadow detail out of the sky key.
         float intact=smoothstep(36.,37.,world.y)*(1.-smoothstep(46.8,48.1,world.y));
+        // The sloping end of the next, lower arcade projects onto clear
+        // sky at cornice height. Only protect stone up to the last pier.
+        intact*=1.-smoothstep(-interval,0.,theta);
         float highWindow=smoothstep(40.,42.,world.y)*(1.-smoothstep(44.8,46.,world.y));
         float broken=smoothstep(45.,47.,world.y)*smoothstep(.027,.069,night.b)
           *smoothstep(.021,.048,night.b-night.g)*(1.-smoothstep(.08,.2,night.r/max(.001,night.b)));

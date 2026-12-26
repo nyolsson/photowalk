@@ -18,7 +18,8 @@ function setup(id=arches, {motionEnabled=true, reduced=false}={}) {
   const document = {getElementById:element, body:{classList:classes}};
   const window = {walkTextures:{print:id, other:id===arches ? blue : arches}};
   runInNewContext(passage, {
-    window, document, THREE, requestAnimationFrame:noop, matchMedia:() => ({matches:reduced}),
+    window, document, THREE, innerWidth:390, innerHeight:730, requestAnimationFrame:noop,
+    matchMedia:query => ({matches:reduced && query.includes('prefers-reduced-motion')}),
     MuseumVisit:{motionEnabled, arrive:stop => arrivals.push(stop)},
     WalkMaps:{showPrint:print => prints.push(print)}
   });
@@ -142,9 +143,40 @@ test('walking around the corner manually updates the exit in both directions', (
   assert.deepEqual(arrivals,[arches,blue,arches]);
 });
 
-test('both museum and system motion preferences allow an immediate crossing', () => {
-  for (const options of [{motionEnabled:false},{reduced:true}]) {
-    const {walk, guide, checkExit, arrivals} = setup(blue,options);
+test('system Reduce Motion keeps visitor-initiated walks moving in both directions', () => {
+  for (const [from,to] of [[arches,blue],[blue,arches]]) {
+    const {walk, guide, advance, checkExit} = setup(from,{reduced:true});
+    const start = {...walk.state};
+    guide();
+    advance(30);
+    checkExit(from);
+    assert.notDeepEqual({...walk.state},start);
+    advance(200);
+    checkExit(to);
+    assert.deepEqual({...walk.state},{...setup(to).walk.state});
+  }
+});
+
+test('targeting the ground keeps the same walking pace with system Reduce Motion', () => {
+  const normal = setup(), reduced = setup(arches,{reduced:true});
+  for (const {walk,advance} of [normal,reduced]) {
+    walk.target(195,660);
+    advance(5);
+  }
+  const midway = normal.walk.state.d;
+  assert.ok(midway>0);
+  assert.equal(reduced.walk.state.d,midway);
+  reduced.advance(100);
+  assert.ok(reduced.walk.state.d>midway);
+  const off = setup(arches,{motionEnabled:false});
+  off.walk.target(195,660);
+  off.advance(1);
+  assert.ok(Math.abs(off.walk.state.d-reduced.walk.state.d)<1e-8);
+});
+
+test('switching off motion in the museum still allows an immediate crossing', () => {
+  for (const reduced of [false,true]) {
+    const {walk, guide, checkExit, arrivals} = setup(blue,{motionEnabled:false,reduced});
     const start = {...walk.state};
     guide();
     checkExit(arches);
