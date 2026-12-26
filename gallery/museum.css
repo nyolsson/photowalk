@@ -1381,11 +1381,20 @@ html:has(body.scrollRoom)::-webkit-scrollbar { display: none; }
 #byline, #welcomeFoot, #guide.cover :is(#closeGuide,#controlDetails,.guideReminder),
 #guide.cover #keyboardGuide .lesson span { display: none; }
 #guide.cover {
-  --line: #ffffff30;
+  --ink: #f7f7f7;
+  --copy: #d0d0d0;
+  --subtle: #b7b7b7;
+  --accent: #ccc;
+  --line: #313131;
+  --ui-panel: #000;
+  --ui-focus: #eee;
+  --lens-ring: #b41320;
+  --lens-red: #96111c;
   width: min(1010px,94vw);
   max-width: 100vw;
   max-height: 100dvh;
 }
+#guide.cover::backdrop { background: #000; }
 #guide.cover .guideSpread {
   display: grid;
   align-items: center;
@@ -1406,12 +1415,20 @@ html:has(body.scrollRoom)::-webkit-scrollbar { display: none; }
 #guide.cover #guidePlate strong, #guide.cover #plateRoom { font-size: 13px; font-weight: 400; color: var(--subtle); }
 #guide.cover .guidePage { padding: 0; }
 #guide.cover #byline {
-  display: block;
-  color: var(--accent);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: #d6d6d6;
   font: 550 14px/1.4 var(--guide-font);
   letter-spacing: .15em;
   font-variant-caps: small-caps;
   margin-bottom: 19px;
+}
+#guide.cover #byline::before {
+  content: "";
+  width: 30px;
+  height: 3px;
+  background: var(--lens-ring);
 }
 #guide.cover #guideTitle {
   margin: 0;
@@ -1440,14 +1457,31 @@ html:has(body.scrollRoom)::-webkit-scrollbar { display: none; }
 }
 #guide.cover .lesson h3 { margin: 0; font-size: 16px; font-weight: 500; }
 #guide.cover .diagram { width: 62px; color: var(--accent); stroke: var(--accent); }
-#guide.cover kbd { color: var(--accent); border-color: #b5c1cb80; box-shadow: none; }
+#guide.cover kbd { color: #e2e2e2; border-color: #737373; box-shadow: none; }
+#guide.cover .gestures { color: var(--subtle); }
+#guide.cover .diagram [fill="currentColor"],
+#guide.cover .gestures circle[fill="currentColor"] {
+  fill: var(--lens-ring);
+  stroke: var(--lens-ring);
+}
+#guide.cover.welcome #landscapeTip { color: var(--copy); }
+#guide.cover.welcome #landscapeTip svg { color: var(--lens-ring); }
 #guide.cover .gestures > div { text-align: center; padding: 0; }
-#guide.cover .gestures svg { float: none; margin: 0 auto 10px; height: 43px; }
-#guide.cover .gestures strong { font-size: 16px; font-weight: 580; }
+#guide.cover .gestures svg { color: var(--accent); float: none; margin: 0 auto 10px; height: 43px; }
+#guide.cover .gestures strong { color: var(--ink); font-size: 16px; font-weight: 580; }
 #guide.cover .guideActions { position: static; box-shadow: none; margin: 0; padding: 0; }
 #guide.cover .guideActions button { min-height: 50px; border-radius: 28px; }
-#guide.cover #guideIndex { border-color: #ffffff3d; font-weight: 450; }
-#guide.cover #done:focus-visible:not(:hover) { outline-color: var(--ui-focus); outline-width: 1px; }
+#guide.cover #guideIndex { color: var(--ink); border-color: #636363; font-weight: 450; }
+#guide.cover #guideIndex:hover { background: #252525; }
+#guide.cover #done {
+  background: #101010;
+  border: 2px solid var(--lens-ring);
+  color: #fff;
+}
+#guide.cover #done svg { color: #bf1722; stroke-width: 2; }
+#guide.cover #done:hover { background: var(--lens-red); border-color: var(--lens-red); }
+#guide.cover #done:hover svg { color: inherit; }
+#guide.cover #done:focus-visible:not(:hover) { outline-color: #ccc; outline-width: 1px; }
 #guide.cover #welcomeFoot {
   display: flex;
   justify-content: center;
@@ -1463,7 +1497,7 @@ html:has(body.scrollRoom)::-webkit-scrollbar { display: none; }
   color: var(--subtle);
   border-radius: 12px;
 }
-#guide.cover #showControls:hover { color: var(--ink); }
+#guide.cover #showControls:hover { color: #fff; }
 @media (max-width: 960px) {
   #guide.cover .guideSpread { grid-template-columns: 35% minmax(0,1fr); gap: 4vw; padding: 14px; }
   #guide.cover.widePrint .guideSpread { grid-template-columns: minmax(0,1fr) minmax(340px,46%); }
