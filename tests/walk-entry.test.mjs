@@ -328,3 +328,28 @@ test('direct links request the matching print and wait for Explore', async () =>
     assert.equal(starts,1);
   }
 });
+
+test('Back from a reloaded museum walk restores the other path only on a path change',()=>{
+  const source=readFileSync(new URL('../portals/inside.js',import.meta.url),'utf8');
+  for (const {id} of JSON.parse(readFileSync(new URL('../content/catalog.json',import.meta.url))).walks) {
+    for (const mode of ['restored','direct','embedded','disk']) {
+      const path='/gallery/3d/'+(walks[id] || id)+'/';
+      const calls=[],events={};
+      const state=mode==='direct' ? null : {photoWalk:id};
+      const window={history:{state},addEventListener:(type,f)=>events[type]=f};
+      const parent=mode==='embedded' ? {} : window;
+      const document={documentElement:{classList:{toggle(){}}},currentScript:{dataset:{}}};
+      const location={pathname:path,hash:mode==='embedded'?'#museum':'',
+        protocol:mode==='disk'?'file:':'https:',reload(){calls.push(this.pathname);}};
+      runInNewContext(source,{window,parent,document,location});
+      location.hash='#controls';
+      events.popstate?.({state});
+      assert.deepEqual(calls,[],id+' '+mode+' in-page move');
+      location.pathname='/gallery/';
+      location.hash='#walk='+(walks[id] || id);
+      window.history.state=null;
+      events.popstate?.({state:null});
+      assert.deepEqual(calls,mode==='restored'?['/gallery/']:[],id+' '+mode+' Back');
+    }
+  }
+});

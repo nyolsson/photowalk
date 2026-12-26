@@ -9,6 +9,15 @@ window.MuseumVisit = (() => {
   const send = (event, detail) => parent.postMessage({ museumVisit: event, ...detail }, origin);
   let started = false, motion = true, joystick = true;
 
+  // After a museum walk is reloaded as a standalone page, Back can
+  // restore the museum path while keeping this document alive.
+  if (!embedded && location.protocol !== 'file:' && window.history?.state?.photoWalk) {
+    const walkPath = location.pathname;
+    window.addEventListener('popstate', () => {
+      if (location.pathname !== walkPath) location.reload();
+    });
+  }
+
   let walkPercent = 50, activate;
   const active = embedded ? new Promise(resolve => { activate = resolve; }) : Promise.resolve();
 
