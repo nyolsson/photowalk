@@ -5,7 +5,9 @@ export const walks = {
   'around-the-bend': 'bend',
   'the-golden-path': 'goldenpath',
   'spanish-steps': 'spanishsteps',
-  'split-decision': 'splitdecision'
+  'split-decision': 'splitdecision',
+  'arches-after-dark': 'archesafterdark',
+  'colosseum-at-blue-hour': 'colosseumatbluehour'
 };
 
 export function redirectPath(path) {

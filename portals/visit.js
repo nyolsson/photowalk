@@ -13,7 +13,8 @@ window.createMuseumVisit = function ({ stop, redraw, land, motionEnabled, joysti
   const onDisk = location.protocol === 'file:';
   const base = new URL('./', document.baseURI);
   const preview = base.pathname.includes('/preview/') || base.pathname.startsWith('/phone/');
-  const url = entry => new URL('3d/' + (window.walkPaths?.[entry.id] || entry.id) + '/' + (onDisk || preview ? 'index.html' : ''), base).href;
+  const slug = entry => window.walkPaths?.[entry.id] || entry.id;
+  const url = entry => new URL('3d/' + slug(entry) + '/' + (onDisk || preview ? 'index.html' : ''), base).href;
   // Keep print requests relative to the gallery when the address bar shows a walk.
   if (!onDisk && !document.querySelector('base')) {
     const anchor = document.createElement('base');
@@ -243,9 +244,9 @@ window.createMuseumVisit = function ({ stop, redraw, land, motionEnabled, joysti
     if (wasLive && destination !== item) {
       // A standalone walk can leave a museum bookmark at the original wall.
       // Retarget that bookmark after Back without adding a history entry.
-      if (fromHistory && !onDisk && !preview && location.hash === '#walk=' + item.entry.id) {
+      if (fromHistory && !onDisk && !preview && (location.hash === '#walk=' + item.entry.id || location.hash === '#walk=' + slug(item.entry))) {
         const wall = new URL(location.href);
-        wall.hash = 'walk=' + destination.entry.id;
+        wall.hash = 'walk=' + slug(destination.entry);
         history.replaceState(history.state, '', wall.href);
       }
       progress = 0;

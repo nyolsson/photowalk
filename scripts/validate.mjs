@@ -198,7 +198,7 @@ export function validate({load=read, binary=path=>readFileSync(join(root,path)),
     const folder = path.match(/^3d\/([^/]+)\//)?.[1];
     if (folder && folder !== 'thumbs') assert(catalog.walks.some(w=>w.id===folder),'Unregistered walk folder: '+folder);
   }
-  ordered(pages.get('index.html'),['3d/registry.js','3d/partners.js','portals/walls.js','portals/visit.js','gallery/collection.js','gallery/materials.js','gallery/art.js','gallery/afterlight.js','gallery/interactive.js','portals/navigation.js','gallery/museum.js'],'index.html');
+  ordered(pages.get('index.html'),['3d/registry.js','3d/partners.js','portals/walls.js','portals/visit.js','gallery/collection.js','gallery/materials.js','gallery/art.js','gallery/afterlight.js','gallery/light-afterlight.js','gallery/frames.js','gallery/interactive.js','portals/navigation.js','gallery/museum.js'],'index.html');
   ordered(pages.get('3d/index.html'),['3d/registry.js'],'3d/index.html');
   for (const p of catalog.prints) {
     expectFile(files,p.asset,catalogPath);
@@ -231,7 +231,7 @@ if (import.meta.main) {
     const args = process.argv.slice(2);
     assert(args.length === 0 || (args.length === 1 && args[0] === '--strict'), 'Usage: node scripts/validate.mjs [--strict]');
     const r = validate();
-    console.log(r.frames+' prints and 3D frames · '+r.main+' Index rows + '+r.room+' walk cards · '+r.slides+' slides verified both ways');
+    console.log(r.frames+' prints and 3D frames · '+r.main+' Index rows + '+r.walkCards+' walk cards · '+r.slides+' slides verified both ways');
     console.log(r.walks+' walks · '+r.tracked+' walk analytics areas · '+r.pages+' pages checked');
     for (const warning of r.warnings) console.warn('WARNING: '+warning);
     if (args.length && r.warnings.length) throw new Error('Strict mode treats warnings as errors.');

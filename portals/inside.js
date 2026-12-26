@@ -77,7 +77,7 @@ window.MuseumVisit = (() => {
 
   function leave() {
     if (embedded) send('return');
-    else if (arrival) location.assign('../../index.html#walk=' + encodeURIComponent(arrival));
+    else if (arrival) location.assign('../../index.html#walk=' + encodeURIComponent(window.walkPaths?.[arrival] || arrival));
   }
 
   const printNumber = Number(document.currentScript.dataset.print);

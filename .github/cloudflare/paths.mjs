@@ -4,11 +4,14 @@ import { walks } from './routes.mjs';
 
 // Only transform the disposable Cloudflare staging tree, after packing terrain.
 export async function publishPaths(root) {
-  async function edit(file, transform) {
+  async function edit(file, transform, required = true) {
     const path = join(root,file);
     const original = await readFile(path,'utf8');
     const result = transform(original);
-    if (result === original) throw new Error('Missing public path marker in ' + file);
+    if (result === original) {
+      if (required) throw new Error('Missing public path marker in ' + file);
+      return;
+    }
     await writeFile(path,result);
   }
   for (const [id, slug] of Object.entries(walks)) {
@@ -16,14 +19,20 @@ export async function publishPaths(root) {
   }
   // Keep file://, Studio and static previews on their original paths.
   await edit('3d/registry.js', js => js + '\nwindow.walkPaths = ' + JSON.stringify(walks) + ';\n');
-  for (const file of ['index.html','3d/index.html']) {
-    await edit(file, html => html.replace(/(registry|visit)\.js\?v=([\d.]+)/g,'$1.js?v=$2&rev=paths1'));
-  }
+  const refresh = html => html.replace(/(registry|visit)\.js\?v=([\d.]+)/g,'$1.js?v=$2&rev=paths2');
+  for (const file of ['index.html','3d/index.html']) await edit(file, refresh);
+
+  // The two Rome entrances share scripts, maps and a stylesheet from one folder.
+  const siblings = source => source.replace(/\.\.\/([a-z0-9-]+)\//g,
+    (path,id) => Object.hasOwn(walks,id) ? '../'+walks[id]+'/' : path);
   for (const [id, slug] of Object.entries(walks)) {
-    await edit('3d/'+slug+'/index.html', html => html.replace('</head>',
-      '<meta name="walk-id" content="'+id+'">\n</head>')
-      .replace('activity.js?v=', 'activity.js?rev=paths1&v='));
+    await edit('3d/'+slug+'/index.html', html => {
+      const meta = '<meta name="walk-id" content="'+id+'">';
+      if (!html.includes(meta)) html = html.replace('</head>',meta+'\n</head>');
+      return siblings(refresh(html)).replace('activity.js?v=', 'activity.js?rev=paths1&v=');
+    });
   }
+  for await (const css of glob('3d/*/walk.css',{cwd:root})) await edit(css, siblings, false);
 }
 
 // Discover pages after public renames so redirects and unpublished files stay out.

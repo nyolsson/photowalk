@@ -77,7 +77,7 @@ export function checkGallery(catalog, read) {
     walls:{warm() {},has:id=>catalog.walks.some(w=>w.print===id+1)}, motionEnabled:()=>false
   });
   const run = (code,filename='gallery/museum.js') => runInContext(code,context,{filename,timeout:3000});
-  for (const file of ['gallery/collection.js','3d/registry.js','3d/partners.js','gallery/interactive.js','gallery/afterlight.js','gallery/art.js']) {
+  for (const file of ['gallery/collection.js','3d/registry.js','3d/partners.js','gallery/frames.js','gallery/interactive.js','gallery/afterlight.js','gallery/art.js']) {
     run(read(file),file);
   }
   const museum = read('gallery/museum.js');
@@ -166,7 +166,13 @@ export function checkGallery(catalog, read) {
   assert.deepEqual(rows.map(row => row.children[2].textContent), main.map(id=>catalog.prints[id-1].title), 'Index titles');
   assert.deepEqual(Array.from(run("$('list').children.filter(row=>row.tag==='button').map(row=>{row.onclick();return current+1})")),
     main, 'Each Index button must open the corresponding photograph');
-  assert.deepEqual(get('walkStrip').children.map(row => row.children[0].dataset.print), room, 'Through the Frame strip');
+  const shortcuts = main.filter(id => catalog.walks.some(w => !w.featured && w.print === id));
+  const strip = [...room, ...shortcuts];
+  assert.deepEqual(get('walkStrip').children.map(row => row.children[0].dataset.print), strip, 'Index walk order');
+  assert.deepEqual(get('walkStrip').children.map(row => row.children[1].textContent),
+    strip.map(id=>catalog.prints[id-1].title), 'Index walk titles');
+  assert.equal(get('allWalks').textContent, 'All '+catalog.walks.length+' walks →', 'Index walk count');
+  assert.match(read('index.html'), /<a\b[^>]*id="allWalks"[^>]*href="3d\/index\.html"/, 'Index walk directory link');
   assert.equal(get('featuredWalk').firstElementChild?.dataset.print, featured?.print, 'Featured shortcut');
   const tour = run('interactive.tour');
   assert.deepEqual(Array.from(tour,p=>p.id+1),
@@ -181,8 +187,9 @@ export function checkGallery(catalog, read) {
   }
 
   // Exercise real Index approaches with the gallery's instant travel option.
-  const links = get('walkStrip').children.map((button,i)=>[button,room[i]]);
+  const links = get('walkStrip').children.map((button,i)=>[button,strip[i]]);
   if(featured)links.unshift([get('featuredWalk'),featured.print]);
+  assert.equal(links.length, catalog.walks.length, 'Every walk needs an Index shortcut');
   for(const [w,h] of [[1280,720],[390,844],[844,390]]){
     context.innerWidth=w;
     context.innerHeight=h;
@@ -207,5 +214,5 @@ export function checkGallery(catalog, read) {
     }
     assert.equal(run('current+1'), 1, 'Slideshow must wrap back to its first print');
   }
-  return { frames:faces.length, main:main.length, room:room.length, slides:route.length };
+  return { frames:faces.length, main:main.length, room:room.length, walkCards:links.length, slides:route.length };
 }

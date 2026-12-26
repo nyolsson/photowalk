@@ -28,31 +28,24 @@ function spans(z){
     [[0,left-door],[left+door,right-door],[right+door,width]];
 }
 const hangings = [];
-function place(number, row, wall, x, z, n, bound, high) {
+function placeFrame({number,width,height}, row, wall, x, z, n) {
   const p = photos[number - 1];
   if (!p || p.n) throw Error('Check unique place of print '+number);
-  const [w,h] = displaySizes[p.id], k = Math.min(bound/w, high/h);
   // Studio edits the east bay as part of the middle row. Visitors and
   // rendering use the physical room, including its numbered centre print.
   if(row===1 && x>middleWidth)row=4;
-  Object.assign(p, {row,wall,x,z,n,width:w*k+42,height:h*k+42});
+  Object.assign(p, {row,wall,x,z,n,width,height});
   hangings.push(p);
   return p;
 }
-// A wall is spaced for the actual formats and their captions. A portrait
-// consumes less frontage than a landscape. The outside margins stay equal.
+function place(number, row, wall, x, z, n, bound, high) {
+  return placeFrame({number,...galleryFrames.fit(displaySizes[number-1],bound,high)},row,wall,x,z,n);
+}
 function hang(row, wall, numbers, x0,z0, x1,z1, maxSize=535, maxHeight=368) {
   const L = Math.hypot(x1-x0,z1-z0), ux=(x1-x0)/L, uz=(z1-z0)/L;
-  const sizes=numbers.map(i=>{const [w,h]=displaySizes[i-1];return Math.min(maxSize,w*maxHeight/h);});
-  const sum=sizes.reduce((a,b)=>a+b,0);
-  const stretch=Math.min(1,(L-(42+136+52)*numbers.length)/sum);
-  const gap=(L-stretch*sum)/numbers.length;
-  let start=0;
-  numbers.forEach((num,i)=>{
-    const span=sizes[i]*stretch+gap, t=start+span/2-58;
-    place(num,row,wall,x0+t*ux,z0+t*uz,[-uz,0,ux],maxSize*stretch,maxHeight*stretch);
-    start+=span;
-  });
+  for (const frame of galleryFrames.arrange(numbers,displaySizes,L,maxSize,maxHeight)) {
+    placeFrame(frame,row,wall,x0+frame.centre*ux,z0+frame.centre*uz,[-uz,0,ux]);
+  }
 }
 const a=left+door, b=right-door, c=right+door;
 const B=2*(run+thick), M=run+thick, E=M+run;
@@ -315,6 +308,7 @@ function jumpOffset(now) {
 
 let raf = 0, then = 0;
 const blockers = [];
+const signBlockers = [];
 // Convert the screen position to a ray using the same lens as WebGL.
 function normalLens() {
   return Math.min(innerHeight * .9, innerWidth * (innerWidth < 760 ? .92 : .61));
@@ -532,7 +526,7 @@ const visit = createMuseumVisit({
   motionEnabled
 });
 const walls = createExhibitWalls({
-  photos, eye, visibleTo, visit,
+  photos, eye, visibleTo, visit, blockers: signBlockers,
   closeDistance: p => viewingSpot(p).distance
 });
 
@@ -1508,7 +1502,11 @@ function architecture() {
         face([p.x,panelHeight/2,p.z+s*p.length/2],scale(south,s),panelWidth,panelHeight,front,1,9);
       }
       block([p.x,panelHeight+1.5,p.z],panelWidth+2,3,p.length+2,dark,0,-1);
-      if(row===2)for(const q of faces.slice(panelStart))q.bake=0;
+      if(row===2)for(const q of faces.slice(panelStart)){
+        // Studio can add these panels after the architectural bake.
+        if(q.n)q.newPanel=true;
+        q.bake=0;
+      }
     }
     // Flush brass inlays turn the corners, leaving all doorways clear.
     const line=(x,z,w,d)=>flat([x,1.05,z],w,d,true,finishKit.metal,13);
@@ -1590,12 +1588,76 @@ function packLighting(faces) {
     ax += q.w + 2 * pad;
     line = Math.max(line, q.h + 2 * pad);
   }
+  // Four optional panel faces fit in the empty strip beside the floor tile.
+  // Keep them out of the sort so every original lightmap address stays fixed.
+  let panelX = 800;
+  for (const q of faces) if (q.newPanel) {
+    q.x = panelX;
+    q.y = 400;
+    q.w = Math.ceil(length(q.r)/9.3)+1;
+    q.h = Math.ceil(length(q.d)/9.3)+1;
+    panelX += q.w + 2*pad;
+  }
   return {
     faces,
     width: atlasWidth,
     height: ay + line,
     pad
   };
+}
+
+// The lightmap includes both the spotlights and the silhouettes of the old
+// frames. Keep the original tile wherever the physical hanging still matches.
+function changedWallLights(faces) {
+  const changed = [];
+  for (const q of faces) {
+    if (!q.n || q.type !== 1 || !q.w || q.roomId >= rooms.length || q.c[1] !== -q.d[1]/2) continue;
+    const [nx,,nz] = q.n, length = Math.hypot(...q.r);
+    const frames = [];
+    for (const p of hallTour) {
+      if (p.row !== q.roomId || p.n[0] !== nx || p.n[2] !== nz) continue;
+      const dx = p.x - q.c[0], dz = p.z - q.c[2];
+      const centre = length/2 + dx*nz - dz*nx;
+      if (dx*nx + dz*nz !== 0 || centre < 0 || centre > length) continue;
+      frames.push({centre, width:p.width, height:p.height});
+    }
+    frames.sort((a,b)=>a.centre-b.centre);
+    const layout = frames.map(f=>[f.centre,f.width,f.height].map(Math.round).join(',')).join(' ');
+    const baked = window.galleryLightFrames?.[q.x+','+q.y] || '';
+    if (q.newPanel || layout !== baked) changed.push({q,length,frames});
+  }
+  return changed;
+}
+
+// Rebuild just the changed wall tiles once at texture upload. Light and
+// shadow share the frame's centre, including the offset reserved for its label.
+function wallLightPixels({q,length,frames}) {
+  const pixels = new Uint8Array(q.w*q.h*4);
+  const ambient = -q.d[1] <= partitionHeight ? 53 : 34;
+  let at = 0;
+  for (let j = 0; j < q.h; j++) {
+    const y = q.c[1] + (j/(q.h-1)-.5)*q.d[1];
+    const falloff = Math.exp(-(((y-580)/(y>580 ? 515 : 625))**2));
+    for (let i = 0; i < q.w; i++) {
+      const x = length*i/(q.w-1);
+      let spill = 0, shade = 1;
+      for (const f of frames) {
+        const dx = Math.abs(x-f.centre);
+        // The cone widens below the track. Let adjacent pools overlap softly.
+        const radius = .4*f.width + .15*(1400-y);
+        spill += (1-spill)*Math.exp(-((dx/radius)**2));
+        shade *= 1-galleryFrames.shadow(dx,y-eye,f.width,f.height);
+      }
+      const corner = Math.min(1,x/150,(length-x)/150);
+      const base = ambient*(.8+.2*corner);
+      const beam = (154-ambient)*spill*falloff;
+      pixels[at++] = Math.round((base+beam)*shade);
+      pixels[at++] = Math.round((base+.90*beam)*shade);
+      pixels[at++] = Math.round((base+.82*beam)*shade);
+      pixels[at++] = 255;
+    }
+  }
+  return pixels;
 }
 
 function createProgram(gl) {
@@ -2087,7 +2149,7 @@ void main(){
   };
 }
 
-function loadMaterials(gl) {
+function loadMaterials(gl, wallLights) {
   let disposed = false;
   const aniso = gl.getExtension('EXT_texture_filter_anisotropic');
   const maxAniso = aniso ? Math.min(gl.getParameter(aniso.MAX_TEXTURE_MAX_ANISOTROPY_EXT), 4) : 0;
@@ -2143,6 +2205,12 @@ function loadMaterials(gl) {
         }
       }
       texture(unit, source, unit === 2 || unit === 3, unit > 0);
+      if (unit === 0 && source) {
+        for (const wall of wallLights) {
+          const {x,y,w,h} = wall.q;
+          gl.texSubImage2D(gl.TEXTURE_2D, 0, x, y, w, h, gl.RGBA, gl.UNSIGNED_BYTE, wallLightPixels(wall));
+        }
+      }
       if (unit === 4) gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAX_LEVEL, 3);
       if (!--pending) schedule();
     };
@@ -2230,7 +2298,9 @@ function uploadSigns(gl, texture, model) {
       ctx.font = 'small-caps '+titleFont(68);
       ctx.letterSpacing = '2px';
       const fit = Math.min(1, w * .94 / ctx.measureText(t.feature.title).width);
-      line(t.feature.title, 70, titleFont(68 * fit), '#fff4dd', 2 * fit);
+      // Scale after fitting so even long side-wall titles shrink by a quarter.
+      const scale = interactive.prints.includes(t.feature) ? fit * .75 : fit;
+      line(t.feature.title, 70, titleFont(68 * scale), '#fff4dd', 2 * scale);
       const place = (t.location ?? t.feature.wall).toUpperCase();
       line(place, 139, '500 23px Arial, sans-serif', '#e5bd83', 9);
       const inset = Math.max(121, ctx.measureText(place).width / 2 + 34);
@@ -2927,11 +2997,18 @@ function makeInterior() {
   const touchScreen = matchMedia('(pointer: coarse)').matches || touchDevice && innerWidth < 900;
   const mobileGPU = touchScreen || navigator.deviceMemory <= 2;
   const { program, u } = createProgram(gl);
-  const { bind, texture, neutral, ready, dispose } = loadMaterials(gl);
   const model = architecture();
+  const { bind, texture, neutral, ready, dispose } = loadMaterials(gl, changedWallLights(model.faces));
   blockers.length = 0;
+  signBlockers.length = 0;
   for (const q of model.faces){
-    if ((q.type === 1 || q.type === 2 || q.type === 17) && q.d[1] < 0) blockers.push(q);
+    if ((q.type === 1 || q.type === 2 || q.type === 17) && q.d[1] < 0) {
+      blockers.push(q);
+      signBlockers.push(q);
+    } else if ((q.type === 25 || q.type === 27) && q.d[1] < -500) {
+      // Include the tall doorway trim without adding its slats to every picking ray.
+      signBlockers.push(q);
+    }
   }
   uploadSigns(gl, texture, model);
   const scene = uploadGeometry(gl, model, sculptureGeometry(gl, program));
@@ -3454,7 +3531,25 @@ function thumbnail(p, longEdge = 202) {
 function buildList() {
   const list = $('list');
   if (list.firstElementChild) return;
-  // The numbered centre print has its own shortcut above the six side bays.
+  function approachWalk(p) {
+    index.close();
+    if (interactive.prints.includes(p)) {
+      if (inGallery()) approach(p.slot, true);
+      else {visitGallery();approach(p.slot,true);}
+    } else {
+      // Start at the entrance of the print's own room, even from another hall.
+      if (p.row === 4) {
+        stopInput();
+        walkOverview = false;
+        x = interactive.arrival.x;
+        z = interactive.arrival.z;
+      } else mapRoom(p.row, true);
+      yaw = Math.atan2(p.x - x, z - p.z);
+      approach(p.slot, true);
+    }
+    view.focus({preventScroll:true});
+  }
+  // Keep the featured print above the side bays and other main-wall walks.
   const title = window.exhibits.find(item => item.featured)?.photo;
   const featured = mainSequence.find(p => p.title === title);
   if (featured) {
@@ -3463,30 +3558,17 @@ function buildList() {
     button.querySelector('small').textContent = 'Featured walk · ' + roomName(featured);
     button.querySelector('strong').textContent = featured.title;
     button.hidden = false;
-    button.onclick = () => {
-      index.close();
-      stopInput();
-      walkOverview = false;
-      // Approach from the same side of the wall as the opening view.
-      const centre = featured.row === 4;
-      x = centre ? interactive.arrival.x : right;
-      z = centre ? interactive.arrival.z : featured.row * (run + thick) + run - 540;
-      yaw = Math.atan2(featured.x - x, z - featured.z);
-      approach(featured.slot, true);
-      view.focus({preventScroll:true});
-    };
+    button.onclick = () => approachWalk(featured);
   }
-  for (const p of interactive.prints) {
+  const mainWalks = mainSequence.filter(p => p !== featured && walls.has(p.id));
+  $('allWalks').textContent = 'All ' + window.exhibits.length + ' walks →';
+  for (const p of [...interactive.prints, ...mainWalks]) {
     const tile = document.createElement('button');
-    tile.setAttribute('aria-label', 'Approach ' + p.title + ' in ' + interactive.name);
+    tile.setAttribute('aria-label', 'Approach ' + p.title + ' in ' + roomName(p));
     const title = document.createElement('span');
     title.textContent = p.title;
-    tile.append(thumbnail(p), title);
-    tile.onclick = () => {
-      index.close();
-      if (inGallery()) approach(p.slot, true);
-      else {visitGallery();approach(p.slot,true);}
-    };
+    tile.append(thumbnail(p, 360), title);
+    tile.onclick = () => approachWalk(p);
     $('walkStrip').append(tile);
   }
   let last = -1;
@@ -3520,7 +3602,7 @@ function openList() {
   index.scrollTop = 0;
 }
 $('guideIndex').onclick = $('openIndex').onclick = openList;
-$('guideWalks').onclick = $('indexWalks').onclick = visitGallery;
+$('guideWalks').onclick = $('roomName').onclick = visitGallery;
 $('openWalks').onclick = () => atDoor() ? returnToHall() : visitGallery();
 $('exitIndex').onclick = ()=>index.close();
 index.onclose = schedule;

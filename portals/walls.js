@@ -1,7 +1,7 @@
 'use strict';
 // World-space controls for the prints listed in 3d/registry.js.
 // Each is a real link in the exact perspective of its caption card.
-window.createExhibitWalls = function ({ photos, eye, visibleTo, visit, closeDistance }) {
+window.createExhibitWalls = function ({ photos, eye, visibleTo, visit, blockers, closeDistance }) {
   const entries = new Map();
   const folders = new Map();
   const signs = document.getElementById('plaques');
@@ -56,6 +56,49 @@ window.createExhibitWalls = function ({ photos, eye, visibleTo, visit, closeDist
     if (other?.entry.partner === item.entry.id) item.partner = other;
   }
 
+  // Project upright wall segments onto the sign in its own coordinates.
+  // The CSS clip follows the perspective transform and limits hit testing too.
+  function clipSign(button, v, vx, vy, vz, nx, nz) {
+    if (!blockers) return visibleTo({dx:vx+nz*signWidth/2,dy:vy-signHeight/2,dz:vz-nx*signWidth/2},1,.0001);
+    const depth = -vx*nx-vz*nz, origin = vx*nz-vz*nx;
+    const low = Math.min(v.height,v.height+vy-signHeight), high = Math.max(v.height,v.height+vy);
+    const cuts = [];
+    for (const q of blockers) {
+      if (q.c[1]+q.d[1]/2 > low || q.c[1]-q.d[1]/2 < high) continue;
+      const x=q.c[0]-v.x, z=q.c[2]-v.z;
+      const d=-x*nx-z*nz, step=-(q.r[0]*nx+q.r[2]*nz);
+      // Clip the segment between the camera and the plane of the sign.
+      if (d+Math.abs(step)/2<=0 || d-Math.abs(step)/2>=depth) continue;
+      let a=-.5,b=.5;
+      if (Math.abs(step)>1e-8) {
+        const near=(.00001-d)/step, far=(depth-d)/step;
+        a=Math.max(a,Math.min(near,far));
+        b=Math.min(b,Math.max(near,far));
+        if (a>=b) continue;
+      }
+      const u=x*nz-z*nx, span=q.r[0]*nz-q.r[2]*nx;
+      const l=(u+a*span)*depth/(d+a*step)-origin;
+      const r=(u+b*span)*depth/(d+b*step)-origin;
+      if (Math.max(l,r)>-10 && Math.min(l,r)<signWidth+10)
+        cuts.push([Math.min(l,r),Math.max(l,r)]);
+    }
+    let path='', start=-10;
+    function expose(end) {
+      if (Math.min(end,signWidth)-Math.max(start,0)>.01)
+        path+='M'+start*scale+' -40H'+end*scale+'V'+(signHeight*scale+48)+'H'+start*scale+'Z';
+    }
+    if (cuts.length) {
+      for (const [left,right] of cuts.sort((a,b)=>a[0]-b[0])) {
+        expose(left);
+        start=Math.max(start,right);
+      }
+      expose(signWidth+10);
+      if (!path) return false;
+    }
+    button.style.clipPath=path ? 'path("'+path+'")' : '';
+    return true;
+  }
+
   // Same camera basis and near clip as the vertex shader. Project the wall's
   // horizontal and vertical vectors as well as its origin, so oblique angles,
   // pitch, jumping and changes to the field of view all move the label correctly.
@@ -71,10 +114,7 @@ window.createExhibitWalls = function ({ photos, eye, visibleTo, visit, closeDist
     const turn = nz * v.s + nx * v.c;
     const depthX = turn * v.cp, depthY = -v.sp;
     if (d + Math.min(0, depthX * signWidth) + Math.min(0, depthY * signHeight) <= 24) return false;
-    const center = {
-      dx: vx + nz * signWidth / 2, dy: vy - signHeight / 2, dz: vz - nx * signWidth / 2
-    };
-    if (!visibleTo(center, 1, .0001)) return false;
+    if (!clipSign(button,v,vx,vy,vz,nx,nz)) return false;
     const f = v.F / d, unit = f / scale;
     const matrix = [
       (nz * v.c - nx * v.s) * unit, turn * v.sp * unit, 0, depthX / (d * scale),
@@ -121,12 +161,13 @@ window.createExhibitWalls = function ({ photos, eye, visibleTo, visit, closeDist
     if (next !== focused) {
       focused = next;
       enterWalk.hidden = !next;
-      if (next) enterWalk.setAttribute('aria-label', 'Walk inside this photo in 3D — ' + next.p.title);
+      if (next) enterWalk.setAttribute('aria-label', 'Step inside this photo in 3D — ' + next.p.title);
     }
     return closePrints;
   }
 
   return {
-    has: id => entries.has(id), bySlug: slug => folders.get(slug), update
+    has: id => entries.has(id), bySlug: slug => folders.get(slug) ||
+      (slug && folders.get(Object.keys(window.walkPaths || {}).find(id=>window.walkPaths[id] === slug))), update
   };
 };

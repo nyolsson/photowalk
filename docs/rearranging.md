@@ -12,7 +12,9 @@ For routine moves in the three main halls, use Studio’s **Hang here** or drag 
 
 Rows 2, 1 and 0 correspond to Human Geometry, In Passing and Land and Tide. The Big Sur wall belongs to row 1 in Studio. It holds print 66 under the arch in Through the Frame. Keep this centre print on its own wall and keep the six `slot` numbers for the side bays. The 58-unit offset in the wall midpoint centres the photograph after the renderer reserves space for the label.
 
-A wall has two endpoints. A freestanding panel has two faces with opposite `s` values. Keep the pair together. Changing geometry affects shadows and baked lighting. In this layout `gallery/light-afterlight.js` has seven pools of light on The High Road and contact shading for 248,604 vertices. Recheck alignment and vertex counts if the geometry changes.
+A wall has two endpoints. A freestanding panel has two faces with opposite `s` values. Keep the pair together. Studio checks frame spacing and shadow clearance on save and checks again at preview and publication. Hang prints from the tray, then fix any wall warning before reviewing.
+
+The main halls use [shared frame geometry](../gallery/frames.js). The renderer compares the physical frames with the original lightmap footprints in `gallery/light-afterlight.js`. It replaces the light and shadow tiles for changed walls, including empty walls and new panels. Keep the footprints tied to the original bake when rearranging prints. Recheck alignment and vertex counts after architectural changes. The six side titles in Through the Frame use 75% of the fitted size. Keep the centre arch heading and place labels at full size.
 
 ```sh
 node scripts/catalog.mjs --write
@@ -20,4 +22,4 @@ node scripts/validate.mjs
 git diff --stat
 ```
 
-Review the generated block and files, then walk the route. Check neighboring frames, labels, illumination, map access, Index rows, the six cards, arrow keys and slideshow wrap. Test a moved doorway and return. Keep analytics areas and existing public URLs stable through reordering.
+Review the generated block and files, then walk the route. Check neighboring frames, labels, illumination, map access, Index rows, walk cards, arrow keys and slideshow wrap. The Index shows the featured walk, then the six side bays, then the remaining main-wall walks in wall order. Each main-wall photograph also keeps its numbered row. Test a moved doorway and return. Keep analytics areas and existing public URLs stable through reordering.

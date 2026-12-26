@@ -34,6 +34,16 @@ test('a side-bay shortcut must glide to its own print', () => {
   assert.throws(()=>checkGallery(catalog,load), /Approach to print/);
 });
 
+test('the Index keeps the main-wall walk shortcuts after the six side bays in wall order', () => {
+  const load = replaceIn('gallery/museum.js', '...interactive.prints, ...mainWalks', '...interactive.prints');
+  assert.throws(()=>checkGallery(catalog,load), /Index walk order/);
+});
+
+test('the Index links to the full walk directory', () => {
+  const load = replaceIn('index.html', 'href="3d/index.html"', 'href="index.html"');
+  assert.throws(()=>checkGallery(catalog,load), /Index walk directory link/);
+});
+
 test('a map shortcut must arrive at the room named on its button', () => {
   const load = replaceIn('gallery/museum.js', 'mapRoom(id,east);', 'mapRoom(3,east);');
   assert.throws(()=>checkGallery(catalog,load), /Map destination/);

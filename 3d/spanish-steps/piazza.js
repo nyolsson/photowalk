@@ -953,19 +953,28 @@ function environment(){
   void main(){
    vec3 r=normalize(pt);
    float h=max(0.,r.y);
-   float w=.5+.5*sin(7.*r.x+2.*sin(3.*r.z+h*16.));
-   float y=.032+.198*(1.-smoothstep(.12,.61,h))+.042*sin(7.*r.z-13.*h+1.9*cos(r.x*7.));
-   vec3 cloud=textureLod(plate,vec2(.484+.124*w,1.-clamp(y,.02,.3)),3.2).rgb;
-   vec3 bg=mix(cloud*vec3(1.,.81,.94),vec3(.014,.166,.337),smoothstep(.35,1.,h));
-   vec2 st=(vec2(1050.,864.)+r.xy*vec2(1410.,-1410.)/max(.001,-r.z));
-   // Use a clear region of the sky, avoiding any baked roof silhouettes.
-   float x=1045.+180.*(.5+.5*sin(st.x*.0065+1.49));
-   y=clamp(st.y*.93+sin(st.x*.003+2.)*39.,13.,422.);
-   vec3 c=textureLod(plate,vec2(x/2048.,1.-y/1366.),3.).rgb;
-   vec3 crown=textureLod(plate,vec2(clamp(st.x,9.,1790.)/2048.,1.-clamp(st.y,5.,87.)/1366.),2.).rgb;
-   c=mix(c,crown,(1.-smoothstep(51.,127.,st.y))*smoothstep(-80.,0.,st.x)*(1.-smoothstep(1750.,1870.,st.x)));
-   float m=smoothstep(-.3,.36,-r.z)*smoothstep(-160.,95.,st.y)*(1.-smoothstep(422.,790.,st.y));
-   gl_FragColor=vec4(mix(bg,c,m),1.);
+   // Extend the dusk colours from clean sky between the roofs. Direction
+   // stays continuous across the side views, behind the eye and overhead.
+   vec2 uv=vec2(1135.+104.*r.x,36.+350.*(1.-smoothstep(.09,.59,h))+24.*r.z);
+   vec3 cloud=textureLod(plate,vec2(uv.x/2048.,1.-uv.y/1366.),3.).rgb;
+   vec3 bg=mix(cloud,vec3(.014,.166,.337),smoothstep(.42,1.,h));
+   // Keep the original clouds on the tripod rays. Feather around the
+   // rooftops, crosses and palm so none can reappear behind the geometry.
+   vec2 st=vec2(1050.,864.)+r.xy*vec2(1410.,-1410.)/max(.15,-r.z);
+   float crown=smoothstep(216.,340.,st.x)*(1.-smoothstep(1660.,1790.,st.x))
+              *(1.-smoothstep(45.,105.,st.y));
+   float left=760.+.56*clamp(st.y,0.,420.);
+   float middle=smoothstep(left,left+52.,st.x)*(1.-smoothstep(1245.,1295.,st.x))
+               *(1.-smoothstep(397.,455.,st.y));
+   float m=max(crown,middle)*smoothstep(0.,52.,st.y)*smoothstep(.4,.68,-r.z);
+   vec3 c=textureLod(plate,clamp(vec2(st.x/2048.,1.-st.y/1366.),0.,1.),.8).rgb;
+   // The luminous break beside the bell tower is narrow. Let its colour
+   // fall off gradually when a sideways step uncovers more of the sky.
+   vec2 gap=st-vec2(1662.,346.);
+   float glow=1.-smoothstep(.26,1.,length(gap/vec2(172.,228.)));
+   vec2 cloudUV=vec2(1662.,346.)+gap*inversesqrt(1.+gap*gap/vec2(2916.,2916.));
+   vec3 cyan=textureLod(plate,vec2(cloudUV.x/2048.,1.-cloudUV.y/1366.),1.2).rgb;
+   gl_FragColor=vec4(mix(mix(bg,c,m),cyan,glow),1.);
   }`}))
  sky.frustumCulled=false;sky.renderOrder=10;scene.add(sky)
  const geo=new T.PlaneGeometry(192,190);geo.rotateX(-PI/2);geo.translate(0,-eye,0)

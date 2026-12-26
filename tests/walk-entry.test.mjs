@@ -2,8 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
+import { walks } from '../.github/cloudflare/routes.mjs';
 
-function setup(motion=false, exhibits, href='https://museum.invalid/') {
+function setup(motion=false, exhibits, href='https://museum.invalid/', blockers, walkPaths) {
   const events={},nodes={},frames=[],links=[],timers=new Set();
   const location=new URL(href), timeline=[];
   const history={backs:0,pushState(state){this.state=state;},back(){this.backs++;}};
@@ -15,7 +16,7 @@ function setup(motion=false, exhibits, href='https://museum.invalid/') {
   document.getElementById('destination').append=f=>frames.push(f);
   document.getElementById('plaques').append=l=>links.push(l);
   document.getElementById('curtain').animate=()=>({cancel(){}});
-  const window={addEventListener:(type,fn)=>events[type]=fn};
+  const window={walkPaths,addEventListener:(type,fn)=>events[type]=fn};
   const context={document,window,URL,URLSearchParams,location,performance,navigator:{},
     history,requestAnimationFrame:()=>1,
     setTimeout(fn,ms){fn.delay=ms;timers.add(fn);return fn;},clearTimeout:fn=>timers.delete(fn),cancelAnimationFrame(){}};
@@ -26,11 +27,34 @@ function setup(motion=false, exhibits, href='https://museum.invalid/') {
     land(p){timeline.push(p.title);links[p.id].hidden=false;}});
   const photos=window.exhibits.map(({photo},id)=>({title:photo,id,
     x:id*5000,z:0,n:[0,0,1],width:500,height:400}));
-  const walls=window.createExhibitWalls({photos,visit,eye:330,visibleTo:()=>true,closeDistance:()=>900});
+  const walls=window.createExhibitWalls({photos,visit,blockers,eye:330,visibleTo:()=>true,closeDistance:()=>900});
   return {events,frames,links,nodes,timers,visit,walls,history,timeline,photos};
 }
 
+test('foreground walls and narrow posts clip every walk sign in its own plane',()=>{
+  const blockers=[],{walls,links,photos}=setup(false,undefined,undefined,blockers);
+  const v={x:0,z:1005,height:330,s:0,c:1,sp:0,cp:1,F:700,visible:()=>true};
+  const cut=(lo,hi)=>({c:[(lo+hi)/4,400,505],r:[(hi-lo)/2,0,0],d:[0,-800,0]});
+  function update(...faces) {
+    blockers.splice(0,blockers.length,...faces);
+    walls.update(v,{requestsFull:()=>false},0);
+    return links[0].hidden ? null : links[0].style.clipPath;
+  }
+  assert.equal(update(),'');
+  assert.equal(update({...cut(0,500),c:[300,400,-10]}),'');
+  assert.equal(update(cut(350,410)),'path("M-40 -40H320V368H-40Z")');
+  assert.equal(update(cut(310,330)).match(/M/g).length,2);
+  assert.equal(update(cut(320,390),cut(240,325)),null);
+  assert.equal(update(),'');
+  Object.assign(v,{x:1005,z:0,s:-1,c:0});
+  photos[0].n=[1,0,0];
+  assert.equal(update({c:[505,400,-190],r:[0,0,-30],d:[0,-800,0]}),'path("M-40 -40H320V368H-40Z")');
+});
+
 test('the walk button follows the centered print and opens the same walk as its placard',()=>{
+  const label='Step inside this photo in 3D';
+  const button=readFileSync(new URL('../index.html',import.meta.url),'utf8').match(/<button id="enterWalk"[^>]*>([\s\S]*?)<\/button>/)[1];
+  assert.equal(button.replace(/<[^>]+>/g,'').trim(),label);
   const {walls,photos,links,frames,nodes,visit}=setup();
   const {enterWalk,cancelWalk}=nodes;
   const view={height:330,s:0,c:1,sp:0,cp:1,F:700,visible:()=>true};
@@ -40,7 +64,7 @@ test('the walk button follows the centered print and opens the same walk as its 
     assert.deepEqual([...close],[id]);
     assert.equal(links[id].hidden,false);
     assert.equal(enterWalk.hidden,false);
-    assert.equal(enterWalk['aria-label'],'Walk inside this photo in 3D — '+title);
+    assert.equal(enterWalk['aria-label'],label+' — '+title);
     enterWalk.onclick({detail:1});
     assert.equal(visit.print,id);
     assert.equal(frames.at(-1).src,links[id].href+'#museum');
@@ -188,6 +212,28 @@ test('a linked return updates an existing wall bookmark only after Back and pres
   }
 });
 
+test('old and short Rome bookmarks open the same walk and return to the short partner bookmark',()=>{
+  const page='https://museum.invalid/?preload=off';
+  const rome=['arches-after-dark','colosseum-at-blue-hour'];
+  for (const start of rome) {
+    const end=rome.find(id=>id!==start);
+    for (const slug of [start,walks[start]]) {
+      const env=setup(false,undefined,page+'#walk='+slug,undefined,walks);
+      const wall=env.walls.bySlug(slug);
+      assert.equal(wall,env.walls.bySlug(start));
+      assert.equal(wall.button.href,'https://museum.invalid/3d/'+walks[start]+'/');
+      const edits=[];
+      env.history.replaceState=(_,title,url)=>edits.push(url);
+      const send=openDoor(env,wall.p.id);
+      assert.equal(env.frames[0].src,wall.button.href+'#museum');
+      send('arrive',end);
+      env.events.popstate({state:null});
+      assert.deepEqual(edits,[page+'#walk='+walks[end]]);
+      assert.equal(env.timeline[0],env.walls.bySlug(end).p.title);
+    }
+  }
+});
+
 test('reject unrelated or one-way partners and stale frames, and preserve the original camera on a round trip',()=>{
   const env=setup(false,doors,'file:///museum/index.html');
   const {frames,history,timeline}=env;
@@ -237,6 +283,10 @@ test('standalone return and Escape require a registered stop and reuse one contr
   events.keydown({key:'Escape',repeat:true});
   events.keydown({key:'Escape',preventDefault(){}});
   assert.deepEqual(urls,['../../index.html#walk=east','../../index.html#walk=west']);
+  window.walkPaths={west:'publicwest',east:'publiceast'};
+  api.arrive('east');
+  api.leave();
+  assert.equal(urls.at(-1),'../../index.html#walk=publiceast');
 });
 
 test('direct links request the matching print and wait for Explore', async () => {
