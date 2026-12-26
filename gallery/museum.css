@@ -24,6 +24,16 @@ button:focus-visible,summary:focus-visible {
   outline: 2px solid white;
   outline-offset: 2px;
 }
+/* Keep the portfolio heading available after the welcome dialog closes. */
+#museumTitle {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
 #view {
   position: fixed;
   inset: 0;

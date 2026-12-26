@@ -1,3 +1,7 @@
+/* Allow native zoom on prints, controls and help. Each walk keeps
+   touch-action: none on its canvas for walking and looking together. */
+body, dialog { touch-action: manipulation; }
+
 /* Shared return control. A scene can hide it with its own clean-view UI. */
 #returnToMuseum {
   box-sizing: border-box;

@@ -5,11 +5,13 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 
 <title>An Interactive Photography Portfolio by Nathan Olsson</title>
+<meta name="description" content="Explore Nathan Olsson’s photography in a virtual museum. Browse the print index, watch a slideshow or step through a frame to walk inside the photograph.">
+<link rel="canonical" href="https://nathanolsson.com/">
 <link rel="icon" type="image/png" sizes="32x32" href="gallery/no-icon.png?v=8">
 <link rel="icon" type="image/png" sizes="512x512" href="gallery/no-512.png?v=8">
 <link rel="icon" type="image/svg+xml" sizes="any" href="gallery/no-icon.svg?v=8">
 <link rel="apple-touch-icon" sizes="180x180" href="gallery/no-touch.png?v=7">
-<link rel="stylesheet" href="gallery/museum.css?v=27">
+<link rel="stylesheet" href="gallery/museum.css?v=28">
 <link rel="stylesheet" href="portals/portals.css?v=13">
 <link rel="stylesheet" href="portals/navigation.css?v=2">
 <link rel="stylesheet" href="gallery/type.css?v=5">
@@ -17,6 +19,7 @@
 </head>
 <body>
 <main id="museum">
+<h1 id="museumTitle">Nathan Olsson’s Interactive Photography Portfolio</h1>
 <canvas id="view" tabindex="-1" aria-label="An Interactive Photography Portfolio. Walk with WASD or the left joystick. Drag to look around."></canvas>
 <div id="plaques">
   <button id="enterWalk" hidden>
@@ -41,7 +44,7 @@
           <path d="M1 5q3-3 5.5 0t5.5 0t5.5 0T23 5M1 10q3-3 5.5 0t5.5 0t5.5 0T23 10M1 15q3-3 5.5 0t5.5 0t5.5 0T23 15"/>
         </svg><span>Through the Frame</span>
       </button>
-      <button class="pill" id="openIndex">
+      <button class="pill" id="openIndex" aria-haspopup="dialog" aria-controls="index">
         <svg width="15" height="15" fill="currentColor">
           <path d="M0 0h6v6H0zm9 0h6v6H9zM0 9h6v6H0zm9 0h6v6H9z"/>
         </svg>Index</button>
@@ -229,7 +232,7 @@
               <path d="M1 5q3-3 5.5 0t5.5 0t5.5 0T23 5M1 10q3-3 5.5 0t5.5 0t5.5 0T23 10M1 15q3-3 5.5 0t5.5 0t5.5 0T23 15"/>
             </svg>Through the Frame
           </button>
-          <button id="guideIndex">
+          <button id="guideIndex" aria-haspopup="dialog" aria-controls="index">
             <svg width="14" height="14" viewBox="0 0 14 14" fill="currentColor" aria-hidden="true"><path d="M0 0h6v6H0zm8 0h6v6H8zM0 8h6v6H0zm8 0h6v6H8z"/></svg>
             Photo index
           </button>
