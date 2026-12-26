@@ -353,3 +353,30 @@ test('Back from a reloaded museum walk restores the other path only on a path ch
     }
   }
 });
+
+test('a second Back to an unmarked museum opens the wall without changing other destinations',()=>{
+  const source=readFileSync(new URL('../portals/inside.js',import.meta.url),'utf8');
+  for (const {id} of JSON.parse(readFileSync(new URL('../content/catalog.json',import.meta.url))).walks) {
+    const slug=walks[id] || id;
+    for (const [target,restore] of [['',true],['index.html',true],['#foyer',false],
+      ['#walk=keyhole',false],['3d/',false],['elsewhere/',false]]) {
+      const calls=[],events={};
+      const location=new URL('https://museum.invalid/gallery/3d/'+slug+'/');
+      location.reload=()=>calls.push(location.href);
+      const history={state:{photoWalk:id},replaceState(state,_,url){
+        assert.equal(state,this.state);
+        location.href=new URL(url,location.href).href;
+      }};
+      const window={history,addEventListener:(type,f)=>events[type]=f};
+      const document={documentElement:{classList:{toggle(){}}},currentScript:{dataset:{}}};
+      runInNewContext(source,{window,parent:window,document,location});
+      const dest=new URL('https://museum.invalid/gallery/'+target);
+      dest.search='?preload=off';
+      location.href=dest.href;
+      history.state={room:2};
+      events.popstate({state:history.state});
+      if (restore) dest.hash='walk='+slug;
+      assert.deepEqual(calls,[dest.href]);
+    }
+  }
+});

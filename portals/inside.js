@@ -13,8 +13,16 @@ window.MuseumVisit = (() => {
   // restore the museum path while keeping this document alive.
   if (!embedded && location.protocol !== 'file:' && window.history?.state?.photoWalk) {
     const walkPath = location.pathname;
+    const route = walkPath.match(/^(.*\/)3d\/([\w-]+)\/(?:index\.html)?$/);
     window.addEventListener('popstate', () => {
-      if (location.pathname !== walkPath) location.reload();
+      if (location.pathname === walkPath) return;
+      // An Index visit can start at the plain museum URL. On a second
+      // Back the original camera is gone. Reopen its wall, not the welcome.
+      if (route && !location.hash &&
+          (location.pathname === route[1] || location.pathname === route[1] + 'index.html')) {
+        window.history.replaceState(window.history.state, '', '#walk=' + route[2]);
+      }
+      location.reload();
     });
   }
 
