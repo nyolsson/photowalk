@@ -46,7 +46,7 @@ function gallery(addPanels = false, catalog = JSON.parse(read(catalogPath))) {
     section('function architecture()', 'function createProgram('),
     section('const atlasWidth = 2048, atlasHeight','function sculptureGeometry('),
     '({model:architecture(),hallTour,interactive,canopyPlanes,changedWallLights,wallLightPixels,uploadSigns,document,',
-    '  foyer,previews,landing,muralView,clear,clearSegment,depth,left,door,museumLettering})'
+    '  foyer,previews,landing,muralView,clear,clearSegment,depth,left,end,door,museumLettering})'
   ].join('\n'),{window:{museumCollection:collection},document});
 }
 
@@ -195,27 +195,38 @@ test('all four faces of each gear display share one outward-facing label in the 
   }
 });
 
-test('the darkroom covers the entire rear wall and the five colored strokes meet it at the fold',()=>{
-  const {model,foyer} = gallery();
+test('the darkroom covers the entire rear wall without painted corner overlays',()=>{
+  const {model,foyer,left,end} = gallery();
   const walls = model.faces.filter(q=>q.roomId===3 && q.type===14);
   assert.equal(walls.length,1);
   const [rear] = walls;
   assert(rear.occludes);
-  assert.equal(Math.abs(rear.r[0]),2*rear.c[0]);
+  assert.deepEqual([...rear.c],[left,foyer.height/2,end]);
+  assert.equal(rear.r[0],-2*left);
   assert.equal(-rear.d[1],foyer.height);
-  assert.equal(rear.c[1],foyer.height/2);
-  const mural = model.faces.filter(q=>q.roomId===3 && q.type===3 && q.tri);
-  const rearZ = rear.c[2];
-  const fold = p=>p[0]>0 && p[0]<10 && p[0]+p[2]===rearZ;
-  const joins = mural.filter(q=>q.tri.filter(fold).length===2);
-  const ribbons = joins.filter(q=>q.norm[0]>.99);
-  assert.equal(ribbons.length,5);
-  assert.equal(new Set(ribbons.map(q=>q.color.join())).size,5);
-  for (const q of ribbons) {
-    const edge = q.tri.filter(fold);
-    const seam = joins.find(t=>t.norm[2]<-.99 && edge.every(p=>t.tri.includes(p)));
-    assert(seam);
-    assert.deepEqual(seam.color,q.color);
+  assert(!model.faces.some(q=>q.roomId===3 && q.type===3 && q.tri));
+});
+
+test('the staggered gear portraits and dials fit the opposing foyer walls',()=>{
+  const {model,foyer:{front,height,dial,portraits},left,end} = gallery();
+  const sides = model.faces.filter(q=>q.roomId===3 && q.type===3 && q.param);
+  assert.equal(sides.length,2);
+  assert.equal(portraits.length,2);
+  const {y,r,offset} = dial, mid = (front+end)/2;
+  assert(r>0 && y-r>0 && y+r<height);
+  assert(offset>r,'the dials sit on opposite sides of the foyer midpoint');
+  for (const side of [-1,1]) {
+    const z = mid+side*offset;
+    assert(z-r>front && z+r<end);
+    const wall = sides.find(q=>q.param===side);
+    const p = portraits.find(p=>p.display.side===side);
+    assert(wall?.occludes && p);
+    assert.deepEqual([...wall.c],[left+side*left,height/2,mid]);
+    assert.equal(wall.r[2],side*(end-front));
+    assert.equal(-wall.d[1],height);
+    assert(p.rx>0 && p.rx<left);
+    assert.equal(p.x+side*p.rx,wall.c[0]);
+    assert.deepEqual([p.y,p.z,p.ry,p.rz],[y,z,r,r]);
   }
 });
 
@@ -372,9 +383,11 @@ test('every gallery sign, including the entrance and four gear plaques, uses the
       }
       return {width:150};
     },
-    fillText(text,x,y){
+    fillText(text,x,y,maxWidth){
       lines.push(text);
-      positions.set(text,{x,y,size:parseFloat(this.font.match(/[\d.]+px/)[0])});
+      const size=parseFloat(this.font.match(/[\d.]+px/)[0]);
+      const style=[this.fillStyle,this.font.split(' ')[1]];
+      positions.set(text,{x,y,size,style,maxWidth,align:this.textAlign});
       assert.equal(this.font.match(/^small-caps \d+ [\d.]+px (.+)$/)?.[1],family,text);
     }
   };
@@ -385,10 +398,25 @@ test('every gallery sign, including the entrance and four gear plaques, uses the
     return properties.get(key);
   }})};
   uploadSigns({pixelStorei(){}},()=>{},model);
-  const wall={drawFoyerBody(){},drawFoyerLens(){}};
+  const wall = {}, doorwayStart = lines.length;
   runInNewContext(read('gallery/foyer-blueprint.js'),{window:wall,Path2D:class {}});
   wall.drawFoyerBlueprint(brush,museumLettering());
-  assert.deepEqual(lines.slice(-4),['Explore the cameras','and lenses I used','to make these','photographs.']);
+  assert.deepEqual(lines.slice(doorwayStart),[
+    'Take a','closer look','Click or tap any lens','to rotate it in 3D.',
+    'See every','angle','Click or tap the camera','to rotate it in 3D.',
+    'Explore the gear','behind these photos',
+    'Click or tap the gear.','Drag to rotate.','Scroll or pinch','to zoom.'
+  ]);
+  const heading=positions.get('Explore the gear'), subline=positions.get('behind these photos');
+  assert.deepEqual(heading.style,positions.get('Take a').style);
+  assert.deepEqual(subline.style,positions.get('Click or tap the camera').style);
+  assert.ok(heading.size>subline.size && heading.y<subline.y);
+  for(const line of [heading,subline]){
+    assert.equal(line.align,'center');
+    assert.equal(line.x,1552);
+    assert.equal(line.maxWidth,undefined,'keep natural letter proportions');
+    assert.ok(Math.abs(line.y-1544)+line.size*.42<78,'keep type inside the doorway stencil');
+  }
   assert.deepEqual(requested,new Set(properties.keys()));
   assert.equal(gear.size,4);
   for (const name of gear) {

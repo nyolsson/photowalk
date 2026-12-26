@@ -9,6 +9,7 @@
   const zoom={color:'#19191b',finish:'rubber',ribs:124};
   const focus={color:'#1a1a1c',finish:'rubber',ribs:196};
   const around=(b,angle)=>b.group([0,0,0],[0,angle*rad,0]);
+  const rfFlange=18.5; // 144.2 mm at the front rim minus Canon's 125.7 mm
 
   // Hand-lettered once for the camera and the three lens badges.
   const canonWidth=137;
@@ -164,10 +165,25 @@
   }
 
   // The satin bayonet remains visible through two reliefs in the skirt.
-  function mount(b,r,color) {
-    b.rearCap();
-    b.lathe([[15,32.3],[15,33.6],[15.35,34.2],[23.48,34.2],[23.5,34]],{color:'#87868b',finish:'metal'});
-    around(b,-62).box([0,18.35,34.14],[1.04,3.02,.38],.18,red,2);
+  function mount(b,r,color,{flange,cap,index,study}) {
+    b.rearCap(cap,study);
+    if(cap<flange){
+      b.lathe([[cap,0],[cap,31.8],[flange-.6,31.8],[flange-.4,32.3],[flange,32.3],[flange,0]],
+        {color:'#969598',finish:'metal'});
+    }
+    if(study){
+      b.mesh.slide=-96;
+      // The polished flange and its lugs belong to the lens, not the cap.
+      const alloy={color:'#9a9896',finish:'metal'};
+      b.lathe([[rfFlange,22],[rfFlange,33.6],[18.85,34.2],[23.48,34.2],[23.5,34]],alloy);
+      for(let i=0;i<3;i++){
+        b.lathe([[18.5,28],[15.5,28],[15.5,30],[14.2,30],[14.2,26.6],[18.5,26.6]],alloy,12,i*120*rad,.84);
+      }
+      b.lathe([[18.5,22],[13.3,22],[13.3,19.8],[21,19.8],[23.51,29]],rim);
+    }else{
+      b.lathe([[flange,32.3],[flange,33.6],[flange+.35,34.2],[23.48,34.2],[23.5,34]],{color:'#87868b',finish:'metal'});
+    }
+    around(b,-62).box([0,index,34.14],[1.04,3.02,.38],.18,red,2);
     const neck=r-2.92;
     const shade={color,ao:.82};
     // Shape the two scallops by varying the bottom of the cone. The four
@@ -191,7 +207,7 @@
     b.lathe([[49.94,r-.3],[50.26,r-.3]],gap);
   }
 
-  function front(b,r,base,top,color,glass,title,filter) {
+  function front(b,r,base,top,color,glass,title,filter,open=false) {
     // A narrow polished L ring separates the diamond knurl from the hood seat.
     const y=base+10.66, seat=top-(color===white?7.58:8.95);
     b.lathe([[base,r-1.14],[base+.23,r],[y-.26,r],[y,r-.26]],
@@ -214,12 +230,77 @@
       }
     }
     around(b,-94).box([0,flange+.81,r-.36],[1.5,1.1,.2],.09,red,1);
-    b.optics(top,lip-.48,glass,title,filter);
+    b.optics(top,lip-.48,glass,title,filter,open);
   }
 
-  window.buildFoyerRF24=function(b) {
+  // Exposed ends of the zoom and focus sleeves. The return runs down
+  // the inside of each tube so the bore stays open at every separation.
+  function sleeve(b,base,shoulder,top,r,bore) {
+    const flock={color:'#0b0b0d',finish:'matte'};
+    b.lathe([[top,r],[top,r-.75],[top-.6,r-1.15],[top-.6,r-2.6],
+      [top-1,r-3.15],[top-1,bore+1.2],[top-1.36,bore+.74],[top-3,bore+.74],
+      [top-3,bore+.34],[top-3.34,bore]],rim);
+    b.lathe([[top-3.34,bore],[base+.62,bore],[base,bore+.65],[base,shoulder]],flock);
+    // Anti-reflection grooves turned into the black lining.
+    for(let y=top-4.6;y>base+1.8;y-=1.85){
+      b.lathe([[y,bore],[y-.45,bore-.63],[y-.9,bore]],'#19191d');
+    }
+    const fastener={color:'#67676c',finish:'metal'};
+    for(let j=0;j<4;j++){
+      const screw=around(b,90*j+24).group([0,top-1,r-4.6]);
+      screw.lathe([[0,1.13],[.22,1.13],[.34,.9],[.34,0]],fastener,12);
+      screw.box([0,.36,0],[1.55,.07,.36],.025,gap,1);
+    }
+  }
+  // Revolve the same circular arc used in the 24 mm cross-section.
+  // Normals come from the arc, not the facets of the display mesh.
+  function glassFace(b,[vertex,edge,r],side,mat) {
+    const mesh=b.mesh,steps=mesh.study?72:mesh.compact?36:96,rings=mesh.study?10:mesh.compact?5:12;
+    const sag=edge-vertex,R=(r*r+sag*sag)/(2*sag);
+    let prev;
+    for(let j=0;j<=rings;j++){
+      const f=j/rings,h=Math.sqrt(R*R-r*r*f*f),row=[];
+      const y=rfFlange+vertex+R-Math.sign(R)*h;
+      for(let i=0;i<=steps;i++){
+        const a=i*2*Math.PI/steps,u=Math.sin(a)*f,v=Math.cos(a)*f;
+        row.push(b.vertex([r*u,y,r*v],[-side*r*u/R,side*h/Math.abs(R),-side*r*v/R],mat,u,v));
+        if(j&&i){
+          mesh.triangle(prev[i],row[i-1],row[i]);
+          if(j>1)mesh.triangle(prev[i],prev[i-1],row[i-1]);
+        }
+      }
+      prev=row;
+    }
+  }
+  function glassGroups(b){
+    // Front to rear. Travel is for the exploded exhibit, not zoom or AF.
+    // Strictly decreasing travel opens only the air gaps. Both elements
+    // of a doublet keep their shared interface and one rigid transform.
+    const travel=[119,105,46,36.5,29,21,-32,-37,-45,-46,-52,-60,-132,-136,-145];
+    const mesh=b.mesh,groups=window.foyerRF24Section;
+    const ground={color:'#26272b',finish:'ground'};
+    const surface=mesh.material({color:'#ecf6ff',finish:'glass'});
+    const bond=mesh.material({color:'#ecf6ff',finish:'cement'});
+    mesh.glassStart=mesh.count;
+    // The front rim is nearest the viewer. Blend from the mount forward.
+    for(let i=groups.length-1;i>=0;i--){
+      const group=groups[i];
+      mesh.slide=travel[i];
+      glassFace(b,group.at(-1),-1,surface);
+      // Each individual element has its own ground edge. A step closes
+      // the shoulder where the clear diameters of adjacent faces differ.
+      for(let j=group.length-1;j>0;j--){
+        const [,front,a]=group[j-1], [,back,c]=group[j], r=Math.max(a,c);
+        const lo=rfFlange+back,hi=rfFlange+front;
+        b.lathe([[lo,c],[lo,r],[lo+.12,r+.12],[hi-.12,r+.12],[hi,r],[hi,a]],ground);
+        glassFace(b,group[j-1],1,j===1?surface:bond);
+      }
+    }
+  }
+  window.buildFoyerRF24=function(b,study) {
     const r=40.24;
-    mount(b,r,black);
+    if(study)b.mesh.slide=-165;
+    mount(b,r,black,{flange:rfFlange,cap:rfFlange,index:20.49,study});
     badge(b,r,42.27,'24-70',false);
     slider(b,r,-63,39.5,false,'focus');
     slider(b,r,-94,39.5,false,'stabilizer');
@@ -231,23 +312,45 @@
 
     b.lathe([[50.26,r-.3],[50.48,r+.12],[54.76,r+.12],[55,r-.26]],black);
     scale(b,r+.12,52.63,[[24,0],[35,18.55],[50,42.66],[70,70.56]],'#ececea');
+    if(study){
+      sleeve(b,23.51,r-2.92,55,r-.26,29);
+      b.mesh.slide=12;
+    }
     // Wide zoom grip. The rubber splines continue over the waist and flare.
     b.lathe([[55,r-.26],[55.22,40.57],[62.03,40.57],[63.32,40.76],
       [68.87,42.55],[70.03,42.7],[85.74,42.7],[86.17,42.31]],zoom);
     b.lathe([[86.17,42.31],[86.55,42.27],[90.57,43.85],[92.77,43.85],[93,42.84]],black);
     b.lathe([[93,42.84],[93.44,42.84]],gap);
+    if(study){
+      sleeve(b,55,r-.26,93.44,42.84,34);
+      b.mesh.slide=93;
+    }
     b.lathe([[93.44,42.84],[93.56,43.85],[94.05,43.85]],black);
     b.lathe([[94.05,43.85],[94.32,44.05],[110.58,44.05],[110.87,43.82]],focus);
     b.lathe([[110.87,43.82],[111.73,43.82],[111.93,42.88]],black);
     b.lathe([[111.93,42.88],[112.28,42.88]],gap);
     b.lathe([[112.28,42.88],[112.46,43.94],[117.28,43.94],[117.49,43.11]],black);
     b.lathe([[117.49,43.11],[117.72,43.11]],gap);
-    front(b,44.25,117.72,144,black,31.1,'CANON LENS RF24-70mm F2.8 L IS USM',82);
+    if(study){
+      sleeve(b,93.44,42.84,117.72,43.11,35.6);
+      b.mesh.slide=165;
+      b.lathe([[117.72,43.11],[117.72,36.7],[118.26,36],[138,36]],rim);
+    }
+    front(b,44.25,117.72,144,black,36,'CANON LENS RF24-70mm F2.8 L IS USM',82,true);
+    if(study){
+      glassGroups(b);
+    }else{
+      // The stand and inspector shade the interior on the front surface.
+      // Match the section exactly without rendering hidden glass on every stand.
+      const face=window.foyerRF24Section[0][0];
+      b.lathe([[140,36],[rfFlange+face[1],face[2]]],rim);
+      glassFace(b,face,1,b.mesh.material({finish:'optic',color:'#06050c'}));
+    }
   };
 
   window.buildFoyerRF70=function(b) {
     const r=39.43;
-    mount(b,r,white);
+    mount(b,r,white,{flange:15,cap:13.2,index:18.35});
     badge(b,r,41.98,'70-200',true);
     slider(b,r,-50,39.03,true,'limit');
     slider(b,r,-75,39.03,true,'focus');

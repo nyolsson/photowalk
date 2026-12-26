@@ -3,7 +3,7 @@
 (() => {
 'use strict';
 const {sin,cos,hypot,PI}=Math, tau=PI*2;
-const finishes=['satin','rubber','knurl','leather','metal','matte','gloss','glass','optic','ink','sensor','filter','ocular','lcd'];
+const finishes=['satin','rubber','knurl','leather','metal','matte','gloss','glass','optic','ink','sensor','filter','ocular','lcd','ground','cement'];
 function normal(a,b,c){
   const x=b[0]-a[0],y=b[1]-a[1],z=b[2]-a[2],u=c[0]-a[0],v=c[1]-a[1],w=c[2]-a[2];
   const n=[y*w-z*v,z*u-x*w,x*v-y*u],l=hypot(...n);
@@ -48,7 +48,10 @@ class Builder {
   // the circumference. A continuous turn coordinate keeps fluting seamless.
   lathe(profile,m,steps=80,start=0,sweep=tau){
     const mesh=this.mesh, mat=mesh.material(m);
-    if(mesh.compact)steps=Math.min(steps,Math.max(8,Math.ceil(36*Math.abs(sweep)/tau)));
+    if(mesh.compact){
+      const facets=mesh.study?72:36;
+      steps=Math.min(steps,Math.max(8,Math.ceil(facets*Math.abs(sweep)/tau)));
+    }
     const ring=Array.from({length:steps+1},(_,i)=>{
       const t=start+sweep*i/steps;
       return [sin(t),cos(t),t/tau];
@@ -115,7 +118,7 @@ class Builder {
     }
   }
   label(pos,w,h,paint,radius=0,detail=1){
-    this.mesh.decals.push({b:this,pos,w,h,paint,radius,detail});
+    this.mesh.decals.push({b:this,pos,w,h,paint,radius,detail,slide:this.mesh.slide});
   }
   text(pos,w,h,value,color='#eeeeea',font='bold 10px Arial',radius=0){
     this.label(pos,w,h,(ctx,width,height)=>{
@@ -129,16 +132,23 @@ class Builder {
       ctx.fillText(value,t.actualBoundingBoxLeft,t.actualBoundingBoxAscent);
     },radius);
   }
-  rearCap(){
-    this.lathe([[0,0],[0,31],[.55,32.1],[1,32.3],[11.6,33.8],[12.8,34],[13.2,33.7],[13.2,0]],
+  rearCap(top,open){
+    this.lathe([[0,0],[0,31],[.55,32.1],[1,32.3],[top-1.6,33.8],[top-.4,34],[top,33.7],[top,open?32.1:0]],
       {color:'#161619',finish:'rubber',ribs:120});
-    this.lathe([[13.2,0],[13.2,31.8],[14.4,31.8],[14.6,32.3],[15,32.3],[15,0]],
-      {color:'#969598',finish:'metal'});
+    if(open){
+      // Recessed dust cap. Its three bayonet tabs come away with the cap.
+      this.lathe([[top,32.1],[top-.4,31.7],[3,30.5],[2.4,29.6],[2.4,26.8],
+        [3.6,26.4],[3.6,25.7],[2.4,25.2],[2.4,0]],'#161619');
+      for(let i=0;i<3;i++){
+        this.lathe([[8.4,31.5],[8.4,29.7],[10,29.7],[10.45,31.6]],'#29292d',12,i*tau/3,.86);
+      }
+    }
   }
-  optics(top,r,glass,name,filter){
+  optics(top,r,glass,name,filter,open=false){
     const mount=this.group([0,top,0]);
-    const seat=r-3.25, outer=seat-.7;
-    mount.lathe([[-.7,r],[0,r],[.2,r-.4],[.2,r-1.45],[-.15,r-1.9],[-1.25,r-1.9],
+    const seat=open?filter/2:r-3.25, outer=seat-.7;
+    const lip=open?seat:r-1.9;
+    mount.lathe([[-.7,r],[0,r],[.2,r-.4],[.2,open?lip+.3:r-1.45],[-.15,lip],[-1.25,lip],
       [-1.35,seat],[-3.7,seat],[-4,outer],[-4,glass],[-6,glass]],'#121217');
     for(let i=0;i<4;i++){
       const y=-1.6-i*.52;
@@ -172,6 +182,7 @@ class Builder {
       letter(name,0,Math.min(2.55,name.length*1.97/labelR));
       letter('φ'+filter+'mm',PI,.36);
     });
+    if(open)return; // RF24 supplies its own measured front surface at both detail levels.
     // Curved glass with parallax in the shader for the intermediate groups.
     const mat=this.mesh.material({finish:'optic',color:'#06050c'});
     const rows=this.mesh.compact?5:12,n=this.mesh.compact?36:96;
@@ -192,9 +203,12 @@ class Builder {
 }
 
 class Mesh {
-  constructor(compact){
+  constructor(compact,study){
     this.compact=compact;
-    this.vertices=new Float32Array(12288);
+    this.study=study;
+    // Only the doorway study needs an axial travel per vertex.
+    this.stride=study?13:12;
+    this.vertices=new Float32Array(1024*this.stride);
     this.indices=new Uint32Array(3072);
     this.count=this.size=0;
     this.decals=[];
@@ -209,7 +223,7 @@ class Mesh {
     return this.palette.get(m);
   }
   vertex(p,n,mat,u,v){
-    const k=this.size*12;
+    const k=this.size*this.stride;
     if(k===this.vertices.length){
       const bigger=new Float32Array(k*2);
       bigger.set(this.vertices);
@@ -220,6 +234,7 @@ class Mesh {
     data[k+3]=n[0];data[k+4]=n[1];data[k+5]=n[2];
     data[k+6]=mat[0];data[k+7]=mat[1];data[k+8]=mat[2];data[k+9]=mat[3];
     data[k+10]=u;data[k+11]=v;
+    if(this.stride===13)data[k+12]=this.slide;
     return this.size++;
   }
   triangle(a,b,c){
@@ -253,6 +268,7 @@ function lettering(mesh,items){
   for(const item of items){
     item.ink=mesh.count;
     for(const d of item.labels){
+      mesh.slide=d.slide;
       const {b,pos,w,h,radius:r,paint,x,y,W,H}=d;
       ctx.save();ctx.translate(x,y);ctx.scale(W/w,H/h);
       ctx.beginPath();ctx.rect(0,0,w,h);ctx.clip();
@@ -276,14 +292,18 @@ function lettering(mesh,items){
   return sheet;
 }
 window.foyerMeshes=function(displays,compact=false){
-  const mesh=new Mesh(compact),items=[];
+  const study=displays.length===1 && displays[0].study;
+  const mesh=new Mesh(compact,study),items=[];
   const build={ef:window.buildFoyerEF,rf24:window.buildFoyerRF24,rf70:window.buildFoyerRF70,r5:window.buildFoyerR5};
   for(const display of displays){
     const first=mesh.count,begin=mesh.decals.length;
-    build[display.model](new Builder(mesh));
-    items.push({display,first,count:mesh.count-first,labels:mesh.decals.slice(begin)});
+    build[display.model](new Builder(mesh),study);
+    // The study draws its glass from back to front with the transparent
+    // lettering, after all the opaque barrels have written their depth.
+    const blend=mesh.glassStart??mesh.count;
+    items.push({display,first,count:blend-first,blend,labels:mesh.decals.slice(begin)});
   }
   const sheet=lettering(mesh,items);
-  return {items,sheet,vertices:mesh.vertices.subarray(0,mesh.size*12),indices:mesh.indices.subarray(0,mesh.count)};
+  return {items,sheet,stride:mesh.stride,vertices:mesh.vertices.subarray(0,mesh.size*mesh.stride),indices:mesh.indices.subarray(0,mesh.count)};
 };
 })();

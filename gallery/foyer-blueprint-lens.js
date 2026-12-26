@@ -4,22 +4,25 @@
 // https://canon.jp/-/media/Project/Canon/CanonJP/Website/corporate/newsrelease/2019/2019-08/pdf/20190828c.pdf#page=3
 (() => {
   'use strict';
-  const scale=4.2, length=125.7*scale, diameter=88.5*scale;
+  const scale=4.2, length=125.7*scale;
+  const axial=125.7/(1322-35),radial=88.5/900;
   const silver=alpha=>'rgba(222,223,211,'+alpha+')';
 
   // Measurements from the published 24 mm section, in the figure's units.
   // Each row is a group. Each face gives its vertex, edge and semi-height.
   // Adjacent elements in a doublet share a face. The arc fits describe
   // the visible silhouette, not manufacturing radii or aspheric coefficients.
+  // Where two profiles touch at this resolution, leave one drawing
+  // unit of air between independent groups (3/4 at the rim, 7/8 on axis).
   const groups=[
     [[53,80,359],[74,142,344],[134,151,344]],
     [[135,226,318],[206,236,318]],
     [[214,245,203],[228,306,153]],
-    [[317,306,153],[329,377,136],[368,387,136]],
+    [[317,307,153],[329,377,136],[368,387,136]],
     [[412,396,135],[421,422,135]],
     [[424,434,132],[488,448,132],[497,485,132]],
     [[666,681,150],[712,692,150]],
-    [[712,741,147],[788,755,147],[799,791,147]],
+    [[713,741,147],[788,755,147],[799,791,147]],
     [[822,808,143],[839,861,143],[858,871,143]],
     [[970,1010,143],[1051,1039,143]],
     [[1054,1085,147],[1067,1110,147],[1140,1125,147]],
@@ -28,6 +31,13 @@
     [[1322,1287,153],[1339,1321,172]],
     [[1340,1347,194],[1373,1358,194]]
   ];
+
+  // Use the same 24 mm section for the exploded model and the wall ink.
+  // Millimetres measured forward from the RF flange, including the rear
+  // elements which project behind it. See also the manual, ENG-14.
+  // https://gdlp01.c-wss.com/gds/3/0300036503/01/rf24-70-f28lisusm-im-eng.pdf#page=15
+  window.foyerRF24Section=groups.map(group=>group.map(([vertex,edge,h])=>
+    [(1322-vertex)*axial,(1322-edge)*axial,h*radial]));
 
   function stroke(c,path,width=4,alpha=.74) {
     c.lineWidth=width;
@@ -134,7 +144,7 @@
     } else {
       // Calibrate both axes to the catalog dimensions, independently of
       // rasterization of the source illustration (x=35 rim, 1322 flange).
-      ctx.scale(length/(1322-35),diameter/900);
+      ctx.scale(scale*axial,scale*radial);
       ctx.translate(-35,0);
       barrel(ctx);
       ctx.scale(1,-1);

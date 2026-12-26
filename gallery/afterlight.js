@@ -98,14 +98,14 @@ window.buildAfterlight = function (api) {
     const depth=end-z, mid=(end+z)/2, w=2*x;
     const coal='#242122', iron='#211e20', paper='#fff8e7';
 
-    // Matte charcoal behind the salon, polished plaster around the other
-    // three sides. The side murals turn onto the red return at the back.
+    // The side walls carry the two engraved dials. Keep the photographic
+    // mural uninterrupted all the way to the corners.
     face([x,H/2,end],north,w,H,'#82202a',14).occludes=true;
     face([x,(H+740)/2,z],south,840,H-740,'#392f2b',3).occludes=true;
     flat([x,H,mid],w,depth,false,'#453f40',3);
     for (const s of [-1,1]) {
       const side=x+s*x;
-      face([side,H/2,mid],scale(east,-s),depth,H,s<0?'#514541':'#d4c6ab',3).occludes=true;
+      face([side,H/2,mid],scale(east,-s),depth,H,'#373435',3,0,s).occludes=true;
       block([side-s*4,8,mid],8,16,depth,black);
       block([side-s*4,17,mid],8,2,depth,bronze,27);
       block([x+s*810,8,z+4],780,16,8,iron);
@@ -170,46 +170,6 @@ window.buildAfterlight = function (api) {
         lamp([x+s*d,330,z],south,315,H);
         lamp([x+s*d,330,end],north,315,H);
       }
-    }
-
-    // Draw on the unfolded west and rear walls. At the crease both meshes
-    // share a vertical edge, even though the ink crosses it diagonally.
-    function trace(points,tone,width,layer) {
-      const vectors=points.slice(1).map(([u,v],i)=>{
-        const du=u-points[i][0],dv=v-points[i][1],len=hypot(du,dv);
-        return [-dv/len,du/len];
-      });
-      const edges=points.map(([u,v],i)=>{
-        const a=vectors[Math.max(0,i-1)],b=vectors[Math.min(i,vectors.length-1)];
-        if (u===depth) {
-          const rise=width/(a[1]+b[1]);
-          return [-1,1].map(s=>[layer,v+s*rise,end-layer]);
-        }
-        const k=width/(2*Math.max(.22,1+a[0]*b[0]+a[1]*b[1]));
-        return [-1,1].map(s=>{
-          const run=u+s*k*(a[0]+b[0]), height=v+s*k*(a[1]+b[1]);
-          return u<depth?[layer,height,z+run]:[layer+run-depth,height,end-layer];
-        });
-      });
-      for (let i=1;i<edges.length;i++) {
-        const [a,b]=edges[i-1], [c,d]=edges[i];
-        if(i===edges.length-1) facet(a,b,scale(add(c,d),.5),tone,3);
-        else four(a,b,d,c,tone,3);
-      }
-    }
-    trace([[0,220],[485,679],[963,161],[1598,753],[2245,181],[depth,332],[depth+355,607],[depth+611,477]],'#e46945',21,1);
-    trace([[0,453],[410,157],[1120,708],[1792,227],[2290,584],[depth,456],[depth+258,236],[depth+580,422]],'#ffb94c',13,2);
-    trace([[0,573],[469,225],[1004,600],[1542,140],[2277,714],[depth,562],[depth+184,390],[depth+438,718],[depth+557,548]],'#52bcaa',21,3);
-    trace([[0,179],[587,597],[1274,154],[1922,602],[depth,226],[depth+136,127],[depth+429,496],[depth+575,357]],'#fa4234',19,4);
-    trace([[0,692],[845,98],[1664,636],[depth,96],[depth+69,48],[depth+338,339],[depth+513,270]],'#f5e3b8',11,5);
-
-    // Black fan of tapered planes wraps from the east wall around the corner.
-    for(const [i,[run,y,t,wid]] of [[2130,776,708,22],[1690,760,619,53],
-      [2270,519,505,29],[1360,314,363,101],[2040,132,216,27],[1570,76,111,19]].entries()){
-      const c=i===1||i===4?'#8f2820':'#221d1d';
-      const a=[w-1,t-wid,end-1],b=[w-1,t+wid,end-1];
-      facet([w-1,y,end-run],a,b,c,3);
-      facet(b,a,[x+638+i*40,400+(t-400)*.36,end-1],iron,3);
     }
 
     // Bound wool lies flat against the stone. Visitors can cross either

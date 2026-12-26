@@ -8,13 +8,65 @@ window.createFoyerInspector = function (onChange) {
   dialog.setAttribute('aria-describedby', 'gearKeys');
   dialog.innerHTML = `
     <h2 id="gearName"></h2>
-    <button class="round" type="button" autofocus aria-label="Return to museum" title="Return to museum">×</button>
+    <div class="gearActions">
+      <button class="pill" type="button" hidden aria-controls="gearPlate" aria-expanded="false">
+        <svg viewBox="0 0 20 18" width="18" height="17" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true">
+          <rect x="1" y="2" width="18" height="14" rx="2"/><path d="M12 2v14"/>
+        </svg>
+        <span>Lens details</span>
+      </button>
+      <button class="round" type="button" autofocus aria-label="Return to museum" title="Return to museum">×</button>
+    </div>
+    <section id="gearPlate" hidden tabindex="0" aria-label="Specifications"></section>
     <p>Drag to rotate · <span>Scroll</span><span>Pinch</span> to zoom</p>
     <span id="gearKeys" hidden>Use the arrow keys to rotate, plus and minus to zoom, R to reset and Escape to return.</span>`;
   document.body.append(dialog);
   const title = dialog.querySelector('h2');
+  const toggle = dialog.querySelector('.pill');
+  const plate = dialog.querySelector('#gearPlate');
   const pointers = new Map();
-  let current = null, settle;
+  let current = null, settle, magnification, fitScale, details;
+
+  // The canvas retains its native pixel density. CSS slides its centre into
+  // the free area. Fit the same field of view there, preserving manual zoom.
+  function fit() {
+    if (!current) return;
+    fitScale = 1;
+    if (!plate.hidden) {
+      const w = dialog.clientWidth, h = dialog.clientHeight;
+      // Match the two fields of view in foyer-gl's inspect().
+      const [width, height] = current.display.model === 'r5' ? [185,170] : [128,211];
+      const available = plate.offsetWidth < w ? (w-plate.offsetWidth)/width
+        : (h-plate.offsetHeight-toggle.offsetTop-toggle.offsetHeight)/height;
+      fitScale = Math.min(1, available/Math.min(w/width,h/height));
+    }
+    current.zoom = magnification*fitScale;
+    onChange();
+  }
+  function showDetails(show) {
+    plate.hidden = !show;
+    title.hidden = show;
+    toggle.setAttribute('aria-expanded', String(show));
+    toggle.querySelector('span').textContent = show ? 'Hide details' : details?.label;
+    if (show) plate.scrollTop = 0;
+    fit();
+  }
+  toggle.onclick = () => showDetails(plate.hidden);
+  plate.onclick = e => {
+    const key = e.target.closest('[data-part]');
+    if (!key) return;
+    const selected = key.getAttribute('aria-pressed') !== 'true';
+    for (const button of plate.querySelectorAll('[data-part]')) {
+      button.setAttribute('aria-pressed', String(selected && key === button));
+    }
+    const art = plate.querySelector('.opticalDrawing');
+    art.classList.toggle('isolated', selected);
+    for (const piece of art.querySelectorAll('path, rect, circle')) {
+      piece.classList.toggle('highlight', selected && piece.classList.contains(key.dataset.part));
+    }
+    plate.querySelector('figcaption').textContent = selected ? key.dataset.note : details.caption;
+  };
+  window.addEventListener('resize', fit);
 
   // Match the gallery's idle-only multisampling during an orbit or pinch.
   function moving() {
@@ -30,14 +82,20 @@ window.createFoyerInspector = function (onChange) {
   function reset(display) {
     const camera = display.model === 'r5';
     clearTimeout(settle);
-    current = { display, azimuth: camera ? -.32 : -.2, elevation: camera ? .21 : .44, zoom: 1 };
-    onChange();
+    magnification = 1;
+    current = { display, azimuth: camera ? -.32 : -.2, elevation: camera ? .21 : .44 };
+    fit();
   }
 
   function open(display) {
     pointers.clear();
+    details = window.foyerGearInfo?.(display.model);
     title.textContent = display.name;
+    toggle.hidden = !details;
+    plate.innerHTML = details?.html || '';
+    details?.draw?.(plate.querySelector('canvas'));
     if (!dialog.open) dialog.showModal();
+    showDetails(!!details && innerWidth >= 760 && innerHeight >= 580);
     reset(display);
   }
   function close() {
@@ -45,10 +103,13 @@ window.createFoyerInspector = function (onChange) {
     clearTimeout(settle);
     pointers.clear();
     current = null;
+    details = null;
     dialog.close();
+    plate.hidden = true;
+    plate.replaceChildren();
     onChange();
   }
-  dialog.querySelector('button').onclick = close;
+  dialog.querySelector('.round').onclick = close;
   dialog.oncancel = e => {
     e.preventDefault();
     close();
@@ -60,13 +121,15 @@ window.createFoyerInspector = function (onChange) {
     moving();
   }
   function zoom(factor) {
-    current.zoom = Math.max(.65, Math.min(2.8, current.zoom * factor));
+    magnification = Math.max(.65, Math.min(2.8, magnification * factor));
+    current.zoom = magnification*fitScale;
     moving();
   }
 
   dialog.onpointerdown = e => {
     if (e.button !== 0 || e.target !== dialog || pointers.size >= 2) return;
     e.preventDefault();
+    if (plate.contains(document.activeElement)) toggle.focus({ preventScroll: true });
     dialog.setPointerCapture(e.pointerId);
     pointers.set(e.pointerId, e);
   };
@@ -92,6 +155,7 @@ window.createFoyerInspector = function (onChange) {
     if (e.target === dialog) reset(current.display);
   };
   dialog.onwheel = e => {
+    if (plate.contains(e.target)) return;
     e.preventDefault();
     const pixels = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? innerHeight : 1);
     zoom(Math.exp(-pixels * (e.ctrlKey ? .01 : .0016)));
@@ -103,6 +167,7 @@ window.createFoyerInspector = function (onChange) {
   dialog.onkeydown = e => {
     e.stopPropagation();
     if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (plate.contains(e.target) && e.key !== 'Escape') return;
     switch (e.key) {
       case 'ArrowLeft': rotate(-.12, 0); break;
       case 'ArrowRight': rotate(.12, 0); break;

@@ -53,3 +53,236 @@ body:has(#foyerInspect[open]) #museum > :not(#view) { visibility: hidden; }
   #foyerInspect[open] { --edge: 8px; }
   #foyerInspect p { font-size: 13px; }
 }
+
+/* Leave the studio light on the model and fade the canvas edge into the
+   charcoal behind the drawing. Collapsing the plate restores the full view. */
+body:has(#foyerInspect[open] #gearPlate:not([hidden])) {
+  --plate: clamp(355px, 41vw, 585px);
+}
+body:has(#foyerInspect[open] #gearPlate:not([hidden])) #view {
+  translate: calc(var(--plate) / -2) 0;
+}
+#foyerInspect:has(#gearPlate:not([hidden])) {
+  background: linear-gradient(to left, #1b1b1e calc(var(--plate) * .93), transparent calc(var(--plate) * 1.25));
+}
+#foyerInspect .gearActions {
+  grid-area: 1 / 2;
+  display: flex;
+  gap: 10px;
+  z-index: 1;
+}
+#foyerInspect .pill {
+  letter-spacing: .04em;
+  font-size: 15px;
+}
+#foyerInspect .pill[aria-expanded=true] svg { fill: #ffffff12; }
+#foyerInspect:has(#gearPlate:not([hidden])) p {
+  margin-right: var(--plate);
+}
+#gearPlate {
+  --ud: #8ddacd;
+  --asph: #eac087;
+  --is: #ff7272;
+  --asc: #a5bcff;
+  position: absolute;
+  inset: calc(var(--edge) + 50px) 0 var(--edge) auto;
+  width: var(--plate);
+  display: flex;
+  padding: 10px clamp(30px, 5vw, 84px) 10px clamp(18px, 2.35vw, 40px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #ffffff30 transparent;
+  touch-action: pan-y;
+  cursor: auto;
+  -webkit-user-select: text;
+  user-select: text;
+  color: #f6f2ea;
+  letter-spacing: .035em;
+  font-size: clamp(14px, 1.14vw, 16px);
+  font-variant-numeric: tabular-nums;
+}
+#gearPlate:focus-visible { outline: 1px solid #ffffff73; outline-offset: -3px; }
+.gearNotes {
+  container-type: inline-size;
+  margin: auto 0;
+  width: 100%;
+  line-height: 1.35;
+}
+.gearEdition {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: #c6c2bb;
+  font-size: max(13px, .92em);
+  letter-spacing: .065em;
+}
+.gearEdition span {
+  display: inline-flex;
+  align-items: center;
+  gap: .65em;
+}
+.gearEdition span::before {
+  content: "";
+  width: 1.55em;
+  height: 2px;
+  background: #ef4e52;
+}
+.gearNotes h3 {
+  font-size: clamp(19px, 1.86vw, 27px);
+  letter-spacing: .018em;
+  font-weight: 550;
+  margin: .25em 0 0;
+}
+.gearNotes figure {
+  margin: clamp(14px, 3.2vh, 42px) 0 0;
+  text-align: center;
+}
+.opticalDrawing {
+  position: relative;
+  height: clamp(138px, 26vh, 310px);
+  color: #dce2e3;
+}
+.opticalDrawing :is(svg,canvas) {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.opticalDrawing :is(.ud,.asph,rect.isGroup,.asc,.sensor,.contacts,.mount) { stroke: currentColor; }
+.gearNotes :is(.ud,.sensor) { color: var(--ud); }
+.gearNotes :is(.asph,.contacts) { color: var(--asph); }
+.gearNotes :is(rect,button).isGroup { color: var(--is); }
+.gearNotes :is(.asc,.mount) { color: var(--asc); }
+.gearNotes figcaption {
+  margin-top: clamp(8px, 1.55vh, 20px);
+  font-weight: 500;
+  letter-spacing: .055em;
+  text-wrap: balance;
+}
+.gearNotes:has([aria-pressed=true]) figcaption {
+  font-size: .94em;
+  line-height: 1.435;
+  letter-spacing: .025em;
+}
+@container (max-width: 394px) {
+  .gearNotes figcaption {
+    display: grid;
+    align-items: center;
+    min-height: 2lh;
+    margin-top: 4px;
+  }
+}
+.diagramKey {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  column-gap: clamp(10px, 1.35vw, 23px);
+  font-size: max(14px, .9em);
+}
+#foyerInspect .diagramKey button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  background: transparent;
+  letter-spacing: .025em;
+}
+.diagramKey button::before {
+  content: "";
+  width: .54em;
+  height: .54em;
+  border-radius: 1px;
+  border: 1px solid;
+  background: color-mix(in srgb, currentColor 45%, transparent);
+}
+.diagramKey .isGroup::before { background: none; }
+.diagramKey .mount::before, .diagramKey .contacts::before { border-radius: 50%; }
+.diagramKey .asc::before { height: 0; border: none; border-top: 2px dashed; }
+.diagramKey button:hover, .diagramKey [aria-pressed=true] {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.opticalDrawing.isolated :is(canvas,path,rect,circle):not(.highlight) { opacity: .25; }
+.opticalDrawing.isolated path.highlight { stroke-width: .72; }
+.gearNotes dl {
+  margin: clamp(3px, 1.4vh, 20px) 0 0;
+  border-bottom: 1px solid #ffffff26;
+}
+.gearNotes dl div {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  column-gap: 12px;
+  border-top: 1px solid #ffffff26;
+  padding: clamp(4px, .77vh, 10px) 0;
+}
+.gearNotes dt, .gearNotes a { color: #c6c3be; }
+.gearNotes dd { margin: 0; text-align: right; text-wrap: balance; }
+.gearLinks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1.55em;
+}
+.gearNotes a {
+  display: inline-block;
+  padding: 1em 0 .3em;
+  font-size: max(14px,.87em);
+  text-decoration: none;
+}
+.gearNotes a span { margin-left: 3px; }
+.gearNotes a:hover { color: white; text-decoration: underline; }
+@container (max-width: 394px) {
+  .gearLinks { column-gap: 12px; }
+  .gearNotes dl div { column-gap: 7px; }
+}
+@media (max-height: 850px) {
+  .gearNotes figure { margin-top: 12px; }
+  .opticalDrawing { height: 24vh; }
+  .gearNotes dl { margin-top: 3px; }
+  .gearNotes dl div { padding: 4px 0; }
+}
+@media (max-height: 720px) {
+  .opticalDrawing { height: 22vh; min-height: 126px; }
+  .gearNotes dl { margin-top: 0; }
+}
+@media (max-width: 759px) and (orientation: portrait), (max-width: 539px) {
+  body:has(#foyerInspect[open] #gearPlate:not([hidden])) {
+    --plate: 56dvh;
+  }
+  body:has(#foyerInspect[open] #gearPlate:not([hidden])) #view {
+    translate: 0 calc((max(12px, env(safe-area-inset-top)) + 44px - var(--plate)) / 2);
+  }
+  #foyerInspect:has(#gearPlate:not([hidden])) {
+    background: linear-gradient(to top, #1b1b1e var(--plate), transparent calc(var(--plate) + 5vh));
+  }
+  #foyerInspect:has(#gearPlate:not([hidden])) p { display: none; }
+  #gearPlate {
+    inset: auto 0 0;
+    height: var(--plate);
+    width: 100%;
+    padding: 16px 6vw max(24px, env(safe-area-inset-bottom));
+    border-top: 1px solid #ffffff29;
+  }
+  .gearNotes { max-width: 460px; margin: auto; }
+  .gearNotes h3 { font-size: clamp(18px, 5.3vw, 24px); }
+  .opticalDrawing { height: 22dvh; min-height: 140px; }
+  .gearNotes figure { margin-top: 12px; }
+  .gearNotes dl div { padding: 8px 0; }
+  .diagramKey { column-gap: 14px; }
+}
+@media (max-width: 530px) {
+  #foyerInspect .pill {
+    min-width: 44px;
+    padding: 0 10px;
+    font-size: 14px;
+  }
+  #foyerInspect .pill svg { display: none; }
+  #foyerInspect .gearActions { gap: 7px; }
+}
+@container (max-width: 315px) {
+  .gearEdition { font-size: 13px; letter-spacing: .025em; }
+  .gearEdition span::before { width: 1em; }
+  .diagramKey { column-gap: 6px; }
+  #foyerInspect .diagramKey button { letter-spacing: 0; gap: 4px; }
+}

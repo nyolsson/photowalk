@@ -15,7 +15,10 @@ const finishKit = {
 // The foyer floor, display footprints and their shadows share these dimensions.
 const foyer = {
   front: entry+60, height: 985, jambTop: 740,
-  trim: 48, lampOffset: 500,
+  dial: {y:490,r:350,offset:530},
+  trim: 48, lampOffset: 252,
+  study: {x:left,y:1148,z:depth-17,rx:1010,ry:194,rz:17,
+    display:{model:'rf24',height:144,study:true}},
   plaque: {x:left-840, y:514, z:depth-12, w:504, h:216},
   fold: {foot:256, outer:515, height:765, lip:entry+122, deep:entry-54},
   // Leave a clear landing beyond the folded jambs before the first runner edge.
@@ -34,6 +37,13 @@ for (const d of foyer.displays) {
   Object.assign(d,{x:rug.x+end*120,z:rug.z+end*176,top:200,
     rx:d.model==='r5'?68:57,rz:54,scale:.64});
 }
+// Stagger the moving prints across the aisle. The lens hangs close to
+// the door, the camera near the mural. Both use the pedestal inspector.
+foyer.portraits=foyer.displays.filter(d=>d.model==='r5'||d.model==='rf24').map(display=>{
+  const {y,r,offset}=foyer.dial;
+  const z=(foyer.front+end)/2+display.side*offset;
+  return {display,x:left+display.side*(left-13),y,z,rx:13,ry:r,rz:r};
+});
 const rooms = ['Land and Tide','In Passing','Human Geometry'].map((name,row)=>({
   name, front: finishKit.paints[row], span: row === 1 ? middleWidth : width
 }));
@@ -332,8 +342,7 @@ const signBlockers = [];
 function normalLens() {
   return Math.min(innerHeight * .9, innerWidth * (innerWidth < 760 ? .92 : .61));
 }
-// Face the mural squarely. Back up to clear the top controls on short
-// screens or to fit both painted corners in portrait, staying in the aisle.
+// Face the mural squarely, keeping the print below the top controls.
 function darkroomDistance() {
   const f = normalLens();
   const fullWidth = 2 * left * f / innerWidth;
@@ -1087,6 +1096,13 @@ function pickGear({dx,dy,dz}) {
     hit(d.top-28,d.top,d.rx,d.rz,0,false);
     hit(4,d.top-28,d.rx-19,d.rz-19,0,false);
   }
+  if (!found && dx && z>foyer.front) {
+    for (const p of foyer.portraits) {
+      const t=(p.x-x)/dx;
+      if (t>0 && Math.hypot(cameraHeight+dy*t-p.y,z+dz*t-p.z)<=foyer.dial.r &&
+          visibleTo({dx,dy,dz},t)) return p.display;
+    }
+  }
   return found;
 }
 function inspectGear(d) {
@@ -1523,7 +1539,7 @@ function architecture() {
     }
     for(const s of [-1,1]){
       casing(left+s*(door+trim/2),jambTop/2,trim,jambTop);
-      lamp([left+s*lampOffset,1060,depth],north,378,H,true);
+      lamp([left+s*lampOffset,foyer.study.y,depth],north,378,H,true);
     }
     casing(left,jambTop+trim/2,2*(door+trim),trim);
     // The wall label is for reading. Only the exhibits inside open an inspector.
@@ -1891,7 +1907,8 @@ float stroke(float d,float width,float aa){
  return 1.-smoothstep(width-aa,width+aa,abs(d));
 }
 uniform float lightPhase;
-uniform float axisLight;
+uniform float dialTurn;
+uniform float lensSpread;
 uniform vec3 sunAngle;
 const bool afterDark = true;
 vec3 material(int type){
@@ -2195,8 +2212,7 @@ vec3 foyerLight(vec3 n,vec2 plan) {
              +poolAt(vec2((d-842.)/span,(y-424.)/329.))
              +poolAt(vec2((d-1410.)/span,(y-366.)/386.))
              +.72*poolAt(vec2((d-1986.)/span,(y-398.)/359.));
-   float key=P.x<1200.?1.08:.69;
-   light=vec3(.31,.31,.34)+vec3(1.,.91,.81)*key*beam;
+   light=vec3(.31,.31,.34)+vec3(1.,.91,.81)*1.08*beam;
    light+=darkroomBounce(u);
    light*=.56+.44*smoothstep(0.,150.,min(d,2440.-d));
  }else{
@@ -2206,8 +2222,7 @@ vec3 foyerLight(vec3 n,vec2 plan) {
  if(n.y>-.9)light*=contact(h);
  return light*patina;
 }
-// The two burns in the Lightroom study cross the print, the bath and the
-// painted strokes. Keep them registered to the wall even in reflections.
+// Keep the two burns in the Lightroom study registered to the print and bath.
 float darkroomExposure(vec2 uv,float peak){
  vec2 centre=(uv-vec2(.514,.51))/vec2(.356,.62);
  float edge=smoothstep(.48,1.04,length(centre));
@@ -2216,7 +2231,7 @@ float darkroomExposure(vec2 uv,float peak){
  float rightBurn=poolAt((uv-vec2(.787,.45))/vec2(.099,.485))
                 *(1.-smoothstep(.85,.96,uv.x));
  float exposure=mix(1.,.67,edge)*exp2(-1.64*leftBurn-2.22*rightBurn);
- // Hold the glints in the developer, on the tongs and on the paint.
+ // Hold the glints in the developer and on the tongs.
  return mix(exposure,1.,.23*smoothstep(.19,.94,peak));
 }
 vec3 darkroomMural(){
@@ -2237,7 +2252,6 @@ vec3 darkroomMural(){
  vec3 image=mix(wet,silver,leftEdge*rightEdge);
 
  // The safelight stains the shadows more than the silver highlights.
- // Carry the same plaster tooth and pools of light through the painted rays.
  vec3 light=foyerLight(normalize(N),vec2(-P.x,P.y));
  vec2 centre=p-vec2(.04,.05);
  float spill=1.-poolAt(centre/vec2(.72,.63));
@@ -2340,34 +2354,102 @@ vec3 floorFinish(vec3 illumination,float theta){
  return finish*mix(1.,contact(1.7*hallFloorGap()),.74);
 }
 
-// The ink crosses two wall seams above the passage. Project in wall space
-// so the guide lines, the axis and the falloff are continuous through both.
 const vec2 inkSize=vec2(2048.,1888.);
-vec3 entranceWall(vec3 paint,float grain) {
+// Preserve fine silver strokes as they fall below a display pixel.
+float silverDensity(float alpha,float texel) {
+ return 1.+.44*(1.-alpha)*smoothstep(1.,5.,fwidth(texel));
+}
+// The door and both gear walls use the same silver ink under local light.
+vec3 gearLettering(vec3 paint,vec3 light,vec2 offset,vec2 centre,vec2 extent){
+ vec4 ink=texture(wallInk,(centre+clamp(offset,-extent,extent))/inkSize);
+ float k=silverDensity(ink.a,offset.x);
+ if(all(lessThan(abs(offset),extent-2.))){
+   paint=paint*(1.-ink.a*k)+ink.rgb*k*(.82+.16*light);
+ }
+ return paint;
+}
+// Only the outer strips of the developer bath are liquid. Carry those
+// ripples across the walls without duplicating the picture in the tray.
+vec3 developer(vec2 wall,float side){
+ vec2 uv=vec2(.094+.086*cos(wall.y*.0063+wall.x*.0008),.65+.30*cos(wall.x*.0032+wall.y*.001));
+ if(side>0.)uv.x=1.-uv.x*.84;
+ return texture(bath,uv).rgb;
+}
+// A silver print at an angle in the developer. The fine focus marks
+// move with the image while the paper and the catchlight stay still.
+vec3 gearWall(vec3 paint,vec3 light,float side){
+ vec2 wall=vec2(side*(P.z-${(foyer.front+end)/2}.),P.y-${foyer.dial.y}.);
+ vec2 p=wall-vec2(${foyer.dial.offset}.,0.);
+ float radius=${foyer.dial.r}.;
+ float r=length(p), aa=clamp(.54*fwidth(r),.32,5.);
+ vec3 wet=developer(wall,side);
+ vec3 red=vec3(.84,.025,.048);
+ vec3 silver=vec3(1.,.94,.89);
+ float stain=poolAt(vec2(wall.x/1260.,wall.y/475.));
+ paint=paint*.18+vec3(.033,.011,.022)+(.86*wet+red*.102)*stain;
+ // A rim of unexposed paper shows above the surface at the high corner.
+ float s=side*.126, c=.992;
+ vec2 q=mat2(c,s,-s,c)*p;
+ float edge=boxDistance(q,vec2(427.,399.));
+ float lift=smoothstep(-280.,350.,q.y-side*.45*q.x);
+ float shine=poolAt((q-vec2(-side*130.,174.))/vec2(324.,226.));
+ vec3 printInk=vec3(.063,.050,.057)+silver*(.047+.46*shine);
+ printInk*=1.-.68*poolAt((p+vec2(6.,74.))/vec2(213.,177.));
+ printInk+=red*.19*poolAt((p-vec2(242.,-230.))/238.);
+ float border=smoothstep(-18.-aa,-18.+aa,edge);
+ printInk=mix(printInk,silver*(.18+.67*lift),border);
+ float dry=smoothstep(-427.,25.,q.y+wet.r*190.-side*.18*q.x);
+ paint*=1.-.85*exp(-abs(edge)/31.);
+ paint=mix(paint,printInk,(1.-smoothstep(-aa,aa,edge))*(.19+.81*dry));
+ paint+=wet*(1.-dry)*.54;
+ // Keep the moving scale in the silver of the print.
+ float rim=r-radius;
+ float a=atan(p.x,p.y+.0001);
+ float ticks=(a-side*dialTurn)*28.64789;
+ float major=1.-step(.5,mod(floor(ticks+.5),5.));
+ float len=8.+major*17.;
+ float span=abs(fract(ticks+.5)-.5)*11.6;
+ float marks=stroke(span,1.+.8*major,aa)*stroke(rim+7.+len*.5,len*.5,aa);
+ float arc=stroke(rim,1.25,aa)+.42*stroke(rim+39.,.85,aa);
+ paint=mix(paint,silver,sat(arc+marks)*(.28+.52*abs(cos(a-.34))));
+ paint=mix(paint,vec3(1.,.051,.036),1.-smoothstep(9.-aa,9.+aa,length(p-vec2(0.,radius+20.))));
+ paint*=.72+.29*light;
+ // Headline and invitation sit at the opposite end of each wall.
+ vec2 label=vec2(wall.x+502.,11.-wall.y)/1.035;
+ vec2 centre=vec2(side>0.?1536.:512.,1120.);
+ return gearLettering(paint,light,label,centre,vec2(512.,256.));
+}
+// Project in wall space to keep the ink and falloff continuous over the seams.
+vec3 entranceWall(vec3 paint,vec3 light,float grain) {
  vec2 wall=vec2(thresholds.w-P.x,P.y);
  vec2 beam=vec2((abs(wall.x)-${foyer.lampOffset}.)/(126.+.46*(1400.-wall.y)),(wall.y-1250.)/458.);
  float spot=poolAt(beam)*smoothstep(0.,96.,1400.-wall.y);
  float wash=poolAt((wall-vec2(0.,990.))/900.);
- paint+=(vec3(.282,.28,.234)*spot+vec3(.085,.089,.059)*wash)*(1.+grain);
+ vec3 lamps=vec3(.282,.28,.234)*spot+vec3(.085,.089,.059)*wash;
+ paint+=lamps*(1.+grain);
  vec2 plaque=abs(P.xy-vec2(${foyer.plaque.x}.,${foyer.plaque.y-9}.))-vec2(${foyer.plaque.w/2}.,${foyer.plaque.h/2}.);
  paint*=1.-.64*exp(-length(max(plaque,0.))/14.);
  float frame=max(abs(wall.x)-${door+foyer.trim}.,wall.y-${foyer.jambTop+foyer.trim}.);
  paint*=1.-.49*exp(-max(0.,frame)/15.);
- vec2 p=vec2(768.,256.)+vec2(wall.x,1060.-wall.y)/1.09;
- if(p.x>0.&&p.x<1536.&&p.y>0.&&p.y<512.){
-   vec4 ink=texture(wallInk,(p+vec2(0.,864.))/inkSize);
-   float key=.98+.105*spot+.32*grain;
-   // Preserve fine silver strokes as they fall below a display pixel.
-   float density=1.+.44*(1.-ink.a)*smoothstep(1.,5.,fwidth(p.x));
-   paint=paint*(1.-ink.a*density)+ink.rgb*key*density;
-   if(p.x>740.&&abs(p.y-258.)<28.){
-     vec4 axis=texture(wallInk,(p+vec2(375.,1376.))/inkSize);
-     float front=1.-smoothstep(axisLight-.1,axisLight+.1,(p.x-781.)/646.);
-     paint=mix(paint,vec3(1.,.08,.045),axis.a*(.68+.32*front));
-     paint.r+=.13*front*axis.a;
-   }
+ // Let the floating components catch the same red light as the jamb.
+ vec2 table=wall-vec2(0.,${foyer.study.y}.);
+ float falloff=poolAt(table/vec2(690.,232.));
+ paint*=1.-.85*falloff;
+ paint+=vec3(.27,.014,.02)*poolAt(table/vec2(616.,128.));
+ // Soft shadows on the plaster follow the five opaque parts. Use the
+ // same axial offsets as the RF24, projected down from the overhead spots.
+ if(abs(table.y)<295. && abs(table.x)<1080.){
+   vec2 q=table/4.08+vec2(-2.,6.);
+   float s=lensSpread*.979;
+   float d=boxDistance(q+vec2(57.8+165.*s,0.),vec2(13.,43.));
+   d=min(d,boxDistance(q+vec2(32.9+93.*s,0.),vec2(12.,43.)));
+   d=min(d,boxDistance(q+vec2(2.2+12.*s,0.),vec2(19.,41.)));
+   d=min(d,boxDistance(q-vec2(34.5+96.*s,0.),vec2(18.,38.)));
+   d=min(d,boxDistance(q-vec2(61.4+165.*s,0.),vec2(9.,32.)));
+   paint*=.46+.54*smoothstep(-7.,18.,d);
  }
- return paint;
+ vec2 tag=vec2(wall.x,877.-wall.y);
+ return gearLettering(paint,(light+lamps)*(1.+grain),tag,vec2(1552.,1544.),vec2(488.,80.));
 }
 
 void main(){
@@ -2515,13 +2597,9 @@ void main(){
   col*=mix(1.,contact(2.*min(P.y,hallCorner())),.76);
   col+=vec3(.047,.044,.039)*smoothstep(11.,14.,P.y);
  }else if(type==3){
-  col=C*foyerLight(normal,plan);
-  if(P.z>${end-10}.&&normal.z<-.99){
-    vec2 wall=1.-P.xy/vec2(${2*left}.,${foyer.height}.);
-    float peak=max(col.r,max(col.g,col.b));
-    float luma=dot(col,vec3(.26,.68,.06));
-    col=max(vec3(0.),mix(vec3(luma),col,1.68))*darkroomExposure(wall,peak);
-  }
+  vec3 wash=foyerLight(normal,plan);
+  col=C*wash;
+  if(M.y!=0.)col=gearWall(col,wash,M.y);
  }else if(type==4){
   float fibre=texture(plaster,plan/132.).r-.5;
   float mist=texture(limestone,plan/420.).r-.5;
@@ -2578,7 +2656,7 @@ void main(){
   if(abs(normal.y)<.01&&M.y>=0.&&P.z<${depth+1}.){
    col*=mix(1.,contact(1.6*min(P.y-16.,hallCorner())),.58);
    if(abs(P.z-thresholds.z)<.5&&normal.z<-.99&&P.x<2400.) {
-     col=mix(col,entranceWall(col,grit+.45*fine),1.-smoothstep(2050.,2400.,P.x));
+     col=mix(col,entranceWall(col,light,grit+.45*fine),1.-smoothstep(2050.,2400.,P.x));
    }
   }else if(normal.y<-.99)col=hallCeiling(col,grit);
   else if(M.y==-2.){
@@ -2610,6 +2688,7 @@ void main(){
      vec4 inkSample=texture(wallInk,uv*vec2(2048.,820.)/inkSize);
      if(all(lessThan(abs(plate-.5),vec2(.50)))){
        float density=clamp(.74+textureGrain*1.2+grain*.06+.13*lamp,.0,1.);
+       density*=silverDensity(inkSample.a,uv.x*inkSize.x);
        col=col*(1.-inkSample.a*density)+inkSample.rgb*density;
      }
    }
@@ -2681,7 +2760,7 @@ void main(){
   if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(program));
   gl.useProgram(program);
   const u = {};
-  const names = ['lightPhase','axisLight','sunAngle','eyePos', 'turn', 'focal', 'mirror', 'pixel', 'reflectionBias', 'blendDetail', 'wave', 'tileSpan'];
+  const names = ['lightPhase','dialTurn','lensSpread','sunAngle','eyePos', 'turn', 'focal', 'mirror', 'pixel', 'reflectionBias', 'blendDetail', 'wave', 'tileSpan'];
   for (const name of names)u[name] = gl.getUniformLocation(program, name);
   const units = ['lightmap', 'detailArt', 'plaster', 'limestone', 'art', 'lettering', 'pool'];
   units.forEach((name, i)=>{
@@ -3835,6 +3914,7 @@ function makeInterior() {
       const turning = old && x===old.x && z===old.z;
       v.works = turning ? old.works : scene.works.filter(throughDoors);
       v.gear = turning ? old.gear : gearBounds.filter(throughDoors);
+      v.portraits = turning ? old.portraits : foyer.portraits.filter(throughDoors);
       if (t > 0) v.closePrints = [];
       else {
         const centered = hangings[pickPhoto({dx:v.s*v.cp, dy:v.sp, dz:-v.c*v.cp}, false)];
@@ -3847,8 +3927,13 @@ function makeInterior() {
       const position=(hour-12)*Math.PI/12;
       gl.uniform3f(u.sunAngle,Math.sin(position),Math.cos(position),.5+.5*Math.cos(position));
       gl.uniform1f(u.lightPhase,motionEnabled()?(x+z)*.0009:0);
-      const approach = Math.max(0,Math.min(1,(3550-Math.hypot(x-left,z-depth))/2350));
-      gl.uniform1f(u.axisLight,motionEnabled()&&!reducedMotion.matches ? 1.2*approach-.1 : 1.1);
+      const approach = Math.max(0,Math.min(1,(3550-Math.hypot(x-left,z-depth))/2010));
+      const motion=motionEnabled()&&!reducedMotion.matches;
+      // The barrel opens along its own axis as the visitor approaches.
+      v.spread=motion ? approach*approach*(3-2*approach) : 1;
+      v.dialTurn=motion ? .63*Math.tanh((z-(foyer.front+end)/2)/980) : 0;
+      gl.uniform1f(u.dialTurn,v.dialTurn);
+      gl.uniform1f(u.lensSpread,v.spread);
       gl.uniform4f(u.turn, v.s, v.c, v.sp, v.cp);
       gl.uniform2f(u.focal, 1 / v.w, 1 / v.h);
     }
@@ -3932,6 +4017,16 @@ function makeInterior() {
       }
       const visible=v.gear.filter(g=>v.visible(g,mirror)).map(g=>g.display);
       if (visible.length) exhibits().draw(v,mirror,visible,false,finish);
+      const study=foyer.study;
+      if(v.z<depth && v.visible(study,mirror) && throughDoors(study)){
+        exhibits().draw(v,mirror,[study.display],false,finish,
+          {...study,angle:1.27-.84*v.spread,spread:v.spread});
+      }
+      for (const portrait of v.portraits) {
+        if(!v.visible(portrait,mirror))continue;
+        const d=portrait.display, angle=d.side*v.dialTurn+(d.model==='r5'?-.16:.20);
+        exhibits().draw(v,mirror,[d],false,finish,{...portrait,angle});
+      }
       gl.enable(gl.CULL_FACE);
       if (reflected) return;
       drawRange(scene.floor.first, scene.floor.first + scene.floor.count);

@@ -28,16 +28,20 @@ layout(location=0) in vec3 pos;
 layout(location=1) in vec3 norm;
 layout(location=2) in vec4 pigment;
 layout(location=3) in vec2 uv;
+layout(location=4) in float slide;
 uniform vec4 turn;
 uniform vec3 eyePos;
 uniform vec2 focal,spin;
 uniform vec4 base;
+uniform vec4 relief;
+uniform float spread;
 uniform float mirror;
 uniform bool backdrop;
 out vec3 N,P,local;
 out vec2 UV;
 flat out vec4 M;
 vec3 rotateY(vec3 p){return vec3(spin.y*p.x+spin.x*p.z,p.y,spin.y*p.z-spin.x*p.x);}
+vec3 tilt(vec3 p,vec2 t){return vec3(p.x,t.x*p.y-t.y*p.z,t.y*p.y+t.x*p.z);}
 void main(){
   if(backdrop){
     UV=vec2(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.);
@@ -46,6 +50,23 @@ void main(){
   }
   local=pos; N=rotateY(norm); M=pigment; UV=uv;
   P=base.xyz+rotateY(pos)*base.w;
+  if(relief.w!=0.){
+    // Compress only the positions into a shallow relief, retaining full lighting.
+    vec3 q=tilt(rotateY(pos)+vec3(0.,slide*spread-base.y,0.),base.zw);
+    N=tilt(N,base.zw);
+    if(base.x>0.){
+      // Turn the study on its side above the entrance.
+      N.xy=vec2(-N.y,N.x);
+      P=relief.xyz+vec3(relief.w*q.y,relief.w*q.x,-.14*q.z);
+    }else{
+      if(relief.w<0.){
+        mat2 lean=mat2(.927,-.375,.375,.927);
+        q.xy=lean*q.xy;
+        N.xy=lean*N.xy;
+      }
+      P=relief.xyz+vec3(-sign(relief.w)*.14*q.z,abs(relief.w)*q.y,relief.w*q.x);
+    }
+  }
   vec3 v=vec3(P.x,P.y*mirror,P.z)-eyePos;
   float forward=v.x*turn.x-v.z*turn.y;
   float d=forward*turn.w+v.y*turn.z;
@@ -58,6 +79,8 @@ precision highp int;
 uniform sampler2D lettering;
 uniform sampler2D studio;
 uniform bool inspectionLight;
+uniform vec4 relief;
+uniform vec4 base;
 uniform bool cameraBody;
 uniform bool lensOnStand;
 uniform vec3 eyePos;
@@ -271,6 +294,16 @@ vec3 bodyBlacks(vec3 rgb){
   float drop=.015*smoothstep(.008,.113,y)*(1.-smoothstep(.15,.42,y));
   return rgb*(1.-drop/max(y,.001));
 }
+// Expose the existing studio highlights onto silver paper. The red
+// enamel keeps its colour and the edges pick up the darkroom safelight.
+vec3 printTone(vec3 col,vec3 n){
+  float y=dot(col,vec3(.24,.69,.07));
+  float edge=1.-sat(abs(n.z));
+  vec3 ink=vec3(1.,.964,.947)*max(.02,1.35*y-.091);
+  ink+=vec3(.41,.036,.053)*edge*edge*smoothstep(-.2,.88,n.x);
+  if(M.r>.52&&M.g<.3)ink=max(ink,col*vec3(1.52,.65,.59));
+  return ink;
+}
 void main(){
   if(backdrop){
     vec2 p=UV*vec2(focal.y/focal.x,1.);
@@ -281,14 +314,63 @@ void main(){
   }
   int kind=int(M.w+.5);
   vec3 n=normalize(N),v=normalize(vec3(eyePos.x,eyePos.y*mirror,eyePos.z)-P);
+  bool study=relief.w!=0.&&base.x>0.;
+  if(study){
+    // A little parallax for the print. At this wall, left is +X and
+    // the viewer is on the -Z side of the relief.
+    v=normalize(vec3(-.19*v.x,.19*v.y,1.));
+  }else if(relief.w!=0.)v=vec3(0.,0.,1.);
   if(kind==9){
     vec4 ink=texture(lettering,UV);
     if(dot(n,v)<=0.||ink.a<.026)discard;
     pixel=ink;
     return;
   }
-  if(kind==8){pixel=vec4(optics(v,n),1.);return;}
-  if(kind==10||kind==11){pixel=vec4(bodyBlacks(sensorGlass(n,v,kind==11)),1.);return;}
+  if(kind==8){
+    if(relief.w==0.){pixel=vec4(optics(v,n),1.);return;}
+    // Evaluate the coated front element in the original lens coordinates.
+    vec2 uv=vec2(dot(UV,spin.yx),dot(UV,vec2(-spin.x,spin.y)));
+    vec3 glass=optics(normalize(vec3(0.,.78,.61)),normalize(vec3(uv.x*.27,1.,uv.y*.27)));
+    glass+=vec3(.93,.87,.83)*glow((uv-vec2(-.41,-.47))*vec2(1.,2.3),.23);
+    glass+=vec3(.69,.12,.15)*glow(uv-vec2(.42,.26),.105);
+    pixel=vec4(printTone(glass,n),1.);return;
+  }
+  if(study&&(kind==7||kind==15)){
+    // Reflect the two overhead pools off each surface's own curvature.
+    // The bonded interface transmits nearly all the light.
+    float edge=length(UV),lip=smoothstep(.893,1.,edge);
+    float fresnel=pow(1.-sat(abs(dot(n,v))),5.);
+    float x=(P.x-relief.x)/800.;
+    vec3 ray=reflect(-v,n);
+    float key=lobe(ray.y-.32+x*.14,.1)*lobe(ray.x+.46-x*.22,.51);
+    float bounce=lobe(ray.y+.28+x*.2,.069)*lobe(ray.x+.31,.48);
+    float high=dot(UV,spin.yx);
+    vec3 glass=vec3(.052,.102,.12)+vec3(.18,.29,.31)*fresnel;
+    glass+=vec3(.53,.64,.60)*lip*(.42+.58*abs(high));
+    float a=(.19+.43*fresnel+.22*lip)*(kind==15?.21:n.z<0.?.56:1.);
+    vec3 glint=vec3(.74,.81,.76)*key+vec3(.38,.076,.053)*bounce;
+    glint+=vec3(.076,.12,.126)*lobe(ray.x-.5+x*.25,.22);
+    // Light guided along the rim keeps the thinner rear elements legible
+    // against the dark wall, even when the face misses both spotlights.
+    glint+=vec3(.34,.44,.44)*lobe(high-.76+x*.12,.096)*(.58+.42*lip);
+    glint+=vec3(.24,.105,.068)*lobe(high+.83+x*.095,.096);
+    pixel=vec4(glass*a+glint*(kind==15?.13:n.z<0.?.27:.88),a);return;
+  }
+  if(kind==14){
+    // The narrow polished bevel catches more light than the darkened edge.
+    float y=n.y,bevel=smoothstep(.28,.54,abs(n.x)),x=(P.x-relief.x)/800.;
+    float strip=lobe(y-.77+.11*x,.095)+.52*lobe(y+.93-.09*x,.069);
+    float key=lobe(y-.69+.15*x,.34)*(.5+.5*lobe(abs(x)-.31,.32));
+    vec3 tint=vec3(.037,.058,.068)+vec3(.24,.32,.31)*key;
+    tint+=vec3(.15,.039,.027)*lobe(y+.56-x*.14,.18)+vec3(.43,.47,.42)*strip;
+    tint+=bevel*vec3(.54,.59,.59)*(.54+.39*y);
+    float a=mix(.29,.68,smoothstep(-.1,.12,n.z));
+    pixel=vec4(tint*a,a);return;
+  }
+  if(kind==10||kind==11){
+    vec3 chip=bodyBlacks(sensorGlass(n,v,kind==11));
+    pixel=vec4(relief.w==0.?chip:printTone(chip,n),1.);return;
+  }
   if(kind==12){pixel=vec4(bodyBlacks(ocularGlass(v)),1.);return;}
   if(kind==13){pixel=vec4(bodyBlacks(displayGlass(v)),1.);return;}
   float grain=noise(gl_FragCoord.xy)-.5;
@@ -300,11 +382,12 @@ void main(){
     float aa=1.-smoothstep(.23,.69,lines);
     float phi=6.2831853*UV.x;
     float ridge=cos(phi),slope=sin(phi);
-    vec3 t=cross(vec3(0,1,0),n);
+    vec3 axis=study?vec3(-base.z,0.,base.w):vec3(0,1,0);
+    vec3 t=cross(axis,n);
     if(kind==2){
       float h=UV.y*4.3;
       ridge*=cos(h);
-      n.y+=aa*.38*cos(phi)*sin(h);
+      n+=axis*(aa*.38*cos(phi)*sin(h));
       slope*=cos(h);
     }
     n=normalize(n+.44*aa*slope*t);
@@ -371,8 +454,8 @@ void main(){
   if(barrel || (lensOnStand && shiny)){
     // The same warm aisle light makes a narrow glint on the red enamel
     // and a broader reflection on the satin barrel and rubber grips.
-    float spread=shiny?.11:kind==1?.43:.29;
-    float accent=lobe(r.x-.62,spread)*lobe(r.y-.09,.69)*smoothstep(.1,.64,-r.z);
+    float width=shiny?.11:kind==1?.43:.29;
+    float accent=lobe(r.x-.62,width)*lobe(r.y-.09,.69)*smoothstep(.1,.64,-r.z);
     light+=vec3(.35,.302,.262)*accent*(.49+.51*smoothstep(15.,125.,local.y));
   }
   if(metal){
@@ -396,7 +479,19 @@ void main(){
     float y=dot(col,vec3(.2126,.7152,.0722));
     col*=groove*mix(.39,1.06,smoothstep(.015,.33,y));
   }
-  pixel=vec4(cameraBody?bodyBlacks(contact*col):col,1.);
+  if(cameraBody)col=bodyBlacks(contact*col);
+  if(study){
+    float h=dot(local.xz,spin.yx);
+    float bore=length(local.xz);
+    float wall=smoothstep(-.05,.15,-dot(n.yz,vec2(h,dot(local.xz,vec2(-spin.x,spin.y))))/max(1.,bore));
+    col*=1.-.67*wall;
+    if(abs(n.x)>.94)col*=metal?.61:.46+.005*h;
+    col+=vec3(.17,.018,.012)*lobe(n.y+.66,.24);
+    col+=vec3(.22,.2,.19)*lobe(n.y-.47,.26)*(.25+.75*groove)*sat(n.z);
+    col=col/(1.+.38*col);
+    pixel=vec4(mix(col,printTone(col,n),.57),1.);return;
+  }
+  pixel=vec4(relief.w==0.?col:printTone(col,n),1.);
 }`;
 
 window.createFoyerGear=function(gl,sceneProgram,texture,schedule){
@@ -412,7 +507,7 @@ window.createFoyerGear=function(gl,sceneProgram,texture,schedule){
   if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
   gl.useProgram(program);
   const u={};
-  for(const name of ['eyePos','focal','turn','spin','mirror','base','backdrop','lettering','studio','inspectionLight','cameraBody','lensOnStand']){
+  for(const name of ['eyePos','focal','turn','spin','mirror','base','relief','spread','backdrop','lettering','studio','inspectionLight','cameraBody','lensOnStand']){
     u[name]=gl.getUniformLocation(program,name);
   }
   gl.uniform1i(u.lettering,14);
@@ -420,7 +515,7 @@ window.createFoyerGear=function(gl,sceneProgram,texture,schedule){
   gl.useProgram(sceneProgram);
   const small=new Map(), full=new Map();
   function upload(display,compact){
-    const {items,vertices,indices,sheet}=window.foyerMeshes([display],compact);
+    const {items,vertices,indices,sheet,stride}=window.foyerMeshes([display],compact);
     const vao=gl.createVertexArray(),vbo=gl.createBuffer(),ibo=gl.createBuffer();
     gl.bindVertexArray(vao);
     gl.bindBuffer(gl.ARRAY_BUFFER,vbo);
@@ -428,9 +523,10 @@ window.createFoyerGear=function(gl,sceneProgram,texture,schedule){
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ibo);
     gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,indices,gl.STATIC_DRAW);
     let offset=0;
-    [3,3,4,2].forEach((size,i)=>{
+    const attributes=display.study?[3,3,4,2,1]:[3,3,4,2];
+    attributes.forEach((size,i)=>{
       gl.enableVertexAttribArray(i);
-      gl.vertexAttribPointer(i,size,gl.FLOAT,false,48,offset);
+      gl.vertexAttribPointer(i,size,gl.FLOAT,false,stride*4,offset);
       offset+=size*4;
     });
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,true);
@@ -454,7 +550,7 @@ window.createFoyerGear=function(gl,sceneProgram,texture,schedule){
       schedule();
     });
   }
-  function draw(v,mirror,visible,detail=false,settled=false){
+  function draw(v,mirror,visible,detail=false,settled=false,portrait=null){
     gl.useProgram(program);
     gl.uniform3f(u.eyePos,v.x,v.height,v.z);
     gl.uniform4f(u.turn,v.s,v.c,v.sp,v.cp);
@@ -470,27 +566,39 @@ window.createFoyerGear=function(gl,sceneProgram,texture,schedule){
     for(const d of visible){
       // Wait for a pause before building close-up geometry during a pan.
       // Once cached it stays available for the next approach or inspection.
-      const ahead=(d.x-v.x)*v.s-(d.z-v.z)*v.c;
-      const depth=ahead*v.cp+(d.top+d.height*d.scale/2-v.height)*v.sp;
-      const close=mirror>0 && v.pixels*d.scale>1.6*depth;
-      const compact=!detail && !(close && (settled || full.has(d)));
+      let compact=!!portrait;
+      if(!portrait&&!detail){
+        const ahead=(d.x-v.x)*v.s-(d.z-v.z)*v.c;
+        const depth=ahead*v.cp+(d.top+d.height*d.scale/2-v.height)*v.sp;
+        const close=mirror>0 && v.pixels*d.scale>1.6*depth;
+        compact=!(close && (settled || full.has(d)));
+      }
       const item=(compact?small:full).get(d) || upload(d,compact);
       gl.bindVertexArray(item.vao);
       gl.activeTexture(gl.TEXTURE0+14);
       gl.bindTexture(gl.TEXTURE_2D,item.labels);
-      const a=detail?0:d.angle;
+      const a=portrait ? portrait.angle : detail?0:d.angle;
       gl.uniform1i(u.cameraBody,d.model==='r5'?1:0);
       // Inspection also uses the gallery lights while the studio map loads.
       gl.uniform1i(u.lensOnStand,!detail && d.model!=='r5'?1:0);
       gl.uniform2f(u.spin,Math.sin(a),Math.cos(a));
-      if(detail)gl.uniform4f(u.base,0,-d.height/2,0,1);
+      if(portrait){
+        const {x,y,z}=portrait, body=d.model==='r5', tilt=d.study?.205:body?.21:.65;
+        if(d.study)gl.uniform1f(u.spread,portrait.spread);
+        gl.uniform4f(u.relief,x,y,z,d.study?4.08:d.side*(body?3.58:3.43));
+        gl.uniform4f(u.base,d.study?1:0,d.height/2,Math.cos(tilt),Math.sin(tilt));
+      }else if(detail)gl.uniform4f(u.base,0,-d.height/2,0,1);
       else gl.uniform4f(u.base,d.x,d.top+.12,d.z,d.scale);
       gl.drawElements(gl.TRIANGLES,item.count,gl.UNSIGNED_INT,item.first*4);
       gl.enable(gl.BLEND);
       gl.depthMask(false);
-      gl.drawElements(gl.TRIANGLES,item.inkCount,gl.UNSIGNED_INT,item.ink*4);
+      gl.drawElements(gl.TRIANGLES,item.ink+item.inkCount-item.blend,gl.UNSIGNED_INT,item.blend*4);
       gl.depthMask(true);
       gl.disable(gl.BLEND);
+    }
+    if(portrait){
+      gl.uniform4f(u.relief,0,0,0,0);
+      gl.uniform1f(u.spread,0);
     }
     gl.bindVertexArray(null);
     gl.useProgram(sceneProgram);

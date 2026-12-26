@@ -35,6 +35,7 @@ function build(brushOverrides={},compact=false,model) {
   }
   assert.equal(typeof window.createFoyerGear,'function');
   assert.equal(typeof window.createFoyerInspector,'function');
+  if(model?.study)return window.foyerMeshes([model],compact);
   const displays=runInContext(plan+'foyer.displays',context);
   return window.foyerMeshes(model?displays.filter(d=>d.model===model):displays,compact);
 }
@@ -66,10 +67,10 @@ test('RF zoom badges resolve the bevel and share one reflection across all lette
 for (const compact of [true,false]) test((compact?'Floor':'Inspection')+' meshes and lettering fit the decks and visibility bounds',()=>{
   const bounds=runInNewContext(plan+section('  const gearBounds=','  let polished')+'gearBounds');
   assert.deepEqual(Array.from(bounds,b=>b.display.model).sort(),['ef','r5','rf24','rf70']);
-  const stride = 12; // XYZ, normal, material, UV in foyer-gl.js
   let triangles=0;
   for (const box of bounds) {
-    const {vertices,indices,items,sheet}=build({},compact,box.display.model);
+    const {vertices,indices,items,sheet,stride}=build({},compact,box.display.model);
+    assert.equal(stride,12); // XYZ, normal, material, UV in foyer-gl.js
     assert.equal(items.length,1);
     const [{display:d,first,count,ink,inkCount}]=items;
     triangles+=indices.length/3;
@@ -102,6 +103,140 @@ for (const compact of [true,false]) test((compact?'Floor':'Inspection')+' meshes
     assert(Math.abs(top-d.height)<1,d.name+' height differs from its picking bounds by at least 1 mm');
   }
   if(compact)assert(triangles<100000,'keep the four distant displays under 100k triangles');
+});
+
+test('RF24 stand, inspector and doorway share the 24 mm front element and Canon body dimensions',()=>{
+  // Canon manual ENG-14 measures length from the metal mount, excluding caps.
+  const study=runInNewContext(plan+'foyer.study.display');
+  for(const [compact,model] of [[true,study],[true,'rf24'],[false,'rf24']]){
+    const {vertices,indices,items,stride}=build({},compact,model);
+    let radius=0,front=0,flange=Infinity,filter=0,vertex=0,edge=0;
+    for(const index of indices.subarray(0,items[0].ink)){
+      const k=index*stride,y=vertices[k+1],kind=vertices[k+9],r=Math.hypot(vertices[k],vertices[k+2]);
+      radius=Math.max(radius,r);
+      front=Math.max(front,y);
+      if(kind===4 && r>32)flange=Math.min(flange,y);
+      if(y>141 && y<143 && r<41.5)filter=Math.max(filter,r);
+      if(kind===(model===study?7:8)){
+        vertex=Math.max(vertex,y);
+        edge=Math.max(edge,r);
+      }
+    }
+    const near=(actual,expected)=>assert(Math.abs(actual-expected)<.001,actual+' vs '+expected+' mm');
+    near(radius*2,88.5);
+    near(front-flange,125.7);
+    near(filter*2,82);
+    near(front-vertex,18*125.7/1287);
+    near(edge,359*88.5/900);
+  }
+});
+
+test('the doorway lens opens within its bounds and each decal travels with its barrel section',()=>{
+  const study=runInNewContext(plan+'foyer.study');
+  const {vertices,indices,items,stride}=build({},true,study.display);
+  assert.equal(stride,13,'axial travel follows the usual twelve floats');
+  assert.equal(vertices.length%stride,0);
+  assert(vertices.every(Number.isFinite));
+  const [{first,count,blend,ink,inkCount}]=items;
+  assert.equal(first,0);
+  assert.equal(first+count,blend);
+  assert(blend<ink && blend%3===0,'separate transparent glass before the lettering');
+  assert(count>0 && inkCount>0 && ink%3===0 && inkCount%3===0);
+  assert.equal(ink+inkCount,indices.length);
+  assert(indices.every(i=>i<vertices.length/stride));
+  const stages=new Map(),c=Math.cos(.205),s=Math.sin(.205),scale=4.08;
+  const travel=i=>vertices[indices[i]*stride+12];
+  for(let i=0;i<indices.length;i+=3){
+    const slide=travel(i);
+    assert(slide===travel(i+1) && slide===travel(i+2),'triangle spans two moving parts');
+  }
+  // The radius bounds both transverse coordinates at any spin. The maximum
+  // axial distance is at one of the two endpoints of the opening motion.
+  for(let i=first;i<ink;i++){
+    const k=indices[i]*stride, y=vertices[k+1], slide=vertices[k+12];
+    const r=Math.hypot(vertices[k],vertices[k+2]),h=y-study.display.height/2;
+    const distance=Math.max(Math.abs(h),Math.abs(h+slide));
+    assert(scale*(c*distance+s*r)<=study.rx,'horizontal bound');
+    assert(scale*r<=study.ry,'vertical bound');
+    assert(.14*(s*distance+c*r)<=study.rz,'depth bound');
+    if(!stages.has(slide))stages.set(slide,{min:y,max:y,lo:Infinity,hi:-Infinity,
+      radius:0,bore:Infinity,glass:i>=blend,slide});
+    const stage=stages.get(slide);
+    stage.min=Math.min(stage.min,y);
+    stage.max=Math.max(stage.max,y);
+    stage.lo=Math.min(stage.lo,c*(h+slide)-s*r);
+    stage.hi=Math.max(stage.hi,c*(h+slide)+s*r);
+    stage.radius=Math.max(stage.radius,r);
+    if(y>4)stage.bore=Math.min(stage.bore,r); // above the cap floor
+  }
+  const parts=[...stages.values()].sort((a,b)=>a.lo-b.lo);
+  assert.equal(parts.length,20,'five housing parts and fifteen glass groups');
+  for(let i=1;i<parts.length;i++){
+    assert(parts[i-1].hi<parts[i].lo,'separate silhouettes in the open view at '+i);
+  }
+  const housing=parts.filter(p=>!p.glass);
+  assert.equal(housing.length,5);
+  for(const lens of parts.filter(p=>p.glass)){
+    for(const shell of housing){
+      // Sweep the whole group through the shell in the shell's reference
+      // frame. Even the corners of the polygonal bore must clear the rim.
+      const drift=lens.slide-shell.slide;
+      if(lens.min+Math.min(0,drift)>shell.max || lens.max+Math.max(0,drift)<shell.min)continue;
+      assert(lens.radius<shell.bore*.995,'glass must clear the bore at '+shell.slide);
+      if(shell===housing[0])assert(lens.min+Math.min(0,drift)>4,'dust cap floor');
+    }
+  }
+  // The front label has transparent corners beyond the rim. Test it along
+  // the barrel, where all its vertices must stay on the moving section.
+  for(const i of indices.subarray(ink,ink+inkCount)){
+    const k=i*stride,y=vertices[k+1],stage=stages.get(vertices[k+12]);
+    assert(stage && !stage.glass && y>=stage.min && y<=stage.max,'decal detached from its barrel section');
+  }
+});
+
+test('RF24 doorway mesh has 21 elements with six bonded interfaces and 14 opening air gaps',()=>{
+  const {vertices,indices,items,stride}=build({},true,runInNewContext(plan+'foyer.study.display'));
+  const [{blend,ink}]=items,groups=[];
+  // Work from the actual transparent draw range, in mount-to-front order.
+  // A new travel value means a rigid group. Each ground rim bounds one element.
+  for(let i=blend;i<ink;i++){
+    const k=indices[i]*stride, slide=vertices[k+12], kind=vertices[k+9];
+    if(groups.at(-1)?.slide!==slide)groups.push({slide,layers:[]});
+    const {layers}=groups.at(-1);
+    if(layers.at(-1)?.kind!==kind)layers.push({kind,profile:new Map()});
+    if(kind!==14 && vertices[k]===0 && vertices[k+2]>=0){
+      layers.at(-1).profile.set(vertices[k+2],vertices[k+1]);
+    }
+  }
+  assert.equal(groups.length,15);
+  const air=7,rim=14,bond=15;
+  let previous,elements=0;
+  for(const [i,{slide,layers}] of groups.reverse().entries()){
+    if(i)assert(slide<groups[i-1].slide,'travel must increase only the air spaces');
+    const pair=[1,4,6,8,9,11].includes(i+1);
+    assert.deepEqual(layers.map(l=>l.kind),pair?[air,rim,bond,rim,air]:[air,rim,air]);
+    for(const {kind,profile} of layers.reverse()){
+      if(kind===rim){elements++;continue;}
+      const samples=[...profile].sort((a,b)=>a[0]-b[0]);
+      assert(samples.length>2 && samples[0][0]===0,'curved face reaches the optical axis');
+      if(previous){
+        // The mesh is linear between successive rings. Checking knots of
+        // both faces includes both the centre thickness and the rim.
+        const radius=Math.min(previous.at(-1)[0],samples.at(-1)[0]);
+        for(const [r] of [...previous,...samples]){
+          if(r<=radius)assert(height(previous,r)>height(samples,r),'crossed surfaces at group '+(i+1));
+        }
+      }
+      previous=samples;
+    }
+  }
+  assert.equal(elements,21);
+  function height(samples,r){
+    const i=samples.findIndex(([x])=>x>=r);
+    if(!i)return samples[0][1];
+    const [x,y]=samples[i-1],[u,v]=samples[i];
+    return y+(v-y)*(r-x)/(u-x);
+  }
 });
 
 for (const compact of [true,false]) test((compact?'Floor':'Inspection')+' R5 markings stay above the shell and the AF-ON shoulder has no folds',()=>{
@@ -217,6 +352,47 @@ test('the wall plaque stays readable without a pointer, tap or Enter shortcut',(
   shortcuts({key:'Enter',target:view,preventDefault:unexpected});
 });
 
+test('Through the Frame pairs the R5 and lens at one scale above the gear room lettering in the atlas',()=>{
+  const stack=[],marks=[],lines=[];
+  let x=0,y=0,sx=1,sy=1;
+  const brush={
+    save(){stack.push([x,y,sx,sy]);},
+    restore(){[x,y,sx,sy]=stack.pop();},
+    translate(dx,dy){x+=dx*sx;y+=dy*sy;},
+    scale(a,b){sx*=a;sy*=b;},
+    beginPath(){},moveTo(){},lineTo(){},setLineDash(){},
+    stroke(){},fill(){},measureText(){return {width:1};},
+    fillText(text,u,v){lines.push({text,u:x+u*sx,v:y+v*sy});}
+  };
+  // Track the optical centre of the R5 and the midpoint of the 24 mm section.
+  const window={
+    drawFoyerBody(){marks.push({part:'body',u:x+376*sx,v:y+232*sy,sx,sy});},
+    drawFoyerLens(_,axis){marks.push({part:axis?'axis':'lens',u:x+264*sx,v:y+210*sy,sx,sy});}
+  };
+  const document={createElement:()=>({getContext:()=>brush})};
+  const context=createContext({window,document,Path2D:class {}});
+  for(const file of ['gallery/foyer-blueprint.js','gallery/stencils.js']){
+    runInContext(read(file),context,{filename:file});
+  }
+  const sheet=window.drawCameraStencils(()=>'sans-serif');
+  function inPanel(part,left,top,right,bottom){
+    const hits=marks.filter(m=>m.part===part && m.u>=left && m.u<right && m.v>=top && m.v<bottom);
+    assert.equal(hits.length,1,part+' should appear once in the panel at '+left+','+top);
+    return hits[0];
+  }
+  function copy(left,top,right,bottom){
+    return lines.filter(m=>m.u>=left && m.u<right && m.v>=top && m.v<bottom).map(m=>m.text).join(' ');
+  }
+  // The wall shader samples these atlas regions. The plaque occupies the lower left.
+  const left=inPanel('body',0,0,sheet.width/2,820);
+  const right=inPanel('lens',sheet.width/2,0,sheet.width,820);
+  assert.deepEqual([left.sx,left.sy],[right.sx,right.sy],'camera and lens should share a scale');
+  assert.equal(marks.length,2,'only Through the Frame uses the camera and lens drawings');
+  assert.match(copy(0,864,1024,1376),/lens/i);
+  assert.match(copy(1024,864,sheet.width,1376),/camera/i);
+  assert.match(copy(1064,1464,2040,1624),/gear/i);
+});
+
 test('the 24 mm section shows 21 elements in 15 groups and one straight optical axis',()=>{
   const window={},segments=[];
   let surfaces=0,groups=0;
@@ -260,6 +436,24 @@ test('the foyer landing picks each model and its front nameplate, leaving the ai
       assert.equal(pick(d.x,d.top+d.height*d.scale/2,d.z),d,d.name+' at '+innerWidth);
       assert.equal(pick(d.x,d.top-14,d.z+d.rz+.5),d,d.name+' nameplate at '+innerWidth);
     }
+  }
+});
+
+test('each side-wall portrait selects its pedestal model only inside the circular dial',()=>{
+  const {foyer,x,z,eye,pickGear}=runInNewContext([
+    plan,section('const blockers =','function pickPhoto('),
+    section('function pickGear(', 'function inspectGear('),
+    'const x=left,z=(foyer.front+end)/2; ({foyer,x,z,eye,pickGear})'
+  ].join('\n'));
+  assert.deepEqual(Array.from(foyer.portraits,p=>p.display.model).sort(),['r5','rf24']);
+  assert.notEqual(foyer.portraits[0].z,foyer.portraits[1].z,'stagger the portraits along the aisle');
+  for(const p of foyer.portraits){
+    // A diagonal crosses the rim while still inside the dial's bounding square.
+    const aim=offset=>pickGear({dx:p.x-x,dy:p.y-eye+offset,dz:p.z-z-offset});
+    const edge=foyer.dial.r/Math.SQRT2;
+    assert.equal(aim(0),p.display,p.display.name);
+    assert.equal(aim(edge-1),p.display,'inside the rim');
+    assert.equal(aim(edge+1),null,'outside the rim');
   }
 });
 
@@ -341,11 +535,12 @@ test('gear builds on demand and shares the studio light across models after a fa
     createElement:()=>({remove(){}}),
     head:{append:script=>requests.push(script)}
   };
-  const displays=runInNewContext(plan+'foyer.displays');
+  const {displays,portraits,study}=runInNewContext(plan+'foyer');
   const builds=[];
   const window={foyerMeshes:([display],compact)=>{
     builds.push([display.model,compact]);
-    return {items:[{display}],sheet:{}};
+    const item={display,first:0,count:3,blend:3,ink:display.study?9:3,inkCount:6};
+    return {items:[item],sheet:{},stride:display.study?13:12};
   }};
   class Image {
     set src(url){
@@ -355,10 +550,19 @@ test('gear builds on demand and shares the studio light across models after a fa
       this.onload();
     }
   }
-  // Only texture allocation and mode switches matter to this check.
+  const slideBindings=[];
+  let drawnRelief,drawnSpread,drawnRange;
   const gl=new Proxy({
     getShaderParameter:()=>true, getProgramParameter:()=>true, isContextLost:()=>false,
     getUniformLocation:(_,name)=>name, uniform1i:(name,value)=>{uniforms[name]=value;},
+    uniform1f(name,value){uniforms[name]=value;},
+    uniform4f(name,...value){uniforms[name]=value;},
+    vertexAttribPointer(location,size,type,normalized,stride,offset){
+      if(location===4)slideBindings.push([size,stride,offset]);
+    },
+    drawElements(mode,count,type,offset){
+      drawnRelief=uniforms.relief;drawnSpread=uniforms.spread;drawnRange=[count,offset];
+    },
     deleteTexture:id=>removed.push(id)
   },{get:(obj,key)=>obj[key]??(()=>{})});
   const tick=()=>new Promise(resolve=>setImmediate(resolve));
@@ -372,6 +576,13 @@ test('gear builds on demand and shares the studio light across models after a fa
     gear.draw(view,1,[d]);
     assert.deepEqual(builds.at(-1),[d.model,true]);
     assert.equal(uniforms.lensOnStand,d.model==='r5'?0:1,d.name);
+  }
+  for(const {display:d} of portraits){
+    gear.draw(view,1,[d],false,false,{x:13,y:475,z:14000,angle:.3});
+    assert.deepEqual(drawnRelief.slice(0,3),[13,475,14000]);
+    assert.equal(Math.sign(drawnRelief[3]),d.side,'relief faces its wall');
+    assert.deepEqual(uniforms.relief,[0,0,0,0],'restore normal drawing after the portrait');
+    assert.equal(builds.length,4,'wall portraits reuse the compact pedestal meshes');
   }
   const close={...view,z:pose.display.z+100,pixels:900};
   gear.draw(close,1,[pose.display]);
@@ -407,6 +618,19 @@ test('gear builds on demand and shares the studio light across models after a fa
     assert.equal(uniforms.lensOnStand,display.model==='r5'?0:1,display.name+' floor reflection');
   }
   assert.equal(units.filter(unit=>unit===14).length,8,'one sheet per model and detail level');
+  assert.deepEqual(slideBindings,[],'ordinary gear has no travel attribute');
+  for(const spread of [0,.5,1]){
+    gear.draw(view,1,[study.display],false,false,{...study,angle:1.27-.84*spread,spread});
+    assert.equal(drawnSpread,spread);
+    assert.deepEqual(drawnRelief,[study.x,study.y,study.z,4.08]);
+    assert.deepEqual(drawnRange,[12,12],'transparent pass covers all glass and lettering');
+    assert.deepEqual(uniforms.base,[1,study.display.height/2,Math.cos(.205),Math.sin(.205)]);
+    assert.equal(uniforms.spread,0,'restore ordinary gear after drawing the study');
+    assert.deepEqual(uniforms.relief,[0,0,0,0]);
+  }
+  assert.deepEqual(slideBindings,[[1,13*4,12*4]],'one travel attribute for the separate study mesh');
+  assert.deepEqual(builds.at(-1),['rf24',true]);
+  assert.equal(units.filter(unit=>unit===14).length,9,'reuse the study across the opening motion');
   assert.equal(units.filter(unit=>unit===15).length,1,'shared studio light');
   gear.dispose();
   assert.deepEqual(removed.sort(),units.slice().sort());
@@ -416,5 +640,5 @@ test('gear builds on demand and shares the studio light across models after a fa
   await tick();
   assert.equal(requests.length,2);
   assert.equal(units.at(-1),14);
-  assert.equal(units.length,10,'no late upload on a disposed context');
+  assert.equal(units.length,11,'no late upload on a disposed context');
 });
