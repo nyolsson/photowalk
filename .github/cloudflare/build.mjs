@@ -1,8 +1,10 @@
-import { mkdir, copyFile, readdir } from 'node:fs/promises';
+import { mkdir, copyFile, readdir, readFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { getWorkerBundleDir, writeAssets, writeRootConfig, writeWorkerConfig } from '@cloudflare/build-output-utils';
+import { pathToFileURL } from 'node:url';
+import { getWorkerAssetsDir, getWorkerBundleDir, getWorkerConfigPath, writeAssets, writeRootConfig, writeWorkerConfig } from '@cloudflare/build-output-utils';
 import config from './cloudflare.config.ts';
+import { checkPhotoPolicy } from './photo-policy.mjs';
 import { walks } from './routes.mjs';
 import { publishPaths, writeSitemap } from './paths.mjs';
 import {packTerrain} from './terrain.mjs';
@@ -36,4 +38,9 @@ await writeWorkerConfig({
   root, config: config.worker,
   manifest: { type: 'complete', mainModule, modules: Object.fromEntries(modules.map(file => [file, { type: 'esm' }])) }
 });
+// Check what will ship, after URL rewrites and the final asset copy.
+const { assets } = JSON.parse(await readFile(getWorkerConfigPath(root), 'utf8'));
+const { default: handler } = await import(pathToFileURL(join(bundle, 'requests.mjs')));
+const checked = await checkPhotoPolicy(getWorkerAssetsDir(root), assets.runWorkerFirst, handler);
+console.log('Checked photographic asset policy for', checked, 'files.');
 await writeRootConfig({ root, buildContext: { isPreview: false } });

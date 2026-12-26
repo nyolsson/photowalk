@@ -29,10 +29,14 @@ test('published walks share the gallery activity URL and both Rome entrances sha
   const activity = html => html.match(/portals\/activity\.js\?[^"]+/)?.[0];
   const common = activity(await read('index.html'));
   assert.ok(common);
+  const canonical = html => html.match(/<link rel="canonical" href="([^"]+)"/)?.[1];
+  const pages = [canonical(await read('index.html')), canonical(await read('3d/index.html'))];
   for (const {id} of window.exhibits) {
     const html = await read('3d/'+(window.walkPaths[id] || id)+'/index.html');
     assert.equal(activity(html),common,id);
+    pages.push(canonical(html));
   }
+  assert.deepEqual([...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(m=>m[1]),pages.sort());
   for (const id of ['arches-after-dark','colosseum-at-blue-hour']) {
     const slug = id.replaceAll('-','');
     assert.equal(window.walkPaths[id],slug);

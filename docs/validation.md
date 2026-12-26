@@ -26,6 +26,8 @@ The validator runs local project code in memory. Use a trusted checkout. It does
 
 The [validation workflow](../.github/workflows/validate.yml) runs strict validation and all Node tests, including the Worker request tests. It has read access only. Pull requests and manual runs of **Validate Photowalk** use it without publishing. The [deployment workflow](../.github/workflows/cloudflare.yml) calls the same checks on a push to `main` or a manual deployment. Both jobs check out the triggering commit. Only a successful validation on `main` lets the publish job enter the production environment. A failed, cancelled or skipped validation leaves production untouched.
 
+Before deployment, the build checks the files in the final asset directory against the generated Worker routes, the universal robots exclusions and the bundled request handler. Each photographic file must reach the asset service for an ordinary visitor and return 403 for the test image crawler. Register new gallery photo packs in `galleryPhotoPacks` in [routes.mjs](../.github/cloudflare/routes.mjs). If you use another embedded image format, extend [the detector and its tests](../tests/photo-policy.test.mjs) too.
+
 ### Walk counters
 
 Every walk needs a permanent area. The original six use 7–12 and The Keyhole uses 13. A new starter takes the next number. The generator updates the client, the Worker’s list of prints and the activity script revision on the gallery and walk pages. Commit these together. Never reuse a number or change it when moving a print. Studio gets its walk list and path endpoints from the Worker’s private report.
