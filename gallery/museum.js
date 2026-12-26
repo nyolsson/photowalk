@@ -10,7 +10,7 @@ const partitionHeight = 795, eye = 330, door = 420, left = 1200, middleWidth = 6
 const canopyHangY = eye + 96;
 const bands = [run, run * 2 + thick, depth];
 const finishKit = {
-  paints:['#384c62','#554454','#756657','#615754'], plaster:'#51505a', stone:'#766d66', walk:'#22495b', metal:'#c5a576', cove:'#ffd395'
+  paints:['#384c62','#554454','#adcbc8','#615754'], plaster:'#51505a', stone:'#766d66', walk:'#22495b', metal:'#c5a576', cove:'#ffd395'
 };
 const foyer = { front: finishKit.paints[3] };
 const rooms = ['Land and Tide','In Passing','Human Geometry'].map((name,row)=>({
