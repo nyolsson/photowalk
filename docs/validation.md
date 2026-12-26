@@ -22,7 +22,9 @@ The first generator command is read-only. On a mismatch, review the affected fil
 | Walk checks | Missing hooks, wrong script order, shared Three.js revision, broken fallback assets, missing registrations, invalid area bounds |
 | Human review | Scene fidelity, stable entry, lighting, control feel, device behavior and visual continuity |
 
-The validator runs local project code in memory. Use a trusted checkout. It does not open the browser, change files or publish. Browser checks still matter. The separate [validation workflow](../.github/workflows/validate.yml) runs on pull requests, pushes to `main` and manual dispatch. It has read access only. It runs separately from production deployment, so a failure on `main` cannot stop a deployment already underway.
+The validator runs local project code in memory. Use a trusted checkout. It does not open the browser, change files or publish. Browser checks still matter.
+
+The [validation workflow](../.github/workflows/validate.yml) runs strict validation and all Node tests, including the Worker request tests. It has read access only. Pull requests and manual runs of **Validate Photowalk** use it without publishing. The [deployment workflow](../.github/workflows/cloudflare.yml) calls the same checks on a push to `main` or a manual deployment. Both jobs check out the triggering commit. Only a successful validation on `main` lets the publish job enter the production environment. A failed, cancelled or skipped validation leaves production untouched.
 
 ### Walk counters
 
@@ -44,7 +46,7 @@ For a local web preview run `python3 -m http.server 8000 --bind 127.0.0.1` from 
 1. Check the intended branch, remote `nyolsson/photowalk` and diff. Include new assets, catalogue changes, generated files and shared scripts in the same change. Keep unrelated local edits separate. Never include Studio secrets or camera sources.
 2. Review cache revisions on changed scripts, including both registry consumers. The `v` parameter on `gallery/museum.js` identifies a Studio edition. Preserve it for unrelated renderer changes, using `rev` to refresh the renderer. Coordinate a new edition when main layout or catalogue changes could invalidate an active private draft.
 3. Recheck the exact revision to release. A merge or push to `main` and **Publish live** in Studio both trigger [production deployment](../.github/workflows/cloudflare.yml). Use only the requested path.
-4. Verify both workflow results for the intended commit. Once publication succeeds, finish local cleanup and stop. Only check the live gallery if explicitly requested. If a workflow fails, preserve the current state and diagnose the first failing step. Use a reviewed corrective commit or revert when authorized.
+4. Check the validation and publish jobs in the same **Deploy Photowalk to Cloudflare** run for the intended commit. If publication fails, distinguish a deploy error from a later verification failure before retrying. Once the run succeeds, finish local cleanup and stop. Only check the live gallery if explicitly requested.
 5. Record the released commit, changed prints and walks, checks, warnings and remaining work. A local preview alone does not establish a successful release.
 
 ## Coordinating Studio updates
