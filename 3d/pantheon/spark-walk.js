@@ -727,7 +727,7 @@ function lens(){
  const s=clamp(vw/vh,.7,2.05)
  let scale=vh/FH*min(1,1.86/s)*mix(.74,1,sm(.53,1.40,s))
  if(vw/vh>2.05)scale*=min(1.26,Math.sqrt(vw/vh/2.05))
- return {scale,center:mix(659,620,sm(.55,1.27,s))}
+ return MuseumVisit.frameLens(vw,vh,FW,FH,scale,mix(659,620,sm(.55,1.27,s)),hypot(state.x,state.d))
 }
 function cameraSetup(){
  const {x,d,yaw,pitch,zoom}=state

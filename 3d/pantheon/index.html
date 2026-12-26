@@ -16,7 +16,7 @@
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js","three/addons/postprocessing/Pass.js":"../../vendor/Pass.js","@sparkjsdev/spark":"../../vendor/spark.js"}}</script>
 <link rel="modulepreload" href="vendor/three.core.min.js">
 <link rel="modulepreload" href="vendor/three.module.min.js">
-<link rel="modulepreload" href="spark-walk.js?v=dawn1">
+<link rel="modulepreload" href="spark-walk.js?v=frame2">
 <link rel="preload" href="camera/calibration.json" as="fetch" crossorigin>
 <link rel="preload" href="assets/maps.json" as="fetch" crossorigin>
 <link rel="preload" href="blender/columns.bin" as="fetch" crossorigin>
@@ -110,7 +110,7 @@
 <script src="../../portals/print-view.js?v=2"></script>
 <script src="../../portals/navigation.js?v=4"></script>
 <script src="../../gallery/art.js?v=2"></script>
-<script src="../../portals/inside.js?v=10" data-print="42"></script>
+<script src="../../portals/inside.js?v=12" data-print="42"></script>
 <script src="../../portals/geometry.js?v=1"></script>
 <script src="../../portals/piazza.js?v=dawn1"></script>
 <script src="assets/entry.js?v=1"></script>
@@ -129,9 +129,9 @@
     if (location.protocol === 'file:' || !HTMLScriptElement.supports?.('importmap')) {
       await Promise.all([load('../../vendor/three.min.js?v=188'), load('textures.js')])
       await load('vehicles.js?v=1')
-      await load('walk.js?type=2&v=dawn1')
+      await load('walk.js?type=2&v=frame2')
     } else {
-      await import('./spark-walk.js?v=dawn1')
+      await import('./spark-walk.js?v=frame2')
     }
   }
   startPantheon().catch(error => {

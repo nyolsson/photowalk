@@ -6,12 +6,13 @@ const {sin,cos,abs,sqrt,hypot,max,min,PI,pow}=Math, TAU=2*PI
 const clamp=(x,a=0,b=1)=>min(b,max(x,a)),mix=(a,b,t)=>a+(b-a)*t
 const smooth=(a,b,x)=>{let t=clamp((x-a)/(b-a));return t*t*(3-2*t)}
 const X=(u,d)=>(u-CX)*d/F,H=(v,d)=>eye+(CY-v)*d/F
-const V=(h,d)=>CY+(eye-h)*F/d
 const pool={cx:-1.91,cz:9.83,c:cos(.132),s:sin(.132)}
 const maps={
-  print:[2048,1366],wide:[1024,683],night:[1024,683],south:[1024,683],steps:[1024,683],
-  frontage:[1123,1110],flank:[2048,1366],column:[820,480],monument:[510,1260],condotti:[2098,750],north:[1942,809],west:[1860,845],
-  stone:[1,1],motif:[1,1],iron:[1,1],light:[1,1],treads:[1,1],leaf:[1053,585],cypress:[2048,1366],church:[2048,1366]
+  print:[2048,1366],wide:[1024,683],tea:[3800,2535],teaSign:[805,640],scalinata:[941,1672],
+  night:[1024,683],south:[1024,683],steps:[1024,683],
+  frontage:[1123,1110],flank:[2048,1366],column:[820,480],monument:[510,1260],condotti:[2098,750],north:[1942,809],west:[1860,845],teaRoof:[2144,1600],
+  stone:[1,1],motif:[1,1],iron:[1,1],light:[1,1],treads:[1,1],leaf:[1053,585],
+  cypress:[2048,1366],facade:[1024,1536],obelisk:[724,2172]
 }
 const v=(x,h,d,u=0,w=0,l=1,q=1)=>[x,h,d,u,w,l,q]
 const p=(u,w,d,tu=u,tw=w,l=1)=>v(X(u,d),H(w,d),d,tu,tw,l,d)
@@ -22,46 +23,75 @@ function curve(rows,x,k=1){
  return mix(a[k],b[k],clamp((x-a[0])/(b[0]-a[0])))
 }
 function surface(k){
- const img=({treads:'relief',flank:'print',leaf:'azaleas',cypress:'print',church:'print',stone:'relief',motif:'relief',iron:'relief',light:'relief'})[k]||k
- const mat=new T.ShaderMaterial({side:T.DoubleSide,uniforms:{base:{value:tex[img]},wide:{value:tex.wide},night:{value:tex.night}},
+ const img=({tea:'palazzo',treads:'relief',flank:'palazzo',leaf:'azaleas',cypress:'print',stone:'relief',motif:'relief',iron:'relief',light:'relief'})[k]||k
+ const mat=new T.ShaderMaterial({side:T.DoubleSide,uniforms:{
+  base:{value:tex[img]},wide:{value:tex.wide},night:{value:tex.night},
+  plaster:{value:tex.intonaco}},
  defines:{['MAP_'+k]:1},
  vertexShader:`attribute vec3 uvq,light; varying vec3 q,l,world;
  void main(){q=uvq;l=light;world=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
  fragmentShader:`
- uniform sampler2D base,wide,night;varying vec3 q,l,world;
+ uniform sampler2D base,wide,night,plaster;varying vec3 q,l,world;
  vec3 warm(vec3 a){
   float lum=dot(a,vec3(.3,.55,.15));
   vec3 color=mix(vec3(lum),a,1.29)*vec3(1.19,.927,.855);
   return color+vec3(.025,.001,.018)*(1.-lum);
  }
+ // Register the wider exposure of 0573 in print pixels.
+ vec2 wideUV(vec2 st){
+  vec2 px=vec2(1906.765,519.977)+(st-vec2(1050.,350.))*vec2(1.489455,1.486241);
+  return vec2(px.x/3800.,1.-px.y/2535.);
+ }
  void main(){
   vec2 t=q.xy/q.z;
+  // Frame 0573 at native resolution, cropped to sensor rows 448–3071.
+  #ifdef MAP_flank
+    t=wideUV(vec2(t.x,1.-t.y)*vec2(2048.,1366.));
+  #endif
+  #if defined(MAP_flank) || defined(MAP_tea)
+    t=(t*vec2(8192.,5464.)-vec2(0.,2392.))/vec2(3872.,2624.);
+  #endif
   vec3 rgb=texture2D(base,t).rgb;
-  #if defined(MAP_print) || defined(MAP_church) || defined(MAP_flank)
+  #if defined(MAP_flank)
+    rgb=rgb*vec3(1.19,1.038,1.012)+vec3(.022,.006,.005);
+  #elif defined(MAP_teaSign)
+    // Lift the short exposure without clipping the illuminated sign.
+    rgb=pow(max(rgb,vec3(0.)),vec3(.71))*vec3(1.15,1.018,.94)+vec3(.035,.008,.004);
+  #elif defined(MAP_scalinata)
+    rgb=rgb*vec3(.79,.744,.78)+vec3(.006,.001,.008);
+    vec2 lamp=world.yz-vec2(3.33,-26.38);
+    float r2=dot(lamp,lamp);
+    rgb+=vec3(1.,.54,.15)*(.13*exp(-.32*r2)+.29*exp(-2.9*r2));
+  #elif defined(MAP_print)
     vec2 st=vec2(t.x,1.-t.y)*vec2(2048.,1366.);
     vec2 raw=(st-vec2(1050.,850.))*.403+vec2(512.,341.);
     vec3 extension=warm(texture2D(wide,vec2(raw.x/1024.,1.-raw.y/683.)).rgb);
     float blend=smoothstep(0.,45.,min(st.x,2048.-st.x))*smoothstep(-1.,12.,st.y);
     rgb=mix(extension,rgb,blend);
-    #ifdef MAP_church
-     // Mirror the clear half of the arch across the part hidden by the
-     // obelisk. Sample before blending so the mip level stays continuous.
-     float plinth=smoothstep(431.,471.,st.y);
-     float axis=1446.+plinth*19.;
-     float u=2.*axis-st.x;
-     vec2 reflected=vec2(u,st.y-.173*(u-st.x));
-     float cover=smoothstep(1390.,1411.,st.x+plinth*14.)*(1.-smoothstep(axis-2.,axis+2.,st.x));
-     rgb=mix(rgb,texture2D(base,vec2(reflected.x/2048.,1.-reflected.y/1366.)).rgb,cover);
-    #endif
-    #ifdef MAP_flank
-     // Continue the shutter behind the freestanding lantern.
-     float cut=1.-smoothstep(.47,1.,length((st-vec2(797.,687.))/vec2(31.,41.)));
-     vec3 shutter=texture2D(base,vec2((st.x-35.)/2048.,1.-(st.y-12.)/1366.)).rgb;
-     rgb=mix(rgb,shutter+vec3(.1,.073,.021),cut*.94);
-    #endif
+    // Transfer fine luminance detail to the walls, preserving the print grade.
+    vec2 uv=wideUV(st);
+    vec3 detail=texture2D(wide,uv).rgb-texture2D(wide,uv,1.7).rgb;
+    float gain=smoothstep(900.,2250.,float(textureSize(wide,0).x))*(1.-smoothstep(530.,700.,st.y));
+    rgb+=gain*blend*clamp(dot(detail,vec3(.26,.55,.09)),-.095,.095);
+  #elif defined(MAP_facade)
+    // Warm uplight and cool skylight on the upper stonework.
+    float light=smoothstep(13.,32.,world.y);
+    rgb=rgb*vec3(1.05,1.01,.98)+mix(vec3(.054,.032,.018),vec3(.016,.022,.045),light);
+  #elif defined(MAP_obelisk)
+    // 0573 records the front of the shaft. The close view on the upper
+    // terrace supplies the inscription in the floodlit pedestal below it.
+    float y=(1.-t.y)*2172.;
+    float plinth=smoothstep(1495.,1518.,y)*(1.-smoothstep(1619.,1634.,y));
+    rgb=mix(rgb,rgb*vec3(.69,.71,.69)+vec3(.064,.05,.062),plinth);
   #elif defined(MAP_cypress)
-    // Retain the branches without the church that was behind them.
-    if(rgb.b-rgb.r>.12||(t.x<1620./2048.&&rgb.r>.48))discard;
+    // Separate the dark canopy from both the warm church and the blue
+    // sky by luminance. The wide exposure resolves the finer branches.
+    vec2 st=vec2(t.x,1.-t.y)*vec2(2048.,1366.);
+    vec3 leaf=texture2D(wide,wideUV(st)).rgb;
+    float resolved=smoothstep(900.,2250.,float(textureSize(wide,0).x));
+    float edge=mix(max(rgb.r,rgb.g),max(leaf.r,leaf.g),resolved);
+    if(edge>.43&&(st.y<501.||st.x<1620.))discard;
+    rgb=mix(rgb,vec3(.093,.085,.111)+.25*leaf,resolved*.84*(1.-smoothstep(490.,522.,st.y)));
   #elif defined(MAP_leaf)
     // Late April close view. Add fine clusters on the longer sides of each shrub.
     vec2 st=world.xy+world.z*vec2(.74,-.503);
@@ -86,6 +116,8 @@ function surface(k){
     rgb=(mix(m,r,.32)+stain*.34-.026)*vec3(.99,.80,.87)*(1.-.38*joint);
   #elif defined(MAP_night)
     rgb=warm(pow(max(rgb,vec3(.0)),vec3(.81))*vec3(1.74,1.43,1.38));
+  #elif defined(MAP_tea)
+    rgb=rgb*vec3(1.18,1.025,1.008)+vec3(.025,.006,.003);
   #elif defined(MAP_wide)
     rgb=warm(rgb);
   #elif defined(MAP_frontage) || defined(MAP_south) || defined(MAP_column)
@@ -130,12 +162,29 @@ function surface(k){
     float gleam=pow(max(0.,dot(normalize(V+L),N)),13.);
     rgb*=(.9+.3*hot)*(.6+.42*smoothstep(0.,.36,h));
     rgb+=vec3(.175,.113,.092)*gleam+vec3(.05,.054,.086)*max(0.,N.y);
+  #elif defined(MAP_teaRoof)
+    // The daylight attic catches cool skylight above the amber shopfront.
+    float y=dot(rgb,vec3(.29,.59,.12));
+    rgb=mix(rgb,vec3(y),.22)*vec3(.352,.302,.434);
   #elif defined(MAP_motif)
     rgb=rgb*vec3(.9,.91,1.04);
   #elif defined(MAP_iron)
     rgb=vec3(.096,.075,.084);
   #elif defined(MAP_light)
     rgb=vec3(1.);
+  #endif
+  #if defined(MAP_steps) || defined(MAP_flank) || defined(MAP_print)
+    // Project limewash at building scale, across the joints between storeys.
+    // Suppress it on glass, dark shutters, the stair flights and lanterns.
+    vec2 wall=vec2(world.x+.81*world.z,world.y);
+    #ifdef MAP_flank
+      // Keep the plaster grain at the same scale around the corner.
+      wall.x=world.x< -6.9?dot(world.xz,vec2(.913,.408)):dot(world.xz,vec2(.37,-.93));
+    #endif
+    float grain=texture2D(plaster,abs(fract(wall*.091)*2.-1.)).g-.475;
+    float paint=smoothstep(.055,.17,rgb.r-rgb.b)*smoothstep(.17,.40,rgb.r)*(1.-smoothstep(.7,.92,rgb.g));
+    float side=1.-smoothstep(32.,36.,-world.z);
+    rgb*=1.+grain*paint*side*smoothstep(2.,6.,world.y)*1.12;
   #endif
   gl_FragColor=vec4(rgb*l,1.);
  }`})
@@ -163,157 +212,373 @@ const lamps=window.piazzaLights(scene,`
 function glow(x,h,d,size,tint=[1,.53,.16],strength=.6){
  lamps.add(x,h-eye,d,size*.5,tint,strength)
 }
-// Trinità dei Monti. A single oblique plane defines the three bays. All
-// architectural levels are horizontal, even where they slope in the print.
-// u and h are measured from the left bell tower's sill. r goes into the wall.
+// Trinità dei Monti. The two sill positions in the print determine a common
+// oblique elevation. u and h start at the left sill, r goes into the wall.
+// The facade atlas rectifies the three bays of 0564/0565 individually.
+// Cut the openings out of the stone so the sky, bell, rails and obelisk
+// move independently. The dimensions below refer to the full-size atlas.
 function trinita(){
- const at=(u,h,r=0)=>[15.07+.042*u+.020*r,24.47+.047*h,69.55-.020*u+.042*r]
- const marble=(u,h,r,a,b,l=1)=>v(...at(u,h,r),1220+a,80+b,l)
- // A closed stone course, including the top, soffit and both end faces.
- function ledge(a,b,h,r,deep,thick,light){
-  const point=(s,t,y)=>marble(mix(a,b,s),h+y*thick,mix(r,deep,t),295+18*s,
-     284+8*(1-y),light*(.67+.33*y))
+ const at=(u,h,r=0)=>[14.699+.041248*u+.029416*r,24.921+.047*h,69.55-.029416*u+.041248*r]
+ const marble=(u,h,r,a,b,l=1)=>v(...at(u,h,r),a,b,l)
+ // Closed mouldings with a darker soffit. Sample continuous stone from the
+ // entrance pier unless the course has its own carved frieze.
+ function ledge(a,b,h,r,deep,thick,light,uv=[727,1124,764,1141]){
+  const [x,y,X,Y]=uv
+  const point=(s,t,z)=>marble(mix(a,b,s),h+z*thick,mix(r,deep,t),
+   mix(x,X,s),mix(Y,y,z),light*(.74+.26*z))
   for(let i of [0,1]){
-   quad('church',point(i,0,0),point(i,1,0),point(i,1,1),point(i,0,1))
-   quad('church',point(0,i,0),point(1,i,0),point(1,i,1),point(0,i,1))
-   quad('church',point(0,0,i),point(0,1,i),point(1,1,i),point(1,0,i))
+   quad('facade',point(i,0,0),point(i,1,0),point(i,1,1),point(i,0,1))
+   quad('facade',point(0,i,0),point(1,i,0),point(1,i,1),point(0,i,1))
+   quad('facade',point(0,0,i),point(0,1,i),point(1,1,i),point(1,0,i))
   }
  }
- const bays=[[-49,95,321,379],[40,165,306,364],[137,280,283,345],[231,363,267,328]]
- const levels=[0,-63,-86,-206,-303]
- grid('church',bays.length-1,levels.length-1,(s,t,i,j)=>{
-  const [u,a,top,band]=bays[i]
-  return marble(u,levels[j],0,a,[top,band,band+22,band+132,band+205][j])
+ // Set the thermal window and entrance back between the piers. The pairs
+ // at identical u coordinates are the narrow returns of the pilasters.
+ const bays=[[-46,44,-1.7],[-32,90,-1.7],[-32,91,0],[27,254,0],[27,255,-2],[42,304,-2],
+  [42,306,0],[142,718,0],[142,720,-2],[157,769,-2],[157,770,0],[216,933,0],[216,934,-1.7],[230,980,-1.7]]
+ const levels=[[0,704],[-64,937],[-80,1000],[-92,1040],[-193,1528],[-303,1528]]
+ grid('facade',bays.length-1,levels.length-1,(s,t,i,j)=>{
+  const [u,a,r]=bays[i],[h,b]=levels[j]
+  return marble(u,h,r,a,b,j>4?.58:1)
  })
- for(const [u,a] of [[-49,98],[231,357]]){
-  grid('church',1,3,(s,t)=>marble(u,-303*t,96*s,a+6*s,317+137*t,.72))
+ for(const u of [-46,230]){
+  grid('facade',1,1,(s,t)=>marble(u,-303*t,mix(-1.7,96,s),727+35*s,1110+301*t,.74-.16*s))
  }
- ledge(-51,233,-74,-7,6,6,1.04)
- ledge(-50,232,-67,-3,4,2,.95)
- ledge(-49,231,-4,-4,96,5,.97)
- // The low convent roof continues behind the cypress. The left flight
- // reveals this stretch of wall as the tree moves clear of the church.
+ ledge(-51,235,-79,-7,7,15,1.05,[31,942,992,994])
+ ledge(-50,234,-64,-6,5,1.7,1.02)
+ ledge(-48,232,-6,-4,96,6,1.1,[39,705,985,727])
+ // Convent roof, revealed behind the cypress on the left flight.
  grid('print',1,1,(s,t)=>v(...at(mix(228,489,s),mix(-109,-312,t),35),
    970+240*s,535-37*s+156*t,1.06))
  ledge(230,489,-110,31,61,5,.45)
- // The centre parapet sits below the arched openings.
- for(let n=0;n<=19;n++){
-  const x=45+4.8*n
-  ledge(x-.55,x+.55,1,1,4,6,.94)
+ function balustrade(a,b,h,n){
+  const step=(b-a)/n
+  for(let i=0;i<n;i++){
+   const x=a+(i+.5)*step
+   ledge(x-.67,x+.67,h,-1,1.4,8,.97,[316,670,322,692])
+  }
+  ledge(a,b,h+8,-1.7,2,2.1,1.02,[340,660,694,665])
  }
- ledge(39,144,7,-1,6,1.3,1.06)
+ balustrade(41,143,0,24)
  function belfry(center,right){
-  // The photographed opening reaches below the balustrade on the right.
-  // Sample the uninterrupted marble separately for the solid sill.
-  const source=right?320:128
-  function face(x,h,r=0,l=1){
-   const a=source+x*(right?.88:.79)
-   const y=(right?252:302)-h*(right?.788:.87)-.19*(a-source)
-   return marble(center+x,h,r,a,y,l)
-  }
-  const span=20,low=15,top=90,spring=52,depth=26
-  grid('church',1,1,(s,t)=>marble(center+mix(-42,42,s),t*low,0,291+58*s,289-11*s-8*t,.94+.06*t))
-  for(const side of [-1,1]){
-   grid('church',1,1,(s,t)=>face(side*mix(span,42,s),mix(low,top,t)))
-   grid('church',1,1,(s,t)=>marble(center+42*side,top*t,76*s,
-     source+(25+7*s)*side,(right?236:287)-t*63,.74-.18*s))
-   // Jambs turn into the recess. Use plain plaster from the pier.
-   grid('church',1,1,(s,t)=>marble(center+span*side,mix(low,spring,t),s*depth,
-     source+(24+7*s)*side,(right?231:280)-t*28,s?.36:.71))
-  }
+  const source=right?846:178,span=15,low=11,spring=55,top=96,depth=60
+  const face=(x,h,r=0,l=1)=>marble(center+x,h,r,source+x*3.08,658-(h-low)*3.65,l)
+  grid('facade',1,1,(s,t)=>marble(center+mix(-42,42,s),t*low,0,source+mix(-124,124,s),697-37*t))
+  // Front and back of the arch, with a continuous barrel vault between.
   const arch=s=>[-span*cos(s*PI),spring+span*sin(s*PI)]
-  grid('church',20,1,(s,t)=>{
-   const [x,h]=arch(s)
-   return face(x,mix(h,top,t))
-  })
-  grid('church',20,1,(s,t)=>{
-   const [x,h]=arch(s)
-   return marble(center+x,h,depth*t,295+25*s,285+t*7,.64-.34*t)
-  })
-  // Close the recess with stone and put the bell in front of it. In the
-  // photograph the right opening includes a slice of sky.
-  grid('church',1,1,(s,t)=>marble(center+mix(-39,39,s),top*t,depth,
-   291+46*s,292-11*t-9*s,(right?.35:.49)*(.67+.33*t)))
-  const bell=[[25,0,.06],[25,11,.16],[27,11,.25],[29,9,.15],
-   [38,7,.18],[42,4,.27],[43,2,.13],[54,2,.12]]
-  grid('church',16,bell.length-1,(s,t,i,j)=>{
-   const [h,r,l]=bell[j],angle=TAU*s
-   return marble(center+r*sin(angle),h,13-r*cos(angle),295+12*t,287,
-    l*(.7+.42*cos(angle+.92)))
-  })
-  ledge(center-20,center+20,51,11,15,3,.15)
-  ledge(center-22,center+22,low-1,-1,depth,1.4,.7)
-  for(let i=-4;i<=4;i++)ledge(center+i*4,center+i*4+1.25,low,-1,2,6,.92)
-  ledge(center-span,center+span,low+6,-1,2,1.5,.98)
-  ledge(center-46,center+46,top-4,-5,80,5,1.04)
-  // Pediment, octagonal drum and domed roof. The projected width of the
-  // stone changes with depth. Its texture follows the dome's own contour.
-  const y=right?166:209
   for(const side of [-1,1]){
-   const a=marble(center+48*side,top+1,-5,source+39*side,y-7*side)
-   const b=marble(center,top+24,-5,source,y-20)
-   const c=marble(center,top+1,-5,source,y)
-   tri('church',a,b,c)
-   grid('church',1,1,(s,t)=>marble(center+48*side*s,top+24-23*s,mix(-5,34,t),
-    source+30*side*s,y-16+12*s,.85))
+   grid('facade',1,1,(s,t)=>marble(center+42*side,top*t,depth*s,
+     source+side*(93+24*s),686-280*t,.83-.18*s))
+   grid('facade',1,1,(s,t)=>marble(center+span*side,mix(low,spring,t),s*depth,
+     source+side*(57+16*s),643-t*133,.29+.42*(1-s)))
   }
-  const roof=right?
-   [[89,37,322,153,29],[114,37,321,131,33],[118,39,320,124,26],[122,35,319,117,20],
-    [136,25,319,102,14],[145,10,319,95,7],[148,11,321,89,6],[155,4,321,82,3],[157,0,320,81,0]]:
-   [[89,37,134,200,29],[114,37,134,176,32],[118,39,134,168,23],[122,35,134,161,19],
-    [136,25,134,146,13],[145,10,134,138,6],[148,11,135,133,6],[155,4,135,126,2],[157,0,135,125,0]]
-  grid('church',16,roof.length-1,(s,t,i,j)=>{
-   const [h,r,a,b,w]=roof[j],theta=TAU*s
-   return marble(center+r*sin(theta),h+.52*max(0,h-100),36-r*cos(theta),a+w*sin(theta),b,
-    .91+.09*cos(theta))
+  for(const r of [0,depth]){
+   const light=r?.38:1
+   for(const side of [-1,1])grid('facade',1,1,(s,t)=>face(side*mix(span,42,s),mix(low,top,t),r,light))
+   grid('facade',24,1,(s,t)=>{
+    const [x,h]=arch(s)
+    return face(x,mix(h,top,t),r,light)
+   })
+  }
+  grid('facade',24,1,(s,t)=>{
+   const [x,h]=arch(s)
+   return marble(center+x,h,depth*t,810+68*s,469+25*t,.54+.28*cos(s*PI)-.24*t)
   })
-  const [cx,base,cz]=at(center,182,36)
-  pillar(cx,cz,[[base,.076],[base+.29,.09],[base+.37,.043],[base+1.45,.043]],'iron',10)
-  wall('iron',cx-.37,cz,cx+.37,cz,0,1,0,1,base+1.07,1,base+.99)
+  // Central bell in the left tower. The right arch looks through to sky.
+  if(!right){
+   const bell=[[22,0,605],[22,10.8,600],[24,10.8,591],[27,9,580],
+    [38,6.5,552],[41,5,541],[42,2,539],[49,2,508]]
+   grid('facade',20,bell.length-1,(s,t,i,j)=>{
+    const [h,r,y]=bell[j],angle=TAU*s
+    return marble(center+r*sin(angle),h,15-r*cos(angle),180+r*2.38*sin(angle),y,
+     .85+.28*cos(angle+.92))
+   })
+   ledge(center-span,center+span,47,10,19,5,.21)
+   for(const side of [-1,1])ledge(center+side*12-1,center+side*12+1,low,10,18,39,.19)
+  }
+  ledge(center-span,center+span,low-1.2,-1,depth,1.4,.7)
+  balustrade(center-span,center+span,low,7)
+  ledge(center-45,center+45,top-5,-5,depth+4,6,1.09,[36,343,317,366])
+  // Projecting pediment and its sloping top. Stay inside the generated
+  // edges to keep the blue backing off the silhouette at small mip levels.
+  for(const side of [-1,1]){
+   const a=marble(center+46*side,top+1,-5,source+133*side,339)
+   const b=marble(center,top+26,-5,source,261)
+   const c=marble(center,top+1,-5,source,339)
+   tri('facade',a,b,c)
+   grid('facade',1,1,(s,t)=>marble(center+46*side*s,top+26-25*s,mix(-5,31,t),
+    source+122*side*s,269+64*s+6*t,.73))
+  }
+  // The two circular openings above each pediment are on adjacent
+  // faces of the octagon. The daylight view 1528 resolves one full bay.
+  const axis=center-8,mid=right?836:187
+  for(let i=0;i<8;i++)grid('facade',1,2,(s,t)=>{
+   const a=(i+s)*PI/4
+   return marble(axis+37*sin(a),95+46*t,36-37*cos(a),405+s*181,287-max(0,t-.5)*210,
+    .71+.17*cos((i+.9)*PI/4)+.12*t)
+  })
+  // Map each narrowing course separately, from the drum to the finial.
+  const roof=[[140,37,239,73],[141,39,239,73],[147,34,230,74],
+   [158,29,209,81],[173,23,181,66],[183,12,155,33],[185,10,150,26],
+   [193,10,129,25],[195,10,122,24],[201,4,109,7],[206,0,100,0]]
+  grid('facade',24,roof.length-1,(s,t,i,j)=>{
+   const [h,r,y,w]=roof[j],theta=TAU*s
+   return marble(axis+r*sin(theta),h,36-r*cos(theta),mid+w*sin(theta),y,.92+.1*cos(theta))
+  })
+  const [cx,base,cz]=at(axis,204,36)
+  pillar(cx,cz,[[base,.07],[base+.15,.135],[base+.26,.115],[base+.33,.036],[base+1.74,.036]],'iron',10)
+  wall('iron',cx-.4,cz,cx+.4,cz,0,1,0,1,base+1.32,1,base+1.25)
  }
  belfry(0,false)
  belfry(184,true)
 }
-
-function obelisk(){
- const x=X(1430,59)
- // Four stone faces meeting at the same arrises. The shaft's photograph
- // narrows to just a few pixels at the top, so give each tier its own UVs.
- const tiers=[[575,39,209,32],[502,39,209,32],[490,30,210,22],[479,18,212,11],
-  [451,18,211,13],[440,12,212,8],[428,10,212,6],[257,8,208,4],[243,4,208,1],[237,0,208,0]]
- const corners=[[-1,-1],[1,-1],[1,1],[-1,1]]
- for(let i=0;i<4;i++){
-  grid('print',1,tiers.length-1,(s,t,k,j)=>{
-   const [y,r,a,w]=tiers[j],[u,d]=corners[(i+k)%4],radius=r*59/F
-   return v(x+u*radius,H(y,59),59+d*radius,1220+a+(2*s-1)*w,y,[1,.73,.7,.88][i])
+function terraceLamp(x,d,base,height,halo=4.1){
+ const h=base+height
+ // Cast foot, tapered shaft, collars and the cup beneath the glass.
+ pillar(x,d,[[base-.035,.156],[base+.046,.156,1.6],[base+.073,.124],
+  [base+.24,.088],[base+.267,.104,1.65],[base+.295,.104],[base+.35,.059],
+  [h-.57,.039],[h-.553,.067,1.8],[h-.503,.067],[h-.47,.046],
+  [h-.343,.046],[h-.301,.082,2.1],[h-.272,.059],[h-.227,.132,2.3],
+  [h-.196,.132,3.1]],'iron',12)
+ // Six panes with honey-coloured edges and a hot centre. The corner
+ // stiles lean out with the glass and meet the overhanging metal roof.
+ for(let i=0;i<6;i++){
+  const a=i*PI/3,b=(i+1)*PI/3
+  grid('light',2,4,(s,t)=>{
+   const r=mix(.115,.172,t),hot=sin(PI*t)*(.66+.34*sin(PI*s))
+   return v(x+r*mix(sin(a),sin(b),s),h-.196+.392*t,d+r*mix(cos(a),cos(b),s),
+    s,t,[1,.609+.376*hot,.24+.56*hot])
+  })
+  grid('iron',5,1,(s,t)=>{
+   const r=mix(.115,.172,t)
+   return v(x+r*sin(a)+.011*sin(s*TAU),h-.196+.392*t,d+r*cos(a)+.011*cos(s*TAU),
+    s,t,[3.4,2.35,1.58])
   })
  }
- pillar(x,59,[[H(243,59),.15],[H(231,59),.104],[H(226,59),.17],[H(221,59),.055],[H(188,59),.055]],'iron')
- wall('iron',x-.44,59,x+.44,59,0,1,0,1,H(196,59),1,H(199,59))
+ pillar(x,d,[[h+.196,.172,3.6],[h+.196,.207,2.6],[h+.221,.207,1.85],
+  [h+.309,.078],[h+.337,.062,1.75],[h+.35,.025],[h+.389,.042,1.6],
+  [h+.423,.024],[h+.462,0]],'iron',6)
+ glow(x,h,d-.21,halo,[1,.56,.19],.84)
 }
-
+function obelisk(){
+ const x=X(1430,59)
+ // Stone courses from the terrace to the pyramidion. Match the radius
+ // of each course to the usable half-width of the granite texture.
+ const tiers=[[582,23,139,2140],[569,23,139,2099],[567,21,131,2090],
+  [564,22,132,2052],[560,20,114,2015],[502,20,114,1680],
+  [499,21,116,1655],[495,23,132,1628],[494,18,116,1624],
+  [482,17,109,1593],[478,19,117,1580],[475,19,117,1565],
+  [467,15,91,1546],[445,15,91,1519],[440,10,72,1511],
+  [257,7,38,110],[238,0,0,19]]
+ const corners=[[-1,-1],[1,-1],[1,1],[-1,1]]
+ for(let i=0;i<4;i++){
+  grid('obelisk',1,tiers.length-1,(s,t,k,j)=>{
+   const [y,r,w,b]=tiers[j],[u,d]=corners[(i+k)%4],radius=r*59/F
+   return v(x+(.94*u+.34*d)*radius,H(y,59),59+(.94*d-.34*u)*radius,
+     361+(2*s-1)*w,b,[1,.73,.7,.86][i]*(y<=257?.52:1))
+  })
+ }
+ // The star and the curled finial show in profile in 1515 and face-on
+ // in 1528. Keep the fine silhouette separate from the sky texture.
+ pillar(x,59,[[H(239,59),.15],[H(236,59),.094],[H(233,59),.085],
+  [H(232,59),.14],[H(230,59),.086],[H(224,59),.133],[H(221,59),.053],[H(188,59),.044]],'iron')
+ const metal=(u,y)=>v(x+u*59/F,H(y,59),59)
+ for(let i=0;i<12;i++){
+  const a=TAU*i/12,r=i%2?4.8:6.45
+  tri('iron',metal(2*cos(a-.8),210+2*sin(a-.8)),metal(r*cos(a),210+r*sin(a)),
+   metal(2*cos(a+.8),210+2*sin(a+.8)))
+ }
+ for(const sign of [-1,1])grid('iron',12,1,(s,t)=>{
+  const a=s*PI*1.27,r=3.8-1.5*t
+  return metal(sign*(4.5-r*cos(a)),226-r*sin(a)-1.85*s)
+ })
+ wall('iron',x-.39,59,x+.39,59,0,1,0,1,H(196,59),1,H(198,59))
+}
+function convent(){
+ // Intersect the print rays with one vertical wall. A level eave gives
+ // inverse depth across the elevation and a common scale for each storey.
+ const rise=u=>CY-533+.168*(u-950),depth=u=>74*rise(1310)/rise(u)
+ const y=(u,h)=>CY-rise(u)*(1-h/350)
+ const bays=[813,839,866,893,921,949,977,1005,1036,1068,1102,1137,1173,1208,1248,1286,1325,1365]
+ // Continue whole bays behind the tea rooms and the church pier.
+ const src=[1036,1005,980,1005,1036,1005,980,1005,1036,1068,1102,1137,1173,1208,1248,1286,1248,1208]
+ const wash=[[977,103,100,133],[1036,127,109,138],[1102,155,123,139],
+  [1173,178,137,137],[1248,190,145,138],[1286,232,172,144],[1365,220,155,131]]
+ const tint=(u,a)=>[1,2,3].map(k=>curve(wash,u,k)/curve(wash,a,k))
+ for(let i=0;i<bays.length-1;i++){
+  function panel(top,bottom,left,right,from=top,to=bottom,light=1){
+   grid('print',1,1,(s,t,j)=>{
+    const u=bays[i+j],a=j?right:left
+    return p(u,y(u,mix(top,bottom,t)),depth(u),a,y(a,mix(from,to,t)),tint(u,a).map(c=>c*light))
+   })
+  }
+  // The bottom row is hidden by street lights in the print. Borrow the
+  // clear arch between them, retaining the blue-to-amber wash of the wall.
+  const a=src[i],b=src[i+1],end=min(a,b)>=1208
+  const sill=end?(min(a,b)===1208?98:81):69
+  if(a===1068||a===1102){
+   panel(3,39,a,b)
+   panel(39,sill,a===1068?1137:1173,a===1068?1173:1137)
+  }else panel(3,sill,a,b)
+  if(!end)panel(sill,109,i%2?1142:1169,i%2?1169:1142,69,105)
+  panel(end?sill:109,128,1248,1258,62,80,.95)
+  panel(128,195,a,b,8,64,.81)
+  // A continuous projecting cornice with a shaded underside.
+  grid('print',1,2,(s,t,j,k)=>{
+   const u=bays[i+j],d=depth(u),a=mix(1060,1140,s)
+   return v(X(u,d),H(y(u,k?4:0),d),d-(k===2?0:.14),a,y(a,[2,5,8][k]),[.76,.88,.54][k])
+  })
+ }
+ // Stack and coping profiles sit behind the ridge, independent of the
+ // windows below them. Sample inside the masonry to avoid a cyan fringe.
+ for(const [u,rows] of [[1166,[[480,1],[483,4],[485,4],[485,3],[501,3]]],
+  [1248,[[472,7],[475,7],[475,5.5],[488,5.5]]]]){
+  const d=depth(u)+.6
+  grid('print',1,rows.length-1,(s,t,i,j)=>{
+   const [h,w]=rows[j],x=u+(2*s-1)*w
+   return p(x,h-.168*(x-u),d,u+(x-u)*.55,u===1166?486+t*9:476+t*5,.88)
+  })
+ }
+}
+// The lower flight divides at the landing. 1528 shows the openings through
+// both balustrades, 0573 gives the bends and lamp positions in the square.
+// Keep the walls vertical and the coping horizontal through each turn.
+function terraces(landing,depth,azalea){
+ const walk=landing+12*.167,upper=13.36
+ function flight(l,r,d,b,n){
+  for(let i=0;i<n;i++){
+   const h=b+i*.167,z=d+.378*i
+   const profile=[[h,z,.26],[h+.125,z,.39],[h+.14,z-.023,.44],
+    [h+.164,z-.023,.77],[h+.167,z,.65],[h+.167,z+.378,.4]]
+   grid('treads',4,profile.length-1,(s,t,k,j)=>{
+    const [y,p,m]=profile[j],x=mix(l,r,s)
+    return v(x,y,p,x/1.2+i*.37,t,m*(.66+.14*cos(2.7*x+i*.52)))
+   })
+  }
+  // Close each exposed side down to its landing and cap the sloping cheek.
+  for(const x of [l,r]){
+   const profile=[[-.135,null,.37],[-.135,-.12,.64],[-.17,-.105,.48],
+    [-.17,-.025,.85],[-.15,0,1.1],[.15,0,1.1],[.17,-.025,.83],
+    [.17,-.105,.51],[.135,-.12,.7],[.135,null,.36]]
+   grid('treads',1,profile.length-1,(s,t,i,j)=>{
+    const [w,h,m]=profile[j],z=d+n*.378*s
+    return v(x+w,h===null?b-.04:b+.42+s*n*.167+h,z,z*.68,t,m*.81)
+   })
+   for(const i of [0,1]){
+    const z=d+n*.378*i
+    grid('treads',1,1,(s,t)=>v(x+.27*s-.135,mix(b-.04,b+.42+i*n*.167,t),z,s*.22,t,.53))
+   }
+  }
+ }
+ const run=depth+.54,back=run+12*.378
+ flight(-2.36,1.72,run,landing,12)
+ flight(15.42,19.4,run,landing,12)
+ grid('treads',1,1,(s,t)=>v(mix(-3,20,s),walk,mix(back,56,t),s*17,t,.46))
+ // Small side flights continue up behind the lower parapet.
+ for(const [l,r] of [[.55,4.3],[14.1,18.3]]){
+  flight(l,r,back+1,walk,16)
+  const end=back+1+16*.378,level=walk+16*.167
+  grid('treads',1,1,(s,t)=>v(mix(l,r,s),level,mix(end,56,t),s*3,t,.46))
+  for(const x of [l,r])wall('treads',x,end,x,56,0,6,0,1,level,.38,walk)
+ }
+ const stone=[.97,1.06,1.18],rose=[.79,.626,.558]
+ function span(a,b,foot,h,bays,posts,lit){
+  const {width,pos}=shopfront(a,b)
+  const tone=(color,m)=>color.map(c=>c*m*lit)
+  // Solid travertine courses. Close the returns at each change of direction.
+  function block(l,r,y,H,front,rear,c=stone){
+   const face=(i,j,k,m)=>v(...pos(i?r:l,j?H:y,k?rear:front),
+     (i?r:l)*.61+.37*y+k*.2,(j?H:y)+k*.13,tone(c,m))
+   for(const side of [0,1]){
+    const at=(i,j,k)=>face(i,j,k,side?.54:.86)
+    quad('treads',at(0,0,side),at(1,0,side),at(1,1,side),at(0,1,side))
+    quad('treads',at(side,0,0),at(side,0,1),at(side,1,1),at(side,1,0))
+    const plane=(i,k)=>face(i,side,k,side?1.38:.39)
+    quad('treads',plane(0,0),plane(1,0),plane(1,1),plane(0,1))
+   }
+  }
+  block(0,width,foot,h,0,-.41)
+  // Recessed terracotta panels separated by ashlar pilasters.
+  const pitch=width/bays
+  for(let j=0;j<bays;j++){
+   const l=j*pitch,r=l+pitch
+   block(l+.19,r-.19,foot+.1,h-.32,.012,-.01,rose)
+   block(l+.15,r-.15,h-.34,h-.28,.056,-.02)
+   block(l-.14,l+.14,foot,h-.12,.083,-.09)
+  }
+  block(width-.14,width+.14,foot,h-.12,.083,-.09)
+  block(-.04,width+.04,h-.19,h-.105,.119,-.39)
+  block(-.06,width+.06,h-.105,h,.181,-.46)
+  if(!posts)return
+  block(-.03,width+.03,h,h+.146,.08,-.33)
+  block(-.04,width+.04,h+.894,h+.946,.087,-.32)
+  block(-.05,width+.05,h+.946,h+1.04,.128,-.376)
+  // Turned balusters stand clear of the next flight. Real gaps let the
+  // stair treads, recessed panels and church move independently behind them.
+  const profile=[[h+.14,.101],[h+.205,.103],[h+.232,.068],[h+.32,.046],
+   [h+.39,.061],[h+.475,.087],[h+.537,.089],[h+.64,.059],
+   [h+.813,.041],[h+.839,.093],[h+.904,.094]]
+  for(let j=0;j<posts;j++){
+   const x=width*j/posts,n=Math.max(2,Math.round((width/posts-.36)/.238))
+   block(x-.165,x+.165,h-.028,h+.966,.109,-.38)
+   for(let i=0;i<n;i++){
+    const [px,,d]=pos(x+.18+(i+.5)*(width/posts-.36)/n,0,-.114)
+    pillar(px,d,profile,'stone',7,.15,.8*lit)
+   }
+  }
+  block(width-.165,width+.165,h-.028,h+.966,.109,-.38)
+ }
+ // Terrace in front of the church. The two ends step down behind the tree
+ // and the convent, with a broad intermediate landing beneath the obelisk.
+ const upperWall=[[-4,55.4],[4.5,55.1],[10,54.3],[16,53.4],[22,52.8],[30,54.9]]
+ // Bring each deck to the back of its coping. Close the exposed end
+ // below the obelisk where the neighbouring terrace drops a course.
+ for(let i=1;i<upperWall.length;i++){
+  const [x0,z0]=upperWall[i-1],[x1,z1]=upperWall[i]
+  const floor=[10.25,11.52,12.43,upper,upper][i-1]
+  span(upperWall[i-1],upperWall[i],walk-.1,floor,2,i>=4?2:0,.91)
+  grid('treads',1,1,(s,t)=>v(mix(x0,x1,s),floor,mix(mix(z0,z1,s)+.36,67,t),s*5,t,.57))
+  if(i>1)wall('treads',x0,z0,x0,67,0,10,0,1,floor,.52,walk)
+ }
+ grid('treads',1,1,(s,t)=>v(mix(14.5,16,s),upper,mix(56,67,t),s,t,.57))
+ wall('treads',14.5,56,16,56,0,1,0,1,upper,.68,12.43)
+ wall('treads',14.5,56,14.5,67,0,9,0,1,upper,.48,12.43)
+ // The projecting ends are deep enough to see the returns from either
+ // side of the fountain. Keep the landing open to the two side flights.
+ const lower=[[1.7,back],[1.7,40.1],[4.32,40.58],[4.9,40.1],
+  [8.6,39.72],[12.42,39.12],[12.98,39.42],[15.49,38.93],[15.49,back]]
+ for(let i=1;i<lower.length;i++){
+  const plain=i===1||i===8
+  span(lower[i-1],lower[i],landing-.18,walk,1,plain?0:1,plain?.76:.91)
+ }
+ // Lamp plinths and real pots, all fixed to their own landings.
+ for(const [x,z,h,rise] of [[1.02,39.4,landing+1.43,2.5],[4.64,39.62,landing+1.28,2.48],
+   [12.71,38.58,landing+1.16,2.48],[15.95,38.2,landing+1.06,2.43]]){
+  pillar(x,z,[[landing-.04,.32],[h-.14,.315],[h-.12,.358],[h-.03,.36],[h,.324],[h,0]],'stone',8,.24,.85)
+  terraceLamp(x,z,h,rise)
+ }
+ for(const [x,d,y] of [[-.38,42,walk],[1.29,41.65,walk],[4.79,43.3,walk],
+  [11.56,54.25,12.43],[18.02,54.2,upper],[22.45,54.4,upper]])terraceLamp(x,d,y,2.83)
+ for(const [x,d,h,k] of [[1.7,40.1,walk,6],[4.32,40.58,walk,3],[8.6,39.72,walk,12],
+  [12.42,39.12,walk,5],[15.49,38.93,walk,9],[3.64,55.13,10.25,10],[9.1,54.43,11.52,1],
+  [16,53.4,upper,14],[22,52.8,upper,6]]){
+  const rail=h===walk||h===upper
+  azalea(x,d+.12,h+(rail?1.04:0),k,.58,.43)
+ }
+ for(let i=0;i<13;i++){
+  const x=2.11+1.075*i
+  azalea(x,37.82+.33*sin(i*3),landing,(7*i+4)%22,.67+.13*cos(4*i),.6)
+ }
+}
 function scalinata(){
  // Recessed convent, the two belfries and the central bay of Trinità dei Monti.
- silhouette('print',[[848,550,62,961,533],[980,531,63],[1160,503,66],[1163,482,66],[1169,480,66],[1172,501,66],[1240,489,67],[1240,478,67],[1256,475,67],[1257,485,67],[1305,475,68],[1332,476,68,1297,479]],67,720)
+ // The last window belongs behind the left pier. Keep the ridge behind
+ // that corner, with a short plaster return instead of stretching the sash.
+ convent()
  trinita()
  obelisk()
  // Cypress silhouette and houses beyond the Keats-Shelley house.
  silhouette('cypress',[[1558,520],[1577,454],[1602,435],[1625,406],[1653,436],[1687,458],[1698,510],[1747,501],[1775,491]],53,656)
- // The upper parapet, iron lamps and retreats to the side flights.
- grid('print',48,6,(s,t)=>{
-   let u=906+s*977
-   let top=curve([[906,615],[1046,638],[1174,614],[1264,595],[1450,565],[1630,555],[1810,560],[1883,601]],u)
-   return p(u,mix(top,723,t),mix(48,36,t)+2*cos(5*s))
- })
- for(let [u,w,z] of [[1044,637,39],[1081,596,43],[1097,589,43],[1111,608,43],[1188,592,42],[1248,629,39],[1351,526,49],[1502,563,40],[1528,508,50],[1602,592,43],[1645,553,43],[1734,524,46]]){
-   let low=w+105,r=12
-
-   grid('print',4,6,(s,t,i,j)=>{
-    let wid=[.12,.86,1,.65,.19,.16,.43][j]*r
-    return p(u+wid*(s*2-1),mix(w-r*1.2,low,[0,.1,.21,.31,.36,.91,1][j]),z)
-   })
-   glow(X(u,z),H(w,z),z-.26,z*.101,[1,.49,.11],.35)
- }
  // Each flight has its own rise and run. Lower nosings bow into the plaza.
  const first=22.55,landing=24.95,rows=34
  const height=i=>i<4?i*.151:.604+(i-4)*.167
@@ -345,7 +610,6 @@ function scalinata(){
  // Top landing, masonry under the terrace, and a short apron to the left.
  const top=height(rows),end=depth(rows)
  grid('treads',20,1,(s,r)=>v(mix(-4.8,20,s),top,mix(end,43,r),s*16,r,.39))
- wall('treads',-6,41,20,41,0,17,1,0,top+.8,.32)
  wall('treads',-6,35,20,35,0,18,1,0,top-.79,.27)
  for(let side of [-1,1]){
   grid('treads',rows+1,1,(s,r,i)=>{
@@ -353,11 +617,6 @@ function scalinata(){
    let x=side<0?leftEdge(j)-.09:rightEdge(j)+.09
    return v(x,mix(-.12,height(min(rows,j+1)),r),i>rows?41:depth(j)+apron(x,j),s*18,r,.27)
   })
- }
- for(let i=0;i<3;i++){
-  let z=21.48+i*.28,h=.112*(i+1)
-  wall('treads',-11.95,z,-7.1,z,0,4,0,.1,h,.45)
-  grid('treads',6,1,(s,r)=>v(mix(-11.95,-7.1,s),h,z+r*(i===2?2:.28),s*4,r,.6))
  }
  // Ramped stone parapets and carved piers.
  function rail(points){
@@ -381,23 +640,17 @@ function scalinata(){
  pier(-3.81,24.92,.604,2.36,1.22)
  pier(11.77,24.94,.604,3.18,1.32)
  pier(18.3,22.29,0,1.97)
- for(let [u,w,z,base] of [[797,686,26.38,2.87],[1935,589,26.17,2.95]]){
-  let x=X(u,z),y=H(w,z)
-  pillar(x,z,[[base-.3,.175],[base,.21],[base+.12,.13],[base+.23,.115],[base+.29,.064],[y-.43,.052],[y-.33,.13],[y-.17,.071]],'iron',18,.26,1.11)
-  grid('print',20,5,(s,t,i,j)=>{
-   const a=TAU*s,r=[3,15,18,16,11,4][j]
-   return p(u+r*sin(a),w-23+47*t,z-r*z/F*cos(a))
-  })
-  glow(x,y,z-.32,3.4,[1,.54,.19],.57)
- }
-
+ // Centre the west lamp on the coping. Its close halo clears the shutters,
+ // with the wider pool of light following the actual wall in the shader.
+ terraceLamp(-4.6,26.38,2.735,H(686,26.38)-2.735,1.68)
+ terraceLamp(X(1935,26.17),26.17,2.898,H(589,26.17)-2.898)
  // Separate pots and azaleas rising along the side flights and the three
  // central banks. Sample different parts of the original flowers for each.
  const flowers=[[155,88,22,14],[205,220,29,23],[177,157,29,17],[256,66,33,16],[198,46,23,12],[376,112,32,18],[433,53,45,12],[547,189,22,22],[469,135,35,12],[510,157,29,8],[563,111,36,15],[599,168,28,12],[688,120,27,12],[703,145,24,17],[665,209,41,18],[748,149,25,15],[985,173,24,15],[664,241,19,17],[942,192,24,24],[870,174,29,14],[397,72,32,14],[444,61,40,10],[216,228,28,17]]
  let seed=576
  function rand(){seed=Math.imul(seed,1664525)+1013904223|0;return (seed>>>0)/4294967296}
  function azalea(x,d,b,k,r=.55,h=.54){
-  const pot=[[b,.199,.48],[b+.032,.206,.65],[b+h*.79,.278,.81],[b+h*.8,.30,.69],[b+h*.86,.316,.99],[b+h,.306,.89],[b+h,.016,.27]]
+  const pot=[[b,.171,.22],[b+.023,.181,.38],[b+.047,.184,.58],[b+h*.79,.278,.81],[b+h*.8,.30,.69],[b+h*.86,.316,.99],[b+h,.306,.89],[b+h,.016,.27]]
   grid('stone',12,pot.length-1,(s,t,i,j)=>{
    const a=TAU*s,[y,rad,m]=pot[j],l=(.69+.16*cos(a-.31))*m
    return v(x+rad*sin(a),y,d+rad*cos(a),s,t,[.79*l,.395*l,.285*l])
@@ -432,15 +685,17 @@ function scalinata(){
    if(offset===0)x=mix(-4.84,-.95,f)+.14*sin(i)
    let k=(i*7+offset+1)%flowers.length
    if((i+offset)%4===0&&j<22)k=[0,14,18,12][(i+offset)%3]
-   azalea(x,depth(j)+.16,height(j),k,.51+rand()*.16,.58+.19*rand())
+   // Each riser ends at height(j+1). Centre the foot on its own tread.
+   azalea(x,depth(j)+.19,height(j+1),k,.51+rand()*.16,.48+.17*rand())
    if(offset===6||offset===12||offset===3&&i>=6){
-    azalea(x+(offset===12?-.95:1.02),depth(j+1)+.11,height(j+1),(k+3)%flowers.length,.45+.16*rand(),.55+.21*rand())
+    azalea(x+(offset===12?-.95:1.02),depth(j+1)+.19,height(j+2),(k+3)%flowers.length,.45+.16*rand(),.46+.17*rand())
    }
   }
  }
- for(const [x,d,y,k,r] of [[-7.84,21.5,.336,20,.51],[-4.45,24,.604,2,.46],[12.52,24.08,.604,17,.68],[16.38,24.12,.604,16,.55],[8.1,36.28,top,10,.84],[7,36.31,top,0,.87],[2.54,36,top,5,.87]]){
+ for(const [x,d,y,k,r] of [[-7.78,21.05,.336,20,.48],[-4.45,24.48,.604,2,.46],[12.52,24.48,.604,17,.68],[16.38,24.48,.604,16,.55],[8.1,36.65,top,10,.84],[7,36.69,top,0,.87],[2.54,36.6,top,5,.87]]){
   azalea(x,d,y,k,r)
  }
+ terraces(top,end,azalea)
  for(let [x,d] of [[-6.52,21.66],[14.7,21.67],[-11.85,21.32]]){
   pillar(x,d,[[0,.349,.56],[.06,.358,.72],[1.1,.324,.87],[1.19,.32,.91],[1.29,.26,.99],[1.36,.24,1],[1.45,.211,1.04],[1.48,.01,1.07]],'stone',28,.35,.85)
  }
@@ -553,7 +808,7 @@ function frontage(k,A,B,rows,exposure,belts=[],ends={}){
  // triangles, even in the oblique view down the street.
  for(let i=1;i<rows.length;i++){
   const [yt,x0,y0,x1,y1]=rows[i-1], [yb,x3,y3,x2,y2]=rows[i]
-  if(k==='print'){
+  if(k==='print'||k==='flank'){
    // Both wall panels were photographed from the origin. Share the exact
    // camera depths at each floor line to keep the projective UVs continuous.
    quad(k,v(...pos(0,yt),x0,y0,exposure,d),v(...pos(1,yt),x1,y1,exposure,B[1]),
@@ -614,8 +869,13 @@ function keatsHouse(){
   [7.22,277,619,304,612],[-.14,295,763,317,787]],.79,[8.36,7.22])
  day(inset,face,[
   [17.65,281,288,576,136],[14.01,294,406,594,277],[8.36,308,578,624,490],
-  [7.22,313,613,632,529],[3.96,321,739,653,683],[2.75,326,773,665,744],[-.14,327,782,668,768]
+  [7.22,313,613,632,529],[3.96,321,739,653,683],[2.75,326,773,665,744]
  ],1.06,[8.36,7.22])
+ // Continue the plaster courses hidden by the flight. These coordinates
+ // are from the clear strip between the shutters of the 2240px exposure.
+ frontage('steps',inset,face,[
+  [2.75,1860,716,1940,698],[-.14,1860,832,1940,819]
+ ].map(([h,x,y,X,Y])=>[h,x*1024/2240,y*683/1494,X*1024/2240,Y*683/1494]),1.06,[],{roof:false})
  // Keep the illuminated entrance from 0561. Its crop ends mid-window.
  // Complete the upper storey with the return from 1528 at the same height.
  day(face,door,[[17.65,576,134,707,157],[14.01,597,271,721,291]],1.05,[14.01])
@@ -770,9 +1030,9 @@ function teaRooms(left,join,corner){
  pink.lintel(0,w,2.83,.105,.12)
  pink.pier(0,.6,0,2.84)
  pink.bay(.6,2.21,.31,2.46,'condotti',[145,575,61,700],.93)
- pink.pier(2.21,3.35,0,2.84)
- pink.bay(3.35,5.02,0,2.79,'north',[1291,646,1366,759],.84,.26)
- pink.pier(5.02,w-2.29,0,2.84)
+ pink.pier(2.21,2.61,0,2.84)
+ pink.bay(2.61,3.72,0,2.79,'north',[1291,646,1366,759],.84,.26)
+ pink.pier(3.72,w-2.29,0,2.84)
  pink.bay(w-2.29,w-.71,.31,2.46,'condotti',[548,570,604,695],.89)
  pink.pier(w-.71,w,0,2.84)
 
@@ -783,87 +1043,363 @@ function teaRooms(left,join,corner){
  tea.pier(0,u(79),0,2.92)
  tea.bay(u(79),u(117),.6,2.32,'night',[223,307,234,336],.62)
  tea.pier(u(117),u(183),0,2.92)
- tea.bay(u(183),u(223),.6,2.32,'print',[186,816,218,892],.83)
+ tea.bay(u(183),u(223),.6,2.32,'flank',[186,816,218,892],.83)
  tea.pier(u(223),u(258),0,2.92)
  tea.bay(u(258),u(321),0,2.71,'west',[1248,681,1303,784],.77,.23)
  tea.pier(u(321),u(339),0,2.92)
  tea.lintel(0,u(341),2.896,.057,.072)
  tea.lintel(u(244),u(334),2.714,.146,.19)
  tea.lintel(u(241),u(337),2.863,.065,.24)
- tea.panel('print',u(339),tea.width,0,2.92,0,[339,775,591,934])
- tea.panel('print',u(430),u(473),1.24,2.69,.075,[430,783,473,865])
- // Little canopy above the entrance.
- const awning=(x,z)=>v(...tea.pos(u(x),2.04-.13*z,z),x,824+11*z,.92)
- quad('print',awning(481,0),awning(549,0),awning(549,.62),awning(481,.62))
+ // Map 0573 at its native resolution. Continue the wood and plaster
+ // behind the projecting canopy and the freestanding flower pot.
+ const sx=x=>mix(u(339),u(562),(x-849)/327),sy=y=>mix(2.92,.336,(y-1150)/225)
+ const piece=(l,r,top,bottom,rect=[l,top,r,bottom],light=1)=>
+  tea.panel('tea',sx(l),sx(r),sy(bottom),sy(top),0,rect,light)
+ // Align the landing with the angled threshold so the steps meet the
+ // jambs and the planter sits outside the door on the top tread.
+ const a=u(335),b=u(586)
+ for(let i=0;i<3;i++){
+  const z=1.5-i*.28,h=.112*(i+1)
+  tea.panel('treads',a,b,0,h,z,[0,0,4,h],.45)
+  grid('treads',6,1,(s,t)=>v(...tea.pos(mix(a,b,s),h,mix(z,i===2?0:z-.28,t)),4*s,t,.64))
+  for(const x of [a,b])grid('treads',1,1,(s,t)=>
+   v(...tea.pos(x,h*t,mix(z,i===2?0:z-.28,s)),s,t,.45))
+ }
+ tea.pier(u(339),u(562),0,.336)
+ tea.pier(u(562),tea.width,0,2.92)
+ tea.lintel(u(562),tea.width,2.83,.09,.065)
+ // At 1/500s, 0574 resolves the sign and display that clipped in 0573.
+ const insert=(l,r,top,bottom,rect)=>tea.panel('teaSign',sx(l),sx(r),sy(bottom),sy(top),0,rect)
+ piece(849,1054,1150,1243)
+ piece(849,891,1243,1328)
+ insert(891,957,1243,1328,[17,333,246,621])
+ piece(957,969,1243,1328,[958,1243,967,1276])
+ piece(969,1054,1243,1312)
+ // Keep the longer exposure's cast shadow and light on the wall.
+ // Register the silhouette of the enamel sign to the original moulding.
+ // Each row pairs the two outer edges in 0573 (relative to the shop)
+ // with the edges of the same feature in the upright 0574 close-up.
+ const sign=[
+  [391,416,76,527,568,72],[384,424,90,511,593,82],
+  [347,462,109,418,673,116],[349,458,130,432,663,151],
+  [336,468,137,401,694,159],[336,468,167,401,694,208],
+  [339,464,172,411,683,215],[337,460,332,409,682,493]
+ ]
+ grid('teaSign',1,sign.length-1,(s,t,i,j)=>{
+  const [l,r,y,L,R,Y]=sign[j],x=mix(l,r,s)
+  return v(...tea.pos(sx((1790+x)*3800/8192),sy((2440+y-4*s)*2535/5464),.017),mix(L,R,s),Y,1.025)
+ })
+ // Continue the brass sill and stone under the display past the menu
+ // board, bin and bollards in the long exposure.
+ piece(849,880,1328,1375,[849,1270,880,1328],.76)
+ piece(880,969,1328,1375,[916,1328,940,1374],.82)
+ tea.lintel(sx(882),sx(963),sy(1328)-.048,.048,.067)
+ piece(969,1011,1312,1375,[1061,1312,1027,1375])
+ piece(1011,1054,1312,1375,[1027,1312,1061,1375])
+ piece(1054,1176,1150,1225)
+ piece(1054,1160,1225,1245,[1054,1246,1160,1259],.92)
+ piece(1054,1160,1245,1300)
+ piece(1054,1092,1300,1375)
+ piece(1160,1176,1225,1375,[1092,1247,1076,1375],.89)
+ // The real planter covers the right door leaf. Keep the unobstructed
+ // bevel and turn it back on itself to finish both lower panels.
+ for(const x of [1092,1126]){
+  piece(x,x+17,1300,1375,[1092,1300,1104,1375])
+  piece(x+17,x+34,1300,1375,[1104,1300,1092,1375])
+  tea.panel('tea',sx(x),sx(x+34),sy(1307),sy(1298),.009,[1094,1306,1106,1313],.95)
+ }
+ const awning=(x,z)=>v(...tea.pos(sx(x),sy(1226)-z*.18,z),mix(1099,1140,(x-1081)/76),1231+z*8,.91)
+ quad('tea',awning(1081,0),awning(1157,0),awning(1157,.71),awning(1081,.71))
+ tea.panel('iron',sx(1081),sx(1157),sy(1226)-.169,sy(1226)-.127,.71,[0,0,1,1],1.6)
+ for(const x of [1083,1155]){
+  grid('iron',1,1,(s,t)=>v(...tea.pos(sx(x),sy(1226)-mix(.44,.13,s)+t*.022,.7*s),s,t,1.35))
+ }
  // Brass stanchions and the low sweep of each velvet rope.
- const n=5
+ const n=4,spacing=(w-.62)/n
  for(let i=0;i<=n;i++){
-  const [x,,d]=pink.pos(.31+i*1.93,0,1.26)
+  const [x,,d]=pink.pos(.31+i*spacing,0,1.26)
   pillar(x,d,[[0,.143],[.035,.143],[.075,.025],[.863,.022],[.889,.06],[.962,.047],[.973,0]],'stone',8,.16,.63)
   if(i===n)break
-  grid('iron',10,1,(s,t)=>v(...pink.pos(.31+(i+s)*1.93,.873-.21*sin(PI*s)+.043*t,1.26),s,t,[4.34,1.32,1.6]))
+  grid('iron',10,1,(s,t)=>v(...pink.pos(.31+(i+s)*spacing,.873-.21*sin(PI*s)+.043*t,1.26),s,t,[4.34,1.32,1.6]))
  }
+}
+
+// The two oblique frames show only slivers of each shutter. Use a
+// straight-on reconstruction for the stair wall, with the actual street
+// plaque from 0573. Each ledge, reveal and shutter has a closed return.
+function stairFacade(A,B){
+ const {pos,width}=shopfront(A,B,2.92,[.59,.392,.32])
+ const levels=[[106,10.69],[376,9.35],[566,7.98],[839,6.39],[1006,5.61],
+  [1060,5.32],[1266,3.94],[1450,2.35],[1672,-.12]]
+ function point(u,y,z,light){
+  const s=u/941,h=y===0?mix(H(185,A[1]),H(321,B[1]),s):curve(levels,y)
+  return v(...pos(s*width,h,z),u,y,light)
+ }
+ function panel(left,right,top,bottom,z=0,light=1){
+  const face=(d,l)=>[[left,top],[right,top],[right,bottom],[left,bottom]].map(([u,y])=>point(u,y,d,l))
+  const outer=face(z,light)
+  quad('scalinata',...outer)
+  if(!z)return
+  const rim=face(0,.5)
+  for(let k=0;k<4;k++){
+   const n=(k+1)%4
+   quad('scalinata',rim[k],rim[n],outer[n],outer[k])
+  }
+ }
+ function strip(top,bottom,sections){
+  let x=0
+  for(const [end,z,light] of sections){
+   panel(x,end,top,bottom,z,light)
+   x=end
+  }
+  if(x<941)panel(x,941,top,bottom)
+ }
+ panel(0,941,0,106)
+ strip(106,376,[[100],[157,.05],[277,-.115,.93],[335,.05],[620],[678,.05],[796,-.115,.93],[855,.05]])
+ panel(0,941,376,415,.075)
+ panel(0,941,415,566)
+ strip(566,839,[[151],[289,-.042],[612],[675,.052],[795,-.125,.93],[864,.052]])
+ panel(0,941,839,884,.106)
+ panel(0,941,884,966)
+ panel(0,941,966,1006,.082)
+ panel(0,941,1006,1060)
+ strip(1060,1266,[[89],[148,.048],[278,-.13,.93],[339,.048],[617],[676,.048],[796,-.13,.93],[864,.048]])
+ panel(0,941,1266,1450)
+ panel(0,142,1450,1672)
+ panel(142,278,1450,1672,-.083,.93)
+ panel(278,941,1450,1466)
+ panel(278,684,1466,1559)
+ panel(684,813,1466,1559,-.077,.84)
+ panel(813,941,1466,1559)
+ panel(278,941,1559,1672)
+ const plaque=(u,y,px,py)=>{
+  const [x,h,d]=point(u,y,.032)
+  return v(x,h,d,px*3800/8192,py*2535/5464,1.04)
+ }
+ quad('tea',plaque(392,1016,3000,2008),plaque(546,1016,3117,2039),
+  plaque(546,1098,3117,2124),plaque(392,1098,3000,2096))
+}
+
+// Rectify one storey at a time. The side view in the print foreshortens
+// the two windows differently. Lay out their jambs in metres first, then
+// sample the photographed heads and sills along those same verticals.
+// Rows are [height, left pixel y, right pixel y] from the eaves down.
+// Each bay has four cuts, the two outer shutters and the two inner jambs.
+function teaFacade(A,B,centres,columns,rows,light=1){
+ const {width,pos,lintel}=shopfront(A,B,2.92,[.59,.392,.32].map(c=>c*light))
+ const xs=[0,...centres.flatMap(t=>[-.75,-.405,.405,.75].map(dx=>width*t+dx)),width]
+ const last=columns.length-1
+ const levels=rows.map(([h,left,right])=>columns.map((u,i)=>{
+  const x=xs[i],d=pos(x,0)[2]
+  const y=mix(left,right,(u-columns[0])/(columns[last]-columns[0]))
+  return [x,h??mix(H(left,A[1]),H(right,B[1]),x/width),u,y,d]
+ }))
+ for(let j=1;j<levels.length;j++)for(let i=1;i<xs.length;i++){
+  const opening=j===2||j===4||j===6
+  const recess=opening&&i%4===3
+  const shutter=opening&&i%2===0
+  const corners=[levels[j-1][i-1],levels[j-1][i],levels[j][i],levels[j][i-1]]
+  const points=(z,l)=>corners.map(([x,h,u,y,d])=>v(...pos(x,h,z),u,y,l*light,d))
+  if(!recess&&!shutter){quad('flank',...points(0,1));continue}
+  const depth=recess?-.14:.046
+  quad('flank',...points(depth,recess?.92:1))
+  // Closed returns shade the reveals when the camera moves past the corner.
+  const rim=points(0,.62),inside=points(depth,recess?.37:.79)
+  for(let k=0;k<4;k++){
+   const n=(k+1)%4
+   quad('flank',rim[k],rim[n],inside[n],inside[k])
+  }
+  const sill=rows[j][0]
+  if(recess)lintel(xs[i-1]-.08,xs[i]+.08,sill-.049,.049,.088)
+ }
+ lintel(0,width,6.245,.07,.068)
+ lintel(0,width,5.735,.038,.042)
+ const base=rows.at(-1)[0]
+ if(base>3)teaBase(A,B,base,light)
+}
+
+function teaBase(A,B,base,light){
+ // Continue the courses hidden by the steps and flower pots to the
+ // pavement with the same joint spacing as the opposite retaining wall.
+ const {width,pos,lintel}=shopfront(A,B,base,[.59,.465,.38])
+ const count=Math.round(base/.36)
+ for(let j=0;j<count;j++){
+  const top=base*(j+1)/count
+  const lum=light*(.48+.24*smooth(0,base,top)+.034*cos(j*31))
+  grid('treads',1,2,(s,t,i,k)=>{
+   const y=k===2?top:k===1?top-.014:base*j/count
+   const l=k===2?lum*.72:lum
+   return v(...pos(s*width,y),s*width*.94+.5*j,y,[l,l*.85,l*.72])
+  })
+ }
+ lintel(0,width,base-.081,.081,.094)
 }
 
 function babington(){
  // The pink palazzo is visible in both 0561 and the uncropped 0573.
  // Trace it once, following the balcony ledges all the way to the corner.
- const left=[-24.6,27.8],join=[-16.65,23.95],corner=[X(594,21.35),21.35]
- frontage('print',left,join,[
+ const left=[-24.6,27.8],join=[-18.42,26.5],corner=[X(594,21.35),21.35]
+ frontage('flank',left,join,[
   [13.24,-178,283,83,199],[10.82,-184,389,73,325],
   [8.74,-192,511,71,454],[6.29,-199,634,65,602],
   [3.26,-203,786,60,766],[2.84,-203,798,60,787]
  ],1,[10.82,6.29],{roof:false})
- balustrade([-24.49,27.82],[-16.7,24.07],13.21,3)
+ balustrade([-24.49,27.82],[-18.47,26.62],13.21,3)
  // The party wall sits behind the lower eaves of the teahouse.
- wall('wide',...join,-16.65,31.7,132,161,94,116,13.25,.87,10.12)
- frontage('print',join,corner,[
-  [11.94,78,319,593,177],[8.75,70,444,593,350],
-  [6.08,64,613,593,538],[3.24,58,774,592,748],[2.92,58,794,592,774]
- ],1,[6.29],{miterEnd:true})
+ wall('wide',...join,X(312,28.65),28.65,132,161,94,116,13.65,.87,10.12)
+ teaFacade(join,corner,[.095,.3,.5,.7,.9],
+  [66,78,92,119,135,178,197,224,241,264,282,313,329,
+   362,381,416,433,489,506,546,565,593],[
+   [null,326,185],[10.69,365,244],[9.35,447,338],[7.98,519,432],
+   [6.39,598,532],[5.32,677,613],[3.34,779,739],[2.92,794,774]
+  ])
  teaRooms(left,join,corner)
  glow(X(424,21),H(457,21),20.32,3.6,[1,.53,.19],.44)
+
+ const start=CX+join[0]*F/join[1]
+ const flank=[[594,185,21.35],[819,321,27.4],[847,313,27.84],[948,404,32.5]]
+ const [,drain,step,end]=flank.map(([u,,d])=>[X(u,d),d])
+ stairFacade(corner,drain)
+ // Both edges of this narrow return meet the sloped gutter.
+ quad('flank',p(819,321,27.4),p(847,313,27.84),
+  v(step[0],9.35,step[1],847,438,1,step[1]),v(drain[0],9.35,drain[1],819,445,1,drain[1]))
+ frontage('flank',drain,step,[
+  [9.35,819,445,847,438],[6.39,819,602,847,595],[3.58,819,755,847,748]
+ ],.9,[6.29,5.75],{roof:false})
+ teaBase(drain,step,3.58,1)
+ pillar(drain[0]+.072,drain[1]-.04,[[.05,.054],[H(321,drain[1]),.054]],'iron',10,.13,1.4)
+ const upper=[847,863,871,887,896,911,917,931,939,946]
+ const storeys=[[null,313,404],[10.69,358,455],[9.35,438,516],[7.98,520,583],
+  [6.39,595,646],[5.32,665,700],[3.94,746,759]]
+ teaFacade(step,end,[.275,.74],upper,storeys)
+ // Beyond the last drainpipe, give each pair of windows its own span.
+ const turn=[-1.88,42],mid=[mix(end[0],turn[0],.5),mix(end[1],turn[1],.5)]
+ const rear=[[H(404,32.5),313,404],...storeys.slice(1)]
+ teaFacade(end,mid,[.26,.74],upper,rear,.81)
+ teaFacade(mid,turn,[.26,.74],upper,rear,.74)
+ frontage('flank',turn,[2,44],[
+  [8.6,945,516,854,461],[5.21,945,640,853,604],[-.12,945,703,852,760]
+ ],.67)
+ // Frame 0607 looks down onto the same tiled roof from the steps.
+ // Follow the gutter around the corner, including its shaded underside.
+ const roof='teaRoof'
+ const seats=[[start,326,join[1]],...flank,[948,436,32.5]]
+ const lip=[[71,312],[595,168],[820,307],[855,296],[960,400],[985,426]]
+ const eaves=lip.map(([a,b],i)=>{
+  const [u,y,d]=seats[i],f=i===lip.length-1?.5:1
+  return [p(a,b,d-.26),p(a,b+2*f,d-.26),p(a,b+6*f,d-.26),p(u,y,d)]
+ })
+ for(let i=1;i<lip.length;i++){
+  // Divide long runs without stretching the individual clay tiles.
+  const len=hypot(lip[i][0]-lip[i-1][0],lip[i][1]-lip[i-1][1]),n=Math.ceil(len/178)
+  function point(t,j,s){
+   const a=eaves[i-1][j],b=eaves[i][j],u=s*len*7.25/n
+   return v(mix(a[0],b[0],t),mix(a[1],b[1],t),mix(a[2],b[2],t),
+    788+u,[1320,1358,1397,1454][j]+.011*u,[.49,.71,1,.87][j])
+  }
+  for(let k=0;k<n;k++)grid(roof,1,3,(s,t,m,j)=>point((k+s)/n,j,s))
+  for(const s of [0,1])if(i-1+s===0||i-1+s===lip.length-1)
+   quad(roof,point(s,0,0),point(s,1,0),point(s,2,.3),point(s,3,1))
+ }
+ // Two open bays on each face. Turn the piers into the recess, keeping
+ // the white sky visible through the daytime openings out of the UVs.
+ function loggia(A,B,columns,side){
+  const tone=side?[1.04,.62,.47]:[1,.98,1]
+  function pt(i,j,depth=0,beam=false){
+   const [s,u,a,b]=columns[i]
+   const x=mix(A[0],B[0],s),d=1/mix(1/A[1],1/B[1],s)
+   const top=mix(A[2],B[2],s),sill=mix(A[3],B[3],s)
+   const y=[top,top+9,sill,sill+52][j]
+   const light=depth?.34:1
+   return v(X(x,d)-(side?depth:0),H(y,d),d+(side?0:depth),
+    beam?1140+194*s:u,beam?(j===1?408:462):[a,a+(side?25:64),b,1072][j],
+    tone.map(c=>c*light),d)
+  }
+  for(let i=0;i<5;i++)for(let j=0;j<3;j++){
+   if(j!==1||i%2===0){
+    quad(roof,pt(i,j),pt(i+1,j),pt(i+1,j+1),pt(i,j+1))
+    continue
+   }
+   const front=[pt(i,1),pt(i+1,1),pt(i+1,2),pt(i,2)]
+   const back=[pt(i,1,.32,true),pt(i+1,1,.32,true),pt(i+1,2,.32,true),pt(i,2,.32,true)]
+   quad(roof,...back)
+   const reveal=(a,s,t)=>v(a[0],a[1],a[2],307+70*t,561+172*s,
+    tone.map(c=>c*(t?.14:.52)))
+   for(let k=0;k<4;k++){
+    const m=(k+1)%4
+    quad(roof,reveal(front[k],0,0),reveal(front[m],1,0),
+     reveal(back[m],1,1),reveal(back[k],0,1))
+   }
+  }
+ }
+ const near=[604,25,166,224],bend=[704,24.55,157,213],far=[829,28.4,261,299]
+ loggia(near,bend,[[0,1028,282,699],[.24,1116,295,702],[.46,1418,302,713],
+  [.62,1535,313,724],[.81,1840,327,741],[1,1957,334,754]],false)
+ loggia(bend,far,[[0,967,372,702],[.115,920,378,710],[.397,611,427,752],
+  [.51,549,442,760],[.82,280,488,803],[1,214,498,815]],true)
+ const peak=p(640,138,24.8,1490,77),right=p(704,157,24.55,1957,334)
+ tri(roof,p(604,166,25,1028,282),peak,right)
+ tri(roof,peak,right,p(719,159,24.35,1990,341))
+ quad(roof,right,p(719,159,24.35,1988,338),p(848,275,28.6,2035,387),p(829,261,28.4,1955,369))
+ quad(roof,p(640,138,24.8,1444,74,.57),p(719,159,24.35,812,330,.51),
+  p(848,275,28.6,147,483,.43),p(775,234,29,665,264,.5))
+ quad(roof,p(719,159,24.35,824,331),p(848,275,28.6,211,480),
+  p(848,278,28.6,211,496),p(719,166,24.35,824,357))
+ // One stack has a tiled cap and vents. Its neighbour has a stone pyramid.
+ function chimney(x,y,w,d,tile){
+  const corners=[[0,0],[.82,0],[.82,.5],[0,.5]]
+  function point(i,t,u,b,l){
+   const [a,z]=corners[i%4]
+   return v(X(x+w*a,d),H(y+w*t,d),d+w*z*d/F,u,b,l)
+  }
+  for(let i=0;i<4;i++){
+   const [left,right]=tile?(i%2?[315,359]:[378,685]):[77,236]
+   const shade=i?.61:.86
+   const rim=tile?.27:.35
+   const under=tile?1304:1266
+   quad(roof,point(i,rim,left,under,shade),point(i+1,rim,right,under,shade),
+    point(i+1,1.42,right,1479,shade),point(i,1.42,left,1479,shade))
+   const apex=d+w*.25*d/F
+   if(!tile){
+    tri(roof,point(i,rim,89,1248,shade),point(i+1,rim,230,1248,shade),
+     p(x+w*.43,y,apex,163,1158,.83))
+   }else if(i%2){
+    tri(roof,point(i,rim,313,1286,.64),point(i+1,rim,365,1286,.64),
+     p(x+w*(i===1?.95:.23),y+w*(i===1?.21:0),apex,335,1237,.74))
+   }else{
+    const ridge=s=>p(x+w*(.23+.72*s),y+w*.21*s,apex,374+310*s,1196,.74)
+    quad(roof,ridge(i/2),ridge(1-i/2),point(i+1,rim,right,1298,.62),point(i,rim,left,1298,.62))
+   }
+  }
+ }
+ chimney(319,225,34,24,true)
+ chimney(462,183,36,23,true)
+ chimney(574,149,28,22.2,false)
+ chimney(869,300,30,29.6,false)
 }
 
 function streets(){
  northEnd()
  babington()
- // Carry masonry into the foot of the stairs without dragging the flower beds down.
- const flank=[[594,177,21.35,847],[819,308,27.4,764],[847,303,27.84,763],[886,332,29,741],[948,417,32.5,700]]
- grid('flank',flank.length-1,8,(s,t,i)=>{
-  const [u,y,d,b]=flank[i],a=mix(y,V(-.2,d),t)
-  return p(u,a,d,min(u,944),a>b?b+8*(a-b)/(V(-.2,d)-b):a,a<b?1:.69)
- })
- silhouette('print',[[562,191,22.1],[576,173,22.2],[579,158,22.2],[587,149,22.3],
-  [602,170,22.4],[642,142,23],[712,162,24.8],[800,246,27.4],[824,268,28.1]],23.2,420)
- // Turn up the stairs at the last drainpipe. Both shutter heads and sills
- // recede sharply in the exposure, so trace the two ends independently.
- const turn=[-1.88,42]
- frontage('flank',[X(948,32.5),32.5],turn,[
-  [11.82,857,316,945,417],[8.6,856,460,945,515],
-  [5.21,853,604,945,640],[-.12,852,760,945,703]
- ],.81,[8.6],{stepEnd:true})
- frontage('flank',turn,[2,44],[
-  [8.6,945,516,854,461],[5.21,945,640,853,604],[-.12,945,703,852,760]
- ],.67)
  keatsHouse()
  // Far houses on the hill appear through the gap to the right of the church.
  frontage('steps',[21.25,51.5],[18.57,36],[
   [11.5,506,243,581,261],[8.45,506,267,581,277],[-.12,506,313,581,311]
  ],.88,[8.45])
  wall('steps',21.25,51.5,36,51.5,462,565,245,315,13.41,.87)
- frontage('steps',[25.7,54],[37.5,54],[
-  [17.1,459,249,499,228],[13.9,459,263,499,244],[-.12,459,304,499,306]
- ],.71,[13.9],{stepStart:true})
+ // Continue the small shuttered windows in the gap behind the cypress.
+ frontage('print',[25.7,54],[37.5,54],[
+  [16.6,1021,531,1256,491],[13.9,1021,563,1256,524],[-.12,1021,633,1256,591]
+ ],.81,[13.9],{stepStart:true})
  wall('steps',18.57,36,25,36,684,724,203,326,17.65,.68)
 
- // Stone courses at the feet of the flanking houses. The original views
- // of these lower walls were occluded by the balustrades and azaleas.
- for(const [x1,d1,x2,d2,h,light] of [[-6.88,21.38,-3.72,28.9,2.76,.68],[-3.72,28.9,-2.23,32.4,2.76,.68],[18.98,21.63,18.98,29.45,1.52,.92]]){
+ // Retaining wall below the right flight.
+ {
+  const [x1,d1,x2,d2,h,light]=[18.98,21.63,18.98,29.45,1.52,.92]
   const n=Math.round(h/.364)
   for(let j=0;j<n;j++){
    const a=mix(0,h,j/n),b=mix(0,h,(j+1)/n)
-   const dx=x1<0?.09:-.09
+   const dx=-.09
    wall('treads',x1+dx,d1,x2+dx,d2,j*.51,j*.51+5,0,.3,b,light*(.7+.04*cos(j*31)),a)
    wall('treads',x1+dx*1.42,d1,x2+dx*1.42,d2,j*.51,j*.51+5,0,.02,b,light*.414,b-.015)
   }
@@ -941,7 +1477,7 @@ function environment(){
  // Cover the entire viewport, including at maximum portrait zoom. Recover
  // the ray from the off-axis lens for both the eye and the mirrored view.
  const sky=new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({
-  side:T.DoubleSide,depthWrite:false,uniforms:{plate:{value:tex.print}},
+  side:T.DoubleSide,depthWrite:false,uniforms:{clouds:{value:tex.sky}},
   vertexShader:`varying vec3 pt;
   void main(){
    vec2 focal=vec2(projectionMatrix[0][0],projectionMatrix[1][1]);
@@ -949,32 +1485,21 @@ function environment(){
    pt=transpose(mat3(viewMatrix))*ray;
    gl_Position=vec4(position.xy,1.,1.);
   }`,
-  fragmentShader:`varying vec3 pt;uniform sampler2D plate;
+  fragmentShader:`varying vec3 pt;uniform sampler2D clouds;
   void main(){
    vec3 r=normalize(pt);
    float h=max(0.,r.y);
-   // Extend the dusk colours from clean sky between the roofs. Direction
-   // stays continuous across the side views, behind the eye and overhead.
-   vec2 uv=vec2(1135.+104.*r.x,36.+350.*(1.-smoothstep(.09,.59,h))+24.*r.z);
-   vec3 cloud=textureLod(plate,vec2(uv.x/2048.,1.-uv.y/1366.),3.).rgb;
-   vec3 bg=mix(cloud,vec3(.014,.166,.337),smoothstep(.42,1.,h));
-   // Keep the original clouds on the tripod rays. Feather around the
-   // rooftops, crosses and palm so none can reappear behind the geometry.
-   vec2 st=vec2(1050.,864.)+r.xy*vec2(1410.,-1410.)/max(.15,-r.z);
-   float crown=smoothstep(216.,340.,st.x)*(1.-smoothstep(1660.,1790.,st.x))
-              *(1.-smoothstep(45.,105.,st.y));
-   float left=760.+.56*clamp(st.y,0.,420.);
-   float middle=smoothstep(left,left+52.,st.x)*(1.-smoothstep(1245.,1295.,st.x))
-               *(1.-smoothstep(397.,455.,st.y));
-   float m=max(crown,middle)*smoothstep(0.,52.,st.y)*smoothstep(.4,.68,-r.z);
-   vec3 c=textureLod(plate,clamp(vec2(st.x/2048.,1.-st.y/1366.),0.,1.),.8).rgb;
-   // The luminous break beside the bell tower is narrow. Let its colour
-   // fall off gradually when a sideways step uncovers more of the sky.
-   vec2 gap=st-vec2(1662.,346.);
-   float glow=1.-smoothstep(.26,1.,length(gap/vec2(172.,228.)));
-   vec2 cloudUV=vec2(1662.,346.)+gap*inversesqrt(1.+gap*gap/vec2(2916.,2916.));
-   vec3 cyan=textureLod(plate,vec2(cloudUV.x/2048.,1.-cloudUV.y/1366.),1.2).rgb;
-   gl_FragColor=vec4(mix(mix(bg,c,m),cyan,glow),1.);
+   // A fixed horizon for both camera passes. Crossfade the ends of the
+   // cloud plate over the side streets and converge to one colour overhead.
+   float angle=atan(r.x,-r.z);
+   float u=fract(.54+angle*.47746483);
+   float v=clamp(1.66*h*h+.024*sin(5.*angle)+.054*(1.+r.z),.003,.997);
+   vec3 a=textureLod(clouds,vec2(.86*u,v),0.).rgb;
+   vec3 b=textureLod(clouds,vec2(.86*u+.86,v),0.).rgb;
+   vec3 sky=mix(b,a,smoothstep(0.,.16,u));
+   sky=sky*vec3(.58,1.,.98)+vec3(.002,.041,.017);
+   sky=mix(sky,vec3(.016,.14,.32),smoothstep(.59,.82,h));
+   gl_FragColor=vec4(sky,1.);
   }`}))
  sky.frustumCulled=false;sky.renderOrder=10;scene.add(sky)
  const geo=new T.PlaneGeometry(192,190);geo.rotateX(-PI/2);geo.translate(0,-eye,0)
@@ -1023,9 +1548,9 @@ function environment(){
    float edgeX=abs(p.x+39.65);
    if(p.y>9.54)edgeX=p.y<15.35?5.:abs(p.x+37.9);
    float row=min(edgeX,abs(p.y-27.8));
-   float depth=dot(p-vec2(-24.6,27.8),vec2(-.436,-.9));
+   float depth=dot(p-vec2(-24.6,27.8),vec2(-.206,-.979));
    if(p.x> -24.6)row=abs(depth);
-   if(p.x> -16.65)row=abs(dot(p-vec2(-16.65,23.95),vec2(-.258,-.966)));
+   if(p.x> -18.42)row=abs(dot(p-vec2(-18.42,26.5),vec2(-.408,-.913)));
    if(p.x< -6.89&&p.x> -40.)base*=.47+.53*smoothstep(.0,.88,row);
    vec3 col=base+glow+vec3(.02,.015,.041)*wet;
    // Reproject the paving revealed by 0573 outside the museum crop.
@@ -1074,6 +1599,13 @@ function environment(){
      float wave=.6*sin(p.x*.068+p.y*.61+tm*2.1)+.45*sin(p.x*.027-p.y*.49+tm*2.63);
      p.y+=lake*wave;
      vec3 col=texture2D(original,vec2(p.x/2048.,1.-p.y/1366.)).rgb;
+     // Panning left or up exposes the darker corner of the photographed sky.
+     // Let the continuous sky show through the blue, keeping the roof,
+     // finial and aerial opaque. Leave the straight-ahead print untouched.
+     float turn=smoothstep(0.,.28,max(viewMatrix[0].z,-viewMatrix[1].z));
+     float corner=(1.-smoothstep(75.,580.,p.x))*(1.-smoothstep(250.,320.,p.y));
+     float blue=smoothstep(.35,.58,col.b-col.r)*smoothstep(.18,.365,col.g-col.r);
+     a*=1.-turn*corner*blue;
      gl_FragColor=vec4(col+lake*wave*.027,weight*a);
    }`
  }))

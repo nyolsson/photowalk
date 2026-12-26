@@ -5,7 +5,7 @@ const PI=Math.PI,TWO=2*PI,{min,max,cos,sin,atan2,hypot,abs,pow,sqrt}=Math
 const clamp=(x,a=0,b=1)=>max(a,min(b,x)),mix=(a,b,t)=>a+(b-a)*t,sm=(a,b,x)=>{let t=clamp((x-a)/(b-a));return t*t*(3-2*t)}
 // The 56 mm print fills a 1600 px wide frame. The stone courses and
 // the traveler's height put the viewpoint about 12 m from the wall.
-const F=2490,CX=800,CY=594,FW=1600,FH=3200/3,eye=1.62
+const F=2490,CX=800,CY=594,FW=1600,FH=FW*2134/3200,eye=1.62
 const D=12.34,limit=D-.24
 const tex={},scene=new T.Scene(),camera=new T.PerspectiveCamera(),time={value:0}
 let world
@@ -43,7 +43,7 @@ function checkOrientation(){
 }
 $('dismiss').onclick=hideTip
 
-// Keep one walking lens. Travel only fades the projected print.
+// Align the print at the tripod and recover the original walking lens with distance.
 function cameraSetup(){
  const {x,d,yaw,pitch,zoom}=state
  const atWall=sm(D-3.3,D-.08,d)*(world?sm(world.casa.right,world.casa.right+1.65,x):1)
@@ -56,11 +56,13 @@ function cameraSetup(){
  if(travel>.04&&!state.departure)state.departure=now
  const fade=state.departure?sm(0,560,now-state.departure):0
  if(state.departure&&fade<1)dirty=max(dirty,2)
- const f=max(vh*.52,min(vw*.78,vh*1.095))*zoom
- const o=vw*.5,top=vh*.5
+ const walk=max(vh*.52,min(vw*.78,vh*1.095))
+ const {scale,free}=MuseumVisit.frameLens(vw,vh,FW,FH,walk/F,CX,hypot(x,d))
+ const f=F*scale*zoom
+ const o=vw*.5,top=vh*.5+(CY-FH/2)*scale*zoom*(1-free)
  const q=.04/f
  camera.position.set(x,.14*atWall+(world?world.casa.elevation(x,d)+world.streetHeight(x):0),-d)
- camera.rotation.set(clamp(pitch-.192*lean-.047,-1.53,1.27),-yaw+.248*lean,0,'YXZ')
+ camera.rotation.set(clamp(pitch-.192*lean-.047*free,-1.53,1.27),-yaw+.248*lean,0,'YXZ')
  camera.projectionMatrix.makePerspective(-o*q,(vw-o)*q,top*q,(top-vh)*q,.04,890)
  camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert()
  camera.updateMatrixWorld()

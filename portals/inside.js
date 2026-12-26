@@ -20,6 +20,22 @@ window.MuseumVisit = (() => {
     await active;
   }
 
+  // At the photographed position use exactly the CSS object-fit: contain
+  // rectangle. Only translation releases the lens, never a pan or a zoom.
+  function frameLens(width, height, fw, fh, scale, center, distance) {
+    const fit = Math.min(width/fw, height/fh);
+    // Allow more travel for telephoto prints and narrow screens. Interpolate
+    // focal length in stops so the rate of magnification stays even.
+    const stops = Math.log2(scale/fit);
+    const t = Math.min(1, distance / (2 + 3*Math.abs(stops)));
+    const free = t*t*(3-2*t);
+    return {
+      scale: fit * 2**(stops*free),
+      center: fw/2 + (center-fw/2)*free,
+      free
+    };
+  }
+
   function walkSpeed(sprint) {
     return WalkPace.metresPerSecond(WalkPace.percent(walkPercent, sprint));
   }
@@ -197,5 +213,5 @@ window.MuseumVisit = (() => {
       }
     });
   }
-  return { standby, afterEntry, addSplats, connect, arrive, leave, controls, walk, embedded, get motionEnabled() { return motion; } };
+  return { standby, afterEntry, addSplats, connect, arrive, leave, controls, walk, frameLens, embedded, get motionEnabled() { return motion; } };
 })();

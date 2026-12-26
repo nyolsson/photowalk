@@ -1,0 +1,127 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { runInNewContext } from 'node:vm';
+import { read } from '../scripts/catalog.mjs';
+
+const THREE = runInNewContext(read('vendor/three.min.js') + '\nTHREE');
+const catalog = JSON.parse(read('content/catalog.json'));
+const scripts = ['portals/inside.js','portals/walk.js'].map(read);
+const noop = () => {};
+
+// Run the actual buttons and scene cameras. Replace asset loading and GPU
+// drawing, taking the calibrated rays from the same inputs as the geometry.
+function setup(id,innerWidth,innerHeight) {
+  let walk,grid,target,departure;
+  const nodes = {};
+  const el = key => nodes[key] ??= {hidden:true,style:{},focus:noop,addEventListener:noop,
+    classList:{add:noop,remove:noop,toggle:noop},querySelector:el,querySelectorAll:()=>[]};
+  const build = params => {
+    grid=params;
+    return {update:(_,weight)=>{departure=weight},streetHeight:()=>0,
+      casa:{inside:()=>false,elevation:()=>0,right:0}};
+  };
+  const ctx = {THREE,innerWidth,innerHeight,performance,devicePixelRatio:1,location:{hash:''},
+    document:{currentScript:{dataset:{}},getElementById:el,body:el('body'),documentElement:el('html'),addEventListener:noop},
+    setTimeout:noop,clearTimeout:noop,addEventListener:noop,matchMedia:()=>({matches:false}),
+    requestAnimationFrame:noop,createNavigation:()=>({reset:noop,step:noop}),piazzaReflection:()=>({reflect:noop}),
+    makePiazza:build,makePark:build,makeTerrace:build,makeCourt:build};
+  ctx.window=ctx.parent=ctx;
+  for (const source of scripts) runInNewContext(source,ctx);
+  if (id==='split-decision') {
+    runInNewContext(read('3d/split-decision/streets.js'),ctx);
+    ctx.makeStreets=build;
+  }
+  const {frameLens}=ctx.MuseumVisit;
+  ctx.MuseumVisit.frameLens=(w,h,fw,fh,scale,center,distance)=>{
+    target={scale,center};
+    return frameLens(w,h,fw,fh,scale,center,distance);
+  };
+  ctx.PhotoWalk.prototype.mount=function(hooks) {
+    walk=hooks;
+    this.bindControls(hooks);
+    this.renderer={render:noop,setSize:noop,getContext:()=>({getContextAttributes:()=>({})})};
+    hooks.build(this.renderer);
+    this.ready=true;
+  };
+  runInNewContext(read('3d/'+id+'/walk.js'),ctx);
+  nodes.enter.onclick();
+  Object.assign(walk.state,{x:2,d:5,yaw:.3,pitch:-.15,zoom:1.4});
+  walk.draw();
+  nodes.home.onclick();
+  assert(!walk.walking);
+  nodes.enter.onclick();
+  assert(walk.walking);
+  return {walk,grid,target,get departure(){return departure}};
+}
+
+test('Spanish Steps restores the photo after walking back to the camera', () => {
+  const fixture=setup('spanish-steps',1280,720);
+  const {walk}=fixture;
+  let t=performance.now();
+  function settle(d) {
+    walk.state.d=d;
+    for(let i=0;i<9;i++) walk.animate(t+=40);
+  }
+  settle(1);
+  assert.equal(fixture.departure,1);
+  settle(.03);
+  assert.equal(fixture.departure,0);
+  settle(.25);
+  assert.equal(fixture.departure,1);
+});
+
+for (const id of ['spanish-steps','around-the-bend','the-golden-path','split-decision','beyond-the-parapet']) {
+  const {print}=catalog.walks.find(w=>w.id===id);
+  const [w,h]=catalog.prints.find(p=>p.id===print).size;
+  for (const [vw,vh] of [[1280,720],[390,844],[2560,960]]) {
+    test(`${id} Original Frame to Explore and walking lens at ${vw}×${vh}`, () => {
+      const {walk,grid:{F,CX,CY,FW,FH},target}=setup(id,vw,vh);
+      const {camera,state}=walk;
+      const fit=Math.min(vw/w,vh/h);
+      for (const [u,v,d] of [[0,0,6],[0,1,22],[1,0,40],[1,1,12],[.5,.5,18]]) {
+        const point=new THREE.Vector3((u*FW-CX)*d/F,(CY-v*FH)*d/F,-d).project(camera);
+        const dx=point.x*vw/2-(u-.5)*w*fit, dy=-point.y*vh/2-(v-.5)*h*fit;
+        assert(Math.hypot(dx,dy)<.1, `print point ${u},${v} drifted by ${dx},${dy}px`);
+      }
+
+      // Pan at the tripod, then walk. Measure focal length and optical centre
+      // directly in the projection matrix, independent of the easing formula.
+      const original=camera.projectionMatrix.clone();
+      state.yaw=.3;
+      walk.draw();
+      assert(camera.projectionMatrix.equals(original));
+      state.yaw=0;
+      const scale0=fit*w/FW, center0=FW/2;
+      let previous=0;
+      for (const d of [.05,1,2,4,8]) {
+        state.d=d;
+        walk.draw();
+        const m=camera.projectionMatrix.elements;
+        const scale=m[0]*vw/(2*F), center=CX+m[8]*vw/(2*scale);
+        if (Math.abs(target.scale-scale0)>1e-8) {
+          const progress=(scale-scale0)/(target.scale-scale0);
+          assert(progress>=previous-1e-8 && progress<=1+1e-8);
+          if (d===.05) assert(progress>0 && progress<.01);
+          if (d===1) assert(progress>.01 && progress<1);
+          previous=progress;
+        }
+        if (d===1 && target.center!==center0) assert((center-center0)*(target.center-center)>0);
+        if (d===8) {
+          assert(Math.abs(scale-target.scale)<1e-8 && Math.abs(center-target.center)<1e-8);
+          if (id==='beyond-the-parapet') {
+            assert(Math.abs(m[9])<1e-8);
+            assert(Math.abs(camera.rotation.x+.047)<1e-8);
+          }
+        }
+      }
+      const walking=camera.projectionMatrix.clone();
+      state.d=0;
+      state.x=-8;
+      walk.draw();
+      assert(camera.projectionMatrix.equals(walking));
+      state.x=0;
+      walk.draw();
+      assert(camera.projectionMatrix.equals(original));
+    });
+  }
+}

@@ -18,12 +18,7 @@ canvas:active{cursor:grabbing}
 .walk #cover{opacity:0;pointer-events:none}
 #cover img{pointer-events:none}
 #cover #wash{object-fit:cover;filter:blur(40px) brightness(.34);transform:scale(1.15);transition:opacity .4s}
-#cover #print{object-fit:contain;inset:50% auto auto 50%;transform:translate(-50%,-50%)}
-/* Align the full print to the walk's 3:2 film gate before dissolving.
-   The vertical field in pose() is limited to 0.82–1.52 film heights. */
-.walk #cover #print{width:max(100%,calc(150vh / 1.52));height:clamp(100%,calc(100vw / 1.5),calc(100vh / .82))}
-body.walk:not(.opening) #cover #print{transition:width .36s ease-out,height .36s ease-out}
-body.walk:not(.opening) #cover{transition:opacity .27s .32s ease-out}
+#cover #print{object-fit:contain}
 .clean #cover{cursor:zoom-out}
 .clean #cover #wash{opacity:0}
 #title{position:absolute;left:calc(var(--left) + 3px);bottom:calc(var(--bottom) + var(--bar) + clamp(20px,3vh,36px));pointer-events:none;text-shadow:0 2px 20px #000a,0 1px 5px #0007;transition:opacity .65s}

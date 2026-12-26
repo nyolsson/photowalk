@@ -130,7 +130,10 @@ function water(rx,rz,h,ox,oz,type){
  const mat=new T.ShaderMaterial({side:T.DoubleSide,vertexShader:shared,
  uniforms:{...reflected,stone:{value:tex.basalt},type:{value:type}},
  fragmentShader:`varying vec3 pt;uniform sampler2D mirror,stone;uniform vec2 resolution;uniform float tm,type;
-  float ripple(vec2 p){return sin(37.*length(p)-tm*7.)*exp(-length(p)*2.);}
+  vec2 ripple(vec2 p){
+   float d=length(p);
+   return p/max(.01,d)*exp(-2.*d)*(sin(37.*d-tm*8.)+.42*sin(61.*d-tm*12.));
+  }
   void main(){
    vec2 q=mat2(.9913,-.1316,.1316,.9913)*(vec2(pt.x,-pt.z)-vec2(-1.91,9.83));
    vec2 p=abs(q);
@@ -139,8 +142,18 @@ function water(rx,rz,h,ox,oz,type){
    float pool=1.-smoothstep(.25,1.,length(q/vec2(4.8,1.93)));
    float t=tm*.28;
    float g=texture2D(stone,vec2(.35,.6)+q*.17+vec2(t*.09,.08*t)).x;
-   float r=type<.5?ripple(p-vec2(5.09,.49)):ripple(p-vec2(1.21,0.))+ripple(p-vec2(2.33,.574));
-   vec2 n=.012*vec2(sin(q.y*23.+sin(q.x*5.)+t*3.),cos(q.x*14.-t*2.+sin(q.y*17.)))+.032*g+.013*r;
+   // Each tier receives its own jets. Distort the reflection radially
+   // away from each landing rather than sliding it on a diagonal.
+   vec2 d=type<.5?p-vec2(5.013,.52):type<1.5?p-vec2(1.21,0.):p;
+   vec2 r=ripple(d);
+   float hit=length(d);
+   if(type>.5 && type<1.5){
+    vec2 a=p-vec2(2.33,.574),b=p-vec2(2.813,0.);
+    r+=ripple(a)+ripple(b);
+    hit=min(hit,min(length(a),length(b)));
+   }
+   r*=sign(q);
+   vec2 n=.012*vec2(sin(q.y*23.+sin(q.x*5.)+t*3.),cos(q.x*14.-t*2.+sin(q.y*17.)))+.032*(g-.5)+.018*r;
    vec3 col=mix(vec3(.053,.098,.107),vec3(.228,.224,.235),nearSide);
    col=mix(col,vec3(.054,.052,.064),pool*.74);
    if(type>.5)col=mix(vec3(.299,.257,.28),vec3(.571,.47,.467),1.-smoothstep(1.,3.7,p.x));
@@ -149,9 +162,8 @@ function water(rx,rz,h,ox,oz,type){
    vec2 screen=clamp(gl_FragCoord.xy/resolution+n,.002,.998);
    vec3 refl=textureLod(mirror,screen,2.1+g).rgb;
    col=mix(col,refl*vec3(1.13,.99,.88),.23+.32*fres);
-   float hit=type<.5?length(p-vec2(5.09,.49)):min(length(p-vec2(1.21,0.)),length(p-vec2(2.33,.574)));
-   col+=vec3(.43,.42,.4)*exp(-hit*6.5)*(.825+.34*r);
-   col+=(r*.054+g*.071)+vec3(.53,.46,.44)*pow(max(0.,sin(218.*n.x)*cos(136.*n.y)),9.)*.28;
+   col+=vec3(.43,.42,.4)*exp(-hit*6.5)*(.65+.49*length(r));
+   col+=(dot(r,vec2(.032,.042))+g*.071)+vec3(.53,.46,.44)*pow(max(0.,sin(218.*n.x)*cos(136.*n.y)),9.)*.28;
    gl_FragColor=vec4(col,1.);
  }`})
  scene.userData.surface.add(new T.Mesh(g,mat))
@@ -162,24 +174,68 @@ water(.84,.522,.734,0,0,2)
 // Parabolic jets feed the pool from each end. Their mesh stays attached to
 // the spouts even when the viewer passes around the back of the boat.
 const jetMat=new T.ShaderMaterial({uniforms:{tm:time},transparent:true,depthWrite:false,
- side:T.DoubleSide,vertexShader:`varying vec2 st;void main(){st=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
- fragmentShader:`varying vec2 st;uniform float tm;
- void main(){float wave=sin(st.x*26.-4.7*tm+sin(st.y*23.-tm*3.));
- float streak=pow(max(0.,cos(st.y*12.566+.61*wave)),9.);
- float spray=smoothstep(.8,1.,st.x);
- gl_FragColor=vec4(vec3(.93,.854,.795)+wave*.059+.13*streak,.18+.07*wave+.11*streak+.093*spray);}`})
-const streams={position:[],uv:[],index:[]}
+ vertexShader:`uniform float tm;attribute vec3 flow;varying vec3 st;
+ void main(){
+  float age=uv.x;
+  float phase=44.*(age*flow.x-tm)+flow.y;
+  float wave=sin(phase+sin(phase*.61+6.283*uv.y));
+  vec3 p=position+normal*flow.z*age*(.29*wave-.34);
+  st=vec3(age,uv.y,phase);
+  gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
+ }`,
+ fragmentShader:`varying vec3 st;
+ void main(){
+  float wave=sin(st.z+sin(6.283*st.y+st.z*.61));
+  float streak=pow(max(0.,cos(st.y*12.566+1.2*wave)),7.);
+  float core=(1.-.78*st.x)*(.28+.13*wave+.27*streak);
+  gl_FragColor=vec4(vec3(.93,.87,.84)+.075*wave+.13*streak,core);
+ }`})
+const streams={position:[],normal:[],flow:[],uv:[],index:[]}
+// Use Pantheon's gravity and velocity-aligned Gaussian spray. The GPU
+// advances each drop from a fixed seed, so pausing the walk freezes it too.
+const drops=new T.InstancedBufferGeometry(),origins=[],velocities=[],params=[]
+let seed=0x524f4d45
+function random(){
+ seed=(Math.imul(seed,1664525)+1013904223)>>>0
+ return seed/4294967296
+}
+const gravity=9.81
 function jet(x,b,y,X,B,h,lift,rad){
  let path=[]
  for(let i=0;i<=28;i++){
   let t=i/28,q=L(mix(x,X,t),mix(b,B,t),mix(y,h,t)+lift*4*t*(1-t))
   path.push(new T.Vector3(q[0],q[1]-eye,-q[2]))
  }
- const tube=new T.TubeGeometry(new T.CatmullRomCurve3(path),28,rad,8,false)
+ const curve=new T.CatmullRomCurve3(path)
+ const tube=new T.TubeGeometry(curve,28,rad,8,false)
+ const duration=sqrt(8*lift/gravity),phase=random()*TAU
  const start=streams.position.length/3
  streams.position.push(...tube.attributes.position.array)
- streams.uv.push(...tube.attributes.uv.array)
+ streams.normal.push(...tube.attributes.normal.array)
+ // TubeGeometry spaces rings by distance. Recover elapsed flight time
+ // for the texture so it accelerates with the drops on the way down.
+ for(let i=0;i<=28;i++){
+  const age=curve.getUtoTmapping(i/28)
+  for(let j=0;j<=8;j++){
+   streams.uv.push(age,j/8)
+   streams.flow.push(duration,phase,rad)
+  }
+ }
  for(const index of tube.index.array)streams.index.push(start+index)
+ const launch=path[0],impact=path[28]
+ const velocity=impact.clone().sub(launch).divideScalar(duration)
+ velocity.y+=.5*gravity*duration
+ const count=Math.round(2100*rad)
+ for(let i=0;i<count;i++){
+  const bounce=i%3===0,angle=random()*TAU
+  const speed=bounce?.23+.87*random():rad*(.4+2.6*random())/duration
+  const vy=bounce?.28+1.34*random():velocity.y
+  const life=bounce?2*vy/gravity:duration
+  const origin=bounce?impact:launch
+  origins.push(origin.x,origin.y,origin.z)
+  velocities.push((bounce?0:velocity.x)+cos(angle)*speed,vy,(bounce?0:velocity.z)+sin(angle)*speed)
+  params.push(life,random(),(.003+.006*random())*(bounce?.82:1),.16+.44*random())
+ }
 }
 for(const j of [-1,1]){
  for(const side of [-1,1]){
@@ -190,10 +246,43 @@ for(const j of [-1,1]){
  jet(j*.921,0,.766,j*1.21,0,.17,.082,.028)
 }
 for(let i=0;i<6;i++)jet(0,0,.8,.087*sin(TAU*i/6),.081*cos(TAU*i/6),.735,.385,.025)
-// Keep the tube profiles intact but submit the whole spray in one draw.
+// One draw for the stream cores, one for all spray and rebounds.
 const spray=new T.BufferGeometry()
 spray.setAttribute('position',new T.Float32BufferAttribute(streams.position,3))
+spray.setAttribute('normal',new T.Float32BufferAttribute(streams.normal,3))
+spray.setAttribute('flow',new T.Float32BufferAttribute(streams.flow,3))
 spray.setAttribute('uv',new T.Float32BufferAttribute(streams.uv,2))
 spray.setIndex(streams.index)
 scene.add(new T.Mesh(spray,jetMat))
+
+drops.setAttribute('position',new T.Float32BufferAttribute([-1,-1,0,1,-1,0,1,1,0,-1,1,0],3))
+drops.setIndex([0,1,2,0,2,3])
+drops.setAttribute('origin',new T.InstancedBufferAttribute(new Float32Array(origins),3))
+drops.setAttribute('velocity',new T.InstancedBufferAttribute(new Float32Array(velocities),3))
+drops.setAttribute('params',new T.InstancedBufferAttribute(new Float32Array(params),4))
+drops.instanceCount=origins.length/3
+drops.boundingSphere=new T.Sphere(new T.Vector3(cx,.5-eye,-cz),6)
+const dropMat=new T.ShaderMaterial({uniforms:{tm:time,resolution:reflected.resolution},transparent:true,depthWrite:false,
+ vertexShader:`uniform float tm;uniform vec2 resolution;
+ attribute vec3 origin,velocity;attribute vec4 params;
+ varying vec2 uvDrop;varying float opacityDrop;
+ void main(){
+  float age=fract(tm/params.x+params.y),t=age*params.x;
+  vec3 v=velocity-vec3(0.,${gravity}*t,0.);
+  vec4 point=modelViewMatrix*vec4(origin+(velocity+v)*(.5*t),1.);
+  v=mat3(modelViewMatrix)*v;
+  vec2 motion=v.xy+point.xy*(v.z/max(.01,-point.z));
+  float speed=length(motion);
+  vec2 dir=speed>.001?motion/speed:vec2(0.,1.);
+  float radius=max(params.z,-point.z*2./(resolution.y*projectionMatrix[1][1]));
+  uvDrop=position.xy;
+  point.xy+=2.*(dir*uvDrop.y*(radius+.005*speed)+vec2(dir.y,-dir.x)*uvDrop.x*radius);
+  opacityDrop=params.w*min(1.,9.*min(age,1.-age))*params.z/radius;
+  gl_Position=projectionMatrix*point;
+ }`,
+ fragmentShader:`varying vec2 uvDrop;varying float opacityDrop;
+ void main(){
+  gl_FragColor=vec4(1.,.954,.916,opacityDrop*exp(-3.*dot(uvDrop,uvDrop)));
+ }`})
+scene.userData.surface.add(new T.Mesh(drops,dropMat))
 }

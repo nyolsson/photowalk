@@ -59,7 +59,9 @@ function cameraSetup(remaining=0){
  d-=3.78*remaining
  zoom*=1-.19*remaining
  camera.position.set(x,streetHeight(x,d),-d);camera.rotation.set(pitch,-yaw,0,'YXZ')
- const {scale,center}=lens(),f=F*scale*zoom
+ const walk=lens()
+ const {scale,center}=MuseumVisit.frameLens(vw,vh,FW,FH,walk.scale,walk.center,hypot(state.x,state.d))
+ const f=F*scale*zoom
  let o=vw*.5-(center-CX)*f/F,top=vh*.5+(CY-FH/2)*f/F
  // Keep precision on the fine stonework and still enclose the 208 m sky.
  const near=.1,q=near/f

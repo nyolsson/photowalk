@@ -60,7 +60,9 @@ function cameraSetup(remaining=0){
  d-=8*remaining
  zoom*=1-.19*remaining
  camera.position.set(x,streetHeight(x,d)+eye,-d);camera.rotation.set(pitch,-yaw,0,'YXZ')
- const {scale,center}=lens(),f=F*scale*zoom
+ const walk=lens()
+ const {scale,center}=MuseumVisit.frameLens(vw,vh,FW,FH,walk.scale,walk.center,hypot(state.x,state.d))
+ const f=F*scale*zoom
  let o=vw*.5-(center-CX)*f/F,top=vh*.5+(CY-FH/2)*f/F
  const q=.047/f
  camera.projectionMatrix.makePerspective(-o*q,(vw-o)*q,top*q,(top-vh)*q,.047,330)
@@ -206,10 +208,12 @@ function animate(t){
  let dt=clamp((t-clock)*.001,0,.06);clock=t
  if(!player.ready||!walking||info.open||document.hidden)return
  stepEntrance(t);player.navigation.step(dt,t);step(dt);time.value+=dt
- // Finish the handoff even after a short tap. Stopping mid-pace should
- // never leave the print half visible over the model.
- if(departure<1&&(departure>0||hypot(state.x,state.d)>.01)){
-  departure=MuseumVisit.motionEnabled?min(1,departure+dt/.205):1
+ // Settle on a single view after a tap, including when walking back
+ // inside the same tolerance as the camera position indicator.
+ const goal=hypot(state.x,state.d)<.06?0:1
+ if(departure!==goal){
+  const fade=MuseumVisit.motionEnabled?dt/.205:1
+  departure=goal?min(1,departure+fade):max(0,departure-fade)
   dirty=2
  }
  let moving=dirty>0

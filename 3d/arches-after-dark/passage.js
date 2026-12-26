@@ -8,11 +8,11 @@ window.romePassage = function romePassage(player, {id, step}) {
   const stops = [
     { id:'arches-after-dark', title:'Arches After Dark', time:'7:55 pm',
       lens:'RF 24–70mm F2.8 L IS USM', settings:'46 mm · f/8 · 3.2 s · ISO 100',
-      x:0, d:0, y:2.5465, yaw:0, pitch:.0253, roll:.0125, f:1556.6764, cy:712.1643 },
+      x:0, d:0, y:2.5465, yaw:0, pitch:.0253, roll:.0125, f:1556.6764, cy:712.1643, ratio:4300/2868 },
     { id:'colosseum-at-blue-hour', title:'Colosseum at Blue Hour', time:'8:01 pm',
       lens:'EF 16–35mm f/4L IS USM', settings:'23 mm · f/8 · 2 s · ISO 100',
       x:39.409*c+66.7967*s, d:66.7967*c-39.409*s, y:1.4983, yaw:bearing-.2285,
-      pitch:.122, roll:-.0051, f:750.6817, cy:829.157 }
+      pitch:.122, roll:-.0051, f:750.6817, cy:829.157, ratio:4300/2867 }
   ];
   street.position.set(-15.9422,0,104.306);
   street.rotation.y = bearing;
@@ -30,11 +30,11 @@ window.romePassage = function romePassage(player, {id, step}) {
   at(origin);
 
   // The two photographs have different crops and vertical lens shifts.
-  // Fit to 1500 x 1000 film coordinates, including both principal points.
-  function pose(cam,x,d,y,yaw,pitch,roll,f,cy,ratio=1.5) {
+  // Keep the optical centre in the same 1000-unit film coordinates as f.
+  function pose(cam,x,d,y,yaw,pitch,roll,f,cy,ratio,height=1) {
     cam.position.set(-15.9422+c*x-s*d,y,104.306-s*x-c*d);
     cam.rotation.set(pitch,bearing-yaw,roll,'YXZ');
-    const half = 500 * Math.min(1.52,Math.max(.82,1.5/ratio));
+    const half = 500 * height;
     cam.fov = 360/Math.PI*Math.atan(half/f);
     cam.aspect = ratio;
     cam.updateProjectionMatrix();
@@ -166,9 +166,9 @@ window.romePassage = function romePassage(player, {id, step}) {
   }
 
   function build() {
-    const projectors = stops.map(({x,d,y,yaw,pitch,roll,f,cy}) => {
+    const projectors = stops.map(({x,d,y,yaw,pitch,roll,f,cy,ratio}) => {
       const lens = camera.clone();
-      pose(lens,x,d,y,yaw,pitch,roll,f,cy);
+      pose(lens,x,d,y,yaw,pitch,roll,f,cy,ratio);
       return new T.Matrix4().multiplyMatrices(lens.projectionMatrix,lens.matrixWorldInverse);
     });
     const uniforms = {
@@ -214,7 +214,14 @@ window.romePassage = function romePassage(player, {id, step}) {
     widthRatio.value = aspect;
     const turning = Math.hypot(2*Math.sin(.5*(yaw-lens.yaw)),pitch,zoom-1);
     const exposure = (1-smooth(0,1.75,Math.min(a,b)))*(1-smooth(0,.12,turning));
-    frame.value.set(Math.min(1.52,Math.max(.82,1.5/aspect)),i ? -exposure : exposure);
+    // Match the contained print at either tripod, including portrait screens.
+    // Release the framing by distance only, so looking around cannot zoom.
+    const fit = Math.max(1,lens.ratio/aspect);
+    const walkHeight = T.MathUtils.clamp(1.5/aspect,.82,1.52);
+    // Blue Hour's wider lens needs a longer blend on tall screens. Both
+    // views reach the same walking lens before the 38.8 m midpoint.
+    const height = T.MathUtils.lerp(fit,walkHeight,i ? smooth(0,37,b) : free);
+    frame.value.set(height,i ? -exposure : exposure);
     // Ease out of the off-centre crop when tilting to the pavement or
     // zenith. Blend angles so dragging up keeps moving the view up.
     const aim = free+(1-free)*smooth(0,pitch<0 ? .46 : 1.04,Math.abs(pitch));
@@ -226,7 +233,7 @@ window.romePassage = function romePassage(player, {id, step}) {
       smooth(.01,.21,-tilt)*(1-smooth(.43,1.16,-tilt));
     const centre=500+f*Math.tan(offset-shift);
     pose(camera,x,d,1.4983+ground(d)+.1*(1-smooth(0,56,d)),yaw,
-      tilt+shift,mix(lens.roll,0),f,centre,aspect);
+      tilt+shift,mix(lens.roll,0),f,centre,aspect,height);
     if (printOverlay) printOverlay.visible = frame.value.y !== 0;
     cullBatches();
     player.renderer.render(scene,camera);
