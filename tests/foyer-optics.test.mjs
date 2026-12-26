@@ -66,7 +66,7 @@ test('R5 uses the Through the Frame drawing without loading photos',()=>{
   assert.match(html,/5\.76M dots/);
   assert.match(html,/up to 120 fps/);
   assert.match(html,/Magnesium alloy/);
-  assert.match(html,/Dust &amp; drip seals/);
+  assert.doesNotMatch(html,/drip seals|card covers/i);
   const context = {scale(){}, translate(){}};
   let rendered;
   window.drawFoyerBody = ctx => { rendered = ctx; };

@@ -178,7 +178,6 @@
         ['OLED EVF','5.76M dots · 0.76× · up to 120 fps'],
         ['8K RAW video','Up to 29.97 fps'], ['Card slots','CFexpress Type B + SD UHS-II'],
         ['Chassis','Magnesium alloy'],
-        ['Dust &amp; drip seals','Buttons, ports, battery &amp; card covers'],
         ['W × H × D','138.5 × 97.5 × 88 mm'], ['Weight (body only)','650 g']
       ],
       links: [
