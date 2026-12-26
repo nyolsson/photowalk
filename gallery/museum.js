@@ -713,7 +713,7 @@ function updateWalkControls(inMotion) {
 // Small transparent sprites follow the museum camera. Their idle clock never
 // wakes WebGL, the map, print loading or the crossing into a photograph.
 function museumGuests() {
-  const groups = [
+  const routes = [
     // Start and end prints, heights, phase, seconds per leg and wall distance.
     [48,50,[351,322],4,17], [58,59,[338],11,19],
     [34,36,[354,218,324],2,16], [22,40,[334],8,18],
@@ -722,14 +722,28 @@ function museumGuests() {
     [43,45,[343,229],7,21,735], [55,56,[329],14,16,510],
     [24,25,[339,353],12,17,545], [29,28,[326,233],5,20,740],
     [1,23,[345,319,243],9,19,670], [11,12,[332,358],1,18,535]
-  ].map(([a,b,heights,phase,period,standOff=600],id)=>{
-    const from=photos[a-1], to=photos[b-1];
-    const [nx,,nz]=from.n;
-    const dx=to.x-from.x, dz=to.z-from.z, length=Math.hypot(dx,dz);
-    return {from,nx,nz,dx,dz,length,phase,period,id,standOff,
-      people:heights.map((height,i)=>({height,i,offset:(i-(heights.length-1)/2)*188}))};
+  ].map(([a,b,...settings])=>[photos[a-1],photos[b-1],...settings]);
+  // Follow the first two left bays even when the exhibition is rehung.
+  routes.push([interactive.prints[0],interactive.prints[1],[232,352,324],8,16]);
+  const byRoom={};
+  routes.forEach(([from,to,heights,phase,period,standOff=600],id)=>{
+    const people=heights.map((height,i)=>{
+      const offset=(i-(heights.length-1)/2)*188;
+      function spot(frame) {
+        // Stagger the trio against each angled wall so the silhouettes
+        // stay separate from the doorway, even with the portrait lens.
+        const gap=frame.row===4 ? (frame===from?1000+i*95:960+i*45)
+          : standOff+(height<260?-105:i*42);
+        const [nx,,nz]=frame.n;
+        return [frame.x+nx*gap+nz*offset,frame.z+nz*gap-nx*offset];
+      }
+      const [x,z]=spot(from), [endX,endZ]=spot(to);
+      const dx=endX-x, dz=endZ-z;
+      return {height,i,offset,x,z,dx,dz,length:Math.hypot(dx,dz)};
+    });
+    (byRoom[from.row]??=[]).push({from,to,people,phase,period,id});
   });
-  const byRoom=rooms.map((_,row)=>groups.filter(g=>g.from.row===row));
+  const doorway=[...byRoom[1],...byRoom[4]];
   let active=[];
   const smooth=t=>{ t=Math.max(0,Math.min(1,t)); return t*t*(3-2*t); };
   let timer=0, focus;
@@ -817,28 +831,30 @@ function museumGuests() {
   function update(now, idle=false) {
     clearTimeout(timer);
     if (document.hidden || visit.active || entrance || guide.open || viewer.open || index.open ||
-        !motionEnabled() || inGallery() || z>=depth || !render.ready?.()) return stop();
-    const room=Math.floor((z+thick/2)/M);
+        !motionEnabled() || z>=depth || !render.ready?.()) return stop();
+    const room=inGallery()?4:Math.floor((z+thick/2)/M);
     const s=Math.sin(yaw), c=Math.cos(yaw), sp=Math.sin(pitch), cp=Math.cos(pitch);
     const F=focalLength(), half=innerWidth/2, mid=innerHeight/2;
     if (!idle) focus=hangings[pickPhoto({dx:s*cp,dy:sp,dz:-c*cp})];
     let delay=500;
-    if (active!==byRoom[room]) {
+    // Ease the trio into view on foot before crossing the room boundary.
+    const reveal=room===1 ? smooth((x-middleWidth+thick)/thick)
+      *smooth((interactive.cut-Math.abs(z-interactive.z0))/110) : 1;
+    const nearby=room===1 && reveal>0 ? doorway : byRoom[room];
+    if (active!==nearby) {
       stop();
-      active=byRoom[room] ?? [];
+      active=nearby ?? [];
     }
     for (const g of active) {
       for (const p of g.people) {
         const time=now/1000+g.phase-p.i*.31;
         const leg=Math.floor(time/g.period), t=time-leg*g.period;
         const direction=leg%2?-1:1;
-        const duration=g.length/205+1;
+        const duration=p.length/205+1;
         const ramp=Math.max(0,Math.min(1,t,duration-t));
         const distance=t<1?t*t/2:t<duration-1?t-.5:duration-1-Math.max(0,duration-t)**2/2;
         const u=direction>0?distance/(duration-1):1-distance/(duration-1);
-        const gap=g.standOff+(p.height<260?-105:p.i*42);
-        const X=g.from.x+g.dx*u+g.nx*gap+g.nz*p.offset;
-        const Z=g.from.z+g.dz*u+g.nz*gap-g.nx*p.offset;
+        const X=p.x+p.dx*u, Z=p.z+p.dz*u;
         const dx=X-x,dz=Z-z, forward=dx*s-dz*c, lateral=dx*c+dz*s;
         const base=forward*cp-cameraHeight*sp, top=base+p.height*sp;
         const far=Math.hypot(dx,dz);
@@ -848,7 +864,7 @@ function museumGuests() {
         const h=F*p.height*forward/(base*top);
         const centre=half+F*lateral/((base+top)/2);
         // Clear the print and label only on approach or zoom, independent of screen centre.
-        let clearance=1;
+        let clearance=g.from.row===4 ? reveal : 1;
         if (focus) {
           const [nx,,nz]=focus.n;
           const toward=-(dx*nx+dz*nz);
@@ -859,7 +875,7 @@ function museumGuests() {
             const ratio=toward/wall;
             const offset=(dx-(focus.x-x)*ratio)*nz-(dz-(focus.z-z)*ratio)*nx;
             const edge=focus.width/2+(offset>0?145:0);
-            clearance=1-close*(1-smooth((Math.abs(offset)-edge*ratio-85)/145));
+            clearance*=1-close*(1-smooth((Math.abs(offset)-edge*ratio-85)/145));
           }
         }
         for (const work of obstacles) {
@@ -877,8 +893,9 @@ function museumGuests() {
           view.after(el);
         }
         const turn=smooth(ramp);
-        const facing=(g.dx*c+g.dz*s)*direction/g.length;
-        const gaze=(-g.nx*c-g.nz*s)*.95-p.offset/850;
+        const facing=(p.dx*c+p.dz*s)*direction/p.length;
+        const [nx,,nz]=(u<.5?g.from:g.to).n;
+        const gaze=(-nx*c-nz*s)*.95-p.offset/850;
         const side=Math.round(Math.max(-1,Math.min(1,gaze+(facing-gaze)*turn))*10)/10;
         const rest=t-duration-p.i*.24;
         const amount=Math.round(8*smooth((rest-.6)/.8)*smooth((4.9-rest)/.8))/8;

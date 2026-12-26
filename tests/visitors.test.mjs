@@ -19,6 +19,7 @@ function museum() {
       createElement:()=>({style:{},setAttribute(){},getContext:()=>brush})
     },
     render:{ready:()=>true}, innerWidth:1280,innerHeight:720,
+    walls:{has:()=>true}, navigator:{connection:{saveData:true}},
     visit:{active:false},guide:{},viewer:{},index:{},motionEnabled:()=>true,
     setTimeout(fn){timers.add(fn);return fn;},clearTimeout:fn=>timers.delete(fn)
   });
@@ -26,10 +27,12 @@ function museum() {
   for(const file of ['collection','../3d/registry','frames','interactive','afterlight'])run(read(file));
   run(part('const { photoTitles,','const keys =')+
     part('const blockers =','// One visitor preference')+
+    part('function viewingSpot(', 'function approach(')+
+    part('function roomStart()', 'function atDoor()')+
     part('function museumGuests()', 'function frame(now)').replace('return {update,stop}', 'return {update,stop,byRoom}'));
   run('x=photos[8].x; z=photos[8].z+2070; yaw=.48; pitch=-.075');
-  function visible(){
-    run('guests.update(5900)');
+  function visible(now=5900){
+    run('guests.update('+now+')');
     return sprites.filter(el=>!el.hidden);
   }
   return {env,run,visible,timers,brush,build:()=>run(part('function architecture()', 'function createProgram(')+'architecture();')};
@@ -69,9 +72,60 @@ test('guest clock is independent of rendering and stops outside active museum vi
   assert.equal(visible().length,0);
   assert.equal(timers.size,0);
   env.motionEnabled=()=>true;
-  run('x=middleWidth+500;z=interactive.z0');
+  run('x=left;z=end-470');
   assert.equal(visible().length,0);
   assert.equal(timers.size,0);
+});
+
+test('Through the Frame has one moving trio left of the arch that clears on approach and exit',()=>{
+  const {env,run,visible,timers,build}=museum();
+  const model=build();
+  run('blockers').push(...model.faces.filter(q=>[1,2,17].includes(q.type) && q.d[1]<0));
+  run('x=roomStart(); z=interactive.z0; yaw=Math.PI/2; pitch=.102; walkOverview=true');
+  const trio=visible();
+  assert.equal(trio.length,3);
+  assert.equal(timers.size,1);
+  const first=trio.map(el=>el.style.transform);
+  visible(12200);
+  assert(trio.every((el,i)=>el.style.transform!==first[i]));
+  for (const [w,h] of [[1280,720],[375,812]]) {
+    env.innerWidth=w;
+    env.innerHeight=h;
+    for (const time of [5900,9600,12200]) {
+      const figures=visible(time);
+      assert.equal(figures.length,3);
+      for (const el of figures) {
+        const [,left,scale]=el.style.transform.match(/translate3d\(([^p]+)px,.*scale\(([^)]+)\)/);
+        const centre=Number(left)+el.width*Number(scale)/2;
+        assert(centre>0 && centre<w*.4,'stay in view and left of the centre print');
+        assert.match(el.style.cssText,/pointer-events:none/);
+      }
+    }
+  }
+  env.motionEnabled=()=>false;
+  assert.equal(visible().length,0);
+  assert.equal(timers.size,0);
+  env.motionEnabled=()=>true;
+  assert.equal(visible().length,3);
+  const opacity=trio.map(el=>Number(el.style.opacity));
+  run('x=middleWidth-thick/2; walkOverview=false; pitch=0');
+  visible();
+  for (const [i,el] of trio.entries()) {
+    assert(!el.hidden && el.style.opacity>0 && el.style.opacity<opacity[i]);
+  }
+  run('x=middleWidth-1750; pitch=.08');
+  visible();
+  assert(trio.every(el=>el.hidden));
+  for (const [w,h] of [[1280,720],[375,812]]) {
+    env.innerWidth=w;
+    env.innerHeight=h;
+    for (const p of run('interactive.tour')) {
+      env.print=p;
+      run('({x,z,yaw}=preparePrintView(print))');
+      assert.equal(run('pickPhoto(rayAt(innerWidth/2,innerHeight/2))'),p.slot);
+      for (const time of [5900,9600,12200]) assert.equal(visible(time).length,0,p.title);
+    }
+  }
 });
 
 test('after a single camera frame the guest timer animates poses and walking by itself',()=>{
@@ -96,22 +150,20 @@ test('after a single camera frame the guest timer animates poses and walking by 
   assert(family.every(el=>el.hidden));
 });
 
-test('four small parties per hall have separate, unobstructed routes',()=>{
+test('four parties per main hall and one in Through the Frame have unobstructed routes',()=>{
   const {run,build}=museum();
   build();
   const clear=run('clear'), halls=run('guests.byRoom');
-  assert.deepEqual(Array.from(halls,h=>h.reduce((n,g)=>n+g.people.length,0)),[6,8,10]);
-  for (const hall of halls) {
-    assert.equal(hall.length,4);
+  assert.deepEqual(Object.values(halls).map(h=>h.reduce((n,g)=>n+g.people.length,0)),[6,8,10,3]);
+  for (const [row,hall] of Object.entries(halls)) {
+    assert.equal(hall.length,row==='4'?1:4);
     const prior=[];
     for (const group of hall) {
-      const {from,dx,dz,nx,nz,people,standOff}=group;
+      const {from,people}=group;
       assert(people.length<=3);
       const path=[];
       for (const p of people) for(let i=0;i<=32;i++) {
-        const gap=standOff+(p.height<260?-105:p.i*42);
-        const X=from.x+dx*i/32+nx*gap+nz*p.offset;
-        const Z=from.z+dz*i/32+nz*gap-nx*p.offset;
+        const X=p.x+p.dx*i/32, Z=p.z+p.dz*i/32;
         assert(clear(X,Z),'blocked near print '+(from.id+1));
         assert(prior.every(([a,b])=>Math.hypot(X-a,Z-b)>500),'crowded near print '+(from.id+1));
         path.push([X,Z]);
