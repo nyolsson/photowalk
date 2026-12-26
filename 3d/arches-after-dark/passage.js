@@ -20,7 +20,7 @@ window.romePassage = function romePassage(player, {id, step}) {
   const origin = Number(id === stops[1].id);
   const state = {}, smooth = (a,b,t) => T.MathUtils.smoothstep(t,a,b);
   const dist = (a,b) => Math.hypot(a.x-b.x,a.d-b.d);
-  let stop = origin, walking = false, trip, dirty = 2, last = 0, aspect = 1.5;
+  let stop = origin, walking = false, trip, landing, dirty = 2, last = 0, aspect = 1.5;
   const at = i => Object.assign(state,{x:stops[i].x,d:stops[i].d,yaw:stops[i].yaw,pitch:0,zoom:1});
   const refresh = (frames=3) => {
     dirty = Math.max(dirty,frames);
@@ -264,10 +264,14 @@ window.romePassage = function romePassage(player, {id, step}) {
     if (notify) $('arrival').textContent = 'You reached '+here.title+'. Exit to the museum through this photograph.';
   }
 
-  function interrupt() {
+  function finish() {
     trip = null;
     $('action').textContent = 'Walk to';
     $('direction').setAttribute('d','M4 12h16m-7-7 7 7-7 7');
+  }
+  function interrupt() {
+    landing = null;
+    finish();
   }
   function clearMotion() {
     interrupt();
@@ -340,10 +344,43 @@ window.romePassage = function romePassage(player, {id, step}) {
   }
   $('path').onclick = () => trip ? interrupt() : crossing(1-stop);
 
-  // The guide still owns the route, but a visitor who turns the camera
-  // keeps that view even as the route bends and reaches the next print.
+  // Keep the visitor's view through the bends. Another drag or wheel
+  // gesture starts from the current angle, even during the last turn.
   function lookAround() {
-    if (trip) trip.freeLook = true;
+    landing = trip?.i == null ? null : {i:trip.i};
+  }
+
+  const turnTime = i => i ? 2.2 : 3.8;
+  function frameLanding(dt) {
+    if (player.navigation.looking) {
+      if (trip) landing.start = null;
+      else landing = null; // Still holding at arrival. Leave the camera alone.
+      return;
+    }
+    // Let the touch filter consume the last pixels before sampling the view.
+    if (player.navigation.pending) return;
+    const {i} = landing;
+    if (!landing.start) {
+      const remaining = trip ? trip.duration-trip.time : 0;
+      if (remaining > turnTime(i)) return;
+      const {yaw,pitch,zoom} = state, delta = stops[i].yaw-yaw;
+      const turn = Math.atan2(Math.sin(delta),Math.cos(delta));
+      landing.start = {yaw,pitch,zoom,turn};
+      // A late release can finish turning at the tripod without a snap.
+      landing.duration = Math.max(remaining+dt,.5,.6*Math.hypot(turn,pitch));
+      landing.time = 0;
+    }
+    landing.time += dt;
+    const {yaw,pitch,zoom,turn} = landing.start;
+    const blend = smooth(0,landing.duration,landing.time);
+    state.yaw = yaw+turn*blend;
+    state.pitch = pitch*(1-blend);
+    state.zoom = T.MathUtils.lerp(zoom,1,blend);
+    if (!trip && blend===1) {
+      at(i);
+      landing = null;
+    }
+    refresh(1);
   }
 
   function travel(dt) {
@@ -362,9 +399,9 @@ window.romePassage = function romePassage(player, {id, step}) {
       return;
     }
     state.x = point.x; state.d = point.y;
-    if (!trip.freeLook) {
+    if (!landing) {
       const reveal = smooth(30,61,state.d)*(1-smooth(6,47,state.x));
-      const lead = duration ? smooth(0,Math.min(.42,(i ? 2.2 : 3.8)/duration),t) : 1;
+      const lead = duration ? smooth(0,Math.min(.42,turnTime(i)/duration),t) : 1;
       const correction = start.yaw-heading(i,start.x,start.d);
       state.yaw = heading(i,state.x,state.d)+(1-lead)*Math.atan2(Math.sin(correction),Math.cos(correction));
       const pitch = i ? .11-.097*reveal : -.045;
@@ -373,7 +410,7 @@ window.romePassage = function romePassage(player, {id, step}) {
       if (t===1) at(i);
     }
     if (t===1) {
-      interrupt();
+      finish();
       arrive(i);
     }
     refresh(1);
@@ -403,6 +440,7 @@ window.romePassage = function romePassage(player, {id, step}) {
     player.navigation.step(dt,now);
     if (trip) travel(dt);
     else step(dt,state.yaw,move);
+    if (landing) frameLanding(dt);
     if (dirty) draw();
   }
 

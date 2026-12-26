@@ -296,6 +296,7 @@ test('the return skyline matches the pavilion and dome lantern in frame 0877', (
   const window = {RomeStreet:{}, romePines:noop};
   const street = new THREE.Group(), ground = () => 1;
   class TextureLoader { load() { return new THREE.Texture(); } }
+  runInNewContext(read('3d/arches-after-dark/forum.js'),{window});
   runInNewContext(read('3d/arches-after-dark/via.js'),{window});
   window.romeVia({...THREE,TextureLoader},street,ground);
   street.updateMatrixWorld();
@@ -325,6 +326,80 @@ test('the return skyline matches the pavilion and dome lantern in frame 0877', (
   check(322,357,true);
   check(531,246,true);
   check(531,211,false);
+});
+
+test('both Rome doorways load the Forum, with a clear view from the Arches tripod', () => {
+  const dir='3d/arches-after-dark/';
+  const window={RomeStreet:{palazzi:'',ridge:''}};
+  for(const id of [arches,blue]) {
+    const page=read('3d/'+id+'/index.html');
+    const scripts=[...page.matchAll(/<script src="\.\.\/arches-after-dark\/([^"?]+)/g)].map(m=>m[1]);
+    assert.ok(scripts.indexOf('assets/via-maps.js')>=0);
+    assert.ok(scripts.indexOf('forum.js')>scripts.indexOf('assets/via-maps.js'));
+    assert.ok(scripts.indexOf('via.js')>scripts.indexOf('forum.js'));
+  }
+  for(const file of ['assets/via-maps','perimeter','pines','forum','via']) {
+    runInNewContext(read(dir+file+'.js'),{window});
+  }
+  const T={...THREE,TextureLoader:class {load(){return new THREE.Texture()}}};
+  const street=new T.Group(),ground=d=>.9482*Math.max(0,1-d/54);
+  window.romePerimeter(T,street,{phase:{value:0},printB:{value:new T.Texture()}},ground,noop,new T.Texture());
+  window.romeVia(T,street,ground,noop);
+  street.updateMatrixWorld();
+  const market=street.getObjectByName('Mercati di Traiano and Torre delle Milizie');
+  const figure=street.getObjectByName('Trajan on the Via dei Fori Imperiali');
+  const ruins=street.getObjectByName('Forum foundations and colonnade');
+  const wall=street.getObjectByName('Brick garden wall');
+  for(const source of [window.RomeMarkets,window.RomeTrajan]) {
+    assert.ok(source?.startsWith('data:image/webp;base64,'));
+  }
+  const triangle=new T.Triangle();
+  for(const mesh of [market,figure,ruins,wall]) {
+    const {attributes,index}=mesh.geometry;
+    assert.ok(attributes.uv.array.every(u=>u>=0 && u<=1));
+    for(let i=0;i<index.count;i+=3) {
+      triangle.setFromAttributeAndIndices(attributes.position,index.getX(i),index.getX(i+1),index.getX(i+2));
+      assert.ok(triangle.getArea()>0,mesh.name+' has a collapsed face at '+i);
+    }
+  }
+  // Guard against the far houses cutting across the lower bays again.
+  const eye=new T.Vector3(0,ground(0)+1.5983,0);
+  function sight(yaw,slope,expected) {
+    const dir=new T.Vector3(-Math.sin(yaw),slope,Math.cos(yaw)).normalize();
+    const hit=new T.Raycaster(eye,dir).intersectObject(street)[0];
+    assert.equal(hit?.object.name,expected.name,`sightline at ${yaw}, ${slope}`);
+    return hit.distance;
+  }
+  // The Forum has moved back along the same bearings. Verify real depth
+  // and dimensions so a lens change or scaled-down proxy cannot pass.
+  const arcade=sight(.479,.043,market);
+  assert.ok(arcade>290 && arcade<305);
+  assert.ok(sight(.479,.122,market)>arcade); // Tower behind the arcade
+  for(const yaw of [.41,.54]) sight(yaw,.04,market);
+  const bronze=sight(.602,.068,figure);
+  assert.ok(bronze>51 && bronze<54);
+  sight(.602,.008,figure); // No rails across the inscription
+  for(const yaw of [.819,.849,.878]) {
+    const shaft=sight(yaw,.076,ruins);
+    assert.ok(shaft>119 && shaft<124);
+  }
+  for(const yaw of [.723,.978]) assert.ok(sight(yaw,.061,ruins)>145);
+  const bounds=new T.Box3().setFromObject(figure);
+  assert.ok(bounds.min.x>-33.5 && bounds.max.x<-25);
+  assert.ok(Math.abs(bounds.max.y-bounds.min.y-5.65)<.05);
+  assert.ok(Math.abs(bounds.min.y-ground(-bounds.getCenter(new T.Vector3()).z))<.08);
+
+  // Sample the brick face on both sides of each bend. The old diagonal
+  // ramp cut in front of this wall at different heights along the walk.
+  const left=new T.Vector3(-1,0,0);
+  for(const [d,x] of [[2,-21.6],[10.7,-21.02],[13.1,-21.2],[29.9,-22.8],[37.5,-24],[51,-28]]) {
+    for(const y of [2.3,4.14,6.65]) {
+      const ray=new T.Raycaster(new T.Vector3(0,y,-d),left);
+      const hit=ray.intersectObjects([wall,street.getObjectByName('Stonework and railings')])[0];
+      assert.equal(hit?.object.name,wall.name,`garden at ${d}, ${y}`);
+      assert.ok(Math.abs(hit.point.x-x)<.01);
+    }
+  }
 });
 
 test('framing the street keeps the centre ray at the chosen pitch while reducing keystone', () => {

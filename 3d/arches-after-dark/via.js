@@ -176,9 +176,8 @@ window.romeVia = function romeVia(T,street,ground,refresh) {
       first=false;
     }
   }
-  terrace([[100,144,.96],[62,174,.54],[7,172,.01],[-41,161,.49],[-102,146,.99]],7);
+  terrace([[100,144,.96],[62,174,.54],[7,172,.01],[-34,161,.49],[-44,152,.58]],7);
   terrace([[76,111,.98],[52,133,.65],[28,134,.38],[10,132,.02]],7);
-  terrace([[-22,113,.01],[-59,119,.47],[-92,106,.99]],3.1);
   const geometry=new T.BufferGeometry();
   geometry.setAttribute('position',new T.Float32BufferAttribute(xyz,3));
   geometry.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
@@ -235,102 +234,18 @@ window.romeVia = function romeVia(T,street,ground,refresh) {
   skyline.name='Vittoriano and Trajan’s Forum';
   group.add(skyline);
 
-  // Around the bend, the two-storey exedra sits below a row of houses
-  // and the Torre delle Milizie. Fold the photograph at the eaves and
-  // cornices, keeping the tower behind the nearer arc of the market.
-  const market = new T.TextureLoader().load(window.RomeMarkets,() => refresh?.());
-  market.colorSpace=T.SRGBColorSpace;
-  market.anisotropy=4;
-  const roof=[
-    [3,250,175],[28,227,173],[64,216,170],[86,218,169],[86,211,169],
-    [116,211,168],[119,242,167],[157,254,165],[184,258,164],[190,286,164],
-    [199,286,164],[199,265,165],[213,267,165],[216,289,165],[266,298,165],
-    [366,289,166],[376,281,165],[437,271,163],[477,266,165],
-    [479,224,178],[485,210,178],[487,167,178],[496,143,178],[500,133,178],
-    [505,133,177],[514,144,177],[520,148,177],[530,147,177],[533,136,177],
-    [537,136,177],[539,147,177],[545,144,177],[548,164,177],[545,214,177],
-    [552,215,177],[551,268,177],[561,270,166],[644,263,163],[658,282,162],
-    [666,280,168],[666,246,168],[677,233,168],[682,222,168],[686,234,168],
-    [699,246,168],[696,285,168],[750,275,163],[775,258,165],[802,276,165],
-    [817,281,165],[816,254,167],[849,243,168],[882,255,166],[903,255,165],
-    [904,269,164],[964,264,165],[1006,265,171],[1020,334,177]
-  ];
-  const stone=[],film=[],triangles=[];
-  const bearing=.479, sin=Math.sin(bearing), cos=Math.cos(bearing);
-  const marketFocal=2470;
-  function marketBay(x,top,depth) {
-    const n=stone.length/3;
-    // The wings project in front of the semicircular arcade. Return
-    // both end walls into shade behind the trees at the street corners.
-    const curve=Math.min(1,Math.abs(x-495)/274);
-    const end=Math.max(0,(97-x)/97,(x-920)/100);
-    const arc=155-11*curve*curve+25*end;
-    const lip=394-12*curve*curve;
-    const tower=depth>175 && top<270;
-    const back=tower ? 270 : top+(lip-top)*.36;
-    const rows=[[top,depth],[back,depth],[back+6,tower ? 164 : depth],
-      [lip-4,arc+9],[lip,arc-.48],[lip+6,arc-.48],[lip+8,arc],
-      [444,arc],[446,arc-.36],[449,arc-.36],[451,arc],[506,arc],[553,arc-2]];
-    rows.forEach(([y,d],i)=>{
-      const distance=d+70, unit=distance/marketFocal;
-      const lateral=(x-512)*unit;
-      const z=cos*distance-sin*lateral;
-      stone.push(-sin*distance-cos*lateral,ground(-z)+(544-y)*unit,z);
-      film.push(x/1024,(558-y)/438);
-      if(n&&i) {
-        const a=n+i,b=a-rows.length;
-        triangles.push(a-1,b-1,b,a-1,b,a);
-      }
-    });
-  }
-  roof.forEach(([x,y,d],i)=>{
-    if(i) {
-      const [u,v,r]=roof[i-1], count=Math.ceil((x-u)/12);
-      for(let j=1;j<count;j++){
-        const t=j/count;
-        marketBay(u+t*(x-u),v+t*(y-v),r+t*(d-r));
-      }
-    }
-    marketBay(x,y,d);
-  });
-  const arcade=new T.BufferGeometry();
-  arcade.setAttribute('position',new T.Float32BufferAttribute(stone,3));
-  arcade.setAttribute('uv',new T.Float32BufferAttribute(film,2));
-  arcade.setIndex(triangles);
-  const markets=new T.Mesh(arcade,new T.ShaderMaterial({
-    side:T.DoubleSide,uniforms:{photo:{value:market}},
-    vertexShader:`
-      varying vec2 frame;
-      void main(){
-        frame=uv;
-        gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
-      }`,
-    fragmentShader:`
-      varying vec2 frame;
-      uniform sampler2D photo;
-      void main(){
-        vec3 c=texture2D(photo,frame).rgb;
-        if(frame.y>.53 && c.b>.022 && c.b>2.1*c.g && c.b>3.5*c.r) discard;
-        float shade=smoothstep(.0,.086,min(frame.x,1.-frame.x));
-        shade*=smoothstep(.01,.13,frame.y);
-        float lift=smoothstep(.58,.72,frame.y);
-        vec3 lit=pow(c,vec3(mix(.91,.71,lift)))*vec3(.86,.9,1.07);
-        gl_FragColor=vec4(lit*mix(.12,1.,shade)+vec3(.004,.006,.013),1.);
-        #include <colorspace_fragment>
-      }`
-  }));
-  markets.name='Mercati di Traiano and Torre delle Milizie';
-  group.add(markets);
+  const monument=window.romeForum(T,group,ground,refresh);
 
   // A continuous apron over the shared ground. Fade out at the near edge
   // and leave the piazza's original roadway visible at either side.
-  const apron = new T.PlaneGeometry(41,144);
+  const planters=[23,35,47,55];
+  const apron = new T.PlaneGeometry(43,144);
   apron.rotateX(-Math.PI/2);
-  apron.translate(-14,0,72);
+  apron.translate(-15,0,72);
   const p=apron.attributes.position;
   for(let i=0;i<p.count;i++) p.setY(i,ground(-p.getZ(i))+.008);
   group.add(new T.Mesh(apron,new T.ShaderMaterial({
-    uniforms:{atlas:{value:map}},transparent:true,depthWrite:false,
+    uniforms:{atlas:{value:map},planters:{value:planters},monument:{value:monument}},transparent:true,depthWrite:false,
     vertexShader:`
       varying vec2 street;
       void main() {
@@ -340,13 +255,15 @@ window.romeVia = function romeVia(T,street,ground,refresh) {
     fragmentShader:`
       varying vec2 street;
       uniform sampler2D atlas;
+      uniform float planters[4];
+      uniform vec2 monument;
       vec2 repeatPatch(vec2 p){return 1.-abs(fract(.5*p)*2.-1.);}
       float pool(vec2 p){return exp(-dot(p,p));}
       void main(){
         vec2 q=street;
         vec2 tile=(vec2(4.,512.)+vec2(435.,170.)*repeatPatch(q/vec2(4.1,4.8)))/vec2(760.,1000.);
         vec2 road=(vec2(458.,512.)+vec2(231.,54.)*repeatPatch(q/vec2(2.7,2.1)))/vec2(760.,1000.);
-        float lane=1.-smoothstep(-4.8,-4.68,q.x);
+        float lane=smoothstep(-19.4,-19.2,q.x)*(1.-smoothstep(-4.8,-4.68,q.x));
         vec3 tex=texture2D(atlas,vec2(tile.x,1.-tile.y)).rgb;
         vec3 cobble=texture2D(atlas,vec2(road.x,1.-road.y)).rgb;
         float lamp=pool(vec2((q.x+4.1)*.143,(mod(q.y-3.,19.)-9.5)*.18));
@@ -360,15 +277,35 @@ window.romeVia = function romeVia(T,street,ground,refresh) {
         tex*=1.-.38*max(groove.x,groove.y)*(1.-smoothstep(8.,36.,q.y));
         float dash=smoothstep(.13,.29,abs(mod(q.y,5.)-2.5)-.76);
         cobble+=vec3(.17,.16,.135)*dash*(1.-smoothstep(.053,.091,abs(q.x+8.8)));
-        vec3 color=mix(tex*light,cobble*(light*.58+vec3(0.,2.9,2.54)*shine),lane);
+        // Worn crossing on the small, staggered basalt setts.
+        vec2 cell=q*vec2(8.,8.5);
+        cell.x+=.5*mod(floor(cell.y),2.);
+        vec2 seam=abs(fract(cell)-.5);
+        float mortar=smoothstep(.39,.5,max(seam.x,seam.y));
+        float close=1.-smoothstep(.45,1.35,length(fwidth(q)*8.));
+        cobble*=1.+close*(.23*mortar-.08);
+        float stripe=1.-smoothstep(.195,.25,abs(fract(q.x+.12)-.5));
+        float crossing=1.-smoothstep(1.65,1.79,abs(q.y-57.4));
+        cobble+=vec3(.68,.66,.63)*stripe*crossing*(.7+grit);
+        vec3 color=mix(tex*light,cobble*(light*.58+vec3(0.,.68,.53)*shine),lane);
+        vec2 plinth=q-monument;
+        color+=tex*vec3(1.72,1.24,.87)*pool(plinth*vec2(.31,.23));
+
         color+=vec3(.069,.044,.021)*pool(vec2((q.x+3.9)*1.14,(q.y-9.)*.21))*tex.r*3.;
         float contact=pool(vec2(q.x+4.02,mod(q.y-3.,19.)-9.5)*1.64);
+        for(int i=0;i<4;i++){
+          vec2 pot=q-vec2(-18.46,planters[i]);
+          contact+=pool(pot*2.36)+.54*pool((pot+vec2(.5,.13))*vec2(1.52,2.35));
+        }
+        contact+=pool((plinth+vec2(.54,-.21))*vec2(.46,.61));
         contact+=pool((q-vec2(-3.21,17.6))*vec2(1.53,.94));
         contact+=pool((q-vec2(-3.24,38.3))*vec2(1.53,.94));
         contact+=pool((q-vec2(-3.1,28.))*vec2(.94,.51));
         color*=1.-.88*min(1.,contact);
         color*=1.-.6*exp(-abs(q.x-4.95)*1.9);
-        float edge=smoothstep(-34.,-24.,q.x)*(1.-smoothstep(5.,6.5,q.x));
+        // Extend the paving into the recessed viewing bay by the statue.
+        float bay=clamp(14.-abs(q.y-44.),0.,8.);
+        float edge=smoothstep(-28.,-24.,q.x+bay)*(1.-smoothstep(5.,6.5,q.x));
         float alpha=edge*smoothstep(0.,6.,q.y)*(1.-smoothstep(111.,143.,q.y));
         gl_FragColor=vec4(color,alpha);
         #include <colorspace_fragment>
@@ -377,6 +314,7 @@ window.romeVia = function romeVia(T,street,ground,refresh) {
 
   // The curb and planted retaining wall follow the grade up the avenue.
   const blocks=[], poles=[], lights=[];
+  const grade=-Math.atan(ground(-1)-ground(0));
   const object=new T.Object3D();
   function part(list,x,y,z,w,h,l,color,tilt=0,axle=0) {
     object.position.set(x,ground(-z)+y,z);
@@ -407,8 +345,22 @@ window.romeVia = function romeVia(T,street,ground,refresh) {
       part(blocks,5.35,.81+sign*.009,z+sign*.5,.83,.108,.994,a ? 0xa98c70 : 0xb5997a);
     }
     part(blocks,5.35,.716,z,.79,.05,2.01,0x47302a);
-    part(blocks,-4.61,.036,z,.24,.153,1.997,0x927c69);
-    part(blocks,-19.3,.022,z,.38,.092,2.01,0x75625c);
+    part(blocks,-4.61,.036,z,.24,.153,1.997,0x927c69,0,grade);
+    part(blocks,-19.3,.022,z,.38,.092,2.01,0x75625c,0,grade);
+  }
+  // Grass islands either side of the monument. Short coping stones and
+  // the hoops along the grass follow the slope of the paving.
+  const beds=[[17,29],[49,72]];
+  for(const [start,end] of beds) {
+    for(let z=start+.5;z<end;z++) {
+      part(blocks,-23.1,.071,z,3.44,.147,1.01,0x364531,0,grade);
+      part(blocks,-21.36,.075,z,.14,.183,.994,0x8b816d,0,grade);
+      for(const dz of [-.25,.25]) {
+        for(const sign of [-1,1])
+          part(blocks,-21.42,.291,z+dz+sign*.117,.012,.366,.012,0x302d29,0,-sign*.72);
+      }
+    }
+    for(const z of [start,end]) part(blocks,-23.06,.071,z,3.52,.18,.132,0xb2a48d);
   }
   // Low clumps spill over the coping. The brick and foliage both come
   // from the very near left corner of 0877, on separate parts of the atlas.
@@ -476,6 +428,32 @@ window.romeVia = function romeVia(T,street,ground,refresh) {
       faces.push(k,k+1,k+2,k+1,k+4,k+2,k+4,k+3,k+2,k+3,k,k+2);
     }
   }
+  // Plant low grass over the verge and break up the margins at the pine
+  // roots. The ground cover uses the same leaves as the near wall.
+  for(const [start,end] of beds) {
+    for(let z=start;z<end;z++) {
+      const n=verge.length/3;
+      for(const t of [0,1]) for(const x of [-24.8,-21.49])
+        vertex(x,.156,z+t,x < -24 ? 4 : 209,9+242*((z+t)%2),.65);
+      faces.push(n,n+1,n+2,n+1,n+3,n+2);
+      for(let j=0;j<2;j++) clump(-21.69-random()*2.81,.16,z+random(),
+        .19+random()*.46,.038+random()*.107,.31+random()*.22);
+    }
+  }
+  // Potted red flowers in white stone bowls beside the crossing.
+  const bowls=[];
+  const profile=[[.26,.005],[.26,.075],[.203,.088],[.268,.137],[.34,.203],
+    [.39,.295],[.417,.423],[.41,.451],[.381,.458],[.377,.42]];
+  for(const z of planters) {
+    const x=-18.46;
+    part(bowls,x,0,z,1,1,1,0xb7a689);
+    clump(x,.45,z,.41,.21,.41);
+    for(let j=0;j<29;j++) {
+      const a=j*2.4,r=.342*Math.sqrt(j/29),y=.72-.28*r+random()*.047;
+      part(blocks,x+r*Math.sin(a),y,z+r*Math.cos(a),.082,.079,.081,
+        j%3===0?0xeb3e29:0x9f1d11,a,a);
+    }
+  }
   const shrubbery=new T.BufferGeometry();
   shrubbery.setAttribute('position',new T.Float32BufferAttribute(verge,3));
   shrubbery.setAttribute('uv',new T.Float32BufferAttribute(surface,2));
@@ -512,18 +490,18 @@ window.romeVia = function romeVia(T,street,ground,refresh) {
     if (i%3===0) rows.push([24,ground(-z),z,10+2*Math.cos(i),'pine']);
   }
   for(const [x,z,h] of [[9,109,7],[4,119,9],[-10,115,9],[-16,108,7],
-    [-28,103,8],[-32,112,12],[-61,94,18],[-70,98,19],[46,98,22],[54,95,26],
-    [66,92,22],[16,102,5],[28,115,10],[2,104,7],[-4,108,6],[-72,111,22],
+    [-28,103,8],[-32,112,12],[-153,124,18],[-163,117,19],[46,98,22],[54,95,26],
+    [66,92,22],[16,102,5],[28,115,10],[2,104,7],[-4,108,6],[-159,130,22],
     [5.9,75,7],[6.1,66,6.1],[13,58,7.3],[-8,79,9],[-8.1,84,8],[-11,90,7.6],
-    [-27,37,8.1],[-26,44,7.4],[-26.4,68,5.6],[-31,88,6.2],
-    [-80,122,26],[-134,73,28],[-139,66,26],[-138,57,23],
+    [-23.2,24,12.5],[-23.3,65,12.2],[-24.5,81,9.4],[-31,88,6.2],
+    [-134,112,26],[-134,73,28],[-139,66,26],[-138,57,23],
     [45,166,21],[39,147,17],[58,199,26],[76,217,25],
     [20,204,14],[12,159,12.5],[7,173,13],[3,193,12],
     [-8,139,12],[-14,174,14],[-26,164,12],[-48,161,16],
-    [-55,185,19],[-68,183,20],[-48,167,20],[-57,178,18.5]]) {
+    [-46,185,19],[-53,190,20],[-40,167,20],[-44,178,18.5]]) {
     rows.push([x,ground(-z),z,h,'pine']);
   }
-  window.romePines(T,group,rows);
+  window.romePines(T,group,rows,{avenue:true});
 
   const iron=0x30262a;
   function bar(x1,y1,x2,y2,z,r,color=iron) {
@@ -579,7 +557,7 @@ window.romeVia = function romeVia(T,street,ground,refresh) {
       part(blocks,x,h+.15+.31*i,z-.19,.34,.045,.31,iron);
       if(i) part(blocks,x,h+.31*i,z-.156,.24,.24,.05,0x312625);
     }
-    part(lights,x,h,z-.18,.13,.23,.089,0x4dffcf);
+    part(lights,x,h,z-.18,.109,.044,.109,0x46efb7,0,Math.PI/2);
   }
   for(let i=0;i<8;i++) {
     const x=-7.7-1.24*i;
@@ -610,6 +588,7 @@ window.romeVia = function romeVia(T,street,ground,refresh) {
   }
   const cylinder = new T.CylinderGeometry(1,1,1,14);
   for(const [parts,shape,material] of [[blocks,new T.BoxGeometry(),new T.MeshStandardMaterial()],
+    [bowls,new T.LatheGeometry(profile.map(([r,y])=>new T.Vector2(r,y)),24),new T.MeshStandardMaterial()],
     [poles,cylinder,new T.MeshStandardMaterial()],[lights,cylinder,new T.MeshBasicMaterial()]]) {
     const mesh = new T.InstancedMesh(shape,material,parts.length);
     parts.forEach(([matrix,color],i)=>{mesh.setMatrixAt(i,matrix);mesh.setColorAt(i,color);});
@@ -644,7 +623,7 @@ window.romeVia = function romeVia(T,street,ground,refresh) {
   }),lights.length);
   lights.forEach(([matrix,color],i)=>{
     glow.setMatrixAt(i,matrix);
-    glow.setColorAt(i,color.r<.5 ? color : new T.Color(1,.74,.42));
+    glow.setColorAt(i,color.r<.5 ? color.clone().multiplyScalar(.4) : new T.Color(1,.74,.42));
   });
   group.add(glow);
 };

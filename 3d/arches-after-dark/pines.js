@@ -1,12 +1,13 @@
 // Stone pines, cypresses and broadleaf trees. Each [x,y,z,height,kind] position
 // is local to the parent. Seed by location to keep existing trees stable
 // as the grove changes. Bark and crown cores share one draw, sprays another.
-window.romePines = function romePines(THREE, parent, positions) {
+window.romePines = function romePines(THREE, parent, positions, {avenue=false}={}) {
   const grove = new THREE.Group();
   grove.name = 'Umbrella pines, cypresses and broadleaf trees';
   parent.add(grove);
   if (!positions.length) return grove;
   const V = THREE.Vector3, tau = Math.PI * 2;
+  const tileRows = avenue ? 3 : 2;
   let seed = 73913;
   function random() {
     seed = (Math.imul(seed,1664525) + 1013904223) >>> 0;
@@ -17,9 +18,9 @@ window.romePines = function romePines(THREE, parent, positions) {
   // A single small atlas of needle sprays. Build up each silhouette from
   // twigs and ragged clumps. Keep the outermost texels transparent for mips.
   function needles() {
-    const size = 192, w = size*4, h = size*2;
+    const size = 192, w = size*4, h = size*tileRows;
     const pixels = new Uint8Array(w*h*4);
-    for (let tile=0; tile<8; ++tile) {
+    for (let tile=0; tile<4*tileRows; ++tile) {
       const x0=tile%4*size, y0=Math.floor(tile/4)*size;
       function dab(x,y,rx,ry,value) {
         const xl=Math.max(3, Math.floor(x-rx)), xr=Math.min(size-4, Math.ceil(x+rx));
@@ -32,6 +33,30 @@ window.romePines = function romePines(THREE, parent, positions) {
             pixels[k+3]=255;
           }
         }
+      }
+      if(tile>=8) {
+        // The avenue pines are seen against the sky. Leave colour in the
+        // transparent gaps so filtering never draws black rims around tufts.
+        if(tile===8) for(let i=y0*w*4; i<pixels.length; i+=4)
+          pixels[i]=pixels[i+1]=pixels[i+2]=152;
+        for(let i=0;i<33;++i) {
+          const a=i*2.39996, r=Math.sqrt(random())*67;
+          const cx=96+r*Math.cos(a), cy=93+.94*r*Math.sin(a);
+          const shade=range(68,151)+cy*.19;
+          dab(cx,cy,range(12,19),range(11,17),shade);
+          // Smaller sprays point up and out. Keep their shadows together
+          // and break up the lit edges at a finer scale.
+          for(let j=0;j<17;++j) {
+            const angle=random()*tau, length=range(9,22);
+            const x=cx+length*Math.cos(angle), y=cy+length*Math.sin(angle);
+            const light=Math.min(255,shade+1.9*(y-cy)+range(-18,34));
+            dab(x,y,range(3,8),range(5,10),light);
+            for(let k=0;k<6;++k) {
+              dab(x+range(-6,6),y+range(-3,9),range(1,3),range(2,5),Math.min(255,light+29));
+            }
+          }
+        }
+        continue;
       }
       for (let i=0; i<129; ++i) {
         const a=i*2.39996, r=Math.pow(random(),.62)*74;
@@ -53,6 +78,28 @@ window.romePines = function romePines(THREE, parent, positions) {
     tex.needsUpdate=true;
     return tex;
   }
+  // Staggered plates and narrow fissures on the warm side of a trunk.
+  // One small repeating map, with white reserved for untextured geometry.
+  function pineBark() {
+    const w=128, h=256, pixels=new Uint8Array(w*h*4);
+    for(let y=0;y<h;y++) for(let x=0;x<w;x++) {
+      const u=x/8+.16*Math.sin(y*.18+x*.21)+range(-.1,.1);
+      const v=y/24+Math.floor(u)*.63+.13*Math.sin(x*.51+y*.19)+range(-.065,.065);
+      const edge=Math.min(u-Math.floor(u),(v-Math.floor(v))*1.7);
+      const plate=Math.sin(Math.floor(u)*74+Math.floor(v)*532);
+      const grain=(158+49*plate+range(-31,31))*(edge<.11 ? .25 : edge<.22 ? 1.06 : .83);
+      const i=(y*w+x)*4;
+      pixels[i]=pixels[i+1]=pixels[i+2]=x<2 && y<2 ? 255 : grain;
+      pixels[i+3]=255;
+    }
+    const map=new THREE.DataTexture(pixels,w,h);
+    map.wrapT=THREE.RepeatWrapping;
+    map.generateMipmaps=true;
+    map.minFilter=THREE.LinearMipmapLinearFilter;
+    map.magFilter=THREE.LinearFilter;
+    map.needsUpdate=true;
+    return map;
+  }
   const atlas = needles();
   const batch = () => ({ xyz:[], rgb:[], uv:[], indices:[] });
   const wood = batch(), foliage = batch();
@@ -60,15 +107,25 @@ window.romePines = function romePines(THREE, parent, positions) {
   const needle = new THREE.Color(0x131c22);
   const cypress = new THREE.Color(0x11191e);
   const broadleaf = new THREE.Color(0x263329);
+  const blueBark=new THREE.Color(0x282433), amberBark=new THREE.Color(0x956343);
+  const sky=new THREE.Color(0x263545), olive=new THREE.Color(0x645d39);
+  const shade=new THREE.Color(0x131c24), lit=new THREE.Color();
   for(const [x,y,z,height,kind] of positions) {
     const tall = kind==='cypress';
+    const pine=avenue && kind==='pine';
     seed=(Math.imul(Math.round(x*137),73856093)^Math.imul(Math.round(z*113),19349663)^
       Math.imul(Math.round(height*100),83492791)) >>> 0;
     const phase=range(0,tau), tint=range(.69,1.16);
-    const green=tall ? cypress : kind==='broadleaf' ? broadleaf : needle;
-    function vertex(batch, p, color, gain) {
+    const green=tall ? cypress : kind==='broadleaf' ? broadleaf : pine ? shade : needle;
+    // The nearest pair of street lamps grazes one side of each pine.
+    const dzLamp=12.5+19*Math.round((z-12.5)/19)-z;
+    const lamp=pine && new V(-4-x,8-height*.52,dzLamp);
+    const spill=pine && 1/(1+lamp.lengthSq()/215);
+    if(pine) lamp.normalize();
+    function vertex(batch, p, color, gain, u=.5/128, v=.5/256) {
       batch.xyz.push(x+p.x*height,y+p.y*height,z+p.z*height);
       batch.rgb.push(color.r*gain*tint,color.g*gain*tint,color.b*gain*tint);
+      if(avenue && batch===wood) wood.uv.push(u,v);
     }
     function joinRows(k,n) {
       for(let j=0; j<n; ++j) {
@@ -80,15 +137,26 @@ window.romePines = function romePines(THREE, parent, positions) {
       const axis=new V().subVectors(points[points.length-1],points[0]).normalize();
       const ref=Math.abs(axis.z)>.8 ? new V(1,0,0) : new V(0,0,1);
       const u=new V().crossVectors(axis,ref).normalize(), v=new V();
+      const textured=pine && radii[0]>.005;
+      let length=0;
       for(let j=0;j<points.length;++j) {
         axis.subVectors(points[Math.min(j+1,points.length-1)],points[Math.max(0,j-1)]).normalize();
         v.crossVectors(axis,u).normalize();
         u.crossVectors(v,axis).normalize();
         const base=wood.xyz.length/3;
+        if(textured && j) length+=points[j].distanceTo(points[j-1]);
         for(let i=0;i<n;++i) {
           const a=i*tau/n+phase, r=radii[j]*range(.92,1.07);
           const p=points[j].clone().addScaledVector(u,r*Math.cos(a)).addScaledVector(v,r*Math.sin(a));
-          vertex(wood,p,bark,range(.45,.64)+.29*Math.cos(a-.8));
+          if(pine) {
+            const light=Math.max(0,u.dot(lamp)*Math.cos(a)+v.dot(lamp)*Math.sin(a));
+            const falloff=Math.max(.12,1-Math.abs(.43-p.y)*1.7);
+            lit.copy(blueBark).lerp(amberBark,light*light*spill*falloff);
+            const gain=range(.68,1.17)*(1.22-p.y*.78);
+            // Fold the bark around the cylinder without a duplicate seam.
+            if(textured) vertex(wood,p,lit,gain,Math.abs(1-2*i/n),length*height*.74+phase);
+            else vertex(wood,p,lit,gain*.55);
+          } else vertex(wood,p,bark,range(.45,.64)+.29*Math.cos(a-.8));
         }
         if(j) joinRows(base-n,n);
       }
@@ -107,18 +175,25 @@ window.romePines = function romePines(THREE, parent, positions) {
     }
     // Fixed, intersecting sprays give parallax even when almost overhead.
     function spray(p,w,h,azimuth,slope,gain) {
-      const tile=Math.floor(random()*8), u=tile%4/4, v=Math.floor(tile/4)/2;
+      const tile=pine ? 8+Math.floor(random()*4) : Math.floor(random()*8);
+      const u=tile%4/4, v=Math.floor(tile/4)/tileRows;
       const sx=Math.cos(azimuth), sz=Math.sin(azimuth);
       const dx=Math.sin(slope), dy=Math.cos(slope), k=foliage.xyz.length/3;
+      function leaf(q,b) {
+        if(!pine) return vertex(foliage,q,green,gain*(b>0?1.34:b<0?.64:1));
+        const edge=Math.min(1,Math.max(0,(q.y-.75)*4.2));
+        const light=Math.max(0,(q.x*lamp.x+q.z*lamp.z)*2.4);
+        lit.copy(shade).lerp(sky,edge).lerp(olive,Math.min(.65,light*spill*(1-.66*edge)));
+        vertex(foliage,q,lit,gain*(1+.27*b*dy));
+      }
       for(const [a,b] of [[-1,-1],[1,-1],[1,1],[-1,1]]) {
-        vertex(foliage,new V(p.x+sx*a*w-sz*b*h*dx,p.y+b*h*dy,p.z+sz*a*w+sx*b*h*dx),
-          green,gain*(b>0?1.34:.64));
-        foliage.uv.push(u+(a+1)*.125,v+(b+1)*.25);
+        leaf(new V(p.x+sx*a*w-sz*b*h*dx,p.y+b*h*dy,p.z+sz*a*w+sx*b*h*dx),b);
+        foliage.uv.push(u+(a+1)*.125,v+(b+1)*.5/tileRows);
       }
       // Bow the spray slightly so an edge-on limb still has thickness.
       const bow=Math.min(w,h)*.47;
-      vertex(foliage,new V(p.x-sz*dy*bow,p.y-dx*bow,p.z+sx*dy*bow),green,gain);
-      foliage.uv.push(u+.125,v+.25);
+      leaf(new V(p.x-sz*dy*bow,p.y-dx*bow,p.z+sx*dy*bow),0);
+      foliage.uv.push(u+.125,v+.5/tileRows);
       foliage.indices.push(k,k+1,k+4,k+1,k+2,k+4,k+2,k+3,k+4,k+3,k,k+4);
     }
     if(kind==='broadleaf') {
@@ -163,6 +238,44 @@ window.romePines = function romePines(THREE, parent, positions) {
     }
     const leanX=range(-.08,.08), leanZ=range(-.08,.08);
     const spread=range(.32,.465), shoulder=range(.43,.58);
+    if(pine) {
+      // The avenue trees divide into a few curved leaders, each carrying
+      // two or three fans. Leave windows below and between the fans.
+      const bend=range(.01,.031);
+      const stem=t=>radial(new V(leanX*t,t,leanZ*t),phase+t,bend*Math.sin(7*t),0);
+      branch([0,.026,.085,.23,.36,shoulder,.66,.8,.91].map(stem),
+        [.028,.022,.02,.018,.017,.016,.009,.006,.002],10);
+      core([[stem(.818),0,.37],[stem(.86),spread*.49,.56],
+        [stem(.924),spread*.41,.89],[stem(.968),0,1.22]],10);
+      const leaders=random()<.6 ? 3 : 4;
+      for(let j=0;j<leaders;j++) {
+        const a=phase+tau*j/leaders+range(-.19,.19);
+        const start=stem(shoulder+range(-.042,.052));
+        const joint=radial(stem(range(.653,.73)),a,spread*range(.25,.49),0);
+        const arc=radial(start.clone().lerp(joint,.52),a+range(-1,1),range(-.036,.022),0);
+        branch([start,start.clone().lerp(arc,.5),arc,joint],[.012,.011,.009,.007],6);
+        const fans=leaders===3 || random()<.32 ? 3 : 2;
+        const level=range(.788,.875);
+        for(let m=0;m<fans;m++) {
+          const angle=a+(m-(fans-1)*.5)*range(.57,.82);
+          const r=spread*range(.61,.92), size=spread*range(.33,.49);
+          const cap=radial(stem(level+range(-.03,.031)),angle,r,0);
+          const fork=radial(joint.clone().lerp(cap,.53),angle+1.57,range(-.024,.024),range(-.031,.01));
+          branch([joint,fork,cap],[.006,.004,.0018],5);
+          for(const sign of [-1,1]) {
+            const tip=radial(cap,angle+sign*1.17,size*range(.36,.76),range(-.034,.032));
+            branch([fork,tip],[.003,.001],3);
+            spray(tip,size*.74,size*range(.31,.52),angle+sign*.64,range(-.59,.59),range(.64,1.11));
+          }
+          spray(cap,size*1.07,size*.58,angle+1.57,range(-.4,.29),range(.79,1.27));
+          spray(cap,size*.96,size*.91,angle,1.42,.72);
+          const high=radial(stem(range(.878,.926)),angle,r*.58,0);
+          spray(high,size*1.11,range(.982,1.016)-high.y,angle+1.57,range(-.61,.3),range(.82,1.26));
+          spray(high,size*.76,size*.77,angle,1.37,.83);
+        }
+      }
+      continue;
+    }
     const trunk=t=>new V(leanX*t+Math.sin(t*7)*.009,t,leanZ*t+Math.sin(t*10)*.006);
     branch([trunk(0),trunk(.055),trunk(.23),trunk(shoulder),trunk(.7),trunk(.88)],
       [.029,.021,.018,.014,.01,.004],8);
@@ -206,6 +319,9 @@ window.romePines = function romePines(THREE, parent, positions) {
       geom.setAttribute('uv',new THREE.Float32BufferAttribute(data.uv,2));
       material.map=atlas;
       material.alphaTest=.41;
+    } else if(avenue) {
+      geom.setAttribute('uv',new THREE.Float32BufferAttribute(data.uv,2));
+      material.map=pineBark();
     }
     const mesh=new THREE.Mesh(geom,new THREE.MeshBasicMaterial(material));
     mesh.name=data===wood?'Trunks, branches and crown cores':'Needle sprays';
