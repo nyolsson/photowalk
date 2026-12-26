@@ -33,16 +33,16 @@ body:has(#foyerInspect[open]) #museum > :not(#view) { visibility: hidden; }
   text-shadow: 0 1px 5px #000;
 }
 #foyerInspect h2 {
-  color: #f7f3eb;
+  color: var(--ui-ink);
   font-size: clamp(17px, 2.5vmin, 22px);
   font-weight: 500;
 }
-#foyerInspect button:not(:hover) { background: #18191b99; }
+#foyerInspect button:not(:hover) { background: #14171c99; }
 #foyerInspect p {
   grid-area: 3 / 1 / 4 / -1;
   text-align: center;
   font-size: 14px;
-  color: #d2d0cc;
+  color: var(--ui-muted);
 }
 #foyerInspect p span:last-child { display: none; }
 @media (pointer: coarse) {

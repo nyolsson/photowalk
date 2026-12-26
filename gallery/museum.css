@@ -1,3 +1,10 @@
+:root {
+  --ui-ink: #f5f7fa;
+  --ui-muted: #b9c2cd;
+  --ui-accent: #d5e2ef;
+  --ui-focus: #abd4ff;
+  --ui-active: #bcdcff;
+}
 * {
   box-sizing: border-box;
 }
@@ -21,7 +28,7 @@ button {
   touch-action: manipulation;
 }
 button:focus-visible,summary:focus-visible {
-  outline: 2px solid white;
+  outline: 2px solid var(--ui-focus);
   outline-offset: 2px;
 }
 /* Keep the portfolio heading available after the welcome dialog closes. */
@@ -95,7 +102,7 @@ header button {
 }
 header button,#walkControls {
   background: rgba(35,36,38,.69);
-  color: #f3f2ef;
+  color: var(--ui-ink);
   backdrop-filter: blur(14px) saturate(.68);
   -webkit-backdrop-filter: blur(14px) saturate(.68);
   border: 1px solid #ffffff2b;
@@ -178,15 +185,15 @@ header .round:hover,header .pill:hover {
   transition: background .12s, color .12s;
 }
 #hint kbd.pressed {
-  background: #f3f2ef;
+  background: var(--ui-ink);
   color: #232426;
 }
 #hint .mouse.pressed svg {
-  color: #ffdea6;
+  color: var(--ui-active);
 }
 #hint .mouse.pressed path:last-child {
-  fill: #ffdea6;
-  stroke: #ffdea6;
+  fill: var(--ui-active);
+  stroke: var(--ui-active);
 }
 .motion-off #hint kbd { transition: none; }
 #hint .keys kbd {
@@ -204,7 +211,7 @@ footer #pace {
 footer #speed {
   min-width: 48px;
   flex: 1;
-  --track: linear-gradient(90deg,#eeede9 var(--fill),#ffffff45 var(--fill));
+  --track: linear-gradient(90deg,var(--ui-ink) var(--fill),#ffffff45 var(--fill));
 }
 @media (max-width: 370px) {
   #walkControls { --inset: 9px; }
@@ -231,7 +238,7 @@ footer #speed {
   --track: linear-gradient(90deg,#fff var(--fill),#747579 var(--fill));
 }
 #speed:focus-visible {
-  outline: 2px solid white;
+  outline: 2px solid var(--ui-focus);
   outline-offset: 2px;
   border-radius: 6px;
 }
@@ -274,12 +281,12 @@ footer #speed {
 #plan {
   --plan-width: clamp(62px, 9.2vh, 74px);
   --plan-scale: .65;
-  --brass: #f5c987;
+  --location: var(--ui-focus);
   position: absolute;
   bottom: 4px;
   right: 2px;
   width: calc(var(--plan-width) * var(--plan-scale));
-  color: #fff9ee;
+  color: var(--ui-ink);
   opacity: .93;
   user-select: none;
   -webkit-user-select: none;
@@ -290,12 +297,12 @@ footer #speed {
   width: 100%;
   overflow: visible;
   opacity: .64;
-  filter: drop-shadow(0 1px 1px #100d0bcc) drop-shadow(0 0 3px #15130e66);
+  filter: drop-shadow(0 1px 1px #0b0e12cc) drop-shadow(0 0 3px #10141866);
 }
 #mapDrawing polygon { fill: #151616; fill-opacity: .34; }
-#mapDrawing .here { fill: var(--brass); fill-opacity: .29; }
+#mapDrawing .here { fill: var(--location); fill-opacity: .29; }
 #mapDrawing .pointed { fill: currentColor; fill-opacity: .32; }
-#mapDrawing .here.pointed { fill: var(--brass); fill-opacity: .48; }
+#mapDrawing .here.pointed { fill: var(--location); fill-opacity: .48; }
 #mapDrawing circle { fill: currentColor; fill-opacity: .58; }
 #mapDrawing polyline {
   fill: none;
@@ -307,7 +314,7 @@ footer #speed {
 }
 #mapDrawing path {
   fill: none;
-  stroke: var(--brass);
+  stroke: var(--location);
   stroke-width: 2;
   stroke-linecap: round;
   stroke-linejoin: round;
@@ -317,8 +324,8 @@ footer #speed {
   width: calc(18px * var(--plan-scale));
   height: calc(18px * var(--plan-scale));
   overflow: visible;
-  color: var(--brass);
-  filter: drop-shadow(0 1px 2px #120c07c2);
+  color: var(--location);
+  filter: drop-shadow(0 1px 2px #090d12c2);
   pointer-events: none;
   will-change: transform;
 }
@@ -344,7 +351,7 @@ footer #speed {
   font-weight: 500;
   line-height: 1.2;
   letter-spacing: .025em;
-  text-shadow: 0 1px 2px #060504e0, 0 1px 6px #110e0bd9;
+  text-shadow: 0 1px 2px #050609e0, 0 1px 6px #0b0e12d9;
 }
 #mapLocation { opacity: 0; }
 #mapLocation.arrival { opacity: 1; }
@@ -638,7 +645,7 @@ dialog::backdrop {
     padding-block: 9px;
     border-bottom: 1px solid #ffffff35;
     font: 13px/1.25 Arial,sans-serif;
-    color: #e6e5e2;
+    color: #e0e5eb;
     pointer-events: none;
   }
   #touchHint div { display: flex; align-items: center; gap: 8px; }
@@ -647,7 +654,7 @@ dialog::backdrop {
     flex: none;
     width: 22px;
     height: 22px;
-    color: #f0c789;
+    color: var(--ui-accent);
     fill: none;
     stroke: currentColor;
     stroke-width: 1.6;
@@ -666,10 +673,10 @@ dialog::backdrop {
 }
     /* Only the splash and reopened visitor guide use the system typeface. */
     #guide {
-      --ink: #f6f5f2;
-      --accent: #e7e6e3;
-      --copy: #d7d6d3;
-      --subtle: #bcbdbf;
+      --ink: var(--ui-ink);
+      --accent: var(--ui-accent);
+      --copy: #d5dae1;
+      --subtle: var(--ui-muted);
       --line: #454545;
       --guide-font: -apple-system,BlinkMacSystemFont,system-ui,"Helvetica Neue",sans-serif;
       color-scheme: dark;
@@ -690,7 +697,7 @@ dialog::backdrop {
       background: #000;
     }
     #guide :focus-visible {
-      outline: 2px solid var(--accent);
+      outline: 2px solid var(--ui-focus);
       outline-offset: 3px;
     }
     #guide .guideSpread {
@@ -1221,31 +1228,31 @@ dialog::backdrop {
     }
 
 /* The same brass wave marks the entrance and the walkable prints. */
-#openWalks svg,#guideWalks svg { color:#f0c789; flex:none; }
-#openWalks { background:rgba(38,33,35,.86); border-color:#e5c5916b; }
+#openWalks svg,#guideWalks svg { color:var(--ui-accent); flex:none; }
+#openWalks { background:rgba(26,30,36,.86); border-color:#d5e2ef55; }
 #walkSection { max-width:920px; margin:12px auto 0; padding:0 18px; }
 #featuredWalk:not([hidden]) {
   display:flex; align-items:center; width:100%; gap:clamp(10px,2vw,20px); text-align:left;
-  padding:10px 0 14px; margin-bottom:6px; border-bottom:1px solid #e5c59144;
+  padding:10px 0 14px; margin-bottom:6px; border-bottom:1px solid #d5e2ef38;
 }
 #featuredWalk .thumb { width:clamp(72px,18vw,144px); height:auto; border-radius:4px; }
-#featuredWalk small { display:block; color:#ebcca3; font:11px/1.35 Arial,sans-serif; letter-spacing:.085em; text-transform:uppercase; }
+#featuredWalk small { display:block; color:var(--ui-muted); font:11px/1.35 Arial,sans-serif; letter-spacing:.085em; text-transform:uppercase; }
 #featuredWalk strong { display:block; margin-top:4px; font:normal clamp(20px,4vw,30px)/1.1 Arial, sans-serif; }
-#featuredWalk span+span { color:#f1d09c; margin-left:auto; white-space:nowrap; font-size:clamp(12px,2.4vw,14px); }
-#featuredWalk:hover strong { color:#f1d09c; }
+#featuredWalk span+span { color:var(--ui-accent); margin-left:auto; white-space:nowrap; font-size:clamp(12px,2.4vw,14px); }
+#featuredWalk:hover strong { color:var(--ui-accent); }
 #indexWalks {
   display:flex; align-items:center; justify-content:space-between; width:100%;
   min-height:48px; gap:10px; text-align:left;
 }
 #roomName { min-height:44px; text-align:left; font:600 clamp(16px,4.6vw,22px)/1.25 Arial; letter-spacing:.055em; text-transform:uppercase; }
-#allWalks { font-size:14px; line-height:44px; color:#f1d09c; white-space:nowrap; text-decoration:none; }
+#allWalks { font-size:14px; line-height:44px; color:var(--ui-accent); white-space:nowrap; text-decoration:none; }
 #allWalks:hover,#allWalks:focus-visible { text-decoration:underline; }
 #walkStrip { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:16px 12px; }
 #walkStrip button { display:grid; grid-template-columns:minmax(0,1fr); align-content:start; gap:8px; font-size:13px; line-height:1.32; text-align:left; }
 #walkStrip .thumb { width:100%; height:auto; aspect-ratio:3/2; object-fit:contain; background:#1a1a1e; border-radius:4px; }
-#walkStrip button:hover,#roomName:hover { color:#f1d09c; }
-#guide .guideActions #guideWalks { flex:1.45; background:#19292c; border-color:#b79b6e; color:#fff4dc; }
-#guide .guideActions #guideWalks:hover { background:#294246; }
+#walkStrip button:hover,#roomName:hover { color:var(--ui-accent); }
+#guide .guideActions #guideWalks { flex:1.45; background:#20262e; border-color:#758293; color:var(--ink); }
+#guide .guideActions #guideWalks:hover { background:#313b47; }
 @media(max-width:630px){
   #walkSection { padding:0 12px; margin-top:6px; }
   #walkStrip { grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px 9px; }
@@ -1303,7 +1310,7 @@ dialog::backdrop {
     justify-content: center;
     margin: 0 0 16px;
     gap: 9px;
-    color: #f0c789;
+    color: var(--ui-accent);
     font-size: 17px;
     font-weight: 600;
     line-height: 1.3;
@@ -1343,7 +1350,7 @@ html:has(body.scrollRoom)::-webkit-scrollbar { display: none; }
   gap: 11px;
   padding: 11px 16px 11px 12px;
   border-radius: 13px;
-  color: #faf8f2;
+  color: var(--ui-ink);
   background: #19191bf2;
   box-shadow: 0 3px 20px #0003, inset 0 0 0 1px #ffffff24;
   font: 500 14px/1.32 -apple-system,system-ui,sans-serif;
@@ -1357,7 +1364,7 @@ html:has(body.scrollRoom)::-webkit-scrollbar { display: none; }
   border-block: 8px solid transparent;
   border-right: 10px solid #19191bf2;
 }
-#edgeTip svg { color: #f0c789; }
+#edgeTip svg { color: var(--ui-accent); }
 @media (prefers-reduced-motion: no-preference) {
   html:not(.motion-off) #edgeTip:not([hidden]) { animation: edgeReveal .28s ease-out; }
   @keyframes edgeReveal { from { opacity: 0; transform: translate(8px,-50%); } }
@@ -1368,7 +1375,6 @@ html:has(body.scrollRoom)::-webkit-scrollbar { display: none; }
 #byline, #welcomeFoot, #guide.cover :is(#closeGuide,#controlDetails,.guideReminder),
 #guide.cover #keyboardGuide .lesson span { display: none; }
 #guide.cover {
-  --brass: #efca93;
   --line: #ffffff30;
   width: min(1010px,94vw);
   max-width: 100vw;
@@ -1384,11 +1390,11 @@ html:has(body.scrollRoom)::-webkit-scrollbar { display: none; }
 #guide.cover #guidePlate { display: flex; padding: 0; }
 #guide.cover #guidePrint { max-height: min(72dvh,590px); }
 #guide.cover #guidePlate figcaption { margin-top: 12px; }
-#guide.cover #guidePlate strong, #guide.cover #plateRoom { font-size: 13px; font-weight: 400; color: #b7b5b1; }
+#guide.cover #guidePlate strong, #guide.cover #plateRoom { font-size: 13px; font-weight: 400; color: var(--subtle); }
 #guide.cover .guidePage { padding: 0; }
 #guide.cover #byline {
   display: block;
-  color: var(--brass);
+  color: var(--accent);
   font: 550 14px/1.4 var(--guide-font);
   letter-spacing: .15em;
   font-variant-caps: small-caps;
@@ -1396,7 +1402,7 @@ html:has(body.scrollRoom)::-webkit-scrollbar { display: none; }
 }
 #guide.cover #guideTitle {
   margin: 0;
-  color: #faf8f1;
+  color: var(--ink);
   font: 400 clamp(38px,4.1vw,55px)/1.04 -apple-system,BlinkMacSystemFont,system-ui,"Helvetica Neue",Arial,sans-serif;
   font-variant-caps: small-caps;
   letter-spacing: -.012em;
@@ -1420,15 +1426,15 @@ html:has(body.scrollRoom)::-webkit-scrollbar { display: none; }
   border-left: 1px solid var(--line);
 }
 #guide.cover .lesson h3 { margin: 0; font-size: 16px; font-weight: 500; }
-#guide.cover .diagram { width: 62px; color: var(--brass); stroke: var(--brass); }
-#guide.cover kbd { color: var(--brass); border-color: #efca9388; box-shadow: none; }
+#guide.cover .diagram { width: 62px; color: var(--accent); stroke: var(--accent); }
+#guide.cover kbd { color: var(--accent); border-color: #d5e2ef80; box-shadow: none; }
 #guide.cover .gestures > div { text-align: center; padding: 0; }
 #guide.cover .gestures svg { float: none; margin: 0 auto 10px; height: 43px; }
 #guide.cover .gestures strong { font-size: 16px; font-weight: 580; }
 #guide.cover .guideActions { position: static; box-shadow: none; margin: 0; padding: 0; }
 #guide.cover .guideActions button { min-height: 50px; border-radius: 28px; }
 #guide.cover #guideIndex { border-color: #ffffff50; font-weight: 450; }
-#guide.cover #done:focus-visible:not(:hover) { outline-color: var(--brass); outline-width: 1px; }
+#guide.cover #done:focus-visible:not(:hover) { outline-color: var(--ui-focus); outline-width: 1px; }
 #guide.cover #welcomeFoot {
   display: flex;
   justify-content: center;
@@ -1441,7 +1447,7 @@ html:has(body.scrollRoom)::-webkit-scrollbar { display: none; }
   align-items: center;
   min-height: 44px;
   gap: 8px;
-  color: #c2c0bc;
+  color: var(--subtle);
   border-radius: 12px;
 }
 #guide.cover #showControls:hover { color: var(--ink); }

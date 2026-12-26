@@ -1,13 +1,25 @@
+/* The walk controls and Help share one palette across all entrances. */
+:root {
+  --walk-text: #f5f7fa;
+  --walk-muted: #b9c2cd;
+  --walk-accent: #d5e2ef;
+  --walk-focus: #abd4ff;
+  --walk-pressed: #bcdcff;
+  --walk-panel: #14171cf5;
+  --walk-glass: #14171ccb;
+  --walk-line: 1px solid #d5e2ef40;
+}
+#info :is(summary,a):focus-visible{outline:2px solid var(--walk-focus);outline-offset:2px}
 #info .capture{display:block;margin:20px 0;font-size:15px;line-height:1.5}
-#info dt{margin-top:14px;font-weight:600;color:#faf7ef}
-#info dd{margin:2px 0 0;color:#d3d5d8}
+#info dt{margin-top:14px;font-weight:600;color:var(--walk-text)}
+#info dd{margin:2px 0 0;color:var(--walk-muted)}
 #info details{border-top:1px solid #ffffff26;container-type:inline-size}
 #info,#title{overflow-wrap:anywhere}
 #dock .actions{flex-wrap:wrap}
 @media (pointer:fine) {
   #dock {min-width: min(14em, (100% - var(--left) - 8px) / .783)}
 }
-#info summary{cursor:pointer;padding:12px 0;font-size:14px;color:#d8c5a9}
+#info summary{cursor:pointer;padding:12px 0;font-size:14px;color:var(--walk-accent)}
 
 /* The walk dock and its desktop guide share the same keyboard and mouse layout. */
 .walkLegend {
@@ -74,7 +86,7 @@
 }
 .walkLegend .mouse svg{flex:none;width:22px;height:18px;stroke-width:1.3}
 .walkLegend kbd{transition:background .12s,color .12s}
-.walkLegend kbd.pressed{background:#f3f2ef;color:#232426}
+.walkLegend kbd.pressed{background:var(--walk-pressed);color:#14171c}
 
 #info #desktopHelp {
   margin: 2px 0 16px;
@@ -82,7 +94,7 @@
   border: 1px solid #ffffff2b;
   border-radius: 13px;
   background: #ffffff08;
-  color: #f3f2ef;
+  color: var(--walk-text);
 }
 @media (max-width: 420px) {
   #desktopHelp .bindings {gap: 10px}
