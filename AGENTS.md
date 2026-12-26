@@ -21,6 +21,7 @@ This is the public museum in `nyolsson/photowalk`. Start at the repository root.
 
 ## Preserve the experience
 
+- Use [the shared typography](gallery/type.css) for all visitor text, including mockups, 3D signs, plaques, captions and controls. Match “Through the Frame” in the header. Use system sans serif with small caps, preserving authored capitalization. Check the smallest copy as well as the title before presenting a design. Leave photographed text and replica markings intact.
 - Keep direct links, local file opening, gallery entry and return, the photographed camera pose, keyboard and touch controls, reduced motion and still viewing working together. Use the Codex in-app browser for previews.
 - Prefer the shared walk lifecycle for new scenes. Scene geometry, camera limits, collisions, lighting and art direction belong to the individual walk. Check all consumers of a shared change, including custom paths.
 - Match the finished frame first. Use fSpy for appropriate perspective guides, Blender for geometry and lil-gui for local tuning when useful. Keep authoring tools out of visitor code. Check smooth movement on the intended devices and prioritize fidelity where visitors can approach.

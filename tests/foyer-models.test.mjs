@@ -196,6 +196,51 @@ test('R5 shoulder rolls smoothly above the grip and the receiver sits just below
   assert(leather-glass>.12&&leather-glass<.5,'IR window should have a shallow recess');
 });
 
+test('the wall plaque stays readable without a pointer, tap or Enter shortcut',()=>{
+  const view={style:{}};
+  const unexpected=()=>assert.fail('the entrance plaque must not navigate or open a viewer');
+  const {navigation,shortcuts}=runInNewContext([
+    plan,section('const blockers =','function clearSegment('),
+    section('function pickGear(', 'function inspectGear('),
+    section('const navigation = createNavigation(', 'function stopInput('),
+    section('function shortcuts(', '// Room order follows'),
+    '({navigation,shortcuts})'
+  ].join('\n'),{
+    view,createNavigation:(_,handlers)=>handlers,overClosePrint:()=>false,
+    x:440,z:12060,yaw:Math.PI+.09,pitch:.21,innerWidth:390,innerHeight:694,
+    hangings:[],viewer:{},index:{},guide:{},speed:{},
+    mapRoom:unexpected,inspectGear:unexpected,selectPhoto:unexpected
+  });
+  navigation.hover({clientX:195,clientY:347});
+  assert.equal(view.style.cursor,'grab');
+  assert.equal(navigation.tap(195,347),-1);
+  shortcuts({key:'Enter',target:view,preventDefault:unexpected});
+});
+
+test('the 24 mm section shows 21 elements in 15 groups and one straight optical axis',()=>{
+  const window={},segments=[];
+  let surfaces=0,groups=0;
+  class Path2D {
+    arc(){surfaces++;}
+    moveTo(){} lineTo(){} bezierCurveTo(){} closePath(){}
+  }
+  const brush={
+    save(){},restore(){},translate(){},scale(){},stroke(){},rect(){},clip(){},beginPath(){},
+    moveTo(x,y){segments.push([x,y]);},lineTo(x,y){segments.push([x,y]);},
+    createLinearGradient(){return {addColorStop(){}};},
+    fill(){if(typeof this.fillStyle==='object')groups++;}
+  };
+  runInNewContext(read('gallery/foyer-blueprint-lens.js'),{window,Path2D});
+  window.drawFoyerLens(brush,false);
+  assert.equal(groups,15);
+  // A cemented pair shares a single face.
+  assert.equal(surfaces-groups,21);
+  window.drawFoyerLens(brush,true);
+  assert.equal(segments.length,2);
+  assert(segments[0][0]<0 && segments.every(([,y])=>y===0));
+  assert(Math.abs(segments[1][0]/4.2-125.7-20)<.001,'axis ends 20 mm past the RF flange');
+});
+
 test('the foyer landing picks each model and its front nameplate, leaving the aisle clear',()=>{
   for (const [innerWidth,innerHeight] of [[1280,720],[390,844]]) {
     const {foyer,x,z,eye,normalLens,rayAt,pickGear} = runInNewContext([

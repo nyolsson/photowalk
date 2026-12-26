@@ -15,8 +15,11 @@ const finishKit = {
 // The foyer floor, display footprints and their shadows share these dimensions.
 const foyer = {
   front: entry+60, height: 985, jambTop: 740,
+  trim: 48, lampOffset: 500,
+  plaque: {x:left-840, y:514, z:depth-12, w:504, h:216},
   fold: {foot:256, outer:515, height:765, lip:entry+122, deep:entry-54},
-  runners: [-1,1].map(side=>({x:left+side*365,z:14120,rx:260,rz:430,side})),
+  // Leave a clear landing beyond the folded jambs before the first runner edge.
+  runners: [-1,1].map(side=>({x:left+side*365,z:entry+1100,rx:260,rz:430,side})),
   displays: [
     {name:'Canon EOS R5',      side: 1, near:true,  model:'r5',   angle:-.32, height:97.5},
     {name:'EF 16–35mm f/4L',  side:-1, near:true,  model:'ef',   angle:.81,  height:129},
@@ -334,8 +337,8 @@ function normalLens() {
 function darkroomDistance() {
   const f = normalLens();
   const fullWidth = 2 * left * f / innerWidth;
-  const title = (foyer.height - 65 - eye) * f / Math.max(1, innerHeight / 2 - 72);
-  return Math.min(2210, Math.max(1480, fullWidth, title));
+  const top = (foyer.height - eye) * f / Math.max(1, innerHeight / 2 - 72);
+  return Math.min(2210, Math.max(1480, fullWidth, top));
 }
 let walkOverview = false, galleryZoom = 1;
 function focalLength() {
@@ -1286,6 +1289,7 @@ function architecture() {
   // Types 0 matte, 1 plaster, 2 stone, 3 foyer finish, 4 folded portal, 5 luminous,
   // 6 roof diffuser, 7 paving, 8 contact study, 9 display case, 10 print, 11 lettering, 12 steel,
   // 13 floor inlay, 14 darkroom mural, 15 fixture lens, 16 woven runner, 17 passage plaster, 18 soffit, 19 metalwork, 20 plinth.
+  // 50 gear room plaque, 51 mitred entrance trim.
 
   function quad(c, r, d, color, type = 0, bake = 0, param = 0) {
     const q = {
@@ -1316,12 +1320,14 @@ function architecture() {
   function block(c, w, h, d, color, type = 0, bake = 0, n = south, param = 0) {
     const u = rt(n);
     const size = n[0] ? [d, w] : [w, d];
+    let front;
     for (const s of [-1, 1]){
-      face(add(c, n, s * d / 2), scale(n, s), w, h, color, type, bake, param);
+      front = face(add(c, n, s * d / 2), scale(n, s), w, h, color, type, bake, param);
       face(add(c, u, s * w / 2), scale(u, s), d, h, color, type, bake, param);
       if(n[0]&&n[2]) quad(add(c,vert,s*h/2),scale(u,w),scale(n,s*d),color,type,bake,param);
       else flat(add(c, vert, s * h / 2), ...size, s === 1, color, type, bake, param);
     }
+    return front;
   }
   const dark = '#272729';
 
@@ -1440,7 +1446,7 @@ function architecture() {
     }
   }
 
-  function lamp(c, n, off = 418, ceiling = H) {
+  function lamp(c, n, off = 418, ceiling = H, diffuser = false) {
     const u = rt(n), mount = add([
       c[0],
       ceiling - 42,
@@ -1449,8 +1455,11 @@ function architecture() {
     const sin = off / Math.hypot(off, ceiling - c[1] - 62), cos = Math.sqrt(1 - sin * sin);
     const axis = add(scale(vert, cos), n, sin);
     block(add(mount, vert, 16), 17, 38, 15, dark, 12, 0, n);
-    const head = add(mount, vert, -16);
-    tube(head, axis, u, add(scale(n, cos), vert, -sin), 53, 15, '#393730', 12, 10, true);
+    const head = add(mount, vert, -16), side = add(scale(n, cos), vert, -sin);
+    tube(head, axis, u, side, 53, 15, '#393730', 12, 10, !diffuser);
+    // The wall washers are angled away from visitors. Only the edge of
+    // their frosted glass is visible on the approach from Human Geometry.
+    if (diffuser) tube(add(head,axis,-29),axis,u,side,6,13.5,'#f1efdf',15,12);
   }
 
   function picture(p, i) {
@@ -1489,8 +1498,6 @@ function architecture() {
   for (const s of [-1,1]) {
     face([left+s*door,jambTop/2,depth+jambDepth/2],scale(east,-s),jambDepth,jambTop,'#4a4140',17,0,jambTop);
   }
-  // Keep the lettering in the dark bath above the wet paper.
-  letters([left,foyer.height-127,end-1],north,1080,234,{sign:true});
   for (const d of foyer.displays) {
     // Share the same 396:88 lettering tile on all four faces, even on the wider R5.
     const labelWidth=2*Math.min(d.rx,d.rz);
@@ -1507,6 +1514,21 @@ function architecture() {
 
   const roomCenter=run*1.5+thick;
   const galleryWall=(x1,x2,z,n,h=partitionHeight)=>wall([(x1+x2)/2,h/2,z],n,x2-x1,h);
+  function gearEntrance(){
+    // Keep the entire original opening clear, including the floor at the sill.
+    const {trim,lampOffset,plaque:p}=foyer;
+    const graphite='#29292b';
+    function casing(x,y,w,h) {
+      block([x,y,depth-10],w,h,20,graphite,0,0,north).type=51;
+    }
+    for(const s of [-1,1]){
+      casing(left+s*(door+trim/2),jambTop/2,trim,jambTop);
+      lamp([left+s*lampOffset,1060,depth],north,378,H,true);
+    }
+    casing(left,jambTop+trim/2,2*(door+trim),trim);
+    // The wall label is for reading. Only the exhibits inside open an inspector.
+    block([p.x,p.y,(depth+p.z)/2],p.w,p.h,depth-p.z,graphite,0,0,north).type=50;
+  }
   function gallery(row){
     roomId=row;
     const {span,front}=rooms[row];
@@ -1536,6 +1558,7 @@ function architecture() {
       galleryWall(0,left-door,E,north,H);
       galleryWall(left+door,width,E,north,H);
       wall([left,(jambTop+H)/2,E],north,2*door,H-jambTop);
+      gearEntrance();
     }else{
       for (const [lo,hi] of spans(E)){
         galleryWall(lo,Math.min(hi,span),E,north);
@@ -1868,6 +1891,7 @@ float stroke(float d,float width,float aa){
  return 1.-smoothstep(width-aa,width+aa,abs(d));
 }
 uniform float lightPhase;
+uniform float axisLight;
 uniform vec3 sunAngle;
 const bool afterDark = true;
 vec3 material(int type){
@@ -2278,6 +2302,11 @@ vec3 floorFinish(vec3 illumination,float theta){
  vec3 stone=paving(P.xz,relief,seam);
  if(P.z>=thresholds.z)return foyerStone(stone,theta,relief,seam);
  stone*=illumination;
+ if(P.z>thresholds.z-800.&&P.x<2300.){
+   vec2 offset=P.xz-thresholds.wz;
+   float spill=poolAt(offset/vec2(442.,302.));
+   stone+=vec3(.36,.326,.29)*spill*(1.-smoothstep(365.,530.,abs(offset.x)))*(1.-.45*seam);
+ }
  if(P.z<12880.){
    vec2 center=vec2(4800.,P.z<4220.?2000.:10880.);
    bool middle=P.z>4220.&&P.z<8660.;
@@ -2311,8 +2340,57 @@ vec3 floorFinish(vec3 illumination,float theta){
  return finish*mix(1.,contact(1.7*hallFloorGap()),.74);
 }
 
+// The ink crosses two wall seams above the passage. Project in wall space
+// so the guide lines, the axis and the falloff are continuous through both.
+const vec2 inkSize=vec2(2048.,1888.);
+vec3 entranceWall(vec3 paint,float grain) {
+ vec2 wall=vec2(thresholds.w-P.x,P.y);
+ vec2 beam=vec2((abs(wall.x)-${foyer.lampOffset}.)/(126.+.46*(1400.-wall.y)),(wall.y-1250.)/458.);
+ float spot=poolAt(beam)*smoothstep(0.,96.,1400.-wall.y);
+ float wash=poolAt((wall-vec2(0.,990.))/900.);
+ paint+=(vec3(.282,.28,.234)*spot+vec3(.085,.089,.059)*wash)*(1.+grain);
+ vec2 plaque=abs(P.xy-vec2(${foyer.plaque.x}.,${foyer.plaque.y-9}.))-vec2(${foyer.plaque.w/2}.,${foyer.plaque.h/2}.);
+ paint*=1.-.64*exp(-length(max(plaque,0.))/14.);
+ float frame=max(abs(wall.x)-${door+foyer.trim}.,wall.y-${foyer.jambTop+foyer.trim}.);
+ paint*=1.-.49*exp(-max(0.,frame)/15.);
+ vec2 p=vec2(768.,256.)+vec2(wall.x,1060.-wall.y)/1.09;
+ if(p.x>0.&&p.x<1536.&&p.y>0.&&p.y<512.){
+   vec4 ink=texture(wallInk,(p+vec2(0.,864.))/inkSize);
+   float key=.98+.105*spot+.32*grain;
+   // Preserve fine silver strokes as they fall below a display pixel.
+   float density=1.+.44*(1.-ink.a)*smoothstep(1.,5.,fwidth(p.x));
+   paint=paint*(1.-ink.a*density)+ink.rgb*key*density;
+   if(p.x>740.&&abs(p.y-258.)<28.){
+     vec4 axis=texture(wallInk,(p+vec2(375.,1376.))/inkSize);
+     float front=1.-smoothstep(axisLight-.1,axisLight+.1,(p.x-781.)/646.);
+     paint=mix(paint,vec3(1.,.08,.045),axis.a*(.68+.32*front));
+     paint.r+=.13*front*axis.a;
+   }
+ }
+ return paint;
+}
+
 void main(){
  int type=int(M.x+.5);
+ if(type==50){
+   vec4 mark=texture(wallInk,(vec2(32.,1416.)+UV*vec2(1008.,432.))/inkSize);
+   float fibre=texture(plaster,P.xy/118.).r-.5;
+   float lip=1.-smoothstep(0.,2.,edge(min(UV,1.-UV)*M.zw));
+   vec3 plate=C*(.64+.25*(1.-UV.y)+.45*fibre)+.065*lip;
+   outputColor=vec4(plate*(1.-mark.a)+mark.rgb,1.);return;
+ }
+ if(type==51){
+   // Mitred graphite with a narrow recessed red inlay. Filter at a distance.
+   vec2 offset=vec2(abs(P.x-thresholds.w)-${door}.,P.y-${foyer.jambTop}.);
+   float d=max(offset.x,offset.y);
+   float aa=max(.45,.62*fwidth(d));
+   float line=stroke(d-7.,2.5,aa)*min(1.,3.6/aa);
+   float seam=stroke(offset.x-offset.y,.9,aa);
+   float lip=stroke(d-${foyer.trim-2}.,1.4,aa);
+   vec3 finish=C*(.47+.32*smoothstep(9.,16.,d)+.14*step(offset.x,offset.y)-.27*seam);
+   finish+=vec3(.106*lip)+vec3(.11,.006,.003)*exp(-abs(d-7.)/4.);
+   outputColor=vec4(mix(finish,vec3(.96,.055,.036),line),1.);return;
+ }
  // Through the Frame ceiling, light fittings, suspended sheets and cove.
  if(type==41||type==42){
    vec2 v=P.xz-vec2(8160.,6440.);
@@ -2499,6 +2577,9 @@ void main(){
   if(M.y>0.)col*=contact(M.y-P.y);
   if(abs(normal.y)<.01&&M.y>=0.&&P.z<${depth+1}.){
    col*=mix(1.,contact(1.6*min(P.y-16.,hallCorner())),.58);
+   if(abs(P.z-thresholds.z)<.5&&normal.z<-.99&&P.x<2400.) {
+     col=mix(col,entranceWall(col,grit+.45*fine),1.-smoothstep(2050.,2400.,P.x));
+   }
   }else if(normal.y<-.99)col=hallCeiling(col,grit);
   else if(M.y==-2.){
    // Through the Frame has one continuous wall lit by the seven print positions.
@@ -2526,7 +2607,7 @@ void main(){
      float lamp=exp(-dot(beam,beam));
      col+=lamp*vec3(.054,.079,.094);
      vec2 uv=vec2(.5*plate.x+(offset>0.?0.:.5),plate.y);
-     vec4 inkSample=texture(wallInk,uv);
+     vec4 inkSample=texture(wallInk,uv*vec2(2048.,820.)/inkSize);
      if(all(lessThan(abs(plate-.5),vec2(.50)))){
        float density=clamp(.74+textureGrain*1.2+grain*.06+.13*lamp,.0,1.);
        col=col*(1.-inkSample.a*density)+inkSample.rgb*density;
@@ -2600,7 +2681,7 @@ void main(){
   if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(program));
   gl.useProgram(program);
   const u = {};
-  const names = ['lightPhase','sunAngle','eyePos', 'turn', 'focal', 'mirror', 'pixel', 'reflectionBias', 'blendDetail', 'wave', 'tileSpan'];
+  const names = ['lightPhase','axisLight','sunAngle','eyePos', 'turn', 'focal', 'mirror', 'pixel', 'reflectionBias', 'blendDetail', 'wave', 'tileSpan'];
   for (const name of names)u[name] = gl.getUniformLocation(program, name);
   const units = ['lightmap', 'detailArt', 'plaster', 'limestone', 'art', 'lettering', 'pool'];
   units.forEach((name, i)=>{
@@ -2643,13 +2724,13 @@ function loadMaterials(gl, wallLights) {
       255
     ]));
     if (mips) gl.generateMipmap(target);
-    if (aniso && [1, 4, 5, 9, 13].includes(unit)) {
+    if (aniso && [1, 4, 5, 9, 12, 13].includes(unit)) {
       gl.texParameterf(target, aniso.TEXTURE_MAX_ANISOTROPY_EXT, maxAniso);
     }
     return tex;
   }
   // Units 10 and 11 are reserved for bloom.
-  const ink = window.drawCameraStencils();
+  const ink = window.drawCameraStencils(museumLettering());
   gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,true);
   texture(12,ink);
   gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false);
@@ -2706,15 +2787,20 @@ function loadMaterials(gl, wallLights) {
 
 const atlasWidth = 2048, atlasHeight = 2560;
 
+function museumLettering() {
+  const style = document.defaultView?.getComputedStyle(document.documentElement);
+  const family = style?.getPropertyValue('--museum-type').trim() || 'system-ui, Arial, sans-serif';
+  const caps = style?.getPropertyValue('--museum-caps').trim() || 'small-caps';
+  return (size, weight = 500) => caps + ' ' + weight + ' ' + size + 'px ' + family;
+}
+
 function uploadSigns(gl, texture, model) {
-  // A single transparent atlas is used for all typesetting in the building.
+  // Pack the gallery signs and nameplates together.
   const atlas = document.createElement('canvas');
   atlas.width = atlasWidth;
   atlas.height = atlasHeight;
   const ctx = atlas.getContext('2d');
-  const family = document.defaultView?.getComputedStyle(document.documentElement)
-    .getPropertyValue('--museum-type').trim() || 'system-ui, Arial, sans-serif';
-  const lettering = (size, weight = 500) => 'small-caps ' + weight + ' ' + size + 'px ' + family;
+  const lettering = museumLettering();
   // Tall signs leave usable space beside them for labels and nameplates.
   const rows = [];
   let usedHeight = 0;
@@ -2722,7 +2808,6 @@ function uploadSigns(gl, texture, model) {
   const alreadySet = new Map();
 
   function extent({ text }) {
-    if (text.sign) return [2040, 442];
     if (text.gear) return [396, 88];
     if (text.gallerySign) return [1290, 238];
     // Pack the return sign beside the 1290px entrance sign on the same row.
@@ -2782,25 +2867,17 @@ function uploadSigns(gl, texture, model) {
       // Scale after fitting so even long side-wall titles shrink by a quarter.
       const scale = interactive.prints.includes(t.feature) ? fit * .75 : fit;
       line(t.feature.title, 70, lettering(68 * scale), '#fff4dd', 2 * scale);
-      const place = (t.location ?? t.feature.wall).toUpperCase();
+      const place = t.location ?? t.feature.wall;
       line(place, 139, lettering(23), '#e5bd83', 9);
       const inset = Math.max(121, ctx.measureText(place).width / 2 + 34);
       ctx.fillStyle='#bc925d';
       for (const s of [-1,1]) ctx.fillRect(w/2+s*(inset+45)-45,137,90,1.6);
     } else if (t.gear) {
-      // Keep the engraved units in lower case and fit longer lens names uniformly.
-      const plaque = size => '500 ' + size + 'px "Avenir Next", ' + family;
-      ctx.font = plaque(44);
+      // Measure and draw in the same small caps, preserving model names and units.
+      ctx.font = lettering(44);
       ctx.letterSpacing = '1px';
       const fit = Math.min(1, w * .91 / ctx.measureText(t.gear).width);
-      line(t.gear, 45, plaque(44 * fit), '#f7e5c6', fit);
-    } else if (t.sign) {
-      ctx.shadowBlur = 6;
-      ctx.shadowOffsetY = 5;
-      ctx.shadowOffsetX = 1;
-      ctx.shadowColor = '#11050780';
-      line($('guideTitle').textContent, 168, lettering(86), '#ded6ca', 6);
-      line($('byline').textContent, 271, lettering(52), '#d2c8bc', 12);
+      line(t.gear, 45, lettering(44 * fit), '#f7e5c6', fit);
     } else if (t.label != null) {
       // Balance two short lines instead of squeezing long titles into one.
       const title = photos[t.label].title;
@@ -3638,6 +3715,8 @@ function makeInterior() {
   });
   let polished = false, waveTimer = 0;
   const onMotionChange = () => { lastView = null; schedule(); };
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+  reducedMotion.addEventListener('change', onMotionChange);
   motionEffects.addEventListener('change', onMotionChange);
   model.faces.length = 0;
   gl.enable(gl.DEPTH_TEST);
@@ -3766,6 +3845,8 @@ function makeInterior() {
       const position=(hour-12)*Math.PI/12;
       gl.uniform3f(u.sunAngle,Math.sin(position),Math.cos(position),.5+.5*Math.cos(position));
       gl.uniform1f(u.lightPhase,motionEnabled()?(x+z)*.0009:0);
+      const approach = Math.max(0,Math.min(1,(3550-Math.hypot(x-left,z-depth))/2350));
+      gl.uniform1f(u.axisLight,motionEnabled()&&!reducedMotion.matches ? 1.2*approach-.1 : 1.1);
       gl.uniform4f(u.turn, v.s, v.c, v.sp, v.cp);
       gl.uniform2f(u.focal, 1 / v.w, 1 / v.h);
     }
@@ -3885,6 +3966,7 @@ function makeInterior() {
   render.dispose = ()=>{
     clearTimeout(waveTimer);
     motionEffects.removeEventListener('change', onMotionChange);
+    reducedMotion.removeEventListener('change', onMotionChange);
     gear?.dispose();
     studies.dispose();
     glow?.dispose();

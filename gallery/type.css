@@ -1,12 +1,17 @@
+/* Photowalk typography for the site, in-world signs and design mockups.
+   Match “Through the Frame” in the header, down to the smallest plaque.
+   Preserve the source text. Small caps give lowercase letters shorter
+   capital forms while keeping initials, acronyms and names distinct. */
 :root {
-  /* Also used for the canvas lettering in gallery/museum.js. */
+  /* gallery/museum.js reads both values when it draws the sign atlas. */
   --museum-type: -apple-system, BlinkMacSystemFont, system-ui, "Helvetica Neue", Arial, sans-serif;
+  --museum-caps: small-caps;
 }
 
 /* Keep the same small caps in the museum, walks and controls even where
    component font shorthands set individual sizes and weights. */
 body, body :where(*) {
   font-family: var(--museum-type) !important;
-  font-variant-caps: small-caps !important;
+  font-variant-caps: var(--museum-caps) !important;
   text-transform: none !important;
 }

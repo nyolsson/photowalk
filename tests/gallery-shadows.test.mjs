@@ -46,7 +46,7 @@ function gallery(addPanels = false, catalog = JSON.parse(read(catalogPath))) {
     section('function architecture()', 'function createProgram('),
     section('const atlasWidth = 2048, atlasHeight','function sculptureGeometry('),
     '({model:architecture(),hallTour,interactive,canopyPlanes,changedWallLights,wallLightPixels,uploadSigns,document,',
-    '  foyer,previews,landing,muralView,clear,clearSegment})'
+    '  foyer,previews,landing,muralView,clear,clearSegment,depth,left,door,museumLettering})'
   ].join('\n'),{window:{museumCollection:collection},document});
 }
 
@@ -66,6 +66,33 @@ test('ceiling contact follows the full-height walls, returns and jambs, clear of
     assert.equal(opening.filter(q=>q.d[1]===-h).length,2);
     assert.equal(opening.filter(q=>q.d[1]===0 && q.c[1]===h).length,1);
   }
+});
+
+test('the gear entrance surrounds the clear opening and keeps its plaque on the right',()=>{
+  const {model:{faces},left,depth,door,foyer:{plaque,trim,jambTop,lampOffset}}=gallery();
+  const frame=faces.filter(q=>q.type===51);
+  assert.equal(frame.length,3);
+  for (const q of frame) {
+    assert.equal(q.roomId,2);
+    assert(q.c[2]<depth && q.r[0]<0);
+    if(q.c[0]===left) {
+      assert.equal(q.c[1]+q.d[1]/2,jambTop);
+      assert.equal(-q.r[0],2*(door+trim));
+    } else {
+      assert.equal(Math.abs(q.c[0]-left)+q.r[0]/2,door);
+      assert.equal(-q.d[1],jambTop);
+      assert.equal(q.c[1],jambTop/2);
+    }
+  }
+  for(const s of [-1,1]){
+    assert(faces.some(q=>q.type===15&&q.roomId===2&&Math.abs(q.c[0]-left-s*lampOffset)<16&&q.c[1]>1300));
+  }
+  const sign=faces.filter(q=>q.type===50);
+  assert.equal(sign.length,1);
+  assert.deepEqual([...sign[0].c],[plaque.x,plaque.y,plaque.z]);
+  assert.equal(sign[0].r[0],-plaque.w);
+  assert.equal(sign[0].d[1],-plaque.h);
+  assert(plaque.x>plaque.w/2 && plaque.x+plaque.w/2<left-door-trim);
 });
 
 test('the curved ceiling shadow stays within 1 cm of both mirrored runs of plaster',()=>{
@@ -103,6 +130,10 @@ test('the foyer map landing has a clear route to Human Geometry past all four ge
   assert.equal(foyer.runners.length,2);
   const offsets=[];
   for (const rug of foyer.runners) {
+    // Keep a full cross aisle between the folded doorway and the display.
+    assert(rug.z-rug.rz-foyer.fold.lip>=500,'clear stone before both runners');
+    const z=rug.z-rug.rz;
+    assert(clearSegment({x:start.x,z},{x:rug.x+rug.side*rug.rx,z}),'walk across the front of the runner');
     const pair=foyer.displays.filter(d=>Math.abs(d.x-rug.x)+d.rx<rug.rx && Math.abs(d.z-rug.z)+d.rz<rug.rz);
     assert.equal(pair.length,2);
     assert.equal(pair[0].x+pair[1].x,2*rug.x);
@@ -188,17 +219,16 @@ test('the darkroom covers the entire rear wall and the five colored strokes meet
   }
 });
 
-test('the darkroom view fits both corners and keeps the title below the controls',()=>{
+test('the darkroom view fits the full mural below the controls with no title or byline',()=>{
   const {model,muralView,foyer} = gallery();
   const wall = model.faces.find(q=>q.type===14 && q.roomId===3);
-  const sign = model.faces.find(q=>q.text?.sign);
+  assert(!model.faces.some(q=>q.text?.sign),'no separate title over the photographic mural');
   for(const [w,h] of [[1440,900],[390,844],[844,390],[667,320]]){
     const {eye,d,f} = muralView(w,h);
     assert(wall.c[2]-d>foyer.front);
     assert(Math.abs(wall.r[0])*f/d<=w+.01);
-    const titleTop = sign.c[1]-sign.d[1]*(.5-(168-43)/442);
-    const signDepth = d+sign.c[2]-wall.c[2];
-    assert(h/2-(titleTop-eye)*f/signDepth>68);
+    const top = wall.c[1]-wall.d[1]/2;
+    assert(h/2-(top-eye)*f/d>68);
   }
 });
 
@@ -319,38 +349,52 @@ test('both faces of optional Human Geometry panels get separate tiles without di
   }
 });
 
-test('the four gear plaques use mixed-case sans serif and the other gallery signs keep their small caps',()=>{
-  const {model,document,uploadSigns} = gallery();
+test('every gallery sign, including the entrance and four gear plaques, uses the shared sans serif small caps',()=>{
+  const {model,document,uploadSigns,museumLettering} = gallery();
   const lines = [], positions = new Map();
   const gear = new Set(model.faces.filter(q=>q.text?.gear).map(q=>q.text.gear));
   const css = read('gallery/type.css');
   const family = css.match(/--museum-type:\s*([^;]+);/)[1];
-  assert.match(family, /,\s*sans-serif$/);
-  assert.match(css, /font-variant-caps:\s*small-caps/);
+  const caps = css.match(/--museum-caps:\s*([^;]+);/)[1];
+  assert.equal(family.replace(/\s*,\s*/g,','), '-apple-system,BlinkMacSystemFont,system-ui,"Helvetica Neue",Arial,sans-serif');
+  assert.equal(caps,'small-caps');
+  assert.match(css,/font-family:\s*var\(--museum-type\)\s*!important/);
+  assert.match(css,/font-variant-caps:\s*var\(--museum-caps\)\s*!important/);
+  assert.match(css,/text-transform:\s*none\s*!important/);
+  const properties = new Map([['--museum-type',family],['--museum-caps',caps]]);
+  const requested = new Set();
   const brush = {
     save(){},restore(){},translate(){},fillRect(){},beginPath(){},lineTo(){},stroke(){},
-    measureText(){return {width:150};},
+    measureText(text){
+      if (gear.has(text)) {
+        assert.equal(this.font, caps+' 500 44px '+family);
+        return {width:600};
+      }
+      return {width:150};
+    },
     fillText(text,x,y){
       lines.push(text);
       positions.set(text,{x,y,size:parseFloat(this.font.match(/[\d.]+px/)[0])});
-      if (gear.has(text)) {
-        assert.match(this.font,/^500 [\d.]+px "Avenir Next", /);
-        assert.ok(this.font.endsWith(family));
-        assert(!this.font.includes('small-caps'));
-      } else {
-        assert.match(this.font,/^small-caps /);
-        assert.ok(this.font.endsWith(family));
-      }
+      assert.equal(this.font.match(/^small-caps \d+ [\d.]+px (.+)$/)?.[1],family,text);
     }
   };
   document.createElement = ()=>({getContext:()=>brush});
   document.getElementById = id=>({textContent:id});
   document.defaultView = {getComputedStyle:()=>({getPropertyValue:key=>{
-    assert.equal(key,'--museum-type');
-    return family;
+    requested.add(key);
+    return properties.get(key);
   }})};
   uploadSigns({pixelStorei(){}},()=>{},model);
-  for (const name of gear) assert.equal(lines.filter(text=>text===name).length,1);
+  const wall={drawFoyerBody(){},drawFoyerLens(){}};
+  runInNewContext(read('gallery/foyer-blueprint.js'),{window:wall,Path2D:class {}});
+  wall.drawFoyerBlueprint(brush,museumLettering());
+  assert.deepEqual(lines.slice(-4),['Explore the cameras','and lenses I used','to make these','photographs.']);
+  assert.deepEqual(requested,new Set(properties.keys()));
+  assert.equal(gear.size,4);
+  for (const name of gear) {
+    assert.equal(lines.filter(text=>text===name).length,1);
+    assert.equal(positions.get(name).size,44*(396*.91/600));
+  }
   assert.equal(lines.filter(text=>text==='A 3D experience with the Canon R5').length,1);
   assert.equal(lines.filter(text=>text==='Step inside the photos').length,1);
   const title = positions.get('A 3D experience with the Canon R5');
@@ -409,7 +453,7 @@ test('Through the Frame shrinks fitted side titles by 25% and keeps the centre a
     const centre = feature===keyhole.text.feature;
     const scale = centre ? 1 : feature.title===longTitle ? .375 : .75;
     assert.deepEqual(lines.shift(),[feature.title,388,70,68*scale,2*scale+'px']);
-    assert.deepEqual(lines.shift(),[centre?'BIG SUR':location.toUpperCase(),388,139,23,'9px']);
+    assert.deepEqual(lines.shift(),[centre?'Big Sur':location,388,139,23,'9px']);
   }
   assert.equal(lines.length,0);
 });

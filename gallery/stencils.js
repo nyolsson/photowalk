@@ -1,9 +1,11 @@
 'use strict';
-// Each half of this texture is one illustration on the entrance wall.
-window.drawCameraStencils = function() {
+// Share one texture unit across both entrances. Leave a gutter between
+// the two Through the Frame stencils and the gear room drawings below.
+window.drawCameraStencils = function(lettering) {
   const sheet=document.createElement('canvas');
-  sheet.width=2048;sheet.height=820;
+  sheet.width=2048;sheet.height=1888;
   const c=sheet.getContext('2d');
+  c.save();
   c.scale(1.024,1.025);
   const silver='#d3dfe8',fine='#778b9d',frost='#88bbc5',ground='#0b1017';
   const stroke=(d,width=7,color=silver)=>{
@@ -244,5 +246,7 @@ window.drawCameraStencils = function() {
     c.save();c.setLineDash([9,7]);stroke('M801 322Q757 400 801 478',4.6,bright);c.restore();
   }
   c.restore();
+  c.restore();
+  window.drawFoyerBlueprint(c,lettering);
   return sheet;
 };
