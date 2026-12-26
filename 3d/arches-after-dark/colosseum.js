@@ -3,14 +3,36 @@
 window.romeColosseum = function romeColosseum(T,scene,uniforms) {
   'use strict';
   const radius = 89.28, bay = 6.8;
-  const positions = [], indices = [], tones = [];
+  const positions = [], indices = [], tones = [], baySamples = [];
+  const tiers = [
+    {end:2,floor:-.42,cap:8.95,crown:7.49,inset:0},
+    {end:1,floor:12.1,cap:21.33,crown:19.81,inset:0},
+    {end:0,floor:24.48,cap:33.93,crown:32.14,inset:.55,upper:true}
+  ];
   function point(u,y,depth=0) {
     const angle = u*bay/radius;
     return [(radius-depth)*Math.sin(angle),y,(radius-depth)*Math.cos(angle)-radius];
   }
-  function quad(a,b,c,d,tone=1) {
+  function quad(a,b,c,d,tone=1,recess=false) {
     const k = tones.length;
-    positions.push(...point(...a),...point(...b),...point(...c),...point(...d));
+    // The Blue Hour print grazes the west curve. Repeat the four complete
+    // bays from pier -5 to -1. Only the last two have clear upper arches.
+    // Shift a whole face together so it never interpolates across a seam.
+    const mid = (a[0]+b[0]+c[0]+d[0])/4;
+    const y = (a[1]+b[1]+c[1]+d[1])/4;
+    const tier = mid<0 && tiers.find(t => y>t.floor && y<t.cap);
+    const span = tier?.upper ? 2 : 4;
+    const shift = mid<0 ? span*Math.max(0,Math.floor((-1-mid)/span)) : -6;
+    const open = recess && tier?.upper && mid< -2;
+    for (const corner of [a,b,c,d]) {
+      positions.push(...point(...corner));
+      const [u,h,depth=0] = corner;
+      // Project protruding columns onto the stone face to avoid catching
+      // amber light from the adjacent opening. Keep the real relief above.
+      const inset = tier ? Math.max(tier.inset,depth) : depth;
+      const [x,,z] = point(u+shift,h,inset);
+      baySamples.push(x,z,open ? 1 : 0);
+    }
     tones.push(tone,tone,tone,tone);
     indices.push(k,k+1,k+2,k,k+2,k+3);
   }
@@ -37,7 +59,7 @@ window.romeColosseum = function romeColosseum(T,scene,uniforms) {
         const v = mid-w*Math.cos(b), h = spring+2.16*Math.sin(b);
         quad([u,y,inset],[u,cap,inset],[v,cap,inset],[v,h,inset]);
         quad([u,y,inset],[v,h,inset],[v,h,depth],[u,y,depth],.97);
-        quad([u,floor,depth],[u,y,depth],[v,h,depth],[v,floor,depth]);
+        quad([u,floor,depth],[u,y,depth],[v,h,depth],[v,floor,depth],1,true);
       }
       for (const [u,v,jamb] of [[i,l,l],[r,i+1,r]]) {
         quad([u,floor,inset],[u,cap,inset],[v,cap,inset],[v,floor,inset]);
@@ -66,9 +88,7 @@ window.romeColosseum = function romeColosseum(T,scene,uniforms) {
       course(start-.21,end+.21,cap+off,cap+off+h,inset-lip,inset-.1);
     }
   }
-  arcade(-21,2,-.42,8.95,7.49,0);
-  arcade(-21,1,12.1,21.33,19.81,0);
-  arcade(-21,0,24.48,33.93,32.14,.55);
+  for (const {end,floor,cap,crown,inset} of tiers) arcade(-21,end,floor,cap,crown,inset);
   course(-21,-1,37.08,49.965,.28,3.9);
   course(-21,-1,48.9,49.965,-.21,.31);
   course(-21,-1,38.9,39.22,-.13,.31);
@@ -90,6 +110,7 @@ window.romeColosseum = function romeColosseum(T,scene,uniforms) {
   course(2,23,24.17,30.40,11.79,15.2);
   const geo = new T.BufferGeometry();
   geo.setAttribute('position',new T.Float32BufferAttribute(positions,3));
+  geo.setAttribute('baySample',new T.Float32BufferAttribute(baySamples,3));
   geo.setAttribute('tone',new T.Float32BufferAttribute(tones,1));
   geo.setIndex(indices);
   // Use the original clouds only inside the clear portion of each lens.
@@ -216,19 +237,23 @@ window.romeColosseum = function romeColosseum(T,scene,uniforms) {
     uniforms,side:T.DoubleSide,
     vertexShader:`
       uniform mat4 lensA, lensB;
+      attribute vec3 baySample;
       attribute float tone;
       varying vec4 a, b;
+      varying vec4 bay;
       varying vec3 world;
       varying float shade;
       void main(){
         world=position; shade=tone;
         a=lensA*vec4(position,1.); b=lensB*vec4(position,1.);
+        bay=vec4((lensB*vec4(baySample.x,position.y,baySample.y,1.)).xyw,baySample.z);
         gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
       }`,
     fragmentShader:`
       ${atmosphere}
       uniform float departure;
       varying vec4 a, b;
+      varying vec4 bay;
       varying vec3 world;
       varying float shade;
       void main(){
@@ -242,11 +267,9 @@ window.romeColosseum = function romeColosseum(T,scene,uniforms) {
         // the local column profile and the same height on each gallery.
         float theta=atan(radial.x,radial.y);
         float interval=6.8/89.28;
-        float offset=(theta< -12.*interval ? 10. : theta<0. ? 6. : -6.)*interval;
-        vec2 ref=mat2(cos(offset),-sin(offset),sin(offset),cos(offset))*(world.xz+vec2(0.,89.28));
-        vec4 bay=lensB*vec4(ref.x,world.y,ref.y-89.28,1.);
-        vec3 neighbor=texture2D(printB,.5+.5*bay.xy/bay.w).rgb;
-        float grazing=max(1.-smoothstep(-.602,-.48,theta),smoothstep(.83,.984,theta));
+        float pier=theta/interval;
+        vec3 neighbor=texture2D(printB,.5+.5*bay.xy/bay.z).rgb;
+        float grazing=max(1.-smoothstep(-2.08,-1.91,pier),smoothstep(.83,.984,theta));
         dusk=mix(dusk,neighbor,grazing);
         float pastA=1.-smoothstep(-1.12,-.82,theta);
         // Behind the streetlight the blue-hour camera grazes the
@@ -269,7 +292,8 @@ window.romeColosseum = function romeColosseum(T,scene,uniforms) {
         useB*=max(grazing,smoothstep(-.025,.075,front)*smoothstep(.02,.055,v.x));
         useB=max(useB,pastA);
         float skyA=blueA(night)*smoothstep(15.,20.,world.y);
-        float skyB=blueB(dusk)*smoothstep(7.,10.,world.y);
+        // Only the rear of a clear upper arch looks through to the sky.
+        float skyB=max(bay.w,blueB(dusk)*smoothstep(7.,10.,world.y));
         // Only the small apertures and damaged upper edge of the attic
         // meet the sky. Keep blue shadow detail out of the sky key.
         float intact=smoothstep(36.,37.,world.y)*(1.-smoothstep(46.8,48.1,world.y));

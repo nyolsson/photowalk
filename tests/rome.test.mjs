@@ -202,6 +202,39 @@ test('the two cameras align the roof corner and a middle arch with the finished 
   }
 });
 
+test('the west wall samples complete Blue Hour bays and only opens the upper recesses to the sky', () => {
+  const {window,walk} = setup(blue);
+  runInNewContext(read('3d/arches-after-dark/colosseum.js'),{window});
+  window.romeColosseum(THREE,walk.scene,{});
+  const wall = walk.scene.children.find(m => m.name.startsWith('Flavian'));
+  const {position,baySample} = wall.geometry.attributes;
+  const pier = (x,z) => Math.atan2(x,z+89.28)*89.28/6.8;
+  let solid = 0, open = 0;
+  for (let i=0;i<position.count;i+=4) {
+    const u = pier(position.getX(i),position.getZ(i));
+    const through = baySample.getZ(i);
+    if (!through && (u>=-5 || position.getY(i)<37.08)) continue;
+    let source = 0, shift;
+    for (let j=i;j<i+4;j++) {
+      const x = position.getX(j), y = position.getY(j), z = position.getZ(j);
+      const sample = pier(baySample.getX(j),baySample.getY(j));
+      source += sample/4;
+      // Never interpolate across a wrap in the photo inside a single face.
+      shift ??= Math.round(sample-pier(x,z));
+      assert.ok(Math.abs(sample-pier(x,z)-shift)<1e-4);
+      assert.equal(baySample.getZ(j),through);
+      if (through) {
+        assert.ok(y>=24.48-1e-4 && y<=32.14+1e-4);
+        assert.ok(Math.abs(Math.hypot(x,z+89.28)-(89.28-3))<1e-4);
+      }
+    }
+    assert.ok(source>=(through ? -3 : -5)-1e-4 && source<=-1+1e-4);
+    if (through) open++;
+    else solid++;
+  }
+  assert.ok(solid && open);
+});
+
 test('the road beyond the Arches crossing rises clear of both planted banks', () => {
   const street=new THREE.Group(), trees=[];
   const window={RomeStreet:{palazzi:'',ridge:''},romePavingMaps:{},romeBasoli:noop,romeOlives:noop,
