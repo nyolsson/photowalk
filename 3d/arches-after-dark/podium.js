@@ -1,15 +1,15 @@
 // Right-hand retaining walls of the temple terrace. Street space uses d
 // forward and x right. The original print supplies the crossing column.
 // The temple and convent use a separate reconstruction of the masonry.
-window.romePodium = function romePodium(T, street, ground, refresh) {
+window.romePodium = function romePodium(T, street, ground, loadMap) {
   'use strict';
   const group=new T.Group();
   group.name='Temple terrace and crossing';
   street.add(group);
-  const texture=new T.TextureLoader().load(window.RomePodiumMap,()=>refresh?.());
+  const texture=loadMap(window.RomePodiumMap);
   texture.colorSpace=T.SRGBColorSpace;
   texture.anisotropy=6;
-  const masonryMap=new T.TextureLoader().load(window.RomeMasonry,()=>refresh?.());
+  const masonryMap=loadMap(window.RomeMasonry);
   masonryMap.colorSpace=T.SRGBColorSpace;
   masonryMap.anisotropy=6;
   const tau=Math.PI*2;

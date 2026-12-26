@@ -1,10 +1,10 @@
 // Two independent exposures on the far side of Via dei Fori Imperiali.
 // Coordinates in the traces are pixels in the uncropped 1086 and 725 px
 // exports. The small WebP maps omit the foreground fence and excess sky.
-window.romeForum = function romeForum(T,group,ground,refresh) {
+window.romeForum = function romeForum(T,group,ground,loadMap) {
   'use strict';
   function batch(url,name,left,top,width,height,haze) {
-    const photo=new T.TextureLoader().load(url,()=>refresh?.());
+    const photo=loadMap(url);
     photo.colorSpace=T.SRGBColorSpace;
     photo.anisotropy=4;
     const xyz=[],uv=[],tone=[],faces=[];

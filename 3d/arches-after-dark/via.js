@@ -1,11 +1,11 @@
 // Via dei Fori Imperiali on the way back. Frame 0877 looks straight up
 // the avenue. Trajan's Markets around the bend come from the 0873 DNG.
-window.romeVia = function romeVia(T,street,ground,refresh) {
+window.romeVia = function romeVia(T,street,ground,loadMap) {
   'use strict';
-  const map = new T.TextureLoader().load(window.RomeViaMap,() => refresh?.());
+  const map = loadMap(window.RomeViaMap);
   map.colorSpace = T.SRGBColorSpace;
   map.anisotropy = 4;
-  const bank = new T.TextureLoader().load(window.RomeStreet.ridge,() => refresh?.());
+  const bank = loadMap(window.RomeStreet.ridge);
   bank.colorSpace = T.SRGBColorSpace;
   const group = new T.Group();
   group.name = 'Via dei Fori Imperiali';
@@ -234,7 +234,7 @@ window.romeVia = function romeVia(T,street,ground,refresh) {
   skyline.name='Vittoriano and Trajan’s Forum';
   group.add(skyline);
 
-  const monument=window.romeForum(T,group,ground,refresh);
+  const monument=window.romeForum(T,group,ground,loadMap);
 
   // A continuous apron over the shared ground. Fade out at the near edge
   // and leave the piazza's original roadway visible at either side.

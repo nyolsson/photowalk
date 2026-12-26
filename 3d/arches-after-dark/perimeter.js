@@ -1,6 +1,6 @@
 // Non-walkable surroundings. Work in street coordinates, using the natural
 // skyline, tree cover and retaining walls in 0900, 0915 and print 41.
-window.romePerimeter = function romePerimeter(T,street,uniforms,ground,refresh,podiumMap) {
+window.romePerimeter = function romePerimeter(T,street,uniforms,ground,loadMap,podiumMap) {
   'use strict';
   const parts = () => ({p:[],uv:[],rgb:[],idx:[]});
   const ridge=parts(), block=parts(), grove=parts();
@@ -61,7 +61,9 @@ window.romePerimeter = function romePerimeter(T,street,uniforms,ground,refresh,p
         grove.rgb.push(.9*f,1.07*f,1.08*f);
         if (i<rows) {
           const l=j===sides-1?n-j:n+1;
-          grove.idx.push(n,l,n+sides,l,l+sides,n+sides);
+          // At the poles the vertices share a position but retain their own UVs.
+          if(i>0) grove.idx.push(n,l,n+sides);
+          if(i<rows-1) grove.idx.push(l,l+sides,n+sides);
         }
       }
     }
@@ -788,7 +790,7 @@ window.romePerimeter = function romePerimeter(T,street,uniforms,ground,refresh,p
     for(const [name,arr,n] of [['position',b.p,3],['uv',b.uv,2],['gain',b.rgb,3]])
       mesh.setAttribute(name,new T.Float32BufferAttribute(arr,n));
     mesh.setIndex(b.idx);
-    const tex=typeof source==='string'?new T.TextureLoader().load(source,()=>refresh()):source;
+    const tex=typeof source==='string'?loadMap(source):source;
     tex.colorSpace=T.SRGBColorSpace;
     tex.anisotropy=4;
     const material=new T.ShaderMaterial({

@@ -79,7 +79,10 @@
           else map.anisotropy = this.coarse ? 2 : 5;
         }
         size();
-        build(renderer);
+        const options = {limit:this.coarse ? 2700 : 0,width:2460};
+        const detail = hooks.preloadMs && WalkMaps.detail(tex,refresh,{...options,preloadMs:hooks.preloadMs});
+        const preparing = build(renderer,detail);
+        if (preparing) await preparing;
         if (hooks.splats !== false) MuseumVisit.addSplats?.(hooks.id,scene,renderer,camera);
         await MuseumVisit.standby(draw);
         this.ready = true;
@@ -102,7 +105,7 @@
         document.body.classList.remove('opening');
         hooks.checkOrientation?.();
         this.frame = requestAnimationFrame(animate);
-        WalkMaps.detail(tex,refresh,{limit:this.coarse ? 2700 : 0,width:2460});
+        if (!hooks.preloadMs) WalkMaps.detail(tex,refresh,options);
       } catch (error) {
         if (MuseumVisit.embedded) throw error;
         console.error(error);

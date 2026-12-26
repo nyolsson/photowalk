@@ -8,6 +8,7 @@ const passage = read('3d/arches-after-dark/passage.js');
 const arches = 'arches-after-dark', blue = 'colosseum-at-blue-hour';
 const titles = { [arches]:'Arches After Dark', [blue]:'Colosseum at Blue Hour' };
 const noop = () => {};
+const loadMap = () => new THREE.Texture();
 
 // Exercise the real cameras, curves and player hooks without a WebGL context.
 function setup(id=arches, {motionEnabled=true, reduced=false}={}) {
@@ -21,7 +22,7 @@ function setup(id=arches, {motionEnabled=true, reduced=false}={}) {
     window, document, THREE, innerWidth:390, innerHeight:730, requestAnimationFrame:noop,
     matchMedia:query => ({matches:reduced && query.includes('prefers-reduced-motion')}),
     MuseumVisit:{motionEnabled, arrive:stop => arrivals.push(stop)},
-    WalkMaps:{showPrint:print => prints.push(print)}
+    WalkMaps:{showPrint:print => prints.push(print), decode:async src => ({src})}
   });
   const player = {
     ready:true, info:{}, canvas:{focus:noop}, renderer:{render:noop}, keys:new Set(),
@@ -44,7 +45,45 @@ function setup(id=arches, {motionEnabled=true, reduced=false}={}) {
   return {walk, window, arrivals, prints, advance, checkExit, guide:() => nodes.path.onclick()};
 }
 
-test('turning away and back restores the visible geometry, transforms and colours', () => {
+test('the covered draw includes off-camera scenery and restores scissoring and culling on failure', async () => {
+  const {walk,window} = setup();
+  const near = new THREE.Mesh(), far = new THREE.Mesh();
+  near.frustumCulled = false;
+  const print = Promise.withResolvers();
+  let uploaded, drawn = false, scissor = new THREE.Vector4(2,3,4,5), test = false;
+  Object.assign(window,{
+    romePiazza(T,street,uniforms,ground,load) {
+      far.material.map = load('stone');
+      street.add(near,far);
+    },
+    romePodium:() => ({children:[near]}), buildConstantine:() => new THREE.Group(),
+    romeColosseum:noop, romePerimeter:noop, romeVia:noop, romeGardens:noop
+  });
+  const building = walk.build({
+    getScissor:rect => rect.copy(scissor), getScissorTest:() => test,
+    setScissor:(x,y,w,h) => x.isVector4 ? scissor.copy(x) : scissor.set(x,y,w,h),
+    setScissorTest:value => test = value,
+    initTexture(map) { uploaded = map.image.src; },
+    render() {
+      drawn = true;
+      assert.equal(far.frustumCulled,false);
+      assert.equal(test,true);
+      assert.deepEqual([...scissor],[0,0,1,1]);
+      throw Error('render failure');
+    }
+  },print.promise);
+  await new Promise(setImmediate);
+  assert.equal(uploaded,'stone');
+  assert.equal(drawn,false);
+  print.resolve();
+  await assert.rejects(building,/render failure/);
+  assert.equal(test,false);
+  assert.deepEqual([...scissor],[2,3,4,5]);
+  assert.equal(near.frustumCulled,false);
+  assert.equal(far.frustumCulled,true);
+});
+
+test('turning away and back restores the visible geometry, transforms and colours', async () => {
   const {walk,window} = setup();
   const material = new THREE.MeshBasicMaterial();
   const posts = new THREE.InstancedMesh(new THREE.BoxGeometry(),material,203);
@@ -67,7 +106,10 @@ test('turning away and back restores the visible geometry, transforms and colour
     romePodium:() => ({children:[{material}]}), buildConstantine:() => new THREE.Group(),
     romeColosseum:noop, romePerimeter:noop, romeVia:noop, romeGardens:noop
   });
-  walk.build();
+  await walk.build({
+    getScissor:rect => rect.set(1,2,3,4), getScissorTest:() => false,
+    setScissor:noop, setScissorTest:noop, render:noop
+  });
   for (const yaw of [Math.PI/2,0,Math.PI,Math.PI/2,Math.PI,0]) {
     walk.state.yaw = yaw;
     walk.draw();
@@ -243,15 +285,15 @@ test('the road beyond the Arches crossing rises clear of both planted banks', ()
     setTransform:noop,createRadialGradient:()=>({addColorStop:noop}),
     beginPath:noop,moveTo:noop,lineTo:noop,fill:noop};
   const document={createElement:()=>({getContext:()=>context})};
-  const T={...THREE,TextureLoader:class {load(){return new THREE.Texture()}}};
+  const T=THREE;
   const uniforms={phase:{value:0},printB:{value:new T.Texture()}};
   const ground=d=>.9482*Math.max(0,1-d/54);
   for(const file of ['piazza','perimeter','gardens']) {
     runInNewContext(read('3d/arches-after-dark/'+file+'.js'),{window,document});
   }
-  window.romePiazza(T,street,uniforms,ground,noop);
-  window.romePerimeter(T,street,uniforms,ground,noop,new T.Texture());
-  window.romeGardens(T,street,ground,noop);
+  window.romePiazza(T,street,uniforms,ground,loadMap);
+  window.romePerimeter(T,street,uniforms,ground,loadMap,new T.Texture());
+  window.romeGardens(T,street,ground,loadMap);
   street.updateMatrixWorld();
   const road=street.getObjectByName('Uphill avenue');
   const paving=street.getObjectByName('Sampietrini');
@@ -259,6 +301,17 @@ test('the road beyond the Arches crossing rises clear of both planted banks', ()
   assert.equal(road.material.uniforms.phase,paving.material.uniforms.phase);
   const banks=['Garden terraces','Planted banks','Travertine and exposed foundations',
     'Grass and worn earth','Clumps of grass'].map(name=>street.getObjectByName(name));
+  // UV seams still have separate vertices. Neither pole of a foliage
+  // cluster should emit triangles with two coincident corners.
+  const grove=street.getObjectByName('Planted banks').geometry;
+  const point=new T.Vector3(), next=new T.Vector3();
+  for(let i=0;i<grove.index.count;i+=3) {
+    for(let j=0;j<3;j++) {
+      point.fromBufferAttribute(grove.attributes.position,grove.index.getX(i+j));
+      next.fromBufferAttribute(grove.attributes.position,grove.index.getX(i+(j+1)%3));
+      assert.ok(!point.equals(next));
+    }
+  }
   const ray=new T.Raycaster();
   const surface=(x,d,mesh=road)=>{
     ray.set(new T.Vector3(x,10,-d),new T.Vector3(0,-1,0));
@@ -295,10 +348,9 @@ test('the road beyond the Arches crossing rises clear of both planted banks', ()
 test('the return skyline matches the pavilion and dome lantern in frame 0877', () => {
   const window = {RomeStreet:{}, romePines:noop};
   const street = new THREE.Group(), ground = () => 1;
-  class TextureLoader { load() { return new THREE.Texture(); } }
   runInNewContext(read('3d/arches-after-dark/forum.js'),{window});
   runInNewContext(read('3d/arches-after-dark/via.js'),{window});
-  window.romeVia({...THREE,TextureLoader},street,ground);
+  window.romeVia(THREE,street,ground,loadMap);
   street.updateMatrixWorld();
   const skyline = street.getObjectByName('Vittoriano and Trajan’s Forum');
   assert.ok(skyline);
@@ -341,10 +393,10 @@ test('both Rome doorways load the Forum, with a clear view from the Arches tripo
   for(const file of ['assets/via-maps','perimeter','pines','forum','via']) {
     runInNewContext(read(dir+file+'.js'),{window});
   }
-  const T={...THREE,TextureLoader:class {load(){return new THREE.Texture()}}};
+  const T=THREE;
   const street=new T.Group(),ground=d=>.9482*Math.max(0,1-d/54);
-  window.romePerimeter(T,street,{phase:{value:0},printB:{value:new T.Texture()}},ground,noop,new T.Texture());
-  window.romeVia(T,street,ground,noop);
+  window.romePerimeter(T,street,{phase:{value:0},printB:{value:new T.Texture()}},ground,loadMap,new T.Texture());
+  window.romeVia(T,street,ground,loadMap);
   street.updateMatrixWorld();
   const market=street.getObjectByName('Mercati di Traiano and Torre delle Milizie');
   const figure=street.getObjectByName('Trajan on the Via dei Fori Imperiali');
@@ -439,7 +491,7 @@ test('the garden chains and rails stay within one post spacing', () => {
   for(const file of ['piazza','gardens']) {
     runInNewContext(read('3d/arches-after-dark/'+file+'.js'),{window,document});
   }
-  window.romeGardens({...THREE,TextureLoader:class {load(){}}},street,()=>0);
+  window.romeGardens(THREE,street,()=>0,loadMap);
   const rails=street.getObjectByName('Low iron edging');
   const matrix=new THREE.Matrix4(),axis=new THREE.Vector3();
   assert.ok(rails.count>0);

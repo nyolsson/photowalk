@@ -12,6 +12,13 @@ window.buildFoyerR5 = function (b) {
   const silver = metal('#c0bdba'), steel = metal('#77787e'), smoke = metal('#3a3b42');
   const lensX = 18.3, lensY = 44.4;
   const count = (n,f) => Array.from({length:n},(_,i)=>f(i));
+  // The same casting at two sampling densities. Keep the profile endpoints,
+  // control locations and decals fixed even on the small floor reflection.
+  const compact=b.mesh.compact;
+  const grid=(fine,coarse,point)=>{
+    const n=compact?coarse:fine;
+    return count(n+1,i=>point(i/n));
+  };
   const mix = (a,b,t)=>a+(b-a)*t;
   const smooth = (a,b,t)=>{
     const f=Math.max(0,Math.min(1,(t-a)/(b-a)));
@@ -51,13 +58,24 @@ window.buildFoyerR5 = function (b) {
   // corners and along the taper, but split them at panel joints and end faces.
   function loft(m, rings, paint, {bottom=true,top=true,frontCut=false,back=paint}={}) {
     const n = rings[0].length, last = rings.length-1;
-    const normals = rings.map((row,l)=>row.map((_,i)=>
-      normal(diff(rings[Math.min(l+1,last)][i],rings[Math.max(0,l-1)][i]),
-        diff(row[(i+1)%n],row[(i+n-1)%n]))));
+    // Most shells have one finish. Share the smooth vertices between all
+    // neighbouring triangles, keeping the two-tone chassis seams separate.
+    const shared=!frontCut && back===paint;
+    const mat=m.mesh.material(paint);
+    const rows = rings.map((row,l)=>row.map((p,i)=>{
+      const dir=normal(diff(rings[Math.min(l+1,last)][i],rings[Math.max(0,l-1)][i]),
+        diff(row[(i+1)%n],row[(i+n-1)%n]));
+      return shared?m.vertex(p,dir,mat):dir;
+    }));
     for (let l=1;l<=last;l++) {
-      const a = rings[l-1], c = rings[l], u = normals[l-1], v = normals[l];
+      const a = rings[l-1], c = rings[l], u = rows[l-1], v = rows[l];
       for (let i=0;i<n;i++) {
         const j = (i+1)%n;
+        if(shared){
+          m.mesh.triangle(u[i],v[i],v[j]);
+          m.mesh.triangle(u[i],v[j],u[j]);
+          continue;
+        }
         if (frontCut && a[i][2]===18 && a[j][2]===18) continue;
         const surface=frontCut && Math.min(a[i][2],a[j][2])>7 ? grip : a[i][2]+a[j][2]<0 ? back : paint;
         m.tri(a[i],c[i],c[j],surface,u[i],v[i],v[j]);
@@ -82,21 +100,24 @@ window.buildFoyerR5 = function (b) {
   }
   // Silhouettes with wide corner radii and a separate narrow edge bevel.
   function plate(m,x,y,z,w,h,d,r,paint,e=.25,steps=Math.max(4,Math.ceil(r*1.65))) {
+    if(compact)steps=Math.max(2,Math.ceil(steps/3));
     const f = m.group([x,y,z],[pi/2,0,0]);
     const row = (t,a)=>section(t,-w/2+a,w/2-a,-h/2+a,h/2-a,r-a,steps);
-    const bevel=e>=.5?5:1;
+    const bevel=e<.5?1:compact?2:5;
     loft(f,[row(-d,0),...count(bevel+1,i=>{
       const t=pi*.5*i/bevel;
       return row(e*(sin(t)-1),e*(1-cos(t)));
     })],paint,{bottom:false});
   }
   function wheel(m,x,y,z,profile,paint,steps=24) {
+    if(compact)steps=Math.max(8,Math.ceil(steps/3));
     m.group([x,y,z],[pi/2,0,0]).lathe(profile,paint,steps);
   }
   // Smooth the shoulder of each moulded control across its profile.
   // Stop at the inner rim, where the flat cap has a separate normal.
   function roundedFace(m,profile,paint,steps,cap=true){
-    patch(m,paint,profile.map(([z,r])=>count(steps,i=>circle(tau*i/steps,r,z))),true);
+    const n=compact?Math.max(8,Math.ceil(steps/3)):steps;
+    patch(m,paint,profile.map(([z,r])=>count(n,i=>circle(tau*i/n,r,z))),true);
     const [z,r]=profile.at(-1);
     if(cap)wheel(m,0,0,z,[[0,r],[0,0]],paint,steps);
   }
@@ -218,16 +239,17 @@ window.buildFoyerR5 = function (b) {
     return loop.flatMap(([x,,z],i)=>{
       if(i<36||i>51)return [[x,y,z]];
       const [u,,v]=loop[i+1];
-      return count(4,k=>{
-        const a=mix(x,u,k/4), d=Math.hypot(a-receiverX,y-receiverY);
+      const samples=compact?2:4;
+      return count(samples,k=>{
+        const a=mix(x,u,k/samples), d=Math.hypot(a-receiverX,y-receiverY);
         const seat=42.82-.01*(a-receiverX)-.02*(y-receiverY);
-        return [a,y,mix(seat,mix(z,v,k/4),smooth(3.22,3.86,d))];
+        return [a,y,mix(seat,mix(z,v,k/samples),smooth(3.22,3.86,d))];
       });
     });
   }
   patch(b,grip,[
     ...[2.3,2.45,2.65,3,3.55,4.4,5.4,16,32].map(y=>palm(y)),
-    ...count(41,i=>palm(33+.25*i,1-.003*i/40,.52*i/40)),
+    ...grid(40,10,t=>palm(33+10*t,1-.003*t,.52*t)),
     palm(44,.997,.52),palm(48,.995,.78),palm(52,.992,1.01),
     palm(55,.991,1.15),palm(57.6,.99,1.31),palm(59,.989,1.4),palm(61,.988,1.47),
     palm(62,.988,1.45),palm(63,.989,1.31),palm(64,.99,.92),palm(65,.991,.1),palm(66,.995,-1.26),
@@ -266,7 +288,7 @@ window.buildFoyerR5 = function (b) {
   shutterEdge.splice(join,0,[-58.4,mix(za,zb,(-58.4-xa)/(xb-xa))]);
   const outline=[
     ...shutterEdge,[-29.47,18.1],[-29.08,18],
-    ...count(79,i=>[mix(-28.52,58.4,i/78),18]),
+    ...grid(78,32,t=>[mix(-28.52,58.4,t),18]),
     ...bodyRow(70.66).slice(8,15).reverse().map(([x,,z])=>[x,z])
   ];
   // One fillet measured perpendicular to the whole shutter curve.
@@ -285,7 +307,7 @@ window.buildFoyerR5 = function (b) {
   }
   const front=outline.flatMap(([x,z],i)=>{
     const [u,v]=outline[i+1]||[x,z];
-    const spacing=x> -35&&x< -28?.139:x< -35||x>57?.45:1.15;
+    const spacing=compact?2.75:x> -35&&x< -28?.139:x< -35||x>57?.45:1.15;
     const n=Math.max(1,Math.ceil((u-x)/spacing));
     return count(n,j=>[mix(x,u,j/n),mix(z,v,j/n)]);
   });
@@ -354,7 +376,7 @@ window.buildFoyerR5 = function (b) {
       crownNormals.set(p,[-1,0,0]);
     }else if(!j && i && i<front.length-1 && x< -26){
       crownNormals.set(p,normal(diff(row[i+1],row[i-1]),[0,1,0]));
-    }else if(j && j<steps && (x< -31||x>54||z>7) && i && i<front.length-1){
+    }else if(!compact && j && j<steps && (x< -31||x>54||z>7) && i && i<front.length-1){
       crownNormals.set(p,deckNormal(p,i));
     }else if(i===left || i===right || j===13 || j===7 || j===31){
       const dx=diff(row[i+1]||p,row[i-1]||p);
@@ -370,12 +392,12 @@ window.buildFoyerR5 = function (b) {
     for(let j=start;j<=end;j++){
       rows.push(crown[j].slice(lo,hi+1));
       if(j===end||j<2||j>=13)continue;
-      const n=j<4?3:5;
+      const n=compact?2:j<4?3:5;
       for(let k=1;k<n;k++)rows.push(count(hi-lo+1,h=>{
         const i=lo+h,[x,y,a]=crown[j][i],[,v,c]=crown[j+1][i];
         const z=mix(a,c,k/n),side=!i||i===front.length-1||i===right&&j>=7;
         const p=[x,side?mix(y,v,k/n):casting(x,z,front[i][1]),z];
-        if(!side)crownNormals.set(p,deckNormal(p,i));
+        if(!side && !compact)crownNormals.set(p,deckNormal(p,i));
         else if(!i&&z>=10.5)crownNormals.set(p,[-1,0,0]);
         return p;
       }));
@@ -398,8 +420,8 @@ window.buildFoyerR5 = function (b) {
     const straight=front.slice(a,c+1).filter(([x])=>68.9-Math.abs(x)<4).length;
     const middle=across-8, arc=span-straight+4;
     const height=(x,z)=>casting(x,z,x<0?20.48:18-bend(68.9-x,10.5));
-    const profile=count(25,j=>{
-      const t=j/24,r=4.25+2.15*t;
+    const profile=grid(24,8,t=>{
+      const r=4.25+2.15*t;
       const h=t*t*t*(10+t*(6*t-15));
       function point(d,z){
         const x=sign*(68.9-d);
@@ -560,8 +582,9 @@ window.buildFoyerR5 = function (b) {
   // Front edge of the viewfinder housing and the curved overhang of the brow.
   const hood = b.group([lensX,0,0]);
   function brow(y,x,z1,z2,r,nose,tuck=0) {
-    const row=section(y,-x,x,z1,z2,r,16);
-    row.splice(34,0,...count(23,i=>[(x-r)*(11-i)/12,y,z2]));
+    const steps=compact?7:16, half=compact?6:12;
+    const row=section(y,-x,x,z1,z2,r,steps);
+    row.splice(2*(steps+1),0,...count(2*half-1,i=>[(x-r)*(half-1-i)/half,y,z2]));
     return row.map(([a,h,c])=>{
       const front=smooth(1,z2-r,c);
       const tail=.1*(1-smooth(75.5,84,h))*(1-smooth(-24,-15,c));
@@ -707,8 +730,9 @@ window.buildFoyerR5 = function (b) {
   // The reel's eyecup narrows toward the roof, then rolls away at the bottom
   // centre to clear the eye sensor. Sweep a superellipse through that lip.
   const signed=(x,p)=>Math.sign(x)*Math.abs(x)**p;
-  const cupRow=([d,w,h])=>count(144,i=>{
-    const t=tau*i/144, v=signed(sin(t),.61), x=w*signed(cos(t),.65)*(1-.097*Math.max(v,0));
+  const cupSteps=compact?64:144;
+  const cupRow=([d,w,h])=>count(cupSteps,i=>{
+    const t=tau*i/cupSteps, v=signed(sin(t),.61), x=w*signed(cos(t),.65)*(1-.097*Math.max(v,0));
     const cut=smooth(.37,.76,-v)*(1-smooth(11.8,15.2,Math.abs(x)));
     const depth=d-Math.max(0,d-38.14)*cut;
     return [x,h*v-.2,depth-1.27*(1-(x/w)**2)*smooth(38,44,d)];
@@ -737,14 +761,14 @@ window.buildFoyerR5 = function (b) {
   // SD/CFexpress door, thumb grip, rear joystick and radial command dial.
   // The raised pad wraps the Q button and then the thumb wheel. Register
   // the pad to the reel's 750 px rear view, receding into the door at right.
-  patch(rear,grip,count(105,j=>{
-    const v=mix(633,251,.5-.5*cos(pi*j/104));
+  patch(rear,grip,grid(104,44,t=>{
+    const v=mix(633,251,.5-.5*cos(pi*t));
     const corner=bend(Math.min(v-251,633-v),11);
     const start=568+49*smooth(345,386,v)+48*smooth(367,487,v)
       +29*(1-smooth(263,295,v))-18*smooth(505,622,v)+corner;
     const end=689-56*(1-smooth(263,307,v))+80*smooth(587,614,v)-corner;
-    return count(29,i=>{
-      const u=.5-.5*cos(pi*i/28), x=(mix(start,end,u)-375)*.185;
+    return grid(28,12,s=>{
+      const u=.5-.5*cos(pi*s), x=(mix(start,end,u)-375)*.185;
       const edge=smooth(0,1.85,Math.min(u,1-u)*(end-start)*.185)
         *smooth(0,2,Math.min(633-v,v-251)*.18);
       const r=10.41+edge*(.81+1.22*smooth(0,.69,u))*(1-.68*smooth(573,605,v));
@@ -756,11 +780,11 @@ window.buildFoyerR5 = function (b) {
   const arcLength=10.5*pi/2, span=arcLength+13.7+gripEdge-.16;
   function cardDoor(inset,height,finish){
     const half=23.93-inset, radius=1.48-inset;
-    const rows=count(53,j=>{
-      const v=-half*cos(pi*j/52), corner=bend(half-Math.abs(v),radius);
+    const rows=grid(52,24,t=>{
+      const v=-half*cos(pi*t), corner=bend(half-Math.abs(v),radius);
       const edge=inset+corner;
-      return count(49,i=>{
-        const u=.5-.5*cos(pi*i/48), arc=mix(edge,span-edge,u)-.38;
+      return grid(48,20,s=>{
+        const u=.5-.5*cos(pi*s), arc=mix(edge,span-edge,u)-.38;
         const bevel=smooth(0,.56,Math.min(half-Math.abs(v),Math.min(u,1-u)*(span-2*edge)));
         const z=arc-arcLength-13.7;
         // Scoop the finger recess into the door itself. Leave a narrow
@@ -807,8 +831,9 @@ window.buildFoyerR5 = function (b) {
   wheel(dial,0,0,0,[[0,12.14],[.46,11.94],[.47,0]],seam,72);
   const ribs=[[11.32,.3],[11.32,1.44,.16],[11.11,2.18,.11,.14],[10.74,2.75,.08,.48],
     [9.63,3.12,0,.54],[8.34,3.21,0,.32],[7.41,3.01,0,.06],[6.67,2.74],[5.56,2.37],[4.81,2.26],[4,1.57]];
-  patch(dial,shell,ribs.map(([r,z,dr=0,dz=0])=>count(288,i=>{
-    const a=tau*i/288, tooth=(.5+.5*cos(48*a))**2;
+  const dialSteps=compact?96:288;
+  patch(dial,shell,ribs.map(([r,z,dr=0,dz=0])=>count(dialSteps,i=>{
+    const a=tau*i/dialSteps, tooth=(.5+.5*cos(48*a))**2;
     return circle(a,r+dr*tooth,z+dz*tooth);
   })),true);
   button(dial,0,0,2.13,3.96,shell,1.42,36);
@@ -1024,25 +1049,25 @@ window.buildFoyerR5 = function (b) {
   const side = b.group([68.9,0,0],[0,pi/2,0]);
   // Return the side panel to the LCD at the two ends of the hinge.
   for(const [bottom,topY] of [[.98,18.04],[42,70.29]]){
-    patch(side,shell,count(21,j=>{
-      const y=mix(bottom,topY,.5-.5*cos(pi*j/20));
+    patch(side,shell,grid(20,10,t=>{
+      const y=mix(bottom,topY,.5-.5*cos(pi*t));
       const end=Math.min(y-bottom,topY-y);
       const heel=bend(y,6.4), shoulder=bend(70.29-y,9.5);
       const width=26.43-heel-.73*shoulder;
-      return count(28,i=>{
-        const x=mix(11.3,width,.5-.5*cos(pi*i/27));
+      return grid(27,14,s=>{
+        const x=mix(11.3,width,.5-.5*cos(pi*s));
         const drop=bend(width-x,4.28)+bend(end,1.13);
         return [x,y,.87*smooth(11.3,18.3,x)-drop-.52*heel-.36*shoulder];
       });
     }));
   }
   // Share the corner radius of the casting beneath the flaps.
-  const portRows=count(57,j=>{
-    const y=36-33.5*cos(pi*j/56), edge=Math.min(y-2.5,69.5-y);
+  const portRows=grid(56,28,v=>{
+    const y=36-33.5*cos(pi*v), edge=Math.min(y-2.5,69.5-y);
     const waist=3.98*smooth(32,41.16,y)*(1-smooth(44.02,54,y));
     const a=-17.85+waist+bend(edge,9.4), c=19.28-bend(edge,7.5)-9.12*smooth(65.6,69.5,y);
-    return count(45,i=>{
-      const x=mix(a,c,.5-.5*cos(pi*i/44));
+    return grid(44,22,u=>{
+      const x=mix(a,c,.5-.5*cos(pi*u));
       const roll=bend(8.9-Math.max(0,-x-10.6,x-16.34),8.9);
       const t=smooth(0,2.18,Math.min(edge,x-a,c-x));
       return [x,y,-roll+mix(-.34,1.27,t)];

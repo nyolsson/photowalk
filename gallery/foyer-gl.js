@@ -1,5 +1,5 @@
-// One VAO and one label texture for all four exhibits. The museum's existing
-// camera, depth buffer, floor reflection and idle antialiasing are shared.
+// Share the shader, camera, depth buffer, floor reflection and idle AA.
+// Each exhibit owns its geometry so looking at a lens needn't build the R5.
 (() => {
 'use strict';
 // Like the full prints, use a classic script so the inspector also works
@@ -399,7 +399,7 @@ void main(){
   pixel=vec4(cameraBody?bodyBlacks(contact*col):col,1.);
 }`;
 
-window.createFoyerGear=function(gl,displays,sceneProgram,texture,schedule){
+window.createFoyerGear=function(gl,sceneProgram,texture,schedule){
   const program=gl.createProgram();
   for(const [type,src] of [[gl.VERTEX_SHADER,vertex],[gl.FRAGMENT_SHADER,fragment]]){
     const shader=gl.createShader(type);
@@ -415,28 +415,33 @@ window.createFoyerGear=function(gl,displays,sceneProgram,texture,schedule){
   for(const name of ['eyePos','focal','turn','spin','mirror','base','backdrop','lettering','studio','inspectionLight','cameraBody','lensOnStand']){
     u[name]=gl.getUniformLocation(program,name);
   }
-  const {items,vertices,indices,sheet}=window.foyerMeshes(displays);
-  const vao=gl.createVertexArray(),vbo=gl.createBuffer(),ibo=gl.createBuffer();
-  gl.bindVertexArray(vao);
-  gl.bindBuffer(gl.ARRAY_BUFFER,vbo);
-  gl.bufferData(gl.ARRAY_BUFFER,vertices,gl.STATIC_DRAW);
-  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ibo);
-  gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,indices,gl.STATIC_DRAW);
-  let offset=0;
-  [3,3,4,2].forEach((size,i)=>{
-    gl.enableVertexAttribArray(i);
-    gl.vertexAttribPointer(i,size,gl.FLOAT,false,48,offset);
-    offset+=size*4;
-  });
-  gl.bindVertexArray(null);
-  gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,true);
-  const ink=texture(14,sheet);
-  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAX_LEVEL,4);
-  gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false);
-  sheet.width=sheet.height=1;
   gl.uniform1i(u.lettering,14);
   gl.uniform1i(u.studio,14);
   gl.useProgram(sceneProgram);
+  const small=new Map(), full=new Map();
+  function upload(display,compact){
+    const {items,vertices,indices,sheet}=window.foyerMeshes([display],compact);
+    const vao=gl.createVertexArray(),vbo=gl.createBuffer(),ibo=gl.createBuffer();
+    gl.bindVertexArray(vao);
+    gl.bindBuffer(gl.ARRAY_BUFFER,vbo);
+    gl.bufferData(gl.ARRAY_BUFFER,vertices,gl.STATIC_DRAW);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ibo);
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,indices,gl.STATIC_DRAW);
+    let offset=0;
+    [3,3,4,2].forEach((size,i)=>{
+      gl.enableVertexAttribArray(i);
+      gl.vertexAttribPointer(i,size,gl.FLOAT,false,48,offset);
+      offset+=size*4;
+    });
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,true);
+    const labels=texture(14,sheet);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAX_LEVEL,4);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false);
+    sheet.width=sheet.height=1;
+    const item={...items[0],vao,vbo,ibo,labels};
+    (compact?small:full).set(display,item);
+    return item;
+  }
   let environment=null,lastInspection=null,disposed=false;
   function lightStudio(inspection){
     // Retry a failed load on the next opening only, never per frame or tile.
@@ -449,8 +454,7 @@ window.createFoyerGear=function(gl,displays,sceneProgram,texture,schedule){
       schedule();
     });
   }
-  function draw(v,mirror,visible,detail){
-    gl.bindVertexArray(vao);
+  function draw(v,mirror,visible,detail=false,settled=false){
     gl.useProgram(program);
     gl.uniform3f(u.eyePos,v.x,v.height,v.z);
     gl.uniform4f(u.turn,v.s,v.c,v.sp,v.cp);
@@ -463,9 +467,17 @@ window.createFoyerGear=function(gl,displays,sceneProgram,texture,schedule){
       gl.drawArrays(gl.TRIANGLES,0,3);
       gl.uniform1i(u.backdrop,0);
     }
-    for(const item of items){
-      const d=item.display;
-      if(!visible.includes(d))continue;
+    for(const d of visible){
+      // Wait for a pause before building close-up geometry during a pan.
+      // Once cached it stays available for the next approach or inspection.
+      const ahead=(d.x-v.x)*v.s-(d.z-v.z)*v.c;
+      const depth=ahead*v.cp+(d.top+d.height*d.scale/2-v.height)*v.sp;
+      const close=mirror>0 && v.pixels*d.scale>1.6*depth;
+      const compact=!detail && !(close && (settled || full.has(d)));
+      const item=(compact?small:full).get(d) || upload(d,compact);
+      gl.bindVertexArray(item.vao);
+      gl.activeTexture(gl.TEXTURE0+14);
+      gl.bindTexture(gl.TEXTURE_2D,item.labels);
       const a=detail?0:d.angle;
       gl.uniform1i(u.cameraBody,d.model==='r5'?1:0);
       // Inspection also uses the gallery lights while the studio map loads.
@@ -495,8 +507,12 @@ window.createFoyerGear=function(gl,displays,sceneProgram,texture,schedule){
   function dispose(){
     disposed=true;
     if(environment)gl.deleteTexture(environment);
-    gl.deleteVertexArray(vao);gl.deleteBuffer(vbo);gl.deleteBuffer(ibo);
-    gl.deleteTexture(ink);gl.deleteProgram(program);
+    for(const item of [...small.values(),...full.values()]){
+      gl.deleteVertexArray(item.vao);gl.deleteBuffer(item.vbo);gl.deleteBuffer(item.ibo);
+      gl.deleteTexture(item.labels);
+    }
+    small.clear();full.clear();
+    gl.deleteProgram(program);
   }
   return {draw,inspect,dispose};
 };

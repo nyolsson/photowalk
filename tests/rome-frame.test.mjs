@@ -9,7 +9,7 @@ const noop = () => {};
 
 // Project the four corners of each real print through its calibrated
 // projector and the live camera. Compare them with CSS object-fit: contain.
-test('both Rome prints stay registered on Explore, resize and guided arrival', () => {
+test('both Rome prints stay registered on Explore, resize and guided arrival', async () => {
   const nodes = {}, element = key => nodes[key] ??= {querySelector:() => element('h1'), setAttribute:noop};
   const classList = {add:noop,remove:noop,contains:() => true};
   element('returnToMuseum').classList = classList;
@@ -24,11 +24,15 @@ test('both Rome prints stay registered on Explore, resize and guided arrival', (
     }
   };
   runInNewContext(passage,ctx);
+  const renderer = {
+    render:noop, setPixelRatio:noop, setSize:noop,
+    getScissor:rect => rect, getScissorTest:() => false, setScissor:noop, setScissorTest:noop
+  };
   const walk = ctx.window.romePassage({
     ready:true, canvas:{focus:noop}, keys:new Set(), navigation:{reset:noop}, showKeys:noop,
-    message:noop, renderer:{render:noop,setPixelRatio:noop,setSize:noop}
+    message:noop, renderer
   },{id:'arches-after-dark'});
-  walk.build();
+  await walk.build(renderer);
   for (const [lens,height] of [[maps.lensA,2868],[maps.lensB,2867]]) {
     if (lens===maps.lensB) nodes.path.onclick();
     for (const [w,h] of [[1280,720],[390,844],[2560,1080],[900,650]]) {

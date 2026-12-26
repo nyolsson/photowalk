@@ -1,14 +1,13 @@
 // Elevations measured in the two April photographs. Coordinates are in the
 // north elevation's grid (42 units per metre), with y increasing downwards.
-window.buildConstantine = function buildConstantine(THREE, refresh) {
+window.buildConstantine = function buildConstantine(THREE, loadMap) {
   const group = new THREE.Group();
   group.name = 'Arch of Constantine';
-  const loader = new THREE.TextureLoader();
   const ground = 993, wall = 122, width = 530;
   const tau = Math.PI * 2;
   for (const side of [1, -1]) {
     const north = side === 1;
-    const map = loader.load(north ? window.RomeArchMaps.north : window.RomeArchMaps.south, () => refresh?.());
+    const map = loadMap(north ? window.RomeArchMaps.north : window.RomeArchMaps.south);
     map.colorSpace = THREE.SRGBColorSpace;
     map.anisotropy = 4;
     const positions = [], colors = [], uvs = [], indices = [];

@@ -165,7 +165,41 @@ window.romePassage = function romePassage(player, {id, step}) {
     instances.length = 0;
   }
 
-  function build() {
+  // Load the programs, geometry and procedural maps behind the camera
+  // before the first turn. Only shade a tiny area under the entry cover.
+  function prepareView(renderer) {
+    const rect = renderer.getScissor(new T.Vector4()), test = renderer.getScissorTest();
+    const culled = [];
+    scene.traverse(o => {
+      if ((o.isMesh || o.isSprite) && o.frustumCulled) culled.push(o);
+    });
+    try {
+      for (const o of culled) o.frustumCulled = false;
+      renderer.setScissor(0,0,1,1);
+      renderer.setScissorTest(true);
+      renderer.render(scene,camera);
+    } finally {
+      for (const o of culled) o.frustumCulled = true;
+      renderer.setScissor(rect);
+      renderer.setScissorTest(test);
+    }
+  }
+
+  async function build(renderer, detail) {
+    // The scenery is already bundled with the page. Decode it concurrently
+    // and give the larger print pack a head start, even on a direct visit.
+    const pending = [detail];
+    function loadMap(src, ready) {
+      const map = new T.Texture();
+      pending.push(WalkMaps.decode(src).then(image => {
+        map.image = image;
+        map.needsUpdate = true;
+        ready?.(map);
+        renderer.initTexture(map);
+      }, error => console.warn('Unable to load scenery texture', error)));
+      return map;
+    }
+
     const projectors = stops.map(({x,d,y,yaw,pitch,roll,f,cy,ratio}) => {
       const lens = camera.clone();
       pose(lens,x,d,y,yaw,pitch,roll,f,cy,ratio);
@@ -177,12 +211,12 @@ window.romePassage = function romePassage(player, {id, step}) {
     };
     scene.fog = new T.FogExp2(0x596489,.0023);
     printOverlay = window.romeColosseum(T,scene,uniforms);
-    window.romePiazza(T,street,uniforms,ground,refresh);
-    const podium=window.romePodium(T,street,ground,refresh);
-    window.romePerimeter(T,street,uniforms,ground,refresh,podium.children[0].material.map);
-    window.romeVia(T,street,ground,refresh);
-    window.romeGardens(T,street,ground,refresh);
-    const arch = window.buildConstantine(T,refresh);
+    window.romePiazza(T,street,uniforms,ground,loadMap);
+    const podium=window.romePodium(T,street,ground,loadMap);
+    window.romePerimeter(T,street,uniforms,ground,loadMap,podium.children[0].material.map);
+    window.romeVia(T,street,ground,loadMap);
+    window.romeGardens(T,street,ground,loadMap);
+    const arch = window.buildConstantine(T,loadMap);
     arch.rotation.y = -Math.PI/2+.065;
     arch.position.set(117,0,-61);
     street.add(arch);
@@ -191,6 +225,8 @@ window.romePassage = function romePassage(player, {id, step}) {
     sun.position.set(-55,44,31);
     scene.add(sun);
     prepareBatches();
+    await Promise.all(pending);
+    prepareView(renderer);
   }
 
   function size() {
@@ -445,7 +481,7 @@ window.romePassage = function romePassage(player, {id, step}) {
   }
 
   return {id,scene,camera,tex,state,size,build,draw,enter,home,animate,target,interrupt,lookAround,clearMotion,
-    refresh,dispose,splats:false,get walking(){return walking;},
+    refresh,dispose,splats:false,preloadMs:500,get walking(){return walking;},
     configureMap(key,map) { map.colorSpace = T.SRGBColorSpace; map.anisotropy = player.coarse ? 2 : 5; }
   };
 };

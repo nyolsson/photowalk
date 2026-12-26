@@ -14,7 +14,7 @@ const finishKit = {
 };
 // The foyer floor, display footprints and their shadows share these dimensions.
 const foyer = {
-  front: entry+60, height: 985,
+  front: entry+60, height: 985, jambTop: 740,
   fold: {foot:256, outer:515, height:765, lip:entry+122, deep:entry-54},
   runners: [-1,1].map(side=>({x:left+side*365,z:14120,rx:260,rz:430,side})),
   displays: [
@@ -1484,7 +1484,7 @@ function architecture() {
   });
   flat([left,0,(entry+end)/2],left*2,end-entry,true,stone,7);
   flat([left,0,depth+thick/2],2*door,thick,true,stone,7);
-  const jambDepth = foyer.front-depth, jambTop = 740;
+  const jambDepth = foyer.front-depth, {jambTop} = foyer;
   flat([left,jambTop,depth+jambDepth/2],2*door,jambDepth,false,'#282326',18,0,jambTop);
   for (const s of [-1,1]) {
     face([left+s*door,jambTop/2,depth+jambDepth/2],scale(east,-s),jambDepth,jambTop,'#4a4140',17,0,jambTop);
@@ -3081,14 +3081,25 @@ function uploadGeometry(gl, model, sculptureMesh) {
     g.count = at / stride - g.first;
     return bounds(g);
   });
-  const floor = batch(floors);
+  // Keep the bake order, but check the foyer, passage and gallery slabs
+  // independently. A sliver below the horizon can still hit only a wall.
+  const floor = {first:at/stride, slabs:[]};
+  for(const q of floors){
+    const slab=batch([q]);
+    if(q.type===7)floor.slabs.push(bounds(slab));
+  }
+  floor.count=at/stride-floor.first;
   for (const hall of halls) hall.text = batch(text.filter(q=>q.roomId === hall.id));
   vertices.set(sculptureMesh.data, at);
   const works = sculptureMesh.starts.map((start, i)=>bounds({
     first: at / stride + start,
     count: (sculptureMesh.starts[i + 1] ?? sculptureMesh.data.length / stride) - start
   }));
-  const scene = { halls, floor, works };
+  // Keep the actual mat bounds and album slot, including Studio replacements.
+  const studies = walls.filter(q=>q.type===8).map(q=>({
+    x:q.c[0], y:q.c[1], z:q.c[2], rx:Math.abs(q.r[0])/2, ry:-q.d[1]/2, rz:0, slot:q.param-1
+  }));
+  const scene = { halls, floor, works, studies };
   // All shaded surfaces precede the lettering. The original bake includes
   // the old labels but predates the six new side headings, each one quad.
   const shade=window.furnitureShade ? atob(window.furnitureShade) : '';
@@ -3146,13 +3157,40 @@ function camera(F, height, yaw, pitch) {
     planes.push([s * cp * w + k * c, sp * w, -c * cp * w + k * s, 0]);
     planes.push([s * (cp * h - k * sp), sp * h + k * cp, -c * (cp * h - k * sp), 0]);
   }
-  function visible(box, mirror = 1) {
+  // Hundreds of section bounds use these same plane radii during a turn.
+  for (const p of planes) p.push(Math.abs(p[0]), Math.abs(p[1]), Math.abs(p[2]));
+  function inLens(box, mirror) {
     const dx = box.x - x, dy = box.y * mirror - height, dz = box.z - z;
-    for (const [a, b, d, edge] of planes) {
-      const r = Math.abs(a) * box.rx + Math.abs(b) * box.ry + Math.abs(d) * box.rz;
-      if (dx * a + dy * b + dz * d + r < edge - .1) return false;
+    for (const p of planes) {
+      const r = p[4] * box.rx + p[5] * box.ry + p[6] * box.rz;
+      if (dx * p[0] + dy * p[1] + dz * p[2] + r < p[3] - .1) return false;
     }
     return true;
+  }
+  // The foyer passage has solid walls all the way up, unlike the low hall
+  // dividers. Clip the opposite rooms to both ends of the passage. Stay
+  // conservative inside the jamb and when the near plane cuts through it.
+  const margin = 24 * Math.hypot(1, w, h) + 1;
+  const side = z > foyer.front + margin ? 1 : z < depth - margin ? -1 : 0;
+  let closed = false, lo = -Infinity, hi = Infinity;
+  if (side) {
+    for (const edge of [depth, foyer.front]) {
+      // A reflected ray can cross the opening on either side of the floor.
+      const opening = {x:left, y:0, z:edge, rx:door, ry:foyer.jambTop, rz:0};
+      if (!inLens(opening, 1)) closed = true;
+      const distance = Math.abs(z - edge);
+      lo = Math.max(lo, (left - door - x) / distance);
+      hi = Math.min(hi, (left + door - x) / distance);
+    }
+  }
+  function visible(box, mirror = 1) {
+    if (side && (side > 0 ? box.z + box.rz <= depth : box.z - box.rz >= foyer.front)) {
+      const dx = box.x - x, distance = side * (z - box.z);
+      if (closed || lo > hi ||
+          dx + box.rx + Math.abs(lo) * box.rz < lo * distance - .1 ||
+          dx - box.rx - Math.abs(hi) * box.rz > hi * distance + .1) return false;
+    }
+    return inLens(box, mirror);
   }
   return { x, z, yaw, pitch, height, F, innerWidth, innerHeight, s, c, sp, cp, visible, w, h };
 }
@@ -3483,7 +3521,10 @@ function foyerStudies(gl, program, redraw) {
   gl.texImage3D(target,0,gl.R8,1,1,1,0,gl.RED,gl.UNSIGNED_BYTE,null);
   const aniso=gl.getExtension('EXT_texture_filter_anisotropic');
   if(aniso)gl.texParameterf(target,aniso.TEXTURE_MAX_ANISOTROPY_EXT,Math.min(4,gl.getParameter(aniso.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
-  let started=false, disposed=false, retry=0;
+  const w=560,h=840,ratios=new Float32Array(15);
+  const ratioUniform=gl.getUniformLocation(program,'studyRatio[0]');
+  let wanted=[], loading=false, disposed=false, retry=0, allocated=false;
+  const next=()=>wanted.find(i=>!ratios[i]);
   async function upload() {
     if (!window.foyerPhotos) {
       const tag=$('foyerAlbum').content.querySelector('script');
@@ -3495,40 +3536,56 @@ function foyerStudies(gl, program, redraw) {
         document.head.append(script);
       });
     }
-    if (disposed || gl.isContextLost()) return;
+    if (disposed || gl.isContextLost() || next()===undefined) return;
     // One channel per texel, separate mipmaps per frame. Decode sequentially
     // so phones need only one temporary photo and a reusable drawing surface.
-    const w=560,h=840,ratios=new Float32Array(15);
     const canvas=document.createElement('canvas');
     canvas.width=w;canvas.height=h;
     const ctx=canvas.getContext('2d',{willReadFrequently:true});
     const pixels=new Uint8Array(w*h);
-    bind();
-    gl.texImage3D(target,0,gl.R8,w,h,ratios.length,0,gl.RED,gl.UNSIGNED_BYTE,null);
-    gl.texParameteri(target,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
-    for (let i=0;i<ratios.length;i++) {
-      const photo=new Image();
-      photo.src=window.foyerPhotos[i];
-      await photo.decode();
-      if (disposed || gl.isContextLost()) return;
-      ratios[i]=photo.naturalWidth/photo.naturalHeight;
-      ctx.drawImage(photo,0,0,w,h);
-      const {data}=ctx.getImageData(0,0,w,h);
-      for (let j=0;j<pixels.length;j++) pixels[j]=data[j*4];
-      bind();
-      gl.texSubImage3D(target,0,0,0,i,w,h,1,gl.RED,gl.UNSIGNED_BYTE,pixels);
+    let dirty=false;
+    try {
+      // A turn can change the queue even while decode() is pending.
+      for (let i=next();i!==undefined;i=next()) {
+        const photo=new Image();
+        photo.src=window.foyerPhotos[i];
+        await photo.decode();
+        if (disposed || gl.isContextLost()) return;
+        if (!wanted.includes(i)) continue;
+        ctx.drawImage(photo,0,0,w,h);
+        const {data}=ctx.getImageData(0,0,w,h);
+        for (let j=0;j<pixels.length;j++) pixels[j]=data[j*4];
+        bind();
+        if (!allocated) {
+          gl.texImage3D(target,0,gl.R8,w,h,ratios.length,0,gl.RED,gl.UNSIGNED_BYTE,null);
+          gl.texParameteri(target,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
+          allocated=true;
+        }
+        gl.texSubImage3D(target,0,0,0,i,w,h,1,gl.RED,gl.UNSIGNED_BYTE,pixels);
+        ratios[i]=photo.naturalWidth/photo.naturalHeight;
+        dirty=true;
+      }
+    } finally {
+      canvas.width=canvas.height=1;
+      if (dirty && !disposed && !gl.isContextLost()) {
+        bind();
+        gl.generateMipmap(target);
+        gl.texParameteri(target,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
+        gl.uniform1fv(ratioUniform,ratios);
+        redraw();
+      }
     }
-    canvas.width=canvas.height=1;
-    gl.generateMipmap(target);
-    gl.texParameteri(target,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
-    gl.uniform1fv(gl.getUniformLocation(program,'studyRatio[0]'),ratios);
-    redraw();
   }
   return {
-    approach(){
-      if(started || performance.now()<retry)return;
-      started=true;
-      upload().catch(()=>{started=false;retry=performance.now()+5000;});
+    update(v,frames,reflect){
+      // The salon faces into the foyer. Its back cannot be seen from the hall.
+      wanted=[];
+      if (v) for (const g of frames) {
+        if (!ratios[g.slot] && v.z>g.z && (v.visible(g) || (reflect && v.visible(g,-1)))) wanted.push(g.slot);
+      }
+      if(loading || !wanted.length || performance.now()<retry)return;
+      loading=true;
+      upload().catch(()=>{retry=performance.now()+5000;}).finally(()=>{loading=false;});
     },
     dispose(){disposed=true;gl.deleteTexture(tex);}
   };
@@ -3573,8 +3630,12 @@ function makeInterior() {
   const glow=!mobileGPU && window.bloomPass ? window.bloomPass(gl) : null;
   // Build detailed meshes only on the first sightline into the foyer.
   let gear;
-  const exhibits=()=>gear??=window.createFoyerGear(gl,foyer.displays,program,texture,schedule);
-  const gearBounds=foyer.displays.map(d=>({...d,display:d,y:d.top+d.height*d.scale/2,ry:d.height*d.scale/2+1}));
+  const exhibits=()=>gear??=window.createFoyerGear(gl,program,texture,schedule);
+  // Include raised lettering and switches, but not the much wider plinths.
+  const gearBounds=foyer.displays.map(d=>{
+    const [rx,rz]=d.model==='r5'?[51,32]:d.model==='rf70'?[30,30]:[38,38];
+    return {display:d,x:d.x,z:d.z,y:d.top+d.height*d.scale/2,rx,rz,ry:d.height*d.scale/2+1};
+  });
   let polished = false, waveTimer = 0;
   const onMotionChange = () => { lastView = null; schedule(); };
   motionEffects.addEventListener('change', onMotionChange);
@@ -3641,9 +3702,9 @@ function makeInterior() {
 
   function render(eyeHeight) {
     if (!ready() || document.hidden) return;
-    if (z>depth-1700 && x<left*2+700) studies.approach();
     sizeBuffers();
     if (inspector.current) {
+      if (lastView) studies.update(null);
       clearTimeout(waveTimer);
       lastView=null;
       const detail=exhibits();
@@ -3684,9 +3745,15 @@ function makeInterior() {
       innerWidth !== old.innerWidth || innerHeight !== old.innerHeight;
     if (changed) {
       const v = lastView = camera(F, eyeHeight, heading, tilt);
+      v.pixels = F * canvas.width / innerWidth;
       v.halls = scene.halls.filter(g=>v.visible(g));
-      v.works = scene.works.filter(throughDoors);
-      v.gear = gearBounds.filter(throughDoors);
+      v.reflect = scene.floor.slabs.some(g=>v.visible(g));
+      studies.update(v,scene.studies,v.reflect);
+      // Turning on the spot only changes the frustum. Passage sightlines
+      // stay fixed until the visitor moves.
+      const turning = old && x===old.x && z===old.z;
+      v.works = turning ? old.works : scene.works.filter(throughDoors);
+      v.gear = turning ? old.gear : gearBounds.filter(throughDoors);
       if (t > 0) v.closePrints = [];
       else {
         const centered = hangings[pickPhoto({dx:v.s*v.cp, dy:v.sp, dz:-v.c*v.cp}, false)];
@@ -3781,7 +3848,7 @@ function makeInterior() {
         if (v.visible(work, mirror)) drawRange(work.first, work.first + work.count);
       }
       const visible=v.gear.filter(g=>v.visible(g,mirror)).map(g=>g.display);
-      if (visible.length) exhibits().draw(v,mirror,visible);
+      if (visible.length) exhibits().draw(v,mirror,visible,false,finish);
       gl.enable(gl.CULL_FACE);
       if (reflected) return;
       drawRange(scene.floor.first, scene.floor.first + scene.floor.count);
@@ -3795,7 +3862,7 @@ function makeInterior() {
     }
 
     // Only camera or buffer changes invalidate the preview-only reflection.
-    if (changed && tilt < Math.atan(v.h) + .01) {
+    if (changed && v.reflect) {
       bind(6, neutral);
       gl.bindFramebuffer(gl.FRAMEBUFFER, water);
       drawPass(true, rw, rhPixels);

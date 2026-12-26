@@ -1,6 +1,6 @@
 // The verge and exposed foundations in the piazza. Distances in metres,
 // with d measured forward along the descending street.
-window.romeGardens = function romeGardens(T,street,ground,refresh) {
+window.romeGardens = function romeGardens(T,street,ground,loadMap) {
   'use strict';
   let seed=1889;
   const rand=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296);
@@ -257,14 +257,13 @@ window.romeGardens = function romeGardens(T,street,ground,refresh) {
   seed=beforeIslands;
   const rock=new T.MeshStandardMaterial({color:0xa8a8a8,vertexColors:true,roughness:1});
   masonry.add('Travertine and exposed foundations',rock);
-  new T.TextureLoader().load(window.romeGardenStone,map=>{
+  loadMap(window.romeGardenStone,map=>{
     map.wrapS=map.wrapT=T.MirroredRepeatWrapping;
     map.anisotropy=4;
     rock.color.set(0xffffff);
     rock.map=rock.bumpMap=map;
     rock.bumpScale=.019;
     rock.needsUpdate=true;
-    refresh?.();
   });
   // Fine, mipped ground cover beneath the larger three-dimensional tufts.
   const canvas=document.createElement('canvas');

@@ -18,11 +18,16 @@ class Builder {
     this.origin=origin;
     this.axes=axes;
   }
-  vector([x,y,z]){
+  vector(p){
+    if(this.axes===unit)return p;
+    const [x,y,z]=p;
     const [u,v,w]=this.axes;
     return [u[0]*x+v[0]*y+w[0]*z,u[1]*x+v[1]*y+w[1]*z,u[2]*x+v[2]*y+w[2]*z];
   }
-  point(p){return along(this.origin,this.vector(p),1)}
+  point(p){
+    const a=this.origin, v=this.vector(p);
+    return [a[0]+v[0],a[1]+v[1],a[2]+v[2]];
+  }
   group(pos=[0,0,0],[a=0,b=0,c=0]=[]){
     return new Builder(this.mesh,this.point(pos),unit.map(([x,y,z])=>{
       [y,z]=[y*cos(a)-z*sin(a),y*sin(a)+z*cos(a)];
@@ -35,11 +40,15 @@ class Builder {
     const mat=this.mesh.material(m);
     this.mesh.triangle(this.vertex(p,a,mat),this.vertex(q,b||a,mat),this.vertex(r,c||a,mat));
   }
-  vertex(p,n,mat,u=0,v=0){return this.mesh.vertex(this.point(p),this.vector(n),mat,u,v)}
+  vertex(p,n,mat,u=0,v=0){
+    if(this.axes===unit)return this.mesh.vertex(p,n,mat,u,v);
+    return this.mesh.vertex(this.point(p),this.vector(n),mat,u,v);
+  }
   // Each section keeps sharp shoulder normals but shares vertices round
   // the circumference. A continuous turn coordinate keeps fluting seamless.
   lathe(profile,m,steps=80,start=0,sweep=tau){
     const mesh=this.mesh, mat=mesh.material(m);
+    if(mesh.compact)steps=Math.min(steps,Math.max(8,Math.ceil(36*Math.abs(sweep)/tau)));
     const ring=Array.from({length:steps+1},(_,i)=>{
       const t=start+sweep*i/steps;
       return [sin(t),cos(t),t/tau];
@@ -62,6 +71,7 @@ class Builder {
     }
   }
   box(center,size,r,m,segments=3){
+    if(this.mesh.compact)segments=Math.min(segments,2);
     const radius=Math.max(0,Math.min(r,...size.map(x=>x/2)));
     const ext=size.map(d=>d/2-radius),mesh=this.mesh,mat=mesh.material(m);
     const corner=(sign,n)=>this.vertex(center.map((x,k)=>x+sign[k]*ext[k]+radius*n[k]),n,mat);
@@ -164,7 +174,7 @@ class Builder {
     });
     // Curved glass with parallax in the shader for the intermediate groups.
     const mat=this.mesh.material({finish:'optic',color:'#06050c'});
-    const rows=12,n=96;
+    const rows=this.mesh.compact?5:12,n=this.mesh.compact?36:96;
     let last;
     for(let i=0;i<=rows;i++){
       const row=[],f=i/rows,y=-1.4-4.2*f*f;
@@ -182,7 +192,8 @@ class Builder {
 }
 
 class Mesh {
-  constructor(){
+  constructor(compact){
+    this.compact=compact;
     this.vertices=new Float32Array(12288);
     this.indices=new Uint32Array(3072);
     this.count=this.size=0;
@@ -204,8 +215,11 @@ class Mesh {
       bigger.set(this.vertices);
       this.vertices=bigger;
     }
-    this.vertices.set(p,k);this.vertices.set(n,k+3);this.vertices.set(mat,k+6);
-    this.vertices[k+10]=u;this.vertices[k+11]=v;
+    const data=this.vertices;
+    data[k]=p[0];data[k+1]=p[1];data[k+2]=p[2];
+    data[k+3]=n[0];data[k+4]=n[1];data[k+5]=n[2];
+    data[k+6]=mat[0];data[k+7]=mat[1];data[k+8]=mat[2];data[k+9]=mat[3];
+    data[k+10]=u;data[k+11]=v;
     return this.size++;
   }
   triangle(a,b,c){
@@ -222,9 +236,9 @@ class Mesh {
 // in object order so the transparent pass is a single range per model.
 function lettering(mesh,items){
   const sheet=document.createElement('canvas'), pad=6;
-  sheet.width=2048;
+  sheet.width=items.length>1?2048:mesh.compact?512:1024;
   const sorted=[...mesh.decals].sort((a,b)=>b.h*b.detail-a.h*a.detail);
-  for(let density=9;density>0;density--){
+  for(let density=mesh.compact?3:9;density>0;density--){
     let x=0,y=0,line=0;
     for(const d of sorted){
       const scale=density*d.detail;
@@ -261,8 +275,8 @@ function lettering(mesh,items){
   }
   return sheet;
 }
-window.foyerMeshes=function(displays){
-  const mesh=new Mesh(),items=[];
+window.foyerMeshes=function(displays,compact=false){
+  const mesh=new Mesh(compact),items=[];
   const build={ef:window.buildFoyerEF,rf24:window.buildFoyerRF24,rf70:window.buildFoyerRF70,r5:window.buildFoyerR5};
   for(const display of displays){
     const first=mesh.count,begin=mesh.decals.length;

@@ -9,7 +9,7 @@ window.romeAvenue = function romeAvenue(T) {
   ].map(p=>new T.Vector3(...p))).getPoints(180);
 };
 
-window.romePiazza = function romePiazza(T,street,uniforms,ground,refresh) {
+window.romePiazza = function romePiazza(T,street,uniforms,ground,loadMap) {
   'use strict';
   // Preserve the grove's original random sequence after retiring the tile canvas.
   let seed=679287160;
@@ -36,11 +36,9 @@ window.romePiazza = function romePiazza(T,street,uniforms,ground,refresh) {
   }
   const streetMaps={...uniforms,loaded:{value:0},occlusion:{value:new T.CanvasTexture(occlusion)},
     basoli:{value:new T.Vector4(4.8,88.2,56.9,62.6)}};
-  const loader=new T.TextureLoader();
   for(const key of ['setts','slabs','lane']) {
-    const map=loader.load(window.romePavingMaps[key],()=>{
+    const map=loadMap(window.romePavingMaps[key],()=>{
       streetMaps.loaded.value++;
-      refresh?.();
     });
     map.wrapS=map.wrapT=T.RepeatWrapping;
     map.anisotropy=6;

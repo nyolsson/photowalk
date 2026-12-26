@@ -16,6 +16,8 @@ canvas:active{cursor:grabbing}
 .walk canvas{pointer-events:auto}
 #cover{overflow:hidden;background:#07090e;transition:opacity .55s;cursor:zoom-in}
 .walk #cover{opacity:0;pointer-events:none}
+/* A transparent full-size print can occlude WebGL as the museum reveals the iframe. */
+.in-museum .walk #cover{display:none}
 #cover img{pointer-events:none}
 #cover #wash{object-fit:cover;filter:blur(40px) brightness(.34);transform:scale(1.15);transition:opacity .4s}
 #cover #print{object-fit:contain}

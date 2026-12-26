@@ -33,3 +33,35 @@ for (const continuous of [false,true]) {
     assert.equal(wall.needsUpdate,true);
   });
 }
+
+for (const late of [false,true]) {
+  test('covered print upgrade ' + (late ? 'falls back to a quiet frame after the deadline' : 'finishes before entry'), async () => {
+    const frames = [], pack = Promise.withResolvers();
+    const window = {walkEntry:{wall:'preview'}, addEventListener(){}};
+    let now = 0, timeout, refreshed = 0;
+    runInNewContext(readFileSync(new URL('../portals/maps.js',import.meta.url),'utf8'), {
+      window, document:{currentScript:{dataset:{}},getElementById(){}},
+      Image:class {async decode(){if (this.src==='full') await pack.promise;}},
+      performance:{now:()=>now}, requestAnimationFrame:fn=>frames.push(fn),
+      setTimeout(fn,ms){timeout=()=>{now=ms;fn();};}
+    });
+    const wall = {image:{src:'preview'},dispose(){}};
+    const entry = window.WalkMaps.detail({wall},()=>refreshed++,{sources:{wall:'full'},preloadMs:500});
+    if (late) {
+      timeout();
+      await entry;
+      assert.equal(wall.image.src,'preview');
+      pack.resolve();
+      await new Promise(setImmediate);
+      assert.equal(refreshed,0);
+      frames.shift()();
+    } else {
+      pack.resolve();
+      await entry;
+      assert.equal(frames.length,0);
+    }
+    await new Promise(setImmediate);
+    assert.equal(wall.image.src,'full');
+    assert.equal(refreshed,1);
+  });
+}

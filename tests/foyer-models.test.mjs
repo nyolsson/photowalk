@@ -13,7 +13,7 @@ const plan = section('const width =','const rooms =');
 
 // Use the entry page's actual scripts in order. Only the rasterization of
 // the lettering is stubbed. Its layout, packing and geometry all run.
-function build(brushOverrides={}) {
+function build(brushOverrides={},compact=false,model) {
   const brush = {
     save(){},restore(){},scale(){},translate(){},rotate(){},clip(){},
     beginPath(){},closePath(){},rect(){},roundRect(){},arc(){},ellipse(){},
@@ -35,7 +35,8 @@ function build(brushOverrides={}) {
   }
   assert.equal(typeof window.createFoyerGear,'function');
   assert.equal(typeof window.createFoyerInspector,'function');
-  return window.foyerMeshes(runInContext(plan+'foyer.displays',context));
+  const displays=runInContext(plan+'foyer.displays',context);
+  return window.foyerMeshes(model?displays.filter(d=>d.model===model):displays,compact);
 }
 
 test('RF zoom badges resolve the bevel and share one reflection across all letters',()=>{
@@ -62,16 +63,21 @@ test('RF zoom badges resolve the bevel and share one reflection across all lette
   assert.equal(badges.size,2,'24–70 and 70–200');
 });
 
-test('all four foyer meshes and their lettering draw from valid buffers and fit the decks',()=>{
-  const {vertices,indices,items,sheet} = build();
-  assert.deepEqual(Array.from(items,item=>item.display.model).sort(),['ef','r5','rf24','rf70']);
+for (const compact of [true,false]) test((compact?'Floor':'Inspection')+' meshes and lettering fit the decks and visibility bounds',()=>{
+  const bounds=runInNewContext(plan+section('  const gearBounds=','  let polished')+'gearBounds');
+  assert.deepEqual(Array.from(bounds,b=>b.display.model).sort(),['ef','r5','rf24','rf70']);
   const stride = 12; // XYZ, normal, material, UV in foyer-gl.js
-  assert.equal(vertices.length%stride,0);
-  assert(vertices.every(Number.isFinite));
-  for(let i=9;i<vertices.length;i+=stride)assert(vertices[i]>=0,'unregistered surface finish');
-  assert(indices.every(i=>Number.isInteger(i) && i>=0 && i<vertices.length/stride));
-  assert(sheet.width>0 && sheet.height>0);
-  for (const {display:d,first,count,ink,inkCount} of items) {
+  let triangles=0;
+  for (const box of bounds) {
+    const {vertices,indices,items,sheet}=build({},compact,box.display.model);
+    assert.equal(items.length,1);
+    const [{display:d,first,count,ink,inkCount}]=items;
+    triangles+=indices.length/3;
+    assert.equal(vertices.length%stride,0);
+    assert(vertices.every(Number.isFinite));
+    for(let i=9;i<vertices.length;i+=stride)assert(vertices[i]>=0,'unregistered surface finish');
+    assert(indices.every(i=>Number.isInteger(i) && i>=0 && i<vertices.length/stride));
+    assert(sheet.width>0 && sheet.height>0 && sheet.height<=2048);
     for (const [start,length] of [[first,count],[ink,inkCount]]) {
       assert(start>=0 && start%3===0 && length>0 && length%3===0 && start+length<=indices.length,d.name);
     }
@@ -82,21 +88,24 @@ test('all four foyer meshes and their lettering draw from valid buffers and fit 
     // Apply the actual display scale and turn before testing the footprint.
     const c=Math.cos(d.angle)*d.scale, s=Math.sin(d.angle)*d.scale;
     let rx=0, rz=0, bottom=Infinity, top=-Infinity;
-    for (const i of indices.subarray(first,first+count)) {
+    for (const i of indices) {
       const k=i*stride, x=vertices[k], y=vertices[k+1], z=vertices[k+2];
+      assert(Math.abs(d.top+.12+d.scale*y-box.y)<=box.ry,d.name+' vertical visibility bound');
       rx=Math.max(rx,Math.abs(c*x+s*z));
       rz=Math.max(rz,Math.abs(c*z-s*x));
       bottom=Math.min(bottom,y);
       top=Math.max(top,y);
     }
+    assert(rx<=box.rx && rz<=box.rz,d.name+' visibility bounds');
     assert(d.scale>0 && rx>0 && rx<=d.rx && rz>0 && rz<=d.rz,d.name+' footprint must fit the deck');
     assert(Math.abs(bottom)<.01,d.name+' must rest on the deck');
     assert(Math.abs(top-d.height)<1,d.name+' height differs from its picking bounds by at least 1 mm');
   }
+  if(compact)assert(triangles<100000,'keep the four distant displays under 100k triangles');
 });
 
-test('R5 front, top and rear markings stay above the shell and the AF-ON shoulder has no folds',()=>{
-  const {vertices,indices,items}=build();
+for (const compact of [true,false]) test((compact?'Floor':'Inspection')+' R5 markings stay above the shell and the AF-ON shoulder has no folds',()=>{
+  const {vertices,indices,items}=build({},compact,'r5');
   const {first,count,ink,inkCount}=items.find(item=>item.display.model==='r5');
   const body=indices.subarray(first,first+count);
   const labels=new Set();
@@ -209,7 +218,78 @@ test('the foyer landing picks each model and its front nameplate, leaving the ai
   }
 });
 
-test('the studio light loads on demand, survives a failed request and is shared across models',async()=>{
+test('the foyer passage clips both ways and preserves partial views and floor reflections',()=>{
+  const context=createContext({innerWidth:1280,innerHeight:720,x:1200,z:15350});
+  const camera=runInContext(plan+section('function camera(F,','function adaptivePrints(')+'camera',context);
+  const box={x:1200,y:330,z:12350,rx:25,ry:30,rz:5};
+  const v=camera(700,330,0,0);
+  assert(v.visible(box));
+  assert(v.visible(box,-1));
+  assert(v.visible({...box,x:1720}),'right edge of the opening');
+  assert(!v.visible({...box,x:1800}),'within the lens but behind the far jamb');
+  assert(!v.visible({...box,x:1800},-1));
+  // A broad hall batch can overlap a sideways frustum with the door out of view.
+  const hall={...box,x:4800,z:10880,rx:4800,rz:2000};
+  assert(!camera(700,330,Math.PI/2,0).visible(hall));
+  context.z=12500;
+  const reverse=camera(700,330,Math.PI,0);
+  assert(reverse.visible({...box,z:14200}));
+  assert(!reverse.visible({...box,x:2220,z:14200}));
+  context.z=13100;
+  assert(camera(700,330,0,0).visible({...box,x:1600}),'inside passage');
+});
+
+test('foyer studies follow a changing view during decode and reuse uploaded photos',async()=>{
+  const requests=[], pending=[], uploads=[], frames=[0,1,2].map(slot=>({slot,z:13400}));
+  let redraws=0;
+  const document={
+    head:{append:s=>requests.push(s)},
+    createElement:()=>({remove(){},getContext:()=>({drawImage(){},getImageData:()=>({data:new Uint8Array(560*840*4)})})})
+  };
+  class Image {
+    naturalWidth=2;
+    naturalHeight=3;
+    decode(){return new Promise(resolve=>pending.push({id:this.src,resolve}));}
+  }
+  const gl=new Proxy({
+    isContextLost:()=>false, getExtension:()=>null,
+    texSubImage3D:(target,level,x,y,slot)=>uploads.push(slot)
+  },{get:(obj,key)=>obj[key]??(()=>{})});
+  const window={};
+  const $=()=>({content:{querySelector:()=>({getAttribute:()=> 'album.js'})}});
+  const create=runInNewContext(section('function foyerStudies(', 'function makeInterior(')+'foyerStudies',
+    {window,document,Image,$,performance});
+  const studies=create(gl,{},()=>redraws++);
+  const tick=()=>new Promise(resolve=>setImmediate(resolve));
+  const view={z:15000,visible:(g,mirror)=>mirror===-1 ? g.slot===2 : g.slot===0};
+  studies.update({...view,z:12500},frames,true);
+  studies.update({...view,visible:()=>false},frames,true);
+  assert.equal(requests.length,0);
+  studies.update(view,frames,false);
+  assert.equal(requests.length,1);
+  window.foyerPhotos=['a','b','c'];
+  requests[0].onload();
+  await tick();
+  assert.equal(pending[0].id,'a');
+  const turn={...view,visible:(g,mirror)=>mirror===-1 && g.slot===2};
+  studies.update(turn,frames,true);
+  pending.shift().resolve();
+  await tick();
+  assert.equal(pending[0].id,'c');
+  pending.shift().resolve();
+  await tick();
+  assert.deepEqual(uploads,[2],'skip the stale decode and upload a reflection-only view');
+  assert.equal(redraws,1);
+  studies.update(turn,frames,true);
+  assert.equal(pending.length,0);
+  studies.update(view,frames,true);
+  studies.dispose();
+  pending.shift().resolve();
+  await tick();
+  assert.deepEqual(uploads,[2],'no late upload after disposal');
+});
+
+test('gear builds on demand and shares the studio light across models after a failed request',async()=>{
   const requests=[], units=[], removed=[], uniforms={};
   const document={
     currentScript:{src:'file:///museum/gallery/foyer-gl.js?v=3'},
@@ -217,8 +297,11 @@ test('the studio light loads on demand, survives a failed request and is shared 
     head:{append:script=>requests.push(script)}
   };
   const displays=runInNewContext(plan+'foyer.displays');
-  const items=displays.map(display=>({display}));
-  const window={foyerMeshes:()=>({items,sheet:{}})};
+  const builds=[];
+  const window={foyerMeshes:([display],compact)=>{
+    builds.push([display.model,compact]);
+    return {items:[{display}],sheet:{}};
+  }};
   class Image {
     set src(url){
       const png=Buffer.from(url.split(',')[1],'base64');
@@ -235,16 +318,25 @@ test('the studio light loads on demand, survives a failed request and is shared 
   },{get:(obj,key)=>obj[key]??(()=>{})});
   const tick=()=>new Promise(resolve=>setImmediate(resolve));
   let repaints=0;
-  const create=()=>window.createFoyerGear(gl,[],{},unit=>{units.push(unit);return unit;},()=>repaints++);
+  const create=()=>window.createFoyerGear(gl,{},unit=>{units.push(unit);return unit;},()=>repaints++);
   runInNewContext(read('gallery/foyer-gl.js'),{window,document,URL,Image});
   const gear=create(), pose={display:displays.find(d=>d.model==='ef'),azimuth:0,elevation:.44,zoom:1};
+  const view={w:1,h:1,s:0,c:1,sp:0,cp:1,x:1200,z:15350,height:330,pixels:400};
+  assert.equal(builds.length,0);
   for(const d of displays){
-    gear.draw({w:1,h:1},1,[d]);
+    gear.draw(view,1,[d]);
+    assert.deepEqual(builds.at(-1),[d.model,true]);
     assert.equal(uniforms.lensOnStand,d.model==='r5'?0:1,d.name);
   }
-  assert.deepEqual(units,[14]);
+  const close={...view,z:pose.display.z+100,pixels:900};
+  gear.draw(close,1,[pose.display]);
+  gear.draw(close,-1,[pose.display],false,true);
+  assert.equal(builds.length,4,'one compact mesh per display through turns and reflections');
+  gear.draw(close,1,[pose.display],false,true);
+  assert.deepEqual(builds.at(-1),['ef',false]);
   assert.equal(requests.length,0);
   gear.inspect(pose,720,720);
+  assert.equal(builds.length,5,'inspection reuses the full model');
   assert.equal(uniforms.inspectionLight,0);
   assert.equal(uniforms.lensOnStand,0,'keep the original close-up while waiting for the studio');
   requests[0].onerror();
@@ -265,17 +357,19 @@ test('the studio light loads on demand, survives a failed request and is shared 
     assert.equal(uniforms.inspectionLight,1);
     assert.equal(uniforms.studio,15);
     assert.equal(uniforms.lensOnStand,0,display.name+' close-up');
-    gear.draw({w:1,h:1},-1,[display]);
+    gear.draw(view,-1,[display]);
     assert.equal(uniforms.inspectionLight,0);
     assert.equal(uniforms.lensOnStand,display.model==='r5'?0:1,display.name+' floor reflection');
   }
-  assert.deepEqual(units,[14,15]);
+  assert.equal(units.filter(unit=>unit===14).length,8,'one sheet per model and detail level');
+  assert.equal(units.filter(unit=>unit===15).length,1,'shared studio light');
   gear.dispose();
-  assert.deepEqual(removed.sort(),[14,15]);
+  assert.deepEqual(removed.sort(),units.slice().sort());
   const restored=create();
   restored.inspect(pose,720,720);
   restored.dispose();
   await tick();
   assert.equal(requests.length,2);
-  assert.deepEqual(units,[14,15,14],'no late upload on a disposed context');
+  assert.equal(units.at(-1),14);
+  assert.equal(units.length,10,'no late upload on a disposed context');
 });
