@@ -52,15 +52,16 @@
       this.sceneHooks = hooks;
       this.bindControls(hooks);
       MuseumVisit.connect(() => this.load(hooks));
-      // The terrace also releases standalone visits, but survives page caching.
+      // A persisted page keeps its GPU state for Back/Forward navigation.
       window.addEventListener('pagehide', event => {
-        if (hooks.disposeStandalone ? event.persisted : !MuseumVisit.embedded) return;
+        if (event.persisted || this.disposed) return;
+        this.disposed = true;
+        this.ready = false;
         cancelAnimationFrame(this.frame);
+        clearTimeout(this.hintTimer);
         hooks.dispose?.();
-        hooks.scene.traverse(o => { o.geometry?.dispose(); o.material?.dispose(); });
-        for (const map of Object.values(hooks.tex)) map.dispose();
-        this.renderer?.dispose();
-      }, {once: !hooks.disposeStandalone});
+        MuseumVisit.release(hooks.scene,hooks.tex,this.renderer);
+      });
     }
 
     async load(hooks) {
@@ -72,7 +73,9 @@
           canvas:this.canvas, alpha:false, antialias:true, powerPreference:'high-performance'
         });
         renderer.setClearColor(0x101e32);
-        for (const [key,bitmap] of await WalkMaps.first()) {
+        const images = await WalkMaps.first();
+        if (this.disposed) return;
+        for (const [key,bitmap] of images) {
           const map = tex[key] = new THREE.Texture(bitmap);
           map.needsUpdate = true;
           if (hooks.configureMap) hooks.configureMap(key,map);
@@ -83,8 +86,10 @@
         const detail = hooks.preloadMs && WalkMaps.detail(tex,refresh,{...options,preloadMs:hooks.preloadMs});
         const preparing = build(renderer,detail);
         if (preparing) await preparing;
-        if (hooks.splats !== false) MuseumVisit.addSplats?.(hooks.id,scene,renderer,camera);
+        if (this.disposed) return;
+        if (hooks.splats !== false) MuseumVisit.addSplats?.(hooks.id,scene,renderer,camera,refresh);
         await MuseumVisit.standby(draw);
+        if (this.disposed) return;
         this.ready = true;
         this.canvas.addEventListener('webglcontextlost', e => {
           e.preventDefault();
@@ -107,6 +112,7 @@
         this.frame = requestAnimationFrame(animate);
         if (!hooks.preloadMs) WalkMaps.detail(tex,refresh,options);
       } catch (error) {
+        if (this.disposed) return;
         if (MuseumVisit.embedded) throw error;
         console.error(error);
         this.showError();

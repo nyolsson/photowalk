@@ -7,13 +7,13 @@ import { runInNewContext } from 'node:vm';
 import { publishPaths, writeSitemap } from '../.github/cloudflare/paths.mjs';
 import { walks } from '../.github/cloudflare/routes.mjs';
 
-test('both Rome entrances share scripts, maps and styles at their published paths', async t => {
+test('published walks share the gallery activity URL and both Rome entrances share assets', async t => {
   // Stage the real entry pages and styles, without copying any image packs.
   const root = await mkdtemp(join(tmpdir(),'photowalk-paths-'));
   t.after(()=>rm(root,{recursive:true,force:true}));
   const stage = file => copyFile(new URL('../'+file,import.meta.url),join(root,file));
   const read = file => readFile(join(root,file),'utf8');
-  for (const id of Object.keys(walks)) {
+  for (const id of [...Object.keys(walks), 'pantheon']) {
     await mkdir(join(root,'3d',id),{recursive:true});
     await stage('3d/'+id+'/index.html');
     await stage('3d/'+id+'/walk.css');
@@ -24,6 +24,15 @@ test('both Rome entrances share scripts, maps and styles at their published path
   const sitemap = await read('sitemap.xml');
   const window = {};
   runInNewContext(await read('3d/registry.js'),{window});
+  // The catalogue already versions activity.js. A second cache key for
+  // public aliases causes the identical script to download twice.
+  const activity = html => html.match(/portals\/activity\.js\?[^"]+/)?.[0];
+  const common = activity(await read('index.html'));
+  assert.ok(common);
+  for (const {id} of window.exhibits) {
+    const html = await read('3d/'+(window.walkPaths[id] || id)+'/index.html');
+    assert.equal(activity(html),common,id);
+  }
   for (const id of ['arches-after-dark','colosseum-at-blue-hour']) {
     const slug = id.replaceAll('-','');
     assert.equal(window.walkPaths[id],slug);

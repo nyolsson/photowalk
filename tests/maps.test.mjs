@@ -3,6 +3,32 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 
+for (const persisted of [false,true]) {
+  test('late pack after pagehide ' + (persisted ? 'can refine a cached page' : 'skips retired textures'), async () => {
+    const events = {}, decoded = [];
+    let request, refreshes = 0, reads = 0;
+    const window = {walkEntry:{wall:'preview'},addEventListener(type, fn){events[type]=fn;}};
+    const document = {
+      currentScript:{dataset:{pack:'textures.js'}},getElementById(){},
+      createElement(){return {};},head:{append(script){request=script;}}
+    };
+    runInNewContext(readFileSync(new URL('../portals/maps.js',import.meta.url),'utf8'), {
+      window, document, Image:class {async decode(){decoded.push(this.src);}},
+      performance:{now:()=>0}, requestAnimationFrame:fn=>fn(), setTimeout(){}
+    });
+    const wall = {dispose(){}};
+    const detail = window.WalkMaps.detail({wall},()=>refreshes++,{preloadMs:500});
+    assert.equal(request.src,'textures.js');
+    events.pagehide({persisted});
+    window.walkTextures = {get wall(){reads++;return 'full';}};
+    request.onload();
+    await detail;
+    assert.deepEqual(decoded,persisted?['preview','full']:['preview']);
+    assert.equal(reads,persisted?1:0);
+    assert.equal(refreshes,persisted?1:0);
+  });
+}
+
 for (const continuous of [false,true]) {
   test('wall texture upgrades before release during ' + (continuous ? 'continuous movement' : 'a stationary hold'), async () => {
     const events = {}, frames = [];

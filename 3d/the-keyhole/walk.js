@@ -1,6 +1,7 @@
 (() => {
   'use strict';
   const $=id=>document.getElementById(id), body=document.body, view=$('view');
+  const lifetime=new AbortController(), {signal}=lifetime;
   const T=THREE, camera=new T.PerspectiveCamera(44,1,.045,1050), tex={};
   const mobile=matchMedia('(pointer:coarse)').matches, keys=new Set(), info=$('info');
   const {min,max,sin,cos,hypot,exp,atan2}=Math, clamp=(x,a,b)=>min(b,max(a,x));
@@ -30,7 +31,7 @@
     dirty=2;slow=fast=0;
   }
   function size(){
-    if(!renderer)return;
+    if(!renderer||signal.aborted)return;
     const w=innerWidth,h=innerHeight;
     resolution();
     camera.aspect=w/h;
@@ -262,15 +263,21 @@
   window.addEventListener('blur',clear);
   document.addEventListener('fullscreenchange',()=>{body.classList.toggle('fullscreen',!!document.fullscreenElement);size()});
   async function load(){
+    if(signal.aborted)return;
     try{
       if (MuseumVisit.embedded) {
         const original=document.createElement('script');
         original.src='../../gallery/prints/66.js?v=2';
         original.fetchPriority='low';
-        original.onload=()=>MuseumArt.url(65).then(WalkMaps.showPrint);
+        original.onload=async()=>{
+          if(signal.aborted)return;
+          const src=await MuseumArt.url(65);
+          if(!signal.aborted)WalkMaps.showPrint(src);
+        };
         document.head.append(original);
       }
       const images=await WalkMaps.first();
+      if(signal.aborted)return;
       renderer=new T.WebGLRenderer({canvas:view,antialias:true,powerPreference:'high-performance'});
       const limit=min(mobile?2900:4300,renderer.capabilities.maxTextureSize);
       // The high-resolution original is reserved for the print control.
@@ -295,13 +302,16 @@
         if(key==='joint'||key==='spindrift')map.wrapS=map.wrapT=T.RepeatWrapping;
         map.needsUpdate=true;
       }
-      coast=await createCoast(renderer,camera,tex,mobile);
+      coast=await createCoast(renderer,camera,tex,mobile,()=>{dirty=2},signal);
+      if(signal.aborted){coast.dispose();return}
       await MuseumVisit.standby(()=>{framed=true;state=origin();size();frame()});
+      if(signal.aborted)return;
       ready=true;enter(true);
       body.classList.add('loaded');body.classList.remove('opening');
       raf=requestAnimationFrame(tick);
       WalkMaps.detail(tex,()=>{dirty=2},{limit});
     }catch(error){
+      if(signal.aborted)return;
       ready=false;
       if(MuseumVisit.embedded)throw error;
       console.error(error);home();
@@ -310,10 +320,13 @@
     }
   }
   view.addEventListener('webglcontextlost',e=>{e.preventDefault();ready=false;home()});
-  view.addEventListener('webglcontextrestored',()=>{ready=!!coast;if(ready)enter()});
+  view.addEventListener('webglcontextrestored',()=>{ready=!!coast&&!signal.aborted;if(ready)enter()});
   MuseumVisit.connect(load);
   window.addEventListener('pagehide',e=>{
-    if(e.persisted)return;
+    if(e.persisted||signal.aborted)return;
+    ready=active=false;
+    lifetime.abort();
+    clearTimeout(tipTimer);clearTimeout(hintTimer);
     cancelAnimationFrame(raf);coast?.dispose();
     Object.values(tex).forEach(map=>map.dispose());renderer?.dispose();
   });

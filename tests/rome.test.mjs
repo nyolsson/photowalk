@@ -83,6 +83,38 @@ test('the covered draw includes off-camera scenery and restores scissoring and c
   assert.equal(far.frustumCulled,true);
 });
 
+test('exiting Rome releases scenery once, leaves both prints to PhotoWalk and stops late uploads', async () => {
+  for (const early of [false,true]) {
+    const {walk,window} = setup(blue);
+    const print = walk.tex.print = new THREE.Texture(), other = walk.tex.other = new THREE.Texture();
+    const leaves = new THREE.DataTexture(), shade = new THREE.CanvasTexture();
+    const posts = new THREE.InstancedMesh(new THREE.BoxGeometry(),new THREE.MeshStandardMaterial({map:leaves}),2);
+    let stone, ready = 0, uploads = 0, draws = 0;
+    Object.assign(window,{
+      romePiazza(T,street,uniforms,ground,load) {
+        stone = load('stone',map => { ready++; posts.material.bumpMap = map; });
+        const shader = new T.ShaderMaterial({uniforms:{...uniforms,shade:{value:shade},leaves:{value:leaves}}});
+        street.add(posts,new T.Mesh(new T.PlaneGeometry(),shader));
+      },
+      romePodium:() => ({children:[posts]}), buildConstantine:() => new THREE.Group(),
+      romeColosseum:noop, romePerimeter:noop, romeVia:noop, romeGardens:noop
+    });
+    const building = walk.build({
+      getScissor:rect => rect, getScissorTest:() => false, setScissor:noop, setScissorTest:noop,
+      initTexture:() => uploads++, render:() => draws++
+    });
+    const resources = [posts,leaves,shade,stone,print,other];
+    const releases = resources.map(() => 0);
+    resources.forEach((item,i) => item.addEventListener('dispose',() => releases[i]++));
+    if (early) walk.dispose();
+    await building;
+    walk.dispose();
+    walk.dispose();
+    assert.deepEqual(releases,[1,1,1,1,0,0]);
+    assert.deepEqual([ready,uploads,draws],early ? [0,0,0] : [1,1,1]);
+  }
+});
+
 test('turning away and back restores the visible geometry, transforms and colours', async () => {
   const {walk,window} = setup();
   const material = new THREE.MeshBasicMaterial();

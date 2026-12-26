@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { runInNewContext } from 'node:vm';
+import { walks as publicPaths } from '../.github/cloudflare/routes.mjs';
 import { catalogPath, generatedFiles } from '../scripts/catalog-core.mjs';
 import { read, root } from '../scripts/catalog.mjs';
 import { planWalk } from '../scripts/new-walk.mjs';
@@ -40,6 +42,92 @@ test('the starter adds a doorway without changing the number of prints or the ro
 test('the starter refuses a second walk on a linked print or a reused slug', () => {
   assert.throws(()=>planWalk({...input,print:base.walks[0].print}),/already has a walk/);
   assert.throws(()=>planWalk({...input,id:base.walks[0].id}),/already has a walk/);
+});
+
+test('the starter and validator reserve short URLs and inherited route names', () => {
+  for (const id of [...Object.values(publicPaths),'constructor']) {
+    assert.throws(()=>planWalk({...input,id}), /Reserved public walk path/, id);
+    const walk = {id,print:photo.id,area:7+base.walks.length};
+    const catalog = JSON.stringify({...base,walks:[...base.walks,walk]});
+    assert.throws(()=>validate({files:new Set(),load:file=>file===catalogPath?catalog:read(file)}),
+      /Reserved public walk path/, id);
+  }
+});
+
+// Run the generated scene and its shared controls with only the elements the
+// starter supplies. A permissive getElementById hides missing controls.
+for (const mobile of [false,true]) test('standalone starter on '+(mobile?'touch':'desktop')+' shows the photograph and waits for Explore', async () => {
+  const output = planWalk(input), dir = '3d/'+input.id+'/';
+  const html = output[dir+'index.html'];
+  const noop = () => {}, nodes = {}, requests = [], classes = new Set();
+  const classList = {add:name=>classes.add(name),remove:name=>classes.delete(name),
+    toggle:(name,on)=>on?classes.add(name):classes.delete(name)};
+  for (const [,id] of html.matchAll(/\sid="([^"]+)"/g)) {
+    assert(!nodes[id], 'Duplicate #'+id);
+    nodes[id] = {style:{},classList,addEventListener:noop,focus:noop,setPointerCapture:noop};
+  }
+  const enter = html.match(/<button\b[^>]*\sid="enter"[^>]*>([\s\S]*?)<\/button>/)[1];
+  assert.match(enter, /\sid="enterText"[^>]*>\s*Explore\s*</);
+  const legend = html.match(/<div id="instructions"[^>]*>([\s\S]*?)<\/div>/)[1];
+  assert.doesNotMatch(legend, /\sid=/, 'Cloning the movement legend must not duplicate help panel IDs');
+  nodes.instructions.querySelectorAll = () => [];
+  nodes.instructions.cloneNode = () => ({childNodes:[legend]});
+  nodes.desktopHelp.replaceChildren = text => nodes.desktopHelp.textContent = text;
+  assert.match(html, /\sid="stick"[^>]*>\s*<span\b/);
+  nodes.stick.firstElementChild = {style:{}};
+  nodes.info.showModal = () => nodes.info.open = true;
+  nodes.info.close = () => nodes.info.open = false;
+  const document = {documentElement:{classList},body:{classList},head:{append:script=>requests.push(script)},
+    getElementById:id=>nodes[id] ?? null,createElement:()=>({}),addEventListener:noop};
+  let draws = 0;
+  const ctx = {document,location:new URL('file:///'+dir+'index.html'),matchMedia:()=>({matches:mobile}),
+    innerWidth:900,innerHeight:600,devicePixelRatio:1,performance,Image:class {async decode(){}},
+    addEventListener:noop,removeEventListener:noop,setTimeout:noop,clearTimeout:noop,requestAnimationFrame:noop,
+    THREE:{...runInNewContext(read('vendor/three.min.js')+'\nTHREE'),
+      WebGLRenderer:class {setClearColor(){} setPixelRatio(){} setSize(){} render(){draws++;}}}};
+  ctx.window = ctx.parent = ctx;
+  for (const [tag,src] of html.matchAll(/<script\b[^>]*\ssrc="([^"?]+)[^"]*"[^>]*>/g)) {
+    const path = join(dir,src);
+    if (!/(?:^|\/)(navigation|art|inside|entry|maps|walk)\.js$/.test(path)) continue;
+    document.currentScript = {dataset:Object.fromEntries([...tag.matchAll(/\sdata-([\w-]+)="([^"]+)"/g)].map(([,k,v])=>[k,v]))};
+    runInNewContext(output[path] ?? read(path),ctx,{filename:path});
+  }
+  assert.equal(requests[0].src.split('?')[0],'../../'+photo.asset);
+  runInNewContext(read(photo.asset),ctx);
+  await requests[0].onload();
+  assert(nodes.print.src.startsWith('data:image/avif;base64,'));
+  assert(nodes.print.src === nodes.wash.src);
+  assert.equal(nodes.desktopHelp.hidden,mobile);
+  assert.equal(nodes.mobileHelp.hidden,!mobile);
+  if (mobile) assert(nodes.touchGuide.innerHTML);
+  else assert.equal(nodes.desktopHelp.textContent,legend);
+  assert.equal(draws,0);
+  const entering = nodes.enter.onclick();
+  assert.equal(nodes.enter.disabled,true);
+  assert.equal(nodes.enterText.textContent,'Loading…');
+  await entering;
+  assert(draws > 0 && classes.has('walk'));
+  assert.equal(nodes.enterText.textContent,'Explore');
+  assert.equal(nodes.enter.disabled,false);
+  if (mobile) {
+    const touch = {pointerType:'touch',pointerId:1,button:0,clientX:80,clientY:400,timeStamp:0};
+    nodes.view.onpointerdown(touch);
+    assert.equal(nodes.stick.hidden,false);
+    nodes.view.onpointermove({...touch,clientY:350});
+    assert(nodes.stick.firstElementChild.style.transform);
+    nodes.view.onpointerup({...touch,type:'pointerup'});
+    assert.equal(nodes.stick.hidden,true);
+  }
+  nodes.help.onclick();
+  assert(nodes.info.open);
+  nodes.close.onclick();
+  assert(!nodes.info.open);
+  nodes.clean.onclick();
+  assert(classes.has('clean'));
+  nodes.home.onclick();
+  assert(!classes.has('clean') && !classes.has('walk'));
+  nodes.enter.onclick();
+  assert(classes.has('walk'));
 });
 
 test('the starter rejects path traversal, invalid thumbnails and stale data', () => {

@@ -80,7 +80,7 @@ function beachVisibility(T,geometry,nx,ny){
 }
 // Project a second view from below sea level into the moving swash.
 // The same local depth field drives water, returning foam and footfalls.
-window.createTide=async function({checkpoint,T,scene,renderer,camera,uniforms,shader,grid,ground,shore,mobile,stones,shadows,waterline,detailGLSL}){
+window.createTide=async function({checkpoint,signal,T,scene,renderer,camera,uniforms,shader,grid,ground,shore,mobile,stones,shadows,waterline,detailGLSL}){
   const mirror=new T.PerspectiveCamera();
   const target=new T.WebGLRenderTarget(mobile?640:960,mobile?360:540);
   const reflection=new T.Matrix4();
@@ -136,9 +136,19 @@ window.createTide=async function({checkpoint,T,scene,renderer,camera,uniforms,sh
   const rocks=new T.DataTexture(contacts,size,size,T.RGBAFormat);
   rocks.minFilter=rocks.magFilter=T.LinearFilter;rocks.needsUpdate=true;
   uniforms.contacts={value:rocks};
+  // A close can arrive while the ocean owns render targets but the coast
+  // is still yielding between rows of the water grid.
+  let surf,ocean,film,debris,fish,disposed=false;
+  function dispose(){
+    if(disposed)return;
+    disposed=true;
+    signal?.removeEventListener('abort',dispose);
+    target.dispose();rocks.dispose();ocean?.dispose();fish?.dispose();surf?.dispose();film?.dispose();debris?.dispose();
+  }
+  signal?.addEventListener('abort',dispose,{once:true});
   await checkpoint();
-  const surf=makeSurf({T,shore,ground,stones,mobile});
-  const ocean=createKeyholeOcean(renderer,uniforms,mobile);
+  surf=makeSurf({T,shore,ground,stones,mobile});
+  ocean=createKeyholeOcean(renderer,uniforms,mobile);
   uniforms.surfState={value:surf.texture};
   // Swash leaves three distinct traces. The leading foam breaks apart
   // within a second, the smooth film drains, then wet sand slowly dries.
@@ -149,7 +159,7 @@ window.createTide=async function({checkpoint,T,scene,renderer,camera,uniforms,sh
     const x=(k%width+.5)*64/width-32;
     bed[k]=ground(x,shore(x)+(Math.floor(k/width)+.5)*24/height-8);
   }
-  const film=new T.DataTexture(stains,width,height,T.RGBAFormat);
+  film=new T.DataTexture(stains,width,height,T.RGBAFormat);
   film.minFilter=film.magFilter=T.LinearFilter;
   uniforms.residue={value:film};
   let pending=.12,seaTime=0;
@@ -213,9 +223,9 @@ window.createTide=async function({checkpoint,T,scene,renderer,camera,uniforms,sh
     map.needsUpdate=true;
     return map;
   }
-  const debris=tideLine();
+  debris=tideLine();
   uniforms.debris={value:debris};
-  const fish=makeShoal(T,renderer,camera,uniforms,shore,mobile);
+  fish=makeShoal(T,renderer,camera,uniforms,shore,mobile);
   const common=window.keyholeSwell+`
     varying float depth,crest,run,fold;
     varying vec2 seaUV;
@@ -687,7 +697,5 @@ window.createTide=async function({checkpoint,T,scene,renderer,camera,uniforms,sh
     renderer.setRenderTarget(null);
     surface.visible=true;
   }
-  return {draw,advance,height:surf.height,dispose(){
-    target.dispose();rocks.dispose();ocean.dispose();fish.dispose();surf.dispose();film.dispose();debris.dispose();
-  }};
+  return {draw,advance,height:surf.height,dispose};
 };

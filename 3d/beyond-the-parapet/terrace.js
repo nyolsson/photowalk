@@ -15,7 +15,7 @@ function v(x,h,d,u=0,y=0,l=1,q=1){
 }
 const grade=.082,crest=-15.8,streetHeight=x=>grade*min(0,x-crest)
 const district=(x,d)=>d>18?2:d<1?0:1
-const {tri,quad,grid,build}=window.walkGeometry(eye,{paint:district,leaf:district,canopy:district,pantile:(x,d)=>Math.floor(x/5)})
+const {tri,quad,grid,build}=window.walkGeometry(eye,{paint:district,canopy:district,pantile:(x,d)=>Math.floor(x/5)})
 const tint=(color,s)=>typeof color==='number'?color*s:color.map(c=>c*s)
 function wall(k,x,d,X,D,lo,hi,shade=1,rect){
  let [u,y,a,b]=rect||[0,0,hypot(x-X,d-D),hi-lo]
@@ -59,12 +59,8 @@ const casa=window.addCasa({v,quad,wall,plane,box,bar,lathe,shadow,tint,D,obstacl
 const vertex=`
 attribute vec3 uvq,light;
 varying vec3 q,l,pt;
-uniform float tm;
 void main(){
  q=uvq;l=light;pt=position;
- #if defined(MAT_leaf)
-  pt.xy+=vec2(.012,.005)*sin(tm*1.84+position.x*4.+position.z*2.)*uvq.y;
- #endif
  gl_Position=projectionMatrix*modelViewMatrix*vec4(pt,1.);
 }`
 const fragment=`
@@ -218,9 +214,6 @@ void main(){
  #elif defined(MAT_gorge)
   rgb=texture2D(cliff,inv(uv)).rgb;
   rgb=mix(rgb*vec3(.94,.965,1.),vec3(.46,.612,.722),.25*(1.-smoothstep(.16,.61,uv.y)));
- #elif defined(MAT_belfry)
-  rgb=texture2D(base,inv(uv)).rgb;
-  if(rgb.b-rgb.r>.115)discard;
  #elif defined(MAT_casa)
   // Perspective-correct samples of the entrance, in the supplied frame's pixels.
   vec2 st=inv(uv/vec2(1280.,853.));
@@ -346,8 +339,6 @@ void main(){
   #endif
  #elif defined(MAT_paint)
   rgb=vec3(.968+.052*noise(p*11.)+.026*noise(p*105.));
- #elif defined(MAT_leaf)
-  rgb=vec3(.88+.22*uv.y);
  #elif defined(MAT_canopy)
   // Break the outlines with leaf clusters sampled from the scrub below the town.
   vec2 st=vec2(pt.x+.12*pt.y,pt.z+.21*pt.y);
@@ -430,8 +421,6 @@ void main(){
   gl_FragColor=vec4(.135,.113,.117,l.x*ends*shade*(.78+.41*streak));return;
  #elif defined(MAT_contact)
   gl_FragColor=vec4(.16,.124,.15,l.x*pow(max(0.,1.-dot(uv,uv)),1.55));return;
- #elif defined(MAT_shadow)
-  gl_FragColor=vec4(.182,.196,.275,l.x);return;
  #elif defined(MAT_head)
   if(away>=1.)discard;
   rgb=photo(uv);
@@ -779,8 +768,8 @@ const sunMap={value:null},lightMatrix={value:null},texel={value:0}
 const squareView={value:null},probeEye={value:new T.Vector3(0,3.25,3)}
 const pbr=window.parapetPBR(T,scene,renderer,fragment,coarse,tex)
 build(scene,name=>{
- const overlay=['contact','shadow','head','overhang'].includes(name)
- const uniforms={squareView,probeEye,sunMap,lightMatrix,texel,patina:{value:tex.patina},photoMap:{value:tex.print},base:{value:tex[name]||(name==='sky'?tex.casa:name==='belfry'?tex.bell:(name==='pane'||name==='glazing')?tex.fields:tex.print)},cliff:{value:tex.cliff},roof:{value:tex.roof},lettering:{value:tex.sign},tm:time,away}
+ const overlay=['contact','head','overhang'].includes(name)
+ const uniforms={squareView,probeEye,sunMap,lightMatrix,texel,patina:{value:tex.patina},photoMap:{value:tex.print},base:{value:tex[name]||(name==='sky'?tex.casa:(name==='pane'||name==='glazing')?tex.fields:tex.print)},cliff:{value:tex.cliff},roof:{value:tex.roof},lettering:{value:tex.sign},tm:time,away}
  const mat=pbr.make(name,uniforms)||new T.ShaderMaterial({
   side:T.DoubleSide,transparent:overlay,depthWrite:!overlay,
   defines:{['MAT_'+name]:1},

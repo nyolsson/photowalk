@@ -27,7 +27,7 @@ a:hover,a:focus-visible{color:#fbce8d}
 @media(max-width:960px){main{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:580px){main{grid-template-columns:1fr}}
 </style>
-<link rel="stylesheet" href="../gallery/type.css?v=4">
+<link rel="stylesheet" href="../gallery/type.css?v=5">
 </head>
 <body>
 <header><span>Nathan Olsson</span><a href="../">Visit the museum ↗</a></header>
@@ -45,7 +45,8 @@ function warm(id,slug){
  const link=document.createElement('link')
  link.rel='prefetch'
  link.as='script'
- link.href=slug+'/assets/entry.js?v='+(id==='spanish-steps'?3:1)
+ const revision=id==='spanish-steps'?3:(id==='beyond-the-parapet'||id==='split-decision'?2:1)
+ link.href=slug+'/assets/entry.js?v='+revision
  document.head.append(link)
 }
 for(const {id,photo} of window.exhibits){

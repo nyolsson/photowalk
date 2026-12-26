@@ -23,7 +23,7 @@ const training = ['GPTBot', 'Google-Extended', 'Applebot-Extended', 'ClaudeBot',
 const trainer = new RegExp('\\b(' + training.join('|') + ')\\b', 'i');
 const automated = /bot|crawler|spider|slurp|facebookexternalhit|preview|scraper|headlesschrome|python-requests|curl\/|wget\//i;
 const photos = ['/gallery/prints/', '/gallery/materials.js', '/gallery/light-afterlight.js',
-  '/3d/thumbs/', '/3d/*/textures.js', '/3d/*/assets/', '/3d/pantheon/vehicles.js'];
+  '/3d/thumbs/', '/3d/*/textures.js', '/3d/*/assets/'];
 const photoPaths = photos.map(path => new RegExp('^' + path.replaceAll('.', '\\.').replace('*', '[^/]+'), 'i'));
 const robots = [
   '# Photographs copyright Nathan Olsson. All rights reserved.',

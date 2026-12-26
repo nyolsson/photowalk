@@ -2771,7 +2771,9 @@ function loadMaterials(gl, wallLights) {
       if (!--pending) schedule();
     };
     if (image === sheet && image.complete) {
-      upload();
+      // Let the welcome photo paint before WebGL decodes the cached wall
+      // sheet. The pending count still gates the first complete scene.
+      setTimeout(upload, 0);
       continue;
     }
     image.addEventListener('load', upload, {
@@ -3179,7 +3181,7 @@ function uploadGeometry(gl, model, sculptureMesh) {
   const scene = { halls, floor, works, studies };
   // All shaded surfaces precede the lettering. The original bake includes
   // the old labels but predates the six new side headings, each one quad.
-  const shade=window.furnitureShade ? atob(window.furnitureShade) : '';
+  const shade=atob(window.galleryMaterials?.furnitureShade || '');
   const headings = text.filter(q=>q.text?.location).length * 6;
   const shadedEnd = (floor.first + floor.count) * stride;
   if(shade.length===vertices.length/stride || shade.length+headings===vertices.length/stride) {

@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { runInNewContext } from 'node:vm';
 import { catalogPath, printPath } from '../scripts/catalog-core.mjs';
 import { read, root } from '../scripts/catalog.mjs';
 import { checkGallery } from '../scripts/check-gallery.mjs';
@@ -54,11 +55,44 @@ test('an Index click must open the same print that its button displays', () => {
   assert.throws(()=>checkGallery(catalog,load), /Index button/);
 });
 
-test('walk entry and background scripts resolve local modules and fallback files', () => {
+test('Pantheon requires the renderer import even with its module preloaded', () => {
   const page = '3d/pantheon/index.html';
-  const fallback = replaceIn(page, 'vehicles.js?v=', 'missing.js?v=');
-  assert.throws(()=>checkPage(page,fallback(page),paths),/missing\.js/);
-  for (const path of ['3d/the-keyhole/bank-worker.js','3d/pantheon/splats/layer.js','portals/splats/vista.js']) {
+  const missing = replaceIn(page, "import('./spark-walk.js", "import('./missing.js");
+  assert.throws(()=>checkPage(page,missing(page),paths),/missing\.js/);
+  const preloadOnly = replaceIn(page, "import('./spark-walk.js", "Promise.resolve('./spark-walk.js");
+  assert.throws(()=>checkPage(page,preloadOnly(page),paths),/missing dynamic import/);
+});
+
+test('Pantheon disk branch requests print 42 and offers the online walk without starting a renderer', async () => {
+  const html = read('3d/pantheon/index.html');
+  const script = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].find(([,body])=>body.includes('spark-walk.js'))[1];
+  const requests = [], print = catalog.walks.find(w=>w.id==='pantheon').print;
+  let link, displayed;
+  const nodes = {dock:{replaceChildren:a=>link=a},cover:{style:{}}};
+  const document = {body:{classList:{remove(){}}},head:{append:tag=>requests.push(tag)},
+    getElementById:id=>nodes[id],createElement:tag=>({tag,style:{}}),
+    querySelector:()=>({dataset:{print:html.match(/data-print="(\d+)"/)[1]}})};
+  runInNewContext(script,{document,location:{protocol:'file:'},
+    MuseumArt:{url:async id=>id},WalkMaps:{showPrint:value=>displayed=value}});
+  assert.equal(link.tag,'a');
+  assert.equal(link.href,'https://nathanolsson.com/3d/pantheon/');
+  assert.deepEqual(requests.map(tag=>tag.src),['../../'+printPath(print)]);
+  await requests[0].onload();
+  assert.equal(displayed,print-1);
+});
+
+test('the public tree excludes retired Pantheon packs and preserves the shared Three.js license', () => {
+  for (const name of ['walk.js','textures.js','vehicles.js']) {
+    const files = new Set(paths).add('3d/pantheon/'+name);
+    assert.throws(()=>validate({files}),/Retired Pantheon offline asset/);
+  }
+  const files = new Set(paths);
+  assert(files.delete('vendor/THREE-LICENSE.txt'));
+  assert.throws(()=>validate({files}),/THREE-LICENSE\.txt/);
+});
+
+test('walk entry and background scripts resolve the active scene modules', () => {
+  for (const path of ['3d/the-keyhole/bank-worker.js','3d/pantheon/splats/layer.js','3d/pantheon/vehicles-scene.js','portals/splats/vista.js']) {
     const files = new Set(paths);
     assert(files.delete(path));
     assert.throws(()=>validate({files}),error=>error.message.includes(path));

@@ -29,7 +29,7 @@ export async function publishPaths(root) {
     await edit('3d/'+slug+'/index.html', html => {
       const meta = '<meta name="walk-id" content="'+id+'">';
       if (!html.includes(meta)) html = html.replace('</head>',meta+'\n</head>');
-      return siblings(refresh(html)).replace('activity.js?v=', 'activity.js?rev=paths1&v=');
+      return siblings(refresh(html));
     });
   }
   for await (const css of glob('3d/*/walk.css',{cwd:root})) await edit(css, siblings, false);

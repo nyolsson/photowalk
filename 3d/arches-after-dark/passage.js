@@ -155,7 +155,11 @@ window.romePassage = function romePassage(player, {id, step}) {
     }
   }
 
+  const sceneryMaps = new Set();
+  let disposed = false;
   function dispose() {
+    if (disposed) return;
+    disposed = true;
     // PhotoWalk disposes each mesh's single material after this hook.
     for (const {mesh,material} of batches) {
       mesh.geometry.clearGroups();
@@ -163,6 +167,21 @@ window.romePassage = function romePassage(player, {id, step}) {
     }
     batches.length = 0;
     instances.length = 0;
+    // Procedural maps are shared by meshes and shaders. The two print
+    // textures belong to PhotoWalk, which releases them after this hook.
+    scene.traverse(mesh => {
+      if (mesh.isInstancedMesh) mesh.dispose();
+      const material = mesh.material;
+      if (material?.map) sceneryMaps.add(material.map);
+      if (material?.uniforms) {
+        for (const {value} of Object.values(material.uniforms)) {
+          if (value?.isTexture) sceneryMaps.add(value);
+        }
+      }
+    });
+    for (const map of Object.values(tex)) sceneryMaps.delete(map);
+    for (const map of sceneryMaps) map.dispose();
+    sceneryMaps.clear();
   }
 
   // Load the programs, geometry and procedural maps behind the camera
@@ -191,7 +210,9 @@ window.romePassage = function romePassage(player, {id, step}) {
     const pending = [detail];
     function loadMap(src, ready) {
       const map = new T.Texture();
+      sceneryMaps.add(map);
       pending.push(WalkMaps.decode(src).then(image => {
+        if (disposed) return;
         map.image = image;
         map.needsUpdate = true;
         ready?.(map);
@@ -226,7 +247,7 @@ window.romePassage = function romePassage(player, {id, step}) {
     scene.add(sun);
     prepareBatches();
     await Promise.all(pending);
-    prepareView(renderer);
+    if (!disposed) prepareView(renderer);
   }
 
   function size() {

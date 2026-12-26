@@ -219,10 +219,10 @@ function animate(t){
  player.frame=requestAnimationFrame(animate)
  let dt=clamp((t-clock)*.001,0,.06);clock=t
  if(!player.ready||!walking||info.open||document.hidden)return
- player.navigation.step(dt,t);step(dt);time.value+=dt
+ player.navigation.step(dt,t);step(dt)
+ if(MuseumVisit.motionEnabled)time.value+=dt
  let moving=dirty>0
  if(!moving&&(!MuseumVisit.motionEnabled||t-prevDraw<44))return
- if(!MuseumVisit.motionEnabled)time.value=0
  if(moving&&t>walkStart+1800&&dt>0){
  dtAvg=mix(dtAvg||dt,dt,.045)
  if(dtAvg>.027&&quality>.68&&t-mp>3500){mp=t;quality*=.88;size();dtAvg=.018}}
@@ -273,7 +273,6 @@ player.mount({
   get walking(){return walking},
   stopArrival(){},
   refresh(frames=3){dirty=frames},
-  disposeStandalone:true,
   dispose(){world?.dispose()},
   build(renderer){
     world=window.makeTerrace({renderer,T,scene,tex,time,eye,F,CX,CY,FW,FH,coarse,D})

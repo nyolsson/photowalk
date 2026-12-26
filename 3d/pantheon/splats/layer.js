@@ -122,17 +122,18 @@ export function buildSplats({
   return { data, origin, sample, moving: drops.length }
 }
 
-export async function createSplats(scene, renderer, camera, options) {
+export async function createSplats(scene, renderer, camera, options = {}) {
   const { data, origin, sample, moving } = buildSplats(options)
   const mesh = new SplatMesh({ packedSplats: data, editable: false, raycastable: false })
   await mesh.initialized
   mesh.position.copy(origin)
+  mesh.opacity = 1
   mesh.name = 'Lamp glow and fountain spray'
   const spark = new SparkRenderer({
-    renderer, enableLod: false, minSortIntervalMs: 50,
+    renderer, onDirty: options.onDirty, enableLod: false, minSortIntervalMs: 50,
     depthTest: true, depthWrite: false
   })
-  // Camera layer 29 is reserved for Spark in this lab. The second camera
+  // Camera layer 29 is reserved for Spark. The second camera
   // rendering the wet street's reflection stays on Three's default layer.
   const layer = 29
   const alreadyEnabled = camera?.layers.isEnabled(layer)
@@ -147,18 +148,12 @@ export async function createSplats(scene, renderer, camera, options) {
   let disposed = false
   let previous = 0
   return {
-    count: data.numSplats,
     get activeCount() { return spark.visible && !disposed ? spark.activeSplats : 0 },
     update(seconds) {
       if (disposed || !mesh.visible || !moving || Math.abs(seconds-previous) < 1/30) return
       previous = seconds
       sample(seconds)
       mesh.updateVersion()
-    },
-    setStrength(value) {
-      if (disposed) return
-      mesh.opacity = Math.max(0, Math.min(2, value))
-      spark.visible = mesh.visible = mesh.opacity > 0
     },
     dispose() {
       if (disposed) return

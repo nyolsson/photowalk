@@ -40,7 +40,7 @@ test('visitors, normal search, and link previews reach static assets', async () 
 test('search and social bots cannot fetch image packs, but visitors can', async () => {
   const env = { ASSETS: { fetch: req => req } };
   const policy = await (await worker.fetch(request('/robots.txt', 'Googlebot'))).text();
-  for (const path of ['/gallery/materials.js', '/gallery/light-afterlight.js', '/3d/pantheon/vehicles.js',
+  for (const path of ['/gallery/materials.js', '/gallery/light-afterlight.js', '/3d/pantheon/assets/cars.webp',
     '/gallery/prints/01.js', '/3d/parapet/textures.js', '/3d/keyhole/assets/entry.js', '/3d/thumbs/a.webp']) {
     assert.ok(policy.split('\n').some(line => line.startsWith('Disallow: /') && line.length > 11 &&
       new RegExp('^' + line.slice(10).replace('*', '[^/]+')).test(path)));
@@ -83,7 +83,7 @@ test('a burst of print requests leaves navigation and previews available', async
   assert.equal((await open('/gallery/prints/02.js', '192.0.2.11')).status, 200);
   assert.equal((await open('/')).status, 200);
   assert.equal((await open('/gallery/collection.js')).status, 200);
-  assert.equal((await open('/3d/pantheon/textures.js')).status, 200);
+  assert.equal((await open('/3d/pantheon/assets/print.jpg')).status, 200);
 });
 
 test('counts are write-only, same-origin, limited to aggregate counters', async () => {

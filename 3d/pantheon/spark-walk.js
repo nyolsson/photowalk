@@ -1,16 +1,11 @@
-import * as Three from 'three'
-import {mountLab} from './visitor.js?v=2'
 import {loadColumns} from './blender/columns.js'
-window.THREE=Three
+import './vehicles-scene.js?v=1'
 async function readJSON(path) {
  const res=await fetch(path)
  if(!res.ok) throw Error(path+' unavailable')
  return res.json()
 }
-const [cal,atlas]=await Promise.all(['camera/calibration.json','assets/maps.json'].map(readJSON)).catch(error=>{
- document.getElementById('loading').textContent='Setup failed. '+error.message
- throw error
-})
+const [cal,atlas]=await Promise.all(['camera/calibration.json','assets/maps.json'].map(readJSON))
 ;(function(){
 'use strict'
 const $=id=>document.getElementById(id),T=THREE,can=$('view'),paper=$('print'),body=document.body
@@ -23,7 +18,7 @@ const X=(u,d)=>(u-CX)*d/F,Y=(v,d)=>(CY-v)*d/F,U=(x,d)=>CX+F*x/d,V=(y,d)=>CY-F*y/
 const D=20.48,FX=X(801,D),P=53.15
 const dims={side:[0,0,1254,1254],recess:[333,447,568.125,263.125],street:[-174,285,1450,446.4286],print:[0,0,FW,FH],portico:[280,215,675,515],wide:[-174,0,1450,980],east:[0,0,1860,845],west:[0,0,1860,845],north:[0,0,1942,809]}
 const tex={},scene=new T.Scene(),camera=new T.PerspectiveCamera(),time={value:0}
-let lab,renderer,ready=false,want=false,failed=false
+let effects,renderer,ready=false,want=false,failed=false,disposed=false
 function streetHeight(x,d){
  let rise=sm(8.1,12.3,-x)*sm(9,27,d)*(1-sm(31.6,46,d))
  let other=sm(11.85,15.1,x)*sm(12,29,d)*(1-sm(37,48,d))
@@ -575,9 +570,9 @@ function environment(){
   const x=xs[i%xs.length],d=ds[Math.floor(i/xs.length)]
   a.setXYZ(i,x,streetHeight(x,d),-d)
  }
- const floor=new T.Mesh(g,new T.ShaderMaterial({uniforms:{mirror:{value:mirrorTarget.texture},resolution:{value:reflectionSize},ext:{value:tex.wide},stone:{value:tex.basalt},cobbles:{value:tex.stones},tm:time,wetGain:{value:1}},
+ const floor=new T.Mesh(g,new T.ShaderMaterial({uniforms:{mirror:{value:mirrorTarget.texture},resolution:{value:reflectionSize},ext:{value:tex.wide},stone:{value:tex.basalt},cobbles:{value:tex.stones},tm:time},
  vertexShader:sharedVert,
- fragmentShader:`varying vec3 w;uniform sampler2D ext,stone,cobbles,mirror;uniform vec2 resolution;uniform float tm,wetGain;
+ fragmentShader:`varying vec3 w;uniform sampler2D ext,stone,cobbles,mirror;uniform vec2 resolution;uniform float tm;
    float sq(float x){return x*x;}
  float spec(vec3 light,vec3 v,vec3 n,float width){
  vec3 L=light-w;
@@ -668,7 +663,6 @@ function environment(){
  vec3 mir=textureLod(mirror,clamp(screen+offset,.003,.997),1.45+1.5*(1.-gloss)).rgb;
  float fr=pow(1.-clamp(dot(n,view),0.,1.),1.7);
  reflected+=mir*mir*(.105+fr*.46)*edge*wetness;
- reflected*=wetGain;
  vec3 col=diffuse+reflected+vec3(.013,.022,.046)*pow(1.-max(0.,view.y),3.)*gloss;
  float mask=smoothstep(-173.,-126.,st.x)*(1.-smoothstep(1220.,1257.,st.x))*(1.-smoothstep(871.,976.,st.y))*smoothstep(1.,2.,p.y);
  float limit=709.+smoothstep(392.,510.,st.x)*70.-smoothstep(1160.,1340.,st.x)*15.;
@@ -691,6 +685,7 @@ function environment(){
  gl_FragColor=vec4(shade*mix(col,actual+move*reflected*.24,mask),1.);
  }`}))
  scene.add(floor)
+ // The shared piazza mirror hides this surface while rendering the reflected scene.
  scene.userData.surface=floor
 }
 const coarse=matchMedia('(pointer: coarse)').matches,keys=new Set(),info=$('info'),hint=$('hint')
@@ -732,7 +727,7 @@ function lens(){
 function cameraSetup(){
  const {x,d,yaw,pitch,zoom}=state
  camera.position.set(x,streetHeight(x,d)+eye,-d);camera.rotation.set(pitch,-yaw,0,'YXZ')
- const {scale,center}=lens(),f=F*scale*zoom*(lab?.settings.lens??1)
+ const {scale,center}=lens(),f=F*scale*zoom
  let o=vw*.5-(center-CX)*f/F,top=vh*.5+(CY-FH/2)*f/F
  const q=.047/f
  camera.projectionMatrix.makePerspective(-o*q,(vw-o)*q,top*q,(top-vh)*q,.047,330)
@@ -760,7 +755,7 @@ function showKeys(){
 function clearMotion(){keys.clear();showKeys();vel=[0,0];navigation.reset();go=null;dirty=2}
 function interrupt(){if(go)vel=[0,0];go=null;message('');dirty=2}
 function enter(initial=false){
- if(failed){showError();return}
+ if(failed)return
  if(!ready){want='walk';return}
  if(walking)return
  clearMotion();toggleClean(false);walking=true;state=originalPose()
@@ -796,13 +791,13 @@ function navigate(dx,dz){
 function step(dt){
  const key=s=>keys.has(s)?1:0
  if(!go){
-  MuseumVisit.walk(dt*(lab?.settings.speed??1),keys,navigation,state.yaw,navigate)
+  MuseumVisit.walk(dt,keys,navigation,state.yaw,navigate)
  }else{
   // Double-tap travel has its own eased approach, like the museum.
   let vx=0,vz=0
   let a=go[0]-state.x,b=go[1]-state.d,r=hypot(a,b)
   if(r<.12){go=null}
-  else{let rate=3.85*(lab?.settings.speed??1)*min(1,r);vx=rate*a/r;vz=rate*b/r}
+  else{let rate=3.85*min(1,r);vx=rate*a/r;vz=rate*b/r}
   const f=1-Math.exp(-dt*12)
   vel=[mix(vel[0],vx,f),mix(vel[1],vz,f)]
   if(hypot(...vel)>.003&&navigate(vel[0]*dt,vel[1]*dt)<dt*.06)go=null
@@ -811,12 +806,31 @@ function step(dt){
  let turn=key('KeyE')-key('KeyQ'),up=key('PageUp')-key('PageDown')
  if(turn||up){state.yaw+=turn*dt*1.16;state.pitch=clamp(state.pitch+up*dt,-1.54,1.03);dirty=2}
 }
+const credit=$('spark-credit')
+function startEffects(){
+ MuseumVisit.afterEntry(async ()=>{
+  if(disposed)return
+  try{
+   const {createSplats}=await import('./splats/layer.js?v=3')
+   if(disposed)return
+   const onDirty=MuseumVisit.motionEnabled?undefined:()=>{if(!disposed)dirty=3}
+   const layer=await createSplats(scene,renderer,camera,{image:paper,...cal,onDirty})
+   if(disposed){layer.dispose();return}
+   effects=layer
+   dirty=3
+  }catch(error){console.warn('Optional spray unavailable',error)}
+ })
+}
 function draw(){
  cameraSetup()
  if(dirty>0)reflect(renderer)
- lab?.beforeDraw(time.value)
+ effects?.update(time.value)
  renderer.render(scene,camera)
- lab?.afterDraw(state,dirty>0)
+ // Wait for Spark's first active buffer before displaying the credit.
+ if(credit.hidden&&effects?.activeCount>0){
+  credit.textContent='Spark.js renders the fountain spray and lamp glow with '+effects.activeCount+' Gaussian splats.'
+  credit.hidden=false
+ }
  dirty--
  const distance=hypot(state.x,state.d)
  let text=distance<.06?'Camera position':distance.toFixed(1)+' m from camera'
@@ -825,12 +839,13 @@ function draw(){
 function animate(t){
  frame=requestAnimationFrame(animate)
  let dt=clamp((t-clock)*.001,0,.06);clock=t
- if(!ready||!walking||info.open||lab?.paused()||document.hidden)return
- navigation.step(dt,t);step(dt);time.value+=dt
+ if(!ready||!walking||info.open||document.hidden)return
+ navigation.step(dt,t);step(dt)
+ if(MuseumVisit.motionEnabled)time.value+=dt
  let moving=dirty>0
  // Retain the museum's idle rate except at the fountain, where small droplets need smooth motion.
- const spray=lab?.settings.spark&&lab.settings.strength>0&&hypot(state.x-FX,state.d-D)<14
- if(!moving&&t-prevDraw<(spray?32:95))return
+ const spray=hypot(state.x-FX,state.d-D)<14
+ if(!moving&&(!MuseumVisit.motionEnabled||t-prevDraw<(spray?32:95)))return
  if(moving&&t>walkStart+1800&&dt>0){
  dtAvg=mix(dtAvg||dt,dt,.045)
  if(dtAvg>.027&&quality>.68&&t-mp>3500){mp=t;quality*=.88;size();dtAvg=.018}}
@@ -846,7 +861,7 @@ function target(x,y){
  interrupt();go=[camera.position.x+dir.x*u,-camera.position.z-dir.z*u]
 }
 const navigation=MuseumVisit.controls(can,{
- active:()=>walking&&!info.open&&!lab?.paused(),
+ active:()=>walking&&!info.open,
  change(){interrupt()},
  rotate(turn,tilt){
   state.yaw+=turn
@@ -856,7 +871,7 @@ const navigation=MuseumVisit.controls(can,{
  tap(){if(clean){toggleClean(false);return false}},
  target
 })
-can.onwheel=e=>{if(!walking||e.ctrlKey||lab?.paused())return;e.preventDefault();interrupt();state.zoom=clamp(state.zoom*Math.exp(-e.deltaY*.0012),.8,1.6);dirty=3}
+can.onwheel=e=>{if(!walking||e.ctrlKey)return;e.preventDefault();interrupt();state.zoom=clamp(state.zoom*Math.exp(-e.deltaY*.0012),.8,1.6);dirty=3}
 async function full(){
  try{
  if(document.fullscreenElement||document.webkitFullscreenElement)await (document.exitFullscreen||document.webkitExitFullscreen).call(document)
@@ -875,7 +890,7 @@ info.onclick=e=>{if(e.target===info){let b=info.getBoundingClientRect();if(e.cli
 document.addEventListener('fullscreenchange',()=>{body.classList.toggle('fullscreen',!!document.fullscreenElement);size()})
 if(!document.documentElement.requestFullscreen&&!document.documentElement.webkitRequestFullscreen)$('fs').style.display='none'
 window.addEventListener('keydown',e=>{
- if(e.altKey||e.metaKey||e.ctrlKey||info.open||lab?.paused()||e.target.closest?.('input,select,textarea'))return
+ if(e.altKey||e.metaKey||e.ctrlKey||info.open||e.target.closest?.('input,select,textarea'))return
  const name=e.code
  if(['KeyW','KeyA','KeyS','KeyD','KeyQ','KeyE','ArrowUp','ArrowLeft','ArrowRight','ArrowDown','PageUp','PageDown','ShiftLeft','ShiftRight'].includes(name)){
  if(name.startsWith('Shift')){keys.add(name);showKeys();return}
@@ -896,7 +911,14 @@ window.addEventListener('keydown',e=>{
 })
 window.addEventListener('keyup',e=>{if(keys.delete(e.code))showKeys()});window.addEventListener('blur',clearMotion)
 window.addEventListener('resize',size)
-function showError(){failed=true;ready=false;home();$('notice').style.display='block';$('notice').textContent='The walk needs WebGL 2. Open this file in Safari or Chrome with hardware acceleration enabled.'}
+function showError(error){
+ failed=true;ready=false;home()
+ const notice=$('notice')
+ notice.style.display='block'
+ notice.textContent=!error||/webgl.*context/i.test(error.message)
+  ? 'The walk needs WebGL 2. Enable hardware acceleration or use a browser that supports WebGL 2.'
+  : 'The piazza could not load. Refresh to try again.'
+}
 $('cover').addEventListener('click',()=>{if(!walking)toggleClean()})
 async function load(){
  try{
@@ -907,23 +929,24 @@ async function load(){
  const sources=Object.fromEntries(Object.entries(atlas.maps).map(([key,map])=>[key,mobile&&map.mobile?map.mobile:map.src]))
  renderer=new T.WebGLRenderer({canvas:can,alpha:false,antialias:true,powerPreference:'high-performance'})
  renderer.setClearColor(0x101e32)
- for(const [key,bitmap] of await WalkMaps.first(sources)){
+ const images=await WalkMaps.first(sources)
+ if(disposed)return
+ for(const [key,bitmap] of images){
  let map=tex[key]=new T.Texture(bitmap);map.needsUpdate=true
  if(key==='basalt'||key==='stones'){map.wrapS=map.wrapT=T.MirroredRepeatWrapping;map.anisotropy=4}
  else map.anisotropy=coarse?2:4
  }
  size();lettering()
  const columns=await loadColumns(T,scene,facadeMaterial,cal).catch(e=>{console.warn('Using JS columns',e);return null})
+ if(disposed){
+  // loadColumns may have appended the mesh after pagehide traversed this scene.
+  if(columns){scene.remove(columns);columns.geometry.dispose();columns.material.dispose()}
+  return
+ }
  temple(columns);fountain();streets();lamps.build();build(scene,facadeMaterial);environment()
- lab=mountLab({scene,camera,renderer,cal,atlas,mobile,paper,columns,can,time,
-   refresh(){dirty=3},
-   stop:clearMotion,
-   getPose:()=>({...state}),
-   pose(next){if(!walking)enter();clearMotion();state={...next};dirty=3},
-   renderTest:draw,
-   focus(){can.focus({preventScroll:true})}
- })
+ startEffects()
  await MuseumVisit.standby(draw)
+ if(disposed)return
  ready=true
  can.addEventListener('webglcontextlost',e=>{e.preventDefault();ready=false;showError()})
  can.addEventListener('webglcontextrestored',()=>{failed=false;$('notice').style.display='none';ready=true;home()})
@@ -934,13 +957,23 @@ async function load(){
  checkOrientation()
  frame=requestAnimationFrame(animate)
  WalkMaps.detail(tex,()=>{dirty=3},{sources,print:atlas.maps.print.src})
- }catch(e){if(MuseumVisit.embedded)throw e;console.error(e);showError();$('notice').textContent='Walk failed to start. '+e.message}
+ }catch(e){
+  if(disposed)return
+  if(MuseumVisit.embedded)throw e
+  console.error(e)
+  showError(e)
+ }
 }
 MuseumVisit.connect(load)
-window.addEventListener('pagehide', () => {
- if (!MuseumVisit.embedded) return
+window.addEventListener('pagehide', event => {
+ if(event.persisted||disposed)return
+ disposed=true
+ ready=false
  cancelAnimationFrame(frame)
- lab?.dispose();renderer?.dispose()
-}, {once:true})
+ clearTimeout(hintTimer)
+ effects?.dispose()
+ mirrorTarget.dispose()
+ MuseumVisit.release(scene,tex,renderer)
+})
 })();
 

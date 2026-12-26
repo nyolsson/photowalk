@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import assert from 'node:assert/strict';
 import { catalogPath, formatCatalog, printPath, validSlug } from './catalog-core.mjs';
 import { changes, read, root } from './catalog.mjs';
-import { checkPrint, webpSize } from './validate.mjs';
+import { checkPrint, checkWalkPaths, webpSize } from './validate.mjs';
 
 const escapeHTML = text => text.replaceAll('&','&amp;').replaceAll('<','&lt;')
   .replaceAll('>','&gt;').replaceAll('"','&quot;');
@@ -14,6 +14,7 @@ const usage = 'Usage: node scripts/new-walk.mjs PRINT SLUG THUMB.webp [--write]'
 export function planWalk({print,id,thumb,load=read}) {
   const catalog = JSON.parse(load(catalogPath));
   assert(validSlug(id),'Use a lowercase walk slug with words separated by single hyphens.');
+  checkWalkPaths([...catalog.walks,{id}]);
   assert(!changes(catalog,load).length,'Reconcile generated files before adding a walk.');
   const photo = catalog.prints[print-1];
   assert(photo && photo.id === print, 'Choose an existing print number.');
@@ -27,7 +28,7 @@ export function planWalk({print,id,thumb,load=read}) {
   const preview = 'data:image/webp;base64,'+thumb.toString('base64');
   const revision = load('vendor/three-bridge.mjs').match(/REVISION!=="(\d+)"/)?.[1];
   assert(revision,'Check the Three.js bridge version.');
-  const fields = {id,title:escapeHTML(photo.title),revision,aspect:photo.size.join('/')};
+  const fields = {id,print,title:escapeHTML(photo.title),revision,aspect:photo.size.join('/')};
   const output = {};
   for (const name of ['index.html','walk.js','walk.css']) {
     output[path+name] = load('templates/walk/'+name).replace(/\{\{(\w+)\}\}/g,(_,key)=>{

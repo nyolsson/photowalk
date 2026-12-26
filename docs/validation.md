@@ -32,10 +32,10 @@ The analytics tests exercise the client with a local clock and a mock receiver. 
 
 ## Preview
 
-Open `index.html` directly for the offline paths. For a local web preview run `python3 -m http.server 8000 --bind 127.0.0.1` from the site root. Use the Codex in-app browser at `http://127.0.0.1:8000/`. Stop the temporary server with Ctrl+C. Browser-dependent features can differ over HTTP and when opened from disk.
+For a local web preview run `python3 -m http.server 8000 --bind 127.0.0.1` from the site root. Use the Codex in-app browser at `http://127.0.0.1:8000/`. Stop the temporary server with Ctrl+C. Opening `index.html` directly from disk still supports the museum and eight walks. For Pantheon at Dawn it shows the photograph. Test its one 3D walk over HTTP or HTTPS.
 
 - Enter the gallery, inspect the changed wall and title, and navigate via the map. Check the full still, actual size and both slideshow directions.
-- Open a walk directly at `/3d/<slug>/` and through its placard. Use `/?preload=off` to check cold entry without speculative preload. Confirm a stable reveal, return to the same viewpoint and a second entry.
+- Open a walk directly at `/3d/<slug>/` and through its placard. Museum visits already load on demand. Use `/?preload=off` for console timings of the second frame, blackout, 3D readiness and reveal. Confirm a stable reveal, return to the same viewpoint and a second entry.
 - Exercise keyboard and touch movement, drag, zoom, still view, help, joystick, walking speed, Escape and motion off. Check portrait and landscape. For a shared player change, repeat on each migrated walk and check the custom entries separately.
 - Compare with the approved print, inspect near surfaces, and look for clipping, blur or stuttering during movement. Record the device and any limitations. Avoid hiding failures by reducing image quality without review.
 
@@ -44,7 +44,7 @@ Open `index.html` directly for the offline paths. For a local web preview run `p
 1. Check the intended branch, remote `nyolsson/photowalk` and diff. Include new assets, catalogue changes, generated files and shared scripts in the same change. Keep unrelated local edits separate. Never include Studio secrets or camera sources.
 2. Review cache revisions on changed scripts, including both registry consumers. The `v` parameter on `gallery/museum.js` identifies a Studio edition. Preserve it for unrelated renderer changes, using `rev` to refresh the renderer. Coordinate a new edition when main layout or catalogue changes could invalidate an active private draft.
 3. Recheck the exact revision to release. A merge or push to `main` and **Publish live** in Studio both trigger [production deployment](../.github/workflows/cloudflare.yml). Use only the requested path.
-4. Verify both workflow results for the intended commit. Open the live gallery, check the changed print and direct walk, and return. If something fails, preserve the current state and diagnose the first failing step. Use a reviewed corrective commit or revert when authorized.
+4. Verify both workflow results for the intended commit. Once publication succeeds, finish local cleanup and stop. Only check the live gallery if explicitly requested. If a workflow fails, preserve the current state and diagnose the first failing step. Use a reviewed corrective commit or revert when authorized.
 5. Record the released commit, changed prints and walks, checks, warnings and remaining work. A local preview alone does not establish a successful release.
 
 ## Coordinating Studio updates

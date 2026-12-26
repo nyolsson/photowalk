@@ -457,3 +457,35 @@ test('Through the Frame shrinks fitted side titles by 25% and keeps the centre a
   }
   assert.equal(lines.length,0);
 });
+
+test('a cached wall sheet yields before upload and respects disposal and context loss', () => {
+  const loader = section('function loadMaterials(', 'const atlasWidth =');
+  for (const end of ['complete','dispose','lost']) {
+    let draws = 0, uploads = 0, lost = false;
+    const sheet = {complete:true, naturalWidth:3528, width:3528, height:3984};
+    const jobs = [];
+    const gl = {
+      getExtension(){}, createTexture(){return {};}, activeTexture(){}, bindTexture(){},
+      texParameteri(){}, generateMipmap(){}, pixelStorei(){}, getParameter(){return 4096;},
+      texImage2D(...args){if (args.at(-1)===sheet) uploads++;},
+      isContextLost(){return lost;}
+    };
+    const loaded = runInNewContext(loader+'\nloadMaterials(gl, [])',{
+      gl, sheet, asset:id=>id, museumLettering(){}, window:{drawCameraStencils:()=>({})},
+      Image:class {
+        addEventListener(event,fn){if (event==='load') this.upload=fn;}
+        set src(value){this.upload();}
+      },
+      schedule(){draws++;}, setTimeout(fn){jobs.push(fn);}
+    });
+    assert.equal(uploads,0);
+    assert.equal(loaded.ready(),false);
+    assert.equal(jobs.length,1);
+    if (end==='dispose') loaded.dispose();
+    if (end==='lost') lost=true;
+    jobs[0]();
+    assert.equal(uploads,end==='complete'?1:0);
+    assert.equal(draws,uploads);
+    assert.equal(loaded.ready(),end==='complete');
+  }
+});

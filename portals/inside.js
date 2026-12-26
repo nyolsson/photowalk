@@ -194,24 +194,43 @@ window.MuseumVisit = (() => {
     })));
   }
 
+  // Scene-specific targets and effects are released by their owners first.
+  function release(scene, textures, renderer) {
+    const owned = new Set(Object.values(textures));
+    scene.traverse(({geometry, material}) => {
+      if (geometry) owned.add(geometry);
+      if (Array.isArray(material)) material.forEach(m => owned.add(m));
+      else if (material) owned.add(material);
+    });
+    for (const resource of owned) resource.dispose();
+    renderer?.dispose();
+  }
+
   // Called only after a visitor enters. Keep the normal walk usable from disk.
-  function addSplats(id, scene, renderer, camera) {
+  function addSplats(id, scene, renderer, camera, refresh) {
     if (location.protocol === 'file:' || !HTMLScriptElement.supports?.('importmap')) return;
+    const layer = id === 'spanish-steps' || id === 'split-decision' ? () => import('./splats/night.js')
+      : id === 'the-keyhole' || id === 'the-golden-path' ? () => import('./splats/nature.js')
+      : id === 'around-the-bend' ? () => import('./splats/vista.js?v=2') : null;
+    if (!layer) return;
     let ended = false, dispose;
     window.addEventListener('pagehide', e => {
-      if (!e.persisted) { ended = true; dispose?.(); }
+      if (!e.persisted && !ended) { ended = true; dispose?.(); }
     }, { capture: true });
     afterEntry(async () => {
       if (ended) return;
       try {
-        const {attach} = await (id==='the-keyhole' ? import('./splats/start.js?v=2') : import('./splats/start.js'));
+        const [{attach}, {default:scenes}] = await Promise.all([import('./splats/start.js?v=3'), layer()]);
         if (ended) return;
-        dispose = await attach(id, scene, renderer, camera);
+        // A finished sort must wake a still frame, including after the last input.
+        const wake = motion ? undefined : () => { if (!ended) refresh?.(2); };
+        dispose = await attach(id, scene, renderer, camera, scenes[id], wake);
         if (ended) dispose();
+        else wake?.();
       } catch (error) {
         console.warn('Optional Spark layer unavailable', error);
       }
     });
   }
-  return { standby, afterEntry, addSplats, connect, arrive, leave, controls, walk, frameLens, embedded, get motionEnabled() { return motion; } };
+  return { standby, afterEntry, addSplats, release, connect, arrive, leave, controls, walk, frameLens, embedded, get motionEnabled() { return motion; } };
 })();

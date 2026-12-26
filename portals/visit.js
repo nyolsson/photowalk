@@ -202,6 +202,13 @@ window.createMuseumVisit = function ({ stop, redraw, land, motionEnabled, joysti
     crossing = motionEnabled() && !!curtain.animate;
     direct.href = url(next.entry);
     direct.hidden = true;
+    if (onDisk && next.entry.id === 'pantheon') {
+      crossing = false;
+      mode = 'error';
+      direct.hidden = false;
+      showStatus('Pantheon at Dawn is available online. You can still view the photograph here.');
+      return;
+    }
     if (crossing) {
       redraw();
       transition = setTimeout(() => {

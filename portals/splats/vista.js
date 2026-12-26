@@ -1,4 +1,4 @@
-// These two walks share an eye-relative Y axis. A positive survey depth
+// This walk uses an eye-relative Y axis. A positive survey depth
 // points toward the photograph, so negate it exactly once for Three.js.
 function garden(add, eye, seed) {
   const rand = () => (seed = (Math.imul(1664525,seed)+1013904223) >>> 0) / 4294967296
@@ -49,30 +49,6 @@ export default {
       const x=-36+2.4*i
       add([x,3+1.2*Math.cos(.13*x)+rand(),33+rand()*6],
         [3.2+rand()*2.4,1.1+rand()*1.4,2.8],[.65,.79,.85],.024+.022*rand())
-    }
-  },
-
-  'beyond-the-parapet'(add, THREE) {
-    const {rand,flowers}=garden(add,1.62,1774)
-    // Two distinct depths of suspended moisture in front of terrace.js's
-    // ridge and gorge. Their relative parallax is clearest over the coping.
-    // Hillside heights in that mesh are already relative to the eye.
-    for(const [radius,slope,thickness,alpha] of [[147,-.037,4.1,.063],[86,-.164,4.9,.041]]) {
-      for(let i=0;i<64;i++) {
-        const a=-1.42+i*.044+rand()*.012, r=radius*(.94+.11*rand())
-        const y=r*(slope+.009*Math.sin(8*a)-.012*Math.sin(6*a)+.006*(rand()-.5))
-        const sun=.5+.5*Math.cos(9*a+1.6)
-        const w=r*(.063+.035*rand())
-        add([Math.sin(a)*r,y,-Math.cos(a)*r],[w,thickness*(.68+.63*rand()),w*.84],
-          [.59+.12*sun,.72+.07*sun,.805+.029*sun],alpha*(.48+.62*sun))
-      }
-    }
-    // Small illuminated margins on the plantings at the street corners.
-    // The golden flowers are just right of the initial overlook.
-    for (const [x,d,r,h,color] of [[7.289,8.46,.294,.486,gold],[7.13,-.93,.317,.563,ruby],
-      [-1.12,-5.611,.411,.667,rose],[3.91,-5.731,.32,.576,ruby],[-8.13,-6.28,.47,.753,ruby],
-      [-22.58,7.92,.348,.588,ruby],[-22.21,7.35,.226,.352,rose]]) {
-      flowers(x,d,h*.787,r*1.04,h*.838,color,18)
     }
   }
 }

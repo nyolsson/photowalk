@@ -207,7 +207,8 @@ function animate(t){
  player.frame=requestAnimationFrame(animate)
  let dt=clamp((t-clock)*.001,0,.06);clock=t
  if(!player.ready||!walking||info.open||document.hidden)return
- stepEntrance(t);player.navigation.step(dt,t);step(dt);time.value+=dt
+ stepEntrance(t);player.navigation.step(dt,t);step(dt)
+ if(MuseumVisit.motionEnabled)time.value+=dt
  // Settle on a single view after a tap, including when walking back
  // inside the same tolerance as the camera position indicator.
  const goal=hypot(state.x,state.d)<.06?0:1
@@ -217,8 +218,7 @@ function animate(t){
   dirty=2
  }
  let moving=dirty>0
- if(!moving&&t-prevDraw<(MuseumVisit.motionEnabled?33:95))return
- if(!MuseumVisit.motionEnabled)time.value=0
+ if(!moving&&(!MuseumVisit.motionEnabled||t-prevDraw<33))return
  if(moving&&t>walkStart+1800&&dt>0){
  dtAvg=mix(dtAvg||dt,dt,.045)
  if(dtAvg>.027&&quality>.68&&t-mp>3500){mp=t;quality*=.88;size();dtAvg=.018}}

@@ -3,11 +3,26 @@ import { readdirSync, lstatSync, readFileSync } from 'node:fs';
 import { join, posix } from 'node:path';
 import { Script } from 'node:vm';
 import { limits, pathAreas, validBatch } from '../.github/cloudflare/counts.mjs';
-import { catalogPath, checkCatalog, printPath, trackedWalks } from './catalog-core.mjs';
+import { walks as publicPaths } from '../.github/cloudflare/routes.mjs';
+import { catalogPath, checkCatalog, printPath, trackedWalks, validSlug } from './catalog-core.mjs';
 import { changes, read, root } from './catalog.mjs';
 import { checkGallery } from './check-gallery.mjs';
 
 const publicRoots = ['index.html','3d','gallery','portals','vendor'];
+
+// The release build renames walk directories. A short public URL must stay
+// available even though it has no directory in the local working tree.
+export function checkWalkPaths(walks) {
+  const paths = new Set(walks.map(w => w.id));
+  // The published directory looks up window.walkPaths[id] on a plain object.
+  for (const id of paths) assert(!Object.hasOwn(Object.prototype,id), 'Reserved public walk path: '+id);
+  for (const [id,slug] of Object.entries(publicPaths)) {
+    assert(walks.some(w => w.id === id), 'Public path refers to an unknown walk: '+id);
+    assert(validSlug(slug) && !paths.has(slug), 'Reserved public walk path: '+slug+' for '+id);
+    paths.add(slug);
+  }
+}
+
 export function inventory(base) {
   const paths = new Set();
   function visit(path) {
@@ -39,6 +54,7 @@ const unescapeHTML = value => value.replaceAll('&quot;','"').replaceAll('&#39;',
 // Dynamic references are checked against the catalogue below.
 export function checkPage(page, html, paths) {
   const references = [];
+  const imports = new Set();
   function local(ref) {
     if (!ref || /^(?:#|\/\/|[a-z][\w+.-]*:)/i.test(ref)) return;
     const raw = decodeURIComponent(unescapeHTML(ref).split(/[?#]/)[0]);
@@ -46,18 +62,25 @@ export function checkPage(page, html, paths) {
     if (path.endsWith('/')) path = posix.join(path,'index.html');
     expectFile(paths,path,page);
     references.push(path);
+    return path;
   }
   const markup = html.replace(/<!--[\s\S]*?-->/g,'').replace(/<(script|style)\b([^>]*)>([\s\S]*?)<\/\1\s*>/gi,
     (_,tag,attrs,body) => {
       if (/\btype=["']importmap["']/.test(attrs)) Object.values(JSON.parse(body).imports).forEach(local);
-      // The Pantheon chooses its module or offline fallback at runtime.
+      // A preload alone does not execute the renderer.
       if (tag === 'script') {
-        for (const [,ref] of body.matchAll(/\b(?:load|import)\(\s*['"]([^'"]+)['"]\s*\)/g)) local(ref);
+        for (const [,kind,ref] of body.matchAll(/\b(load|import)\s*\(\s*['"]([^'"]+)['"]\s*\)/g)) {
+          const path = local(ref);
+          if (kind === 'import') imports.add(path);
+        }
       }
       return '<'+tag+attrs+'>';
     });
   for (const [tag] of markup.matchAll(/<[a-z][^>]*>/gi)) {
     for (const [, ,ref] of tag.matchAll(/\s(?:src|href|poster|data-pack)\s*=\s*(["'])(.*?)\1/gi)) local(ref);
+  }
+  if (page === '3d/pantheon/index.html') {
+    assert(imports.has('3d/pantheon/spark-walk.js'), page+' — missing dynamic import of spark-walk.js');
   }
   return references;
 }
@@ -121,25 +144,32 @@ function mapKeys(source, file) {
 function checkWalk(walk, catalog, files, refs, load, binary) {
   const {id,print} = walk;
   const dir = '3d/'+id+'/', page = dir+'index.html', thumb = '3d/thumbs/'+id+'.webp';
+  const script = id === 'pantheon' ? 'spark-walk.js' : 'walk.js';
   const exists = name => expectFile(files,dir+name,id);
-  for (const name of ['index.html','walk.js','walk.css','assets/entry.js','textures.js']) exists(name);
+  for (const name of ['index.html',script,'walk.css','assets/entry.js']) exists(name);
   expectFile(files,thumb,'3d/index.html');
   webpSize(binary(thumb));
-  const html = load(page);
+  const html = load(page).replace(/<!--[\s\S]*?-->/g,'');
   assert.equal(unescapeHTML(html.match(/<h1>([^<]*)<\/h1>/)?.[1] ?? ''), catalog.prints[print-1].title, page + ' — walk heading');
-  for (const key of ['print','wash','view','desktopHelp','mobileHelp','touchGuide','stick']) {
-    assert(html.includes('id="'+key+'"'), page + ' — missing #'+key);
+  const ids = new Set();
+  for (const [,key] of html.matchAll(/<[a-z][^>]*?\sid\s*=\s*["']([^"']+)["']/gi)) {
+    assert(!ids.has(key), page+' — duplicate #'+key);
+    ids.add(key);
   }
+  for (const key of ['print','wash','view','cover','notice','hint','enter','enterText','home','fs','clean',
+    'help','close','info','instructions','desktopHelp','mobileHelp','touchGuide','stick']) {
+    assert(ids.has(key), page + ' — missing #'+key);
+  }
+  const bridge = html.match(/<script\b[^>]*\ssrc\s*=\s*["'][^"']*\/portals\/inside\.js(?:\?[^"']*)?["'][^>]*>/i)?.[0];
+  assert.equal(bridge?.match(/\sdata-print\s*=\s*["'](\d+)["']/i)?.[1], String(print), page+' — check the direct print on inside.js');
   assert(refs.filter(path => path === thumb).length === 2 && refs.includes('portals/inside.css') && refs.includes(dir+'walk.css'), page + ' — check both thumbnail images and styles');
   if (walk.partner) ordered(refs,['3d/registry.js','3d/partners.js','portals/inside.js'],page);
+  ordered(refs,['gallery/art.js','portals/inside.js'],page);
   ordered(refs,['portals/activity.js','portals/print-view.js','portals/navigation.js','portals/inside.js',dir+'assets/entry.js','portals/maps.js'],page);
   const entry = mapKeys(load(dir+'assets/entry.js'),dir+'assets/entry.js');
-  const full = mapKeys(load(dir+'textures.js'),dir+'textures.js');
-  const scripts = ['walk.js'];
   if (id === 'pantheon') {
-    scripts.push('spark-walk.js');
-    for (const name of [...scripts,'camera/calibration.json','blender/columns.bin','assets/maps.json']) exists(name);
-    assert(html.includes("import('./spark-walk.js") && html.includes("load('walk.js"),page + ' — check online and disk entries');
+    for (const name of ['camera/calibration.json','blender/columns.bin','assets/maps.json','vehicles-scene.js']) exists(name);
+    assert(refs.includes('vendor/three.min.js') && refs.includes('vendor/three-bridge.mjs'), page+' — check shared Three.js');
     const {maps} = JSON.parse(load(dir+'assets/maps.json'));
     for (const map of Object.values(maps)) {
       exists(map.src);
@@ -147,27 +177,30 @@ function checkWalk(walk, catalog, files, refs, load, binary) {
     }
     assert.deepEqual(entry,Object.keys(maps).sort(),id + ' — rebuild entry maps');
   } else {
+    exists('textures.js');
+    const full = mapKeys(load(dir+'textures.js'),dir+'textures.js');
     ordered(refs,['vendor/three.min.js',dir+'assets/entry.js','portals/maps.js',dir+'walk.js'],page);
     assert(refs.includes(dir+'textures.js'),page+' — missing texture pack');
     assert.deepEqual(entry,full,id + ' — rebuild entry maps');
   }
-  for (const script of scripts) {
-    const code = load(dir+script);
-    const shared = code.includes('new PhotoWalk(');
-    if (shared) {
-      ordered(refs,['portals/maps.js','portals/walk.js',dir+script],page);
-      assert(code.includes('player.mount(') && code.includes("id:'"+id+"'"),dir+script+' — check player ID and registration');
-    }
-    const lifecycle = shared ? load('portals/walk.js') : code;
-    for (const method of ['standby','connect','controls','walk']) {
-      assert((code+'\n'+lifecycle).includes('MuseumVisit.'+method+'('),dir+script+' — missing MuseumVisit.'+method);
-    }
-    for (const [,n] of code.matchAll(/gallery\/prints\/(\d+)\.js/g)) {
-      assert.equal(Number(n),print,dir+script+' — wrong direct print');
-    }
-    for (const [,n] of code.matchAll(/MuseumArt\.url\((\d+)\)/g)) {
-      assert.equal(Number(n)+1,print,dir+script+' — wrong zero-based print ID');
-    }
+  const code = load(dir+script);
+  const shared = code.includes('new PhotoWalk(');
+  if (shared) {
+    ordered(refs,['portals/maps.js','portals/walk.js',dir+script],page);
+    assert(code.includes('player.mount(') && code.includes("id:'"+id+"'"),dir+script+' — check player ID and registration');
+  }
+  const lifecycle = shared ? code+'\n'+load('portals/walk.js') : code;
+  for (const method of ['standby','connect','controls','walk']) {
+    assert(lifecycle.includes('MuseumVisit.'+method+'('),dir+script+' — missing MuseumVisit.'+method);
+  }
+  for (const [,n] of code.matchAll(/gallery\/prints\/(\d+)\.js/g)) {
+    assert.equal(Number(n),print,dir+script+' — wrong direct print');
+  }
+  for (const [,n] of code.matchAll(/MuseumArt\.url\((\d+)\)/g)) {
+    assert.equal(Number(n)+1,print,dir+script+' — wrong zero-based print ID');
+  }
+  if (code.startsWith('// Starter scene.')) {
+    return id+' still uses the demonstration scene. Finish the geometry and camera before publishing.';
   }
 }
 
@@ -183,8 +216,15 @@ function checkSource(path, source, files) {
 export function validate({load=read, binary=path=>readFileSync(join(root,path)), files=inventory(root)}={}) {
   const catalog = JSON.parse(load(catalogPath));
   checkCatalog(catalog);
+  checkWalkPaths(catalog.walks);
   const stale = changes(catalog,load).map(([path]) => path);
   assert(!stale.length, 'Generated data differs in '+stale.join(', ')+'. Check the diff and run node scripts/catalog.mjs --write.');
+  expectFile(files,'vendor/THREE-LICENSE.txt','Shared Three.js distribution');
+  // The deploy copies the entire public directory, including unreferenced packs.
+  for (const name of ['walk.js','textures.js','vehicles.js']) {
+    const path = '3d/pantheon/'+name;
+    assert(!files.has(path), 'Retired Pantheon offline asset: '+path);
+  }
   const pages = new Map();
   for (const path of files) {
     if (path.endsWith('.html')) pages.set(path,checkPage(path,load(path),files));
@@ -207,7 +247,11 @@ export function validate({load=read, binary=path=>readFileSync(join(root,path)),
   const data = load('gallery/materials.js').match(/"atlas": "data:image\/webp;base64,([^"]+)"/);
   assert(data,'Missing preview atlas in gallery/materials.js');
   assert.deepEqual(webpSize(Buffer.from(data[1],'base64')),[catalog.atlas.width,catalog.atlas.height],'Preview atlas dimensions');
-  for (const w of catalog.walks) checkWalk(w,catalog,files,pages.get('3d/'+w.id+'/index.html'),load,binary);
+  const warnings = [];
+  for (const w of catalog.walks) {
+    const warning = checkWalk(w,catalog,files,pages.get('3d/'+w.id+'/index.html'),load,binary);
+    if (warning) warnings.push(warning);
+  }
   const tracked = trackedWalks(catalog);
   const allowed = limits(tracked.length);
   for (const {area,id,print} of tracked) {
@@ -215,12 +259,6 @@ export function validate({load=read, binary=path=>readFileSync(join(root,path)),
     assert.deepEqual(pathAreas(last),{from:area,to:area});
     assert(validBatch([['area',area,1],['exit',area,1],['time',area,1],['path',last,1],['menu',print*10+4,1]],allowed),
       'Analytics backend cannot accept area '+area+' for '+id+'. Check area and print limits.');
-  }
-  const warnings = [];
-  for (const {id} of catalog.walks) {
-    if (load('3d/'+id+'/walk.js').startsWith('// Starter scene.')) {
-      warnings.push(id+' still uses the demonstration scene. Finish the geometry and camera before publishing.');
-    }
   }
   const gallery = checkGallery(catalog,load);
   return {...gallery, walks:catalog.walks.length, tracked:tracked.length, pages:pages.size, warnings};

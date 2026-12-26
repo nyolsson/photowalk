@@ -121,13 +121,17 @@ test('distribution validates every walk including dynamically selected thumbnail
   assert.throws(()=>validate({files}),/thumbs/);
 });
 
-test('classic and module Three.js builds agree with the bridge and script URLs', async () => {
-  const { REVISION } = await import('../3d/pantheon/vendor/three.module.min.js');
+test('walks use one Three.js build and its matching module bridge', () => {
   const context = {window:{},self:{}};
   runInNewContext(read('vendor/three.min.js'),context,{timeout:3000});
-  assert.equal(context.THREE.REVISION,REVISION);
-  assert(read('vendor/three-bridge.mjs').includes('REVISION!=="'+REVISION+'"'));
+  const {REVISION} = context.THREE;
+  const bridge = read('vendor/three-bridge.mjs');
+  assert(bridge.includes('REVISION!=="'+REVISION+'"'));
+  const names = bridge.match(/export const \{([^}]+)\}/s)[1].split(',').map(s=>s.trim()).filter(Boolean);
+  assert.deepEqual(names.sort(),Object.keys(context.THREE).sort());
   for (const {id} of base.walks) {
-    assert(read('3d/'+id+'/index.html').includes('vendor/three.min.js?v='+REVISION),id);
+    const html = read('3d/'+id+'/index.html');
+    assert.equal(html.split('src="../../vendor/three.min.js?v='+REVISION+'"').length,2,id);
+    if (html.includes('type="importmap"')) assert(html.includes('"three":"../../vendor/three-bridge.mjs"'),id);
   }
 });

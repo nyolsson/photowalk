@@ -1,15 +1,17 @@
 // The Keyhole • metres, x to the right, d toward the arch (Three.js z = -d).
 // Camera rays are calibrated to the 31 mm frame, including its upward pitch.
-window.createCoast = async function (renderer, camera, tex, mobile) {
+window.createCoast = async function (renderer, camera, tex, mobile, refresh, signal) {
   'use strict';
   // Let input and the museum transition run between batches of survey rows.
   // A hidden, prewarmed iframe may not receive animation frames.
   let sliceStart=performance.now();
   async function checkpoint(){
-    if(performance.now()-sliceStart<8)return;
-    if(window.scheduler?.yield)await window.scheduler.yield();
-    else await new Promise(resolve=>setTimeout(resolve,0));
-    sliceStart=performance.now();
+    if(performance.now()-sliceStart>=8){
+      if(window.scheduler?.yield)await window.scheduler.yield();
+      else await new Promise(resolve=>setTimeout(resolve,0));
+      sliceStart=performance.now();
+    }
+    if(signal?.aborted)throw signal.reason;
   }
   const T=THREE, survey=window.keyholeSurvey, scene=new T.Scene();
   const {min,max,floor,round,sin,cos,abs,sqrt,exp,PI}=Math;
@@ -857,7 +859,7 @@ window.createCoast = async function (renderer, camera, tex, mobile) {
       tint=vec4(color,strength*exp(-5.1*fog));
     }`,{transparent:true,depthWrite:false,blending:T.AdditiveBlending}));
   spray.frustumCulled=false;spray.renderOrder=8;scene.add(spray);
-  const tide=await window.createTide({checkpoint,T,scene,renderer,camera,uniforms,shader,grid,ground,shore,mobile,detailGLSL,
+  const tide=await window.createTide({checkpoint,signal,T,scene,renderer,camera,uniforms,shader,grid,ground,shore,mobile,detailGLSL,
     stones,shadows:west.contacts.concat(inland.contacts,north.contacts),waterline});
   await checkpoint();
   const tracks=makeTracks(T,uniforms,shore,tide.height,ground);
@@ -885,7 +887,7 @@ window.createCoast = async function (renderer, camera, tex, mobile) {
     renderer.setScissor(rect)
     renderer.setScissorTest(test)
   }
-  window.MuseumVisit?.addSplats?.('the-keyhole',scene,renderer,camera);
+  window.MuseumVisit?.addSplats?.('the-keyhole',scene,renderer,camera,refresh);
   // Load the entry maps before visitors can rotate. Detail maps replace
   // these one per quiet frame. Upload each replacement while it is new.
   const photos=Object.values(tex).filter(t=>t.isTexture&&!t.isDataTexture)

@@ -1,17 +1,13 @@
-// All three pairs are authored in the existing walkers' eye-relative world coordinates.
+// The walk supplies its own layer in eye-relative world coordinates.
 import * as T from 'three'
 import { PackedSplats, SparkRenderer, SplatMesh } from '@sparkjsdev/spark'
-import night from './night.js'
-import nature from './nature.js'
-import vista from './vista.js'
-const scenes={...night,...nature,...vista}
-export async function attach(id,scene,renderer,camera){
+export async function attach(id,scene,renderer,camera,populate,onDirty){
   const data=new PackedSplats()
   const center=new T.Vector3(),size=new T.Vector3(),rotation=new T.Quaternion(),color=new T.Color()
-  scenes[id]((p,s,c,a)=>data.pushSplat(center.fromArray(p),size.fromArray(s),rotation,a,color.fromArray(c)),T)
+  populate((p,s,c,a)=>data.pushSplat(center.fromArray(p),size.fromArray(s),rotation,a,color.fromArray(c)),T)
   const mesh=new SplatMesh({packedSplats:data,editable:false,raycastable:false})
   await mesh.initialized
-  const spark=new SparkRenderer({renderer,enableLod:false,minSortIntervalMs:50,depthTest:true,depthWrite:false})
+  const spark=new SparkRenderer({renderer,onDirty,enableLod:false,minSortIntervalMs:50,depthTest:true,depthWrite:false})
   // Static Keyhole mist sorts by distance to the eye. Rotating the
   // camera changes projection, but cannot reorder radial distances.
   if(id==='the-keyhole' && spark.sortRadial){
@@ -53,16 +49,17 @@ export async function attach(id,scene,renderer,camera){
   camera.layers.enable(layer)
   scene.add(mesh,spark)
   const credit=document.getElementById('spark-credit')
-  let handle
-  function showCredit(){
-    if(spark.activeSplats>0){
-      credit.textContent='Spark.js renders '+spark.activeSplats.toLocaleString()+' Gaussian splats in this scene.'
-      credit.hidden=false
-    }else handle=requestAnimationFrame(showCredit)
+  // A paused walk may wait indefinitely for its first sort. No polling needed.
+  const after=spark.onAfterRender
+  if(credit)spark.onAfterRender=function(...args){
+    after.apply(this,args)
+    if(!(spark.activeSplats>0))return
+    credit.textContent='Spark.js renders '+spark.activeSplats.toLocaleString()+' Gaussian splats in this scene.'
+    credit.hidden=false
+    spark.onAfterRender=after
   }
-  if(credit)showCredit()
   return ()=>{
-    cancelAnimationFrame(handle)
+    spark.onAfterRender=after
     camera.layers.disable(layer)
     scene.remove(mesh,spark)
     spark.dispose()

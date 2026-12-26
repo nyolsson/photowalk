@@ -1,4 +1,5 @@
 import { mkdir, copyFile, readdir } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { getWorkerBundleDir, writeAssets, writeRootConfig, writeWorkerConfig } from '@cloudflare/build-output-utils';
 import config from './cloudflare.config.ts';
@@ -23,9 +24,10 @@ config.worker.assets.runWorkerFirst.push('/3d/', '/3d/index.html', '/3d/thumbs/*
 for (const visit of visits) {
   if (!visit.isDirectory() || visit.name === 'thumbs') continue;
   const base = '/3d/' + visit.name + '/';
-  config.worker.assets.runWorkerFirst.push(base, base + 'index.html', base + 'textures.js');
-  // Fast entry maps and the full Pantheon maps have the same policy as the offline pack.
-  config.worker.assets.runWorkerFirst.push(base + 'assets/*');
+  config.worker.assets.runWorkerFirst.push(base, base + 'index.html', base + 'assets/*');
+  if (existsSync(join(root, 'public', base, 'textures.js'))) {
+    config.worker.assets.runWorkerFirst.push(base + 'textures.js');
+  }
 }
 await mkdir(bundle, { recursive: true });
 for (const file of modules) await copyFile(file, join(bundle, file));

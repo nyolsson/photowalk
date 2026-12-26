@@ -31,6 +31,20 @@ function setup(motion=false, exhibits, href='https://museum.invalid/', blockers,
   return {events,frames,links,nodes,timers,visit,walls,history,timeline,photos};
 }
 
+test('opening Pantheon from disk offers its photograph without starting a walk or timeout',()=>{
+  const {visit,walls,frames,nodes,timers}=setup(true,undefined,'file:///museum/index.html');
+  const wall=walls.bySlug('pantheon');
+  visit.start(wall,true);
+  assert.equal(frames.length,0);
+  assert.equal(timers.size,0);
+  assert.match(nodes.progress.textContent,/available online/);
+  assert.equal(nodes.directWalk.href,'file:///museum/3d/pantheon/index.html');
+  assert.equal(nodes.directWalk.hidden,false);
+  nodes.cancelWalk.onclick();
+  assert.equal(visit.active,false);
+  assert.equal(nodes.museum.inert,false);
+});
+
 test('foreground walls and narrow posts clip every walk sign in its own plane',()=>{
   const blockers=[],{walls,links,photos}=setup(false,undefined,undefined,blockers);
   const v={x:0,z:1005,height:330,s:0,c:1,sp:0,cp:1,F:700,visible:()=>true};

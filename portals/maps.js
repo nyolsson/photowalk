@@ -78,7 +78,7 @@ window.WalkMaps = (() => {
     }
     if (ended) return;
     const maps = sources || await fullPack();
-    if (preloadMs && !await prepared) return;
+    if (ended || (preloadMs && !await prepared)) return;
     const queue = Object.entries(maps).filter(([key, src]) => textures[key] && src !== entry[key]);
     queue.sort(([a], [b]) => Number(b === 'print') - Number(a === 'print'));
     // Keep remote maps in flight together. For a local pack the bytes are

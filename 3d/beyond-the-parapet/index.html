@@ -11,8 +11,7 @@
 <link rel="stylesheet" href="walk.css?legend=2&amp;v=dawn1">
 <link rel="stylesheet" href="../../portals/inside.css?v=3">
 <link rel="stylesheet" href="../../portals/navigation.css?v=2">
-<link rel="stylesheet" href="../../gallery/type.css?v=4">
-<script type="importmap">{"imports":{"three":"../../vendor/three-bridge.mjs","three/addons/postprocessing/Pass.js":"../../vendor/Pass.js","@sparkjsdev/spark":"../../vendor/spark.js"}}</script>
+<link rel="stylesheet" href="../../gallery/type.css?v=5">
 <link rel="stylesheet" href="../info.css?v=2">
 <style>
 /* Fade the soft backdrop into the scene. Reserve the full print for still viewing. */
@@ -24,16 +23,9 @@ body:is(.opening,.walk) #cover #print { opacity:0 }
   <canvas id="view" tabindex="-1" aria-label="Walk to a limestone parapet above the valley in Monte Sant’Angelo"></canvas>
   <div id="cover">
     <img id="wash" src="../thumbs/beyond-the-parapet.webp" alt="">
-    <img id="print" src="../thumbs/beyond-the-parapet.webp" fetchpriority="high" data-map="print" alt="Beyond the Parapet. A traveler with a flowered backpack leans over a pale stone wall under a blue sky.">
+    <img id="print" src="../thumbs/beyond-the-parapet.webp" fetchpriority="high" alt="Beyond the Parapet. A traveler with a flowered backpack leans over a pale stone wall under a blue sky.">
   </div>
 </main>
-<img hidden alt="" data-map="fields">
-<img hidden alt="" data-map="cliff">
-<img hidden alt="" data-map="roof">
-<img hidden alt="" data-map="street">
-<img hidden alt="" data-map="bell">
-<img hidden alt="" data-map="casa">
-<img hidden alt="" data-map="homes">
 <div id="shade"></div>
 <aside id="orientation" hidden>
   <svg viewBox="0 0 28 28" aria-hidden="true"><path d="M3 21h22M4 25h20M14 17V3M8 9l6-6 6 6"/></svg>
@@ -90,21 +82,20 @@ body:is(.opening,.walk) #cover #print { opacity:0 }
   </div>
   <div id="desktopHelp" class="walkLegend" aria-label="How to move"></div>
   </details>
-  <p id="spark-credit" hidden></p>
   <div class="meta" id="dist">Camera position</div>
 </dialog>
 <script src="../../portals/activity.js?v=4.9"></script>
 <script src="../../portals/print-view.js?v=2"></script>
-<script src="../../portals/navigation.js?v=4"></script>
+<script src="../../portals/navigation.js?v=5"></script>
 <script src="../../gallery/art.js?v=2"></script>
-<script src="../../portals/inside.js?v=12" data-print="30"></script>
+<script src="../../portals/inside.js?v=13" data-print="30"></script>
 <script src="../../vendor/three.min.js?v=188"></script>
 <script src="../../portals/geometry.js?v=1"></script>
-<script src="assets/entry.js?v=1"></script>
+<script src="assets/entry.js?v=2"></script>
 <script>Object.assign(window.walkEntry,{patina:"assets/surfaces/lime.jpg",market:"assets/surfaces/goods.jpg"},{"asphalt_02_arm": "assets/surfaces/asphalt_02_arm.jpg", "asphalt_02_diff": "assets/surfaces/asphalt_02_diff.jpg", "asphalt_02_nor_gl": "assets/surfaces/asphalt_02_nor_gl.jpg", "castle_wall_slates_arm": "assets/surfaces/castle_wall_slates_arm.jpg", "castle_wall_slates_diff": "assets/surfaces/castle_wall_slates_diff.jpg", "castle_wall_slates_nor_gl": "assets/surfaces/castle_wall_slates_nor_gl.jpg", "castle_wall_varriation_arm": "assets/surfaces/castle_wall_varriation_arm.jpg", "castle_wall_varriation_diff": "assets/surfaces/castle_wall_varriation_diff.jpg", "castle_wall_varriation_nor_gl": "assets/surfaces/castle_wall_varriation_nor_gl.jpg"})</script>
-<script src="../../portals/maps.js?v=3" data-pack="textures.js?v=2"></script>
+<script src="../../portals/maps.js?v=5" data-pack="textures.js?v=4"></script>
 <script src="materials.js?v=parapet2a"></script>
-<script src="terrace.js?v=steady1"></script>
+<script src="terrace.js?v=steady2"></script>
 <script src="casa.js?v=parapet2a"></script>
 <script src="light.js?v=parapet2a"></script>
 <script src="fabric.js?v=parapet2a"></script>
@@ -112,7 +103,7 @@ body:is(.opening,.walk) #cover #print { opacity:0 }
 <script src="square.js?v=parapet2a"></script>
 <script src="sanctuary.js?v=parapet2a"></script>
 <script src="descent.js?v=parapet2a"></script>
-<script src="../../portals/walk.js?v=3"></script>
-<script src="walk.js?v=frame2"></script>
+<script src="../../portals/walk.js?v=5"></script>
+<script src="walk.js?v=frame3"></script>
 </body>
 </html>

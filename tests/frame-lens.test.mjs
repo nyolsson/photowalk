@@ -10,8 +10,9 @@ const noop = () => {};
 
 // Run the actual buttons and scene cameras. Replace asset loading and GPU
 // drawing, taking the calibrated rays from the same inputs as the geometry.
-function setup(id,innerWidth,innerHeight) {
+function setup(id,innerWidth,innerHeight,motion=true) {
   let walk,grid,target,departure;
+  let submitted=0;
   const nodes = {};
   const el = key => nodes[key] ??= {hidden:true,style:{},focus:noop,addEventListener:noop,
     classList:{add:noop,remove:noop,toggle:noop},querySelector:el,querySelectorAll:()=>[]};
@@ -27,6 +28,7 @@ function setup(id,innerWidth,innerHeight) {
     makePiazza:build,makePark:build,makeTerrace:build,makeCourt:build};
   ctx.window=ctx.parent=ctx;
   for (const source of scripts) runInNewContext(source,ctx);
+  if (!motion) Object.defineProperty(ctx.MuseumVisit,'motionEnabled',{value:false});
   if (id==='split-decision') {
     runInNewContext(read('3d/split-decision/streets.js'),ctx);
     ctx.makeStreets=build;
@@ -39,7 +41,7 @@ function setup(id,innerWidth,innerHeight) {
   ctx.PhotoWalk.prototype.mount=function(hooks) {
     walk=hooks;
     this.bindControls(hooks);
-    this.renderer={render:noop,setSize:noop,getContext:()=>({getContextAttributes:()=>({})})};
+    this.renderer={render(){submitted++},setSize:noop,getContext:()=>({getContextAttributes:()=>({})})};
     hooks.build(this.renderer);
     this.ready=true;
   };
@@ -51,7 +53,7 @@ function setup(id,innerWidth,innerHeight) {
   assert(!walk.walking);
   nodes.enter.onclick();
   assert(walk.walking);
-  return {walk,grid,target,get departure(){return departure}};
+  return {walk,grid,target,get departure(){return departure},get submitted(){return submitted}};
 }
 
 test('Spanish Steps restores the photo after walking back to the camera', () => {
@@ -71,6 +73,19 @@ test('Spanish Steps restores the photo after walking back to the camera', () => 
 });
 
 for (const id of ['spanish-steps','around-the-bend','the-golden-path','split-decision','beyond-the-parapet']) {
+  test(id+' rests with motion off and refreshes for late assets', () => {
+    const fixture=setup(id,1280,720,false);
+    let t=performance.now();
+    const frames=n=>{for(let i=0;i<n;i++)fixture.walk.animate(t+=50);};
+    frames(10);
+    const count=fixture.submitted;
+    frames(15);
+    assert.equal(fixture.submitted,count);
+    assert.equal(fixture.grid.time.value,0);
+    fixture.walk.refresh(2);
+    frames(10);
+    assert.equal(fixture.submitted,count+2);
+  });
   const {print}=catalog.walks.find(w=>w.id===id);
   const [w,h]=catalog.prints.find(p=>p.id===print).size;
   for (const [vw,vh] of [[1280,720],[390,844],[2560,960]]) {

@@ -24,7 +24,7 @@ export default defineConfig({
     assets: {
       runWorkerFirst: [
         "/", "/index.html", "/robots.txt", "/counts", "/gallery/prints/*",
-        "/gallery/light-afterlight.js", "/3d/pantheon/vehicles.js",
+        "/gallery/light-afterlight.js",
         "/gallery/materials.js", "/gallery/collection.js", "/films/*"
       ]
     },

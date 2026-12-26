@@ -30,15 +30,98 @@ function checkFrame(id, setup) {
   }
 }
 
-for (const file of ['walk.js','spark-walk.js']) {
-  test('Pantheon '+file+' aligns Explore with the full print at entry', () => {
-    const src=read('3d/pantheon/'+file), cal=JSON.parse(read('3d/pantheon/camera/calibration.json'));
-    const code=section(src,'const PI=Math.PI','const {tri,quad')+
-      section(src,'const originalPose','let vel=')+section(src,'function lens()','function size()')+
-      'cameraSetup();({camera,point:(u,v,d)=>new T.Vector3(X(u*FW,d),Y(v*FH,d),-d)})';
-    checkFrame('pantheon',(vw,vh)=>runInNewContext(code,{T:THREE,vw,vh,cal,MuseumVisit:window.MuseumVisit}));
+test('Pantheon aligns Explore with the full print at entry', () => {
+  const src=read('3d/pantheon/spark-walk.js'), cal=JSON.parse(read('3d/pantheon/camera/calibration.json'));
+  const code=section(src,'const PI=Math.PI','const {tri,quad')+
+    section(src,'const originalPose','let vel=')+section(src,'function lens()','function size()')+
+    'cameraSetup();({camera,point:(u,v,d)=>new T.Vector3(X(u*FW,d),Y(v*FH,d),-d)})';
+  checkFrame('pantheon',(vw,vh)=>runInNewContext(code,{T:THREE,vw,vh,cal,MuseumVisit:window.MuseumVisit}));
+});
+
+test('Pantheon draws the wet paving with a live reflection and reuses it at rest', () => {
+  const src=read('3d/pantheon/spark-walk.js');
+  const cal=JSON.parse(read('3d/pantheon/camera/calibration.json'));
+  // Build the real sky, pavement and shared mirror. Only GPU submission is mocked.
+  const code=read('portals/piazza.js')+'\n'+section(src,'const PI=Math.PI','const {tri,quad')+
+    section(src,'const {mirrorTarget,reflectionSize,reflect}', 'const coarse=')+
+    section(src,'function draw()', 'function animate(')+
+    'environment();({scene,camera,mirrorTarget,reflectionSize,draw,setRenderer:r=>{renderer=r}})';
+  const view=runInNewContext(code,{T:THREE,THREE,window:{},cal,cameraSetup(){},credit:{hidden:true},
+    state:{x:0,d:0},dirty:1,$:()=>({})});
+  const {scene,camera,mirrorTarget,reflectionSize}=view;
+  const floor=scene.children.find(mesh=>mesh.material.uniforms.mirror);
+  assert.equal(floor.material.uniforms.mirror.value,mirrorTarget.texture);
+  assert.equal(floor.material.uniforms.resolution.value,reflectionSize);
+  let target=null;
+  const passes=[];
+  view.setRenderer({
+    setRenderTarget(value){target=value;},
+    getDrawingBufferSize(size){return size.set(1280,800);},
+    render(world,eye){
+      assert.equal(world,scene);
+      assert.equal(target,eye===camera?null:mirrorTarget);
+      assert.equal(floor.visible,eye===camera);
+      passes.push(eye===camera?'main':'mirror');
+    }
   });
-}
+  view.draw();
+  view.draw();
+  assert.deepEqual(passes,['mirror','main','main']);
+  assert.equal(reflectionSize.x,1280);
+  assert.equal(reflectionSize.y,800);
+});
+
+test('Pantheon keeps the print visible and gives useful recovery instructions', () => {
+  const src=read('3d/pantheon/spark-walk.js');
+  const code=section(src,'function showError(', "$('cover').addEventListener");
+  for (const [error,expected] of [[undefined,/WebGL 2/],
+    [Error('THREE.WebGLRenderer: Error creating WebGL context.'),/WebGL 2/],
+    [Error('unavailable resource at internal path'),/Refresh/]]) {
+    const notice={style:{}};
+    let returns=0;
+    const state={error,failed:false,ready:true,home(){returns++},$:id=>{
+      assert.equal(id,'notice');
+      return notice;
+    }};
+    runInNewContext(code+'\nshowError(error)',state);
+    assert.equal(returns,1);
+    assert.equal(state.failed,true);
+    assert.equal(state.ready,false);
+    assert.equal(notice.style.display,'block');
+    assert.match(notice.textContent,expected);
+    assert.doesNotMatch(notice.textContent,/THREE|internal path/);
+  }
+});
+
+test('Pantheon loads its effect only after entry and discards late completions', async () => {
+  const src=read('3d/pantheon/spark-walk.js');
+  const code=section(src,'function startEffects()', 'function draw()')
+    .replace("import('./splats/layer.js?v=3')",'loadLayer()');
+  for(const when of ['early','pending','ready']){
+    const pending=Promise.withResolvers(), started=Promise.withResolvers();
+    let run,loads=0,closed=0;
+    const ctx={MuseumVisit:{motionEnabled:false,afterEntry(fn){run=fn;}},
+      scene:{},renderer:{},camera:{},paper:{},cal:{},dirty:0,disposed:false,effects:null,
+      loadLayer(){loads++;return {createSplats(...args){started.resolve(args.at(-1));return pending.promise;}};}};
+    runInNewContext(code+'\nstartEffects()',ctx);
+    assert.equal(loads,0);
+    ctx.disposed=when==='early';
+    const done=run();
+    if(ctx.disposed){await done;assert.equal(loads,0);continue;}
+    const {image,onDirty}=await started.promise;
+    assert.equal(image,ctx.paper);
+    ctx.disposed=when==='pending';
+    const layer={dispose(){closed++;}};
+    pending.resolve(layer);
+    await done;
+    assert.equal(ctx.effects,ctx.disposed?null:layer);
+    assert.equal(ctx.dirty,ctx.disposed?0:3);
+    assert.equal(closed,ctx.disposed?1:0);
+    ctx.dirty=0;
+    onDirty();
+    assert.equal(ctx.dirty,ctx.disposed?0:3);
+  }
+});
 
 test('The Keyhole aligns Explore with the full print at entry', () => {
   const src=read('3d/the-keyhole/walk.js'), coast=read('3d/the-keyhole/coast.js');
