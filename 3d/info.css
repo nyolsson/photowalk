@@ -10,9 +10,14 @@
   --walk-line: 1px solid #b5c1cb40;
 }
 #info :is(summary,a):focus-visible{outline:2px solid var(--walk-focus);outline-offset:2px}
-#info .capture{display:block;margin:20px 0;font-size:15px;line-height:1.5}
-#info dt{margin-top:14px;font-weight:600;color:var(--walk-text)}
-#info dd{margin:2px 0 0;color:var(--walk-muted)}
+#aboutTitle{color:#e2e0db;text-wrap:balance}
+#info .photoMeta{font-size:13px;line-height:1.55;color:var(--walk-muted)}
+#info .photoPlace{font-size:14px;font-weight:500;color:#9dbed6}
+#info .photoDate{color:#afb4bd}
+#info .photoTime{color:#c3cfda;white-space:nowrap}
+#info .capture{margin:20px 0;font-size:15px;line-height:1.5;color:#c0cad2}
+#info dt{margin-top:14px;font-size:13px;font-weight:650;letter-spacing:.085em}
+#info dd{margin:2px 0 0;font-size:16px;font-weight:400}
 #info details{border-top:1px solid #ffffff26;container-type:inline-size}
 #info,#title{overflow-wrap:anywhere}
 #dock .actions{flex-wrap:wrap}
