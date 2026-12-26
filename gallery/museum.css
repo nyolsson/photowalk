@@ -718,7 +718,7 @@ dialog::backdrop {
     #guide #guidePrint {
       display: block;
       width: 100%;
-      aspect-ratio: 2/3;
+      height: auto;
       object-fit: contain;
     }
     #guide #guidePlate figcaption {
@@ -1124,9 +1124,11 @@ dialog::backdrop {
 
 #guide #guidePlate figcaption {
   gap: 12px;
+  overflow-wrap: anywhere;
 }
 #guide #plateRoom {
   text-align: right;
+  white-space: nowrap;
 }
 #guide .guideHead {
   align-items: flex-start;
@@ -1391,8 +1393,15 @@ html:has(body.scrollRoom)::-webkit-scrollbar { display: none; }
   gap: clamp(26px,6vw,94px);
   padding: 22px;
 }
-#guide.cover #guidePlate { display: flex; padding: 0; }
+#guide.cover #guidePlate { display: flex; min-width: 0; padding: 0; }
 #guide.cover #guidePrint { max-height: min(72dvh,590px); }
+@media (min-width: 961px) and (min-height: 521px) {
+  #guide.cover.widePrint { width: min(1220px,96vw); }
+  #guide.cover.widePrint .guideSpread {
+    grid-template-columns: minmax(0,1.35fr) minmax(388px,1fr);
+    gap: clamp(36px,5vw,78px);
+  }
+}
 #guide.cover #guidePlate figcaption { margin-top: 12px; }
 #guide.cover #guidePlate strong, #guide.cover #plateRoom { font-size: 13px; font-weight: 400; color: var(--subtle); }
 #guide.cover .guidePage { padding: 0; }
@@ -1457,21 +1466,21 @@ html:has(body.scrollRoom)::-webkit-scrollbar { display: none; }
 #guide.cover #showControls:hover { color: var(--ink); }
 @media (max-width: 960px) {
   #guide.cover .guideSpread { grid-template-columns: 35% minmax(0,1fr); gap: 4vw; padding: 14px; }
+  #guide.cover.widePrint .guideSpread { grid-template-columns: minmax(0,1fr) minmax(340px,46%); }
   #guide.cover #guideTitle { font-size: clamp(30px,4.6vw,42px); }
   #guide.cover .lesson { gap: 9px; }
 }
 @media (max-width: 660px), (orientation: portrait) and (max-width: 920px) {
   #guide.cover { width: min(100vw,500px); }
   #guide.cover .guideSpread { display: block; padding: 0; }
-  #guide.cover #guidePlate figcaption { display: none; }
+  #guide.cover #guidePlate figcaption { margin: 8px 6vw 0; }
+  #guide.cover #guidePlate strong, #guide.cover #plateRoom { font-size: 12px; }
   #guide.cover #guidePrint {
     height: clamp(100px,35dvh,340px);
-    object-fit: cover;
-    object-position: 50% 48%;
-    mask-image: linear-gradient(black 62%,transparent);
-    -webkit-mask-image: linear-gradient(black 62%,transparent);
+    max-height: 68vw;
   }
-  #guide.cover .guidePage { position: relative; padding: 0 6vw 12px; margin-top: -22px; }
+  #guide.cover #guidePlate { padding-top: 12px; }
+  #guide.cover .guidePage { position: relative; padding: 0 6vw 12px; margin-top: 18px; }
   #guide.cover #byline { font-size: 11px; margin-bottom: 13px; }
   #guide.cover #guideTitle { font-size: clamp(33px,9.6vw,46px); }
   #guide.cover .gestures, #guide.cover #keyboardGuide { margin: 23px 0; padding: 16px 0; }
@@ -1482,6 +1491,7 @@ html:has(body.scrollRoom)::-webkit-scrollbar { display: none; }
   #guide.cover #welcomeFoot { margin-top: 6px; }
 }
 @media (max-height:660px) and (orientation:portrait) {
+  #guide.cover #guidePlate figcaption { display: none; }
   #guide.cover #guidePrint { height: 28dvh; }
   #guide.cover .gestures, #guide.cover #keyboardGuide { margin: 16px 0; padding: 12px 0; }
   #guide.cover #welcomeFoot { font-size: 12px; }
@@ -1499,7 +1509,11 @@ html:has(body.scrollRoom)::-webkit-scrollbar { display: none; }
     padding: 12px 4vw;
   }
   #guide.cover #guidePlate figcaption { display: none; }
-  #guide.cover #guidePrint { max-height: 88dvh; height: auto; object-fit: contain; mask-image: none; }
+  #guide.cover.widePrint #guidePlate figcaption { display: flex; margin: 8px 0 0; }
+  #guide.cover.widePrint #guidePlate strong, #guide.cover.widePrint #plateRoom { font-size: 12px; }
+  #guide.cover.widePrint .guideSpread { grid-template-columns: minmax(0,1fr) minmax(316px,49%); gap: 4vw; }
+  #guide.cover #guidePlate { padding: 0; }
+  #guide.cover #guidePrint { max-height: 88dvh; height: auto; }
   #guide.cover .guidePage { margin: 0; padding: 0; }
   #guide.cover #byline { font-size: 10px; margin-bottom: 7px; }
   #guide.cover #guideTitle { font-size: clamp(23px,min(4.2vw,10dvh),37px); line-height: 1.04; }

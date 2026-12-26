@@ -39,6 +39,49 @@ test('catalogue round trip and clean generated sections', () => {
   }
 });
 
+test('Studio splash choices round trip by print number and can be cleared without changing the walls', () => {
+  const config = collectionFor(base);
+  const ids = base.splashExcluded?.includes(1) ? [2] : [1];
+  const next = studioEdition(base,{...config,splashExcluded:ids},base.walls);
+  assert.deepEqual(JSON.parse(formatCatalog(next)).splashExcluded,ids);
+  assert.deepEqual(collectionFor(next).splashExcluded,ids);
+  assert.deepEqual(changes(next).map(([file]) => file),['gallery/collection.js']);
+  delete config.splashExcluded;
+  const reset = studioEdition(next,config,base.walls);
+  assert.ok(!('splashExcluded' in reset));
+  assert.deepEqual(collectionFor(reset),config);
+  assert.deepEqual(reset.walls,base.walls);
+  for (const invalid of [null,0,'1',[1,1],[0],[1.5],[base.prints.length+1],base.prints.map(p=>p.id)]) {
+    assert.throws(()=>checkCatalog({...base,splashExcluded:invalid}),/splash/);
+  }
+});
+
+test('the welcome image and captions follow the eligible print, even if the wall sheet loads last', async () => {
+  const source = read('gallery/museum.js').match(/let guidePhoto;[\s\S]*?(?=\/\/ The index only needs small thumbnails)/)[0];
+  const photos = base.prints.map(({title},id) => ({title,id}));
+  for (const [draw, expected] of [[0, 1],[0.99999, photos.length-2]]) {
+    const nodes = {}, config = collectionFor(base), sheet = {addEventListener:(_,fn)=>{load=fn}};
+    config.splashExcluded = [1,photos.length];
+    let load;
+    runInNewContext(source + '\nprepareGuidePhoto()', {
+      window:{museumCollection:config}, ...config, photos, Math:{floor:Math.floor, random:()=>draw},
+      $:key=>nodes[key]??={}, guide:{classList:{toggle(){}}}, roomName:p=>'Room '+p.id,
+      navigator:{}, sheet,
+      MuseumArt:{url:id=>Promise.resolve('photo-'+id)},
+      document:{createElement:()=>({getContext:()=>({drawImage(){}}),toDataURL:()=>'preview'})}
+    });
+    await Promise.resolve();
+    sheet.naturalWidth = config.previews.width;
+    load();
+    assert.equal(nodes.guidePrint.src,'photo-'+expected);
+    assert.equal(nodes.guidePrint.alt,photos[expected].title);
+    assert.equal(nodes.plateName.textContent,photos[expected].title);
+    assert.equal(nodes.plateRoom.textContent,'Room '+expected);
+    nodes.guidePrint.onerror();
+    assert.equal(nodes.guidePrint.src,'preview');
+  }
+});
+
 test('Studio adds the next print and keeps the registry, wall order and metadata in sync', () => {
   const config = collectionFor(draft()), walls = draft().walls;
   const id = base.prints.length+1;

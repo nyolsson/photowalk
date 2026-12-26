@@ -14,11 +14,19 @@ const positive = n => Number.isSafeInteger(n) && n > 0;
 const label = text => typeof text === 'string' && text.trim() && !/[\u0000-\u001f]/.test(text);
 const list = (v, length) => Array.isArray(v) && v.length === length;
 
+// Use permanent, one-based print numbers. New prints join the rotation by default.
+export function checkSplashExcluded(ids, count) {
+  check(Array.isArray(ids) && ids.every(id => positive(id) && id <= count) &&
+    new Set(ids).size === ids.length, 'Invalid or duplicate splash exclusion.');
+  check(ids.length < count, 'Keep at least one photograph on the splash screen.');
+}
+
 export function checkCatalog(catalog) {
   const { version, atlas, prints, walls, walks } = catalog;
   check(version === 1 && Array.isArray(prints) && prints.length && Array.isArray(walls) &&
     Array.isArray(walks), 'Expected version 1 with prints, walls and walks.');
   check(positive(atlas?.width) && positive(atlas.height), 'Invalid preview atlas dimensions.');
+  if (catalog.splashExcluded !== undefined) checkSplashExcluded(catalog.splashExcluded, prints.length);
   const titles = new Set(), placements = new Map(), slugs = new Set(), linked = new Set();
   function place(id, where) {
     check(positive(id) && id <= prints.length, 'Unknown print ' + id + ' on ' + where);
@@ -85,13 +93,15 @@ export function formatCatalog(catalog) {
   checkCatalog(catalog);
   const rows = values => values.map(value => '    ' + JSON.stringify(value)).join(',\n');
   return ['{', '  "version": 1,', '  "atlas": ' + JSON.stringify(catalog.atlas) + ',',
+    ...(catalog.splashExcluded?.length ? ['  "splashExcluded": ' + JSON.stringify(catalog.splashExcluded) + ','] : []),
     '  "prints": [', rows(catalog.prints), '  ],', '  "walls": [', rows(catalog.walls),
     '  ],', '  "walks": [', rows(catalog.walks), '  ]', '}', ''].join('\n');
 }
 
-export function collectionFor({ atlas, prints }) {
+export function collectionFor({ atlas, prints, splashExcluded }) {
   return { photoTitles: prints.map(p => p.title), displaySizes: prints.map(p => p.size),
-    previews: { ...atlas, tiles: prints.map(p => p.tile) } };
+    previews: { ...atlas, tiles: prints.map(p => p.tile) },
+    ...(splashExcluded?.length ? { splashExcluded: [...splashExcluded] } : {}) };
 }
 export const collectionScript = config => 'window.museumCollection = ' + JSON.stringify(config, null, 2) + ';\n';
 
@@ -167,6 +177,9 @@ export function studioEdition(base, config, walls) {
     check(prints[print-1].title === base.prints[print-1].title, 'Restore the linked title for print ' + print);
   }
   const updated = { ...base, atlas, prints, walls };
+  if (config.splashExcluded !== undefined) checkSplashExcluded(config.splashExcluded, prints.length);
+  if (config.splashExcluded?.length) updated.splashExcluded = [...config.splashExcluded];
+  else delete updated.splashExcluded;
   checkCatalog(updated);
   return updated;
 }
