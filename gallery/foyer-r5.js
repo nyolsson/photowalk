@@ -150,9 +150,6 @@ window.buildFoyerR5 = function (b) {
 
   // Chassis and inset floor. The long front edge is closed around an actual
   // hole, so the sensor and interior baffles sit behind the mount by 20 mm.
-  const bodyRow = (y,i=0)=>section(y,-68.9+i,68.9-i,-24.2+i,18-i,10.5-i,7);
-  loft(b,[bodyRow(.37,3.5),bodyRow(.55,1.5),bodyRow(2.35,.25),bodyRow(2.6)],rubber,{bottom:false,top:false});
-  loft(b,[bodyRow(2.6),bodyRow(70.4)],shell,{frontCut:true,bottom:false,top:false});
   const face = b.group([lensX,lensY,0]);
   const bore = 25.8;
   const corners = [[-58.4,2.6],[58.4,2.6],[58.4,70.4],[-58.4,70.4]];
@@ -173,9 +170,6 @@ window.buildFoyerR5 = function (b) {
       face.tri(outer(s),inner(t),inner(s),grip);
     }
   });
-  // The front panel ends under the shutter. At the back, carry the shell
-  // past the row of controls and meet the top plate on the shoulder.
-  loft(b,[bodyRow(70.4),bodyRow(70.66)],seam,{bottom:false,back:shell});
 
   // Continue the fine joint up to the return at the rear of each strap
   // eye. Keep the rest of the magnesium side wall uninterrupted.
@@ -286,10 +280,13 @@ window.buildFoyerR5 = function (b) {
   const join=shutterEdge.findIndex(([x])=>x>-58.4);
   const [xa,za]=shutterEdge[join-1], [xb,zb]=shutterEdge[join];
   shutterEdge.splice(join,0,[-58.4,mix(za,zb,(-58.4-xa)/(xb-xa))]);
+  // Sample both port-side corners by angle from sole to shoulder.
+  // Equal X intervals would leave a long chord at the side tangent.
+  const portArc=grid(32,14,t=>[58.4+10.5*sin(t*pi/2),7.5+10.5*cos(t*pi/2)]);
   const outline=[
     ...shutterEdge,[-29.47,18.1],[-29.08,18],
     ...grid(78,32,t=>[mix(-28.52,58.4,t),18]),
-    ...bodyRow(70.66).slice(8,15).reverse().map(([x,,z])=>[x,z])
+    ...portArc.slice(1)
   ];
   // One fillet measured perpendicular to the whole shutter curve.
   const edgePath=[[-68.9,0],...outline.slice(0,shutterEdge.length+7)];
@@ -308,11 +305,13 @@ window.buildFoyerR5 = function (b) {
   const front=outline.flatMap(([x,z],i)=>{
     const [u,v]=outline[i+1]||[x,z];
     const spacing=compact?2.75:x> -35&&x< -28?.139:x< -35||x>57?.45:1.15;
-    const n=Math.max(1,Math.ceil((u-x)/spacing));
+    const n=x>=58.4?1:Math.max(1,Math.ceil((u-x)/spacing));
     return count(n,j=>[mix(x,u,j/n),mix(z,v,j/n)]);
   });
   const shoulder=[1.82,1.1,.995,.52,.21,.05,0], steps=36;
-  const lugZ=-2.24, bed=71.64, crownNormals=new Map();
+  const lugZ=-2.24, bed=71.64, lugEnd=31, crownNormals=new Map();
+  const badgeBase=70.90, badgeSlope=.59;
+  const softMin=(a,b,r)=>Math.min(a,b)-Math.max(0,r-Math.abs(a-b))**2/(4*r);
   const extent=d=>9.55+2.75*smooth(0,2.6,d);
   // Incline the release into the grip and blend its seat back into the
   // magnesium before the outside edge. The mounting plane is shared.
@@ -328,20 +327,32 @@ window.buildFoyerR5 = function (b) {
     let y=Math.max(71.2,deck(x,z)-rounding-clearance(x,z));
     // Overhead, the front break line sweeps back from the finder on
     // both wings. Roll the inclined face into the deck above the badges.
-    const wing=smooth(-35.6,-28,x)*(1-smooth(60.5,68.7,x));
+    const wing=smooth(-35.6,-28,x)*(1-smooth(24,32,x));
     if(wing && z>5){
-      const reach=x>lensX?3.52+.292*(x-41):3.72+.186*(-x-5);
+      const reach=3.72+.186*(-x-5);
       const span=Math.max(3,reach), t=Math.max(0,1-distance/span);
       const drop=(t<.31?t*t/.62:t-.155)/.845;
       const crest=deck(x,Math.min(z,18-span));
       y=mix(y,mix(crest,70.72,drop),wing*smooth(5,8,z)*(1-smooth(16,32,z)));
+    }
+    // A straight land for the printed name. Let the roundover begin
+    // outside the letters, then meet the deck with a tangent fillet.
+    if(x>24 && z>5){
+      const inset=bend(side,10.5), d=Math.max(0,18-inset-z);
+      const slope=mix(.235,badgeSlope,smooth(34,49,x));
+      const toe=softMin(inset+.16*slope,.81,.35);
+      const rise=d+toe-Math.max(0,Math.sqrt(toe)-Math.sqrt(d))**2;
+      const face=badgeBase-.16+rise/slope;
+      const roof=deck(x,z)-bend(side,7);
+      y=mix(y,softMin(face,roof,3.2),smooth(24,32,x)*smooth(5,7.5,z));
     }
     if(z>28 && x< -35){
       const d=Math.hypot(x-releaseX,1.32*(z-releaseZ));
       y=mix(seatY(x,z),y,smooth(5.5,10.2,d));
     }
     // Ease the lip into the open end without dipping below the flat bed.
-    return mix(y,bed+.14,(1-smooth(0,.88,side))*(1-smooth(9.6,13,Math.abs(z-lugZ))));
+    const edge=1-smooth(9.6,13,Math.abs(z-lugZ)), sill=bed+.14;
+    return mix(y,sill+Math.max(0,y-sill)*smooth(0,.88,side),edge);
   }
   // Keep the joint a fixed distance from the back. Leave a rectangular
   // opening in each wing for a separate, contour-following strip.
@@ -352,7 +363,7 @@ window.buildFoyerR5 = function (b) {
     if(j<steps){
       // Keep each row aligned through the wheel and both swept shoulders.
       // Change spacing gradually in the corner beside the LCD.
-      const start=mix(13,7,smooth(-40,-27,x)), end=31;
+      const start=mix(13,7,smooth(-40,-27,x)), end=lugEnd;
       const hi=lugZ+extent(side), lo=lugZ-extent(side);
       const at=k=>.5-.5*cos(pi*k/steps);
       z=j<start?mix(f,hi,t/at(start)):j>end?mix(lo,back+shoulder[0],(t-at(end))/(1-at(end)))
@@ -361,6 +372,47 @@ window.buildFoyerR5 = function (b) {
     return [x,casting(x,z,f),z];
   }));
   const left=front.findIndex(([x])=>x>=-58.401),right=front.findLastIndex(([x])=>x<=58.401);
+  // The shallow returns beside the strap plates must still roll down
+  // to the wall. A height clamp here leaves an inward-facing shelf.
+  const heel=crown.at(-1);
+  heel.forEach(([x,y,z],i)=>{
+    const run=-13.7-z, w=1-smooth(1.6,4.8,run);
+    if(w){
+      // Continue the black joint from the sill. The two shoulders rise
+      // at different rates under the power switch and mode dial.
+      const joint=bed+.14+run*(x<0?.52+.051*run:.225+.074*run);
+      const lip=joint+.032*run*run;
+      const start=crown[lugEnd][i];
+      for(let j=lugEnd+1;j<=steps;j++){
+        const p=crown[j][i], t=(start[2]-p[2])/(start[2]-crown[steps][i][2]);
+        p[1]=mix(p[1],mix(start[1],lip,t*(2-t)),w);
+      }
+      crown[steps+1][i][1]=mix(crown[steps+1][i][1],joint,w);
+      const width=shoulder[1]-shoulder[2];
+      crown[steps+2][i][1]=mix(crown[steps+2][i][1],joint-width,w);
+      heel[i][1]=mix(y,71.36,w);
+    }
+    // A quarter ellipse below the joint gives a vertical wall tangent.
+    const blend=1-smooth(.3,2,68.9-Math.abs(x));
+    for(let j=steps+3;blend && j<crown.length-1;j++){
+      const p=crown[j][i], t=(p[2]-z)/shoulder[2];
+      p[1]=mix(p[1],mix(heel[i][1],crown[steps+2][i][1],Math.sqrt(t*(2-t))),blend);
+    }
+  });
+  // Match the rear arcs to the crown, including the grip's uneven spacing.
+  const bodyRow=(y,i=0)=>{
+    const scale=(10.5-i)/10.5;
+    const rear=([x,,z])=>[mix(Math.sign(x)*58.4,x,scale),y,mix(-13.7,z,scale)];
+    return [...heel.slice(right).map(rear),
+      ...portArc.slice().reverse().map(([x,z])=>[mix(58.4,x,scale),y,mix(7.5,z,scale)]),
+      ...section(y,-68.9+i,68.9-i,-24.2+i,18-i,10.5-i,7).slice(16,24),
+      ...heel.slice(0,left+1).map(rear)];
+  };
+  loft(b,[bodyRow(.37,3.5),bodyRow(.55,1.5),bodyRow(2.35,.25),bodyRow(2.6)],rubber,{bottom:false,top:false});
+  loft(b,[bodyRow(2.6),bodyRow(70.4)],shell,{frontCut:true,bottom:false,top:false});
+  loft(b,[bodyRow(70.4),bodyRow(70.66)],seam,{bottom:false,back:shell});
+  const wallNormal=([x,,z])=>[Math.sign(x)*Math.max(0,Math.abs(x)-58.4)/10.5,0,
+    (z-Math.max(-13.7,Math.min(7.5,z)))/10.5];
   function deckNormal([x,,z],i){
     // The first samples on the rolled side can be microns apart. Keep
     // both derivative samples inside the lip or the normal flips upward.
@@ -372,13 +424,18 @@ window.buildFoyerR5 = function (b) {
   // Split strips must share the tangent of the original casting at each join.
   crown.forEach((row,j)=>row.forEach((p,i)=>{
     const [x,,z]=p;
-    if(!i && z>=10.5){
+    const rearReturn=j>lugEnd && Math.abs(x)>=67.7;
+    if(row===heel||(!j&&x>=32)){
+      crownNormals.set(p,wallNormal(p));
+    }else if((!i||i===front.length-1)&&j>=steps+2){
+      crownNormals.set(p,[Math.sign(x),0,0]);
+    }else if(!i && z>=10.5){
       crownNormals.set(p,[-1,0,0]);
     }else if(!j && i && i<front.length-1 && x< -26){
       crownNormals.set(p,normal(diff(row[i+1],row[i-1]),[0,1,0]));
-    }else if(!compact && j && j<steps && (x< -31||x>54||z>7) && i && i<front.length-1){
+    }else if(!compact && j && j<steps && !rearReturn && (x< -31||x>54||z>7) && i && i<front.length-1){
       crownNormals.set(p,deckNormal(p,i));
-    }else if(i===left || i===right || j===13 || j===7 || j===31){
+    }else if(i===left || i===right || j===13 || j===7 || j===lugEnd){
       const dx=diff(row[i+1]||p,row[i-1]||p);
       const dz=diff((crown[j+1]||row)[i],(crown[j-1]||row)[i]);
       crownNormals.set(p,normal(dx,dz));
@@ -409,7 +466,7 @@ window.buildFoyerR5 = function (b) {
   // Sweep a rounded U around each strap plate. Every row follows the
   // complete lip, so no diagonal triangles cut across the highlight.
   function socket(sign,limit,start){
-    const end=31, last=front.length-1, edge=sign<0?0:last;
+    const end=lugEnd, last=front.length-1, edge=sign<0?0:last;
     const span=Math.abs(limit-edge), col=i=>edge-sign*i;
     const row=j=>count(span+1,i=>crown[j][col(i)]);
     const a=Math.min(edge,limit),c=Math.max(edge,limit);
@@ -463,9 +520,12 @@ window.buildFoyerR5 = function (b) {
   }
   const sideL=socket(-1,left,13),sideR=socket(1,right,7);
   patch(b,seam,crown.slice(steps+1,steps+3));
-  patch(b,shell,crown.slice(steps+2));
-  const perimeter=[...crown[0],...sideR,...crown.at(-1).slice().reverse(),...sideL.reverse()];
-  patch(b,shell,[perimeter.map(([x,,z])=>[x,70.66,z]),perimeter],true);
+  patch(b,shell,crown.slice(steps+2),false,crownNormals);
+  const perimeter=[...crown[0],...sideR,...heel.slice().reverse(),...sideL.reverse()];
+  const baseEdge=perimeter.map(([x,,z])=>[x,70.66,z]);
+  const wallNormals=new Map();
+  for(const p of [...perimeter,...baseEdge])if(p[2]<=-13.7||p[0]>=32)wallNormals.set(p,wallNormal(p));
+  patch(b,shell,[baseEdge,perimeter],true,wallNormals);
 
   const shutter = b.group([releaseX,seatY(releaseX,releaseZ)-.17,releaseZ],[.747,-.09,.124]);
   shutter.lathe([[-2.45,6.18],[-.11,6.16],[.21,5.98],[.37,5.74],[.42,5.12]],shell,48);
@@ -679,8 +739,13 @@ window.buildFoyerR5 = function (b) {
   wheel(b,49,10.1,19.41,[[0,5.06],[.58,4.74],[.79,4.17],[.89,0]],rubber);
   mould(b,53.58,66.49,18,[[-10,3.87],[9.7,3.87],[8.64,-2.2],[6,-4.1],[-10,-4.1]],
     [[.24,1,seam],[.45,.946,shell]]);
-  b.text([55.2,66.38,18.54],6.53,4.1,'R5',ink,'500 10px Arial');
-  // Seat the EOS lettering and lamp on their respective sloped facets.
+  // Both marks share a centreline. Keep the whole word on one plane
+  // parallel to the land, with just enough clearance for the paint.
+  b.text([55.2,66.38,18.54],6.53,4.1,'R5',ink,'500 128px Arial',0,3);
+  const badgeY=74.08;
+  const badge=b.group([55.2,badgeY,18-(badgeY-badgeBase)*badgeSlope],[-Math.atan(badgeSlope),0,0]);
+  badge.text([0,0,.042],10.86,4.06,'EOS',ink,'500 128px Arial',0,4);
+  // Seat the lamp on the opposite shoulder.
   function wingDepth(x,y){
     const f=x>58.4?18-bend(68.9-x,10.5):18;
     let a=6,c=f;
@@ -695,13 +760,6 @@ window.buildFoyerR5 = function (b) {
     const pitch=Math.atan((wingDepth(x,y+.5)-wingDepth(x,y-.5))*cos(yaw));
     return b.group([x,y,wingDepth(x,y)+.09],[0,yaw,0]).group([0,0,0],[pitch,0,0]);
   }
-  // Project the lettering strips onto the changing slope near the strap.
-  const badge=onWing(54.86,73.92).group([0,0,0],[0,0,.066]);
-  badge.vertex=(p,n,mat,u,v)=>{
-    const [x,y]=badge.point(p);
-    return b.vertex([x,y,wingDepth(x,y)+.074],badge.vector(n),mat,u,v);
-  };
-  badge.text([0,0,0],10.58,4.47,'EOS',ink,'500 10px Arial',28);
   const lamp = onWing(-19.4,77.8);
   wheel(lamp,0,0,0,[[-1.5,2.63],[.26,2.63],[.37,2.4],[.38,0]],seam);
   wheel(lamp,0,0,.24,[[0,2.31],[.3,2.29],[.49,1.89],[.64,0]],glass('#89887d'));

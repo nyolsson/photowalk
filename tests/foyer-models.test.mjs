@@ -239,11 +239,11 @@ test('RF24 doorway mesh has 21 elements with six bonded interfaces and 14 openin
   }
 });
 
-for (const compact of [true,false]) test((compact?'Floor':'Inspection')+' R5 markings stay above the shell and the AF-ON shoulder has no folds',()=>{
-  const {vertices,indices,items}=build({},compact,'r5');
+for (const compact of [true,false]) test((compact?'Floor':'Inspection')+' R5 markings clear the shell, EOS stays level and the shoulders have no folds',()=>{
+  const {vertices,indices,items,sheet}=build({},compact,'r5');
   const {first,count,ink,inkCount}=items.find(item=>item.display.model==='r5');
   const body=indices.subarray(first,first+count);
-  const labels=new Set();
+  const labels=new Set(),eos=[];
   // Compare the corners of each label against the outermost triangle
   // along the viewing axis, including the curved land behind the shutter.
   for(const i of new Set(indices.subarray(ink,ink+inkCount))){
@@ -252,7 +252,9 @@ for (const compact of [true,false]) test((compact?'Floor':'Inspection')+' R5 mar
     const top=x<-44&&y>75&&z>27&&z<32;
     const front=x>0&&y>=71&&y<=91&&z>=10&&z<=24;
     if(!rear&&!top&&!front)continue;
-    labels.add(rear?(x>-45?'AF-ON':x>-57?'AE lock':'AF point'):top?'M-Fn':x>40?'EOS':'Canon');
+    const label=rear?(x>-45?'AF-ON':x>-57?'AE lock':'AF point'):top?'M-Fn':x>40?'EOS':'Canon';
+    labels.add(label);
+    if(label==='EOS')eos.push(k);
     const row=top?2:1,axis=top?1:2,sign=rear?-1:1;
     let depth=-Infinity;
     for(let j=0;j<body.length;j+=3){
@@ -270,11 +272,40 @@ for (const compact of [true,false]) test((compact?'Floor':'Inspection')+' R5 mar
     assert(gap>.01&&gap<.6,`R5 marking at (${x}, ${y}) clears casing by ${gap} mm`);
   }
   assert.equal(labels.size,6);
+  // The EOS print spans one rectangle on a sloping face. Both ends of
+  // each horizontal edge must have the same height and depth.
+  assert.equal(eos.length,4,'Expected a single EOS quad');
+  for(const axis of [0,1,2])
+    assert.equal(new Set(eos.map(k=>vertices[k+axis])).size,2,'Warped EOS print');
+  for(const y of new Set(eos.map(k=>vertices[k+1]))){
+    const edge=eos.filter(k=>vertices[k+1]===y);
+    assert.equal(edge.length,2,'Uneven EOS edge');
+    assert.equal(vertices[edge[0]+2],vertices[edge[1]+2],'Twisted EOS edge');
+  }
+  const u=eos.map(k=>vertices[k+10]),v=eos.map(k=>vertices[k+11]);
+  const width=(Math.max(...u)-Math.min(...u))*sheet.width;
+  const height=(Math.max(...v)-Math.min(...v))*sheet.height;
+  assert(width>=(compact?120:360)&&height>=(compact?45:135),`EOS texture too small at ${width} × ${height} pixels`);
+
   for(const i of body){
     const k=12*i,x=vertices[k],y=vertices[k+1],z=vertices[k+2];
     if(x< -30&&x> -39&&y>70.5&&y<77&&Math.abs(z+24.2)<.001&&vertices[k+9]===0)
       assert(vertices[k+5]<-.97,'Inverted shoulder normal next to AF-ON');
   }
+  // Smoothed normals can hide a fold in the casting behind either strap lug.
+  // Check triangle winding directly against the outward X direction.
+  const behindLug=k=>vertices[k+9]===0 && Math.abs(vertices[k])>67 && Math.abs(vertices[k])<69 &&
+    vertices[k+1]>70.6 && vertices[k+1]<74 && vertices[k+2]<-12.5;
+  const sides=new Set();
+  for(let i=0;i<body.length;i+=3){
+    const a=body[i]*12,b=body[i+1]*12,c=body[i+2]*12;
+    if(!behindLug(a)||!behindLug(b)||!behindLug(c))continue;
+    const normalX=(vertices[b+1]-vertices[a+1])*(vertices[c+2]-vertices[a+2])-
+      (vertices[b+2]-vertices[a+2])*(vertices[c+1]-vertices[a+1]);
+    assert(normalX*vertices[a]>0,`Fold behind R5 strap lug at x=${vertices[a]}, index ${first+i}`);
+    sides.add(Math.sign(vertices[a]));
+  }
+  assert.equal(sides.size,2,'Expected to check both rear strap lugs');
 });
 
 test('R5 carries the correct serial number and both strap recesses curve smoothly without folds',()=>{

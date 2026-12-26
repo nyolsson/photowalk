@@ -120,7 +120,7 @@ class Builder {
   label(pos,w,h,paint,radius=0,detail=1){
     this.mesh.decals.push({b:this,pos,w,h,paint,radius,detail,slide:this.mesh.slide});
   }
-  text(pos,w,h,value,color='#eeeeea',font='bold 10px Arial',radius=0){
+  text(pos,w,h,value,color='#eeeeea',font='bold 10px Arial',radius=0,detail=1){
     this.label(pos,w,h,(ctx,width,height)=>{
       ctx.fillStyle=color;
       ctx.font=font;
@@ -130,7 +130,7 @@ class Builder {
       ctx.scale(width/Math.max(.1,t.actualBoundingBoxLeft+t.actualBoundingBoxRight),
         height/Math.max(.1,t.actualBoundingBoxAscent+t.actualBoundingBoxDescent));
       ctx.fillText(value,t.actualBoundingBoxLeft,t.actualBoundingBoxAscent);
-    },radius);
+    },radius,detail);
   }
   rearCap(top,open){
     this.lathe([[0,0],[0,31],[.55,32.1],[1,32.3],[top-1.6,33.8],[top-.4,34],[top,33.7],[top,open?32.1:0]],
