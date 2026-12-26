@@ -4130,6 +4130,7 @@ $('screenMode').onclick = async () => {
 
 function showGuide(welcome = false, touch = primaryTouch()) {
   stopInput();
+  if (!guidePhoto) prepareGuidePhoto();
   guide.classList.toggle('cover', welcome);
   $('closeGuide').setAttribute('aria-label', 'Close guide');
   $('moreGuide').querySelector('summary').textContent = welcome ? 'More tips' : 'More controls';
@@ -4239,9 +4240,46 @@ $('stickSetting').onclick = $('stickToggle').onclick = ()=>{
   joystickEnabled = !joystickEnabled;
   describeControls(true);
 };
-$('plateName').textContent = photos[0].title;
-$('plateRoom').textContent = roomName(photos[0]);
-$('guidePrint').src = asset('cover');
+// Choose once per document. Skip the download on direct arrivals until help opens.
+let guidePhoto;
+function prepareGuidePhoto() {
+  const excluded = new Set(window.museumCollection.splashExcluded);
+  const pool = photos.filter(p => !excluded.has(p.id + 1));
+  guidePhoto = pool[Math.floor(Math.random() * pool.length)] || photos[0];
+  const { id, title } = guidePhoto;
+  const image = $('guidePrint'), [width, height] = displaySizes[id];
+  guide.classList.toggle('widePrint', width > height);
+  image.width = width;
+  image.height = height;
+  image.alt = title;
+  $('plateName').textContent = title;
+  $('plateRoom').textContent = roomName(guidePhoto);
+
+  // The wall sheet may still be decoding. Never paint it over a finished print.
+  let sharp = false;
+  function preview() {
+    if (sharp) return;
+    const [x,y,w,h] = previews.tiles[id];
+    const canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    canvas.getContext('2d').drawImage(sheet,x,y,w,h,0,0,w,h);
+    image.src = canvas.toDataURL();
+  }
+  if (sheet.naturalWidth) preview();
+  else sheet.addEventListener('load', preview, {once:true});
+  if (navigator.connection?.saveData) return;
+  MuseumArt.url(id).then(url => {
+    sharp = true;
+    image.onerror = () => {
+      image.onerror = null;
+      sharp = false;
+      if (sheet.naturalWidth) preview();
+    };
+    image.src = url;
+  }).catch(() => { /* keep the same photograph from the wall sheet */ });
+}
+
 // The index only needs small thumbnails. Read the same sheet used on the walls.
 const number = (i)=>String(i + 1).padStart(2, '0');
 
@@ -4477,7 +4515,7 @@ window.PortfolioActivity?.museum(() => {
   // Last digit distinguishes the wall, viewer, index, welcome and walk.
   if (target === big) return (current + 1) * 10 + 1;
   if (target.dataset.print) return Number(target.dataset.print) * 10 + 2;
-  if (target === $('guidePrint')) return 13;
+  if (target === $('guidePrint') && guidePhoto) return (guidePhoto.id + 1) * 10 + 3;
   if (target !== view) return;
   const ray=rayAt(clientX, clientY);
   if (pickGear(ray)) return;
