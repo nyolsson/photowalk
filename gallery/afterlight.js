@@ -93,57 +93,151 @@ window.buildAfterlight = function (api) {
 
   function foyer() {
     room(3);
-    const x=1200,z=14160;
-    // A hanging iris of nine overlapping, folded vanes. Its center stays open.
-    const count=9;
-    for(let i=0;i<count;i++) {
-      const a=i*TAU/count;
-      function vane(t,w,h=0){
-        const angle=a+t*.73+.22*w;
-        const radius=623-294*t+56*sin(PI*t);
-        return polar(x,z,angle,radius,1298-96*sin(t*PI*.78)+52*w+h);
-      }
-      for(let j=0;j<14;j++){
-        const t=j/14,u=(j+1)/14;
-        for(const [lo,hi,c,m] of [[0,.09,core,5],[.09,.16,honey,5],[.16,.23,bronze,27],[.23,1.75,gunmetal,27],[1.75,2.40,nickel,27]]) {
-          const A=vane(t,lo),B=vane(t,hi),C=vane(u,hi),D=vane(u,lo);
-          four(A,D,C,B,c,m,a+u);
-          four(A,B,C,D,c,m,a+u);
-        }
-        four(vane(t,0),vane(t,0,12),vane(u,0,12),vane(u,0),bronze,27);
-      }
-      const p=vane(0,.8);
-      cable(p,abs(p[2]-14570)<930?2046:1821);
+    const {left:x,end,foyer:{front:z,height:H,fold,runners,displays},salon,
+      face,flat,east,south,north,lamp}=api;
+    const depth=end-z, mid=(end+z)/2, w=2*x;
+    const coal='#242122', iron='#211e20', paper='#fff8e7';
+
+    // Matte charcoal behind the salon, polished plaster around the other
+    // three sides. The side murals turn onto the red return at the back.
+    face([x,H/2,end],north,w,H,'#82202a',14).occludes=true;
+    face([x,(H+740)/2,z],south,840,H-740,'#392f2b',3).occludes=true;
+    flat([x,H,mid],w,depth,false,'#453f40',3);
+    for (const s of [-1,1]) {
+      const side=x+s*x;
+      face([side,H/2,mid],scale(east,-s),depth,H,s<0?'#514541':'#d4c6ab',3).occludes=true;
+      block([side-s*4,8,mid],8,16,depth,black);
+      block([side-s*4,17,mid],8,2,depth,bronze,27);
+      block([x+s*810,8,z+4],780,16,8,iron);
+      block([x+s*810,17,z+4],780,2,8,bronze,27);
+      block([x+s*(x-7),H-9,mid],14,18,depth,black);
     }
-    arc(x,z,[[638,1341,bronze,27],[638,1358,gunmetal,27],[612,1358,bronze,27],[612,1341,core,5],[638,1341]],80);
-    // Within the intervals between the existing stone piers, light grazes the flutes.
-    for(const s of [-1,1]) {
-      const side=x+s*1195;
-      for(const bay of [14170,14970]) {
-        block([side,731,bay],8,1458,586,black,0);
-        for(let k=-10;k<=10;k++){
-          const zz=bay+k*27.4,x0=side-s*(22+12*cos(PI*k/10));
-          block([x0,731,zz],28,1458,20,k%5?oak:gunmetal,25);
-          if(!k)block([x0-s*14.5,697,zz],2,1290,7,'#efd3ab',5);
-        }
-        block([side-s*68,29,bay],148,56,585,graphite,27);
-        block([side-s*69,60,bay],154,6,591,bronze,27);
-        block([side-s*69,78,bay],146,29,582,'#57382d',26);
-        obstacle(x+s*1124,bay,76,296);
-      }
-      for(const zz of [13770,14570,15370]) {
-        const xx=x+s*1070;
-        for(const [y,h,c,m] of [[28,28,graphite,27],[45,5,bronze,27],[1053,12,bronze,27],[1063,4,core,5]]) {
-          block([xx,y,zz],191,h,191,c,m);
-        }
-      }
-      for(const k of [0,1])quad([x+s*(584+k*19),1.6,14575],[k?3:7,0,0],[0,0,2400],bronze,27);
+    block([x,8,end-4],w,16,8,iron);
+    block([x,17,end-4],w,2,8,bronze,27);
+
+    // The two light planes fold in opposite directions across the jamb.
+    // Their inner edge opens from a narrow foot to the full width above.
+    for (const s of [-1,1]) {
+      const {foot,outer,deep,lip,height}=fold;
+      const at=(d,y,p)=>[x+s*d,y,p];
+      const A=at(foot,0,lip), B=at(outer,0,lip), C=at(outer,height,lip);
+      const D=at(foot,0,deep), E=at(401,740,z+1);
+      const folded=(a,b,c,col)=>{
+        if(s===1)facet(a,b,c,col,4);
+        else facet(c,b,a,col,4);
+      };
+      folded(A,B,C,paper);
+      folded(A,C,E,'#ecdcc7');
+      folded(A,E,D,'#bfb09e');
+      const F=at(420,0,deep), G=at(420,740,deep);
+      folded(D,E,F,'#65584d');
+      folded(F,E,G,'#65584d');
+      folded(E,C,G,'#463c35');
+      face(at(outer,height/2,(z+lip)/2),scale(east,s),lip-z,height,coal,3).occludes=true;
+      obstacle(x+s*(foot+outer)/2,(lip+deep)/2,(outer-foot)/2,(lip-deep)/2);
+      // A thin black reveal beneath the folded plaster.
+      block(at((foot+outer)/2,5,lip+1),outer-foot,10,2,iron);
     }
-    inlay(x,z,382,6);
-    inlay(x,z,396,2.5);
-    for(let i=0;i<9;i++){
-      const t=i*TAU/9;
-      inlay(x,z,346,7,bronze,t+.12,t+TAU/9-.04,10);
+
+    // Studio positions, read left to right across each row, facing the door.
+    // These contact prints have their own album, separate from the Index.
+    // Local wall coordinates match the two Studio panels. Keep the bottom
+    // row visible above the lenses from the centre aisle.
+    const framePositions=[
+      [83,145,112,151],[236,126,132,168],[399,120,131,178],[584,188,106,144],
+      [90,302,98,130],[222,300,110,148],[352,296,104,138],[467,304,94,126],
+      [104,211,126,172],[242,150,109,145],[394,111,130,176],[556,115,94,124],
+      [255,309,102,136],[399,292,116,155],[547,281,120,162]
+    ];
+    framePositions.forEach(([u,v,wid,high],i)=>{
+      const wall=i<8?0:1;
+      const X=x+(wall?520:-1170)+u,h=649-v;
+      salon[wall].studies.push({x:X,y:h,w:wid,h:high});
+      block([X,h,z+7],wid,high,14,'#281f1c',25);
+      face([X,h,z+14.5],south,wid,high,paper,8,0,i+1);
+    });
+
+    // Recessed tracks, paired slots and adjustable spots. The central field
+    // stays clear to preserve the sightline through the door in both directions.
+    for (const s of [-1,1]) {
+      const X=x+s*(x-315), Z=mid+s*(depth/2-315);
+      block([X,H-9,mid],15,18,depth-600,iron,12);
+      block([x,H-9,Z],w-646,18,15,iron,12);
+      for (const d of [0,12,24]) block([x+s*(568+d),H-2,mid],5,4,depth-24,black);
+      for (const t of [313,842,1410,1986])
+        lamp([x+s*x,330,z+t],scale(east,-s),315,H);
+      for (const d of [330,808]) {
+        lamp([x+s*d,330,z],south,315,H);
+        lamp([x+s*d,330,end],north,315,H);
+      }
+    }
+
+    // Draw on the unfolded west and rear walls. At the crease both meshes
+    // share a vertical edge, even though the ink crosses it diagonally.
+    function trace(points,tone,width,layer) {
+      const vectors=points.slice(1).map(([u,v],i)=>{
+        const du=u-points[i][0],dv=v-points[i][1],len=hypot(du,dv);
+        return [-dv/len,du/len];
+      });
+      const edges=points.map(([u,v],i)=>{
+        const a=vectors[Math.max(0,i-1)],b=vectors[Math.min(i,vectors.length-1)];
+        if (u===depth) {
+          const rise=width/(a[1]+b[1]);
+          return [-1,1].map(s=>[layer,v+s*rise,end-layer]);
+        }
+        const k=width/(2*Math.max(.22,1+a[0]*b[0]+a[1]*b[1]));
+        return [-1,1].map(s=>{
+          const run=u+s*k*(a[0]+b[0]), height=v+s*k*(a[1]+b[1]);
+          return u<depth?[layer,height,z+run]:[layer+run-depth,height,end-layer];
+        });
+      });
+      for (let i=1;i<edges.length;i++) {
+        const [a,b]=edges[i-1], [c,d]=edges[i];
+        if(i===edges.length-1) facet(a,b,scale(add(c,d),.5),tone,3);
+        else four(a,b,d,c,tone,3);
+      }
+    }
+    trace([[0,220],[485,679],[963,161],[1598,753],[2245,181],[depth,332],[depth+355,607],[depth+611,477]],'#e46945',21,1);
+    trace([[0,453],[410,157],[1120,708],[1792,227],[2290,584],[depth,456],[depth+258,236],[depth+580,422]],'#ffb94c',13,2);
+    trace([[0,573],[469,225],[1004,600],[1542,140],[2277,714],[depth,562],[depth+184,390],[depth+438,718],[depth+557,548]],'#52bcaa',21,3);
+    trace([[0,179],[587,597],[1274,154],[1922,602],[depth,226],[depth+136,127],[depth+429,496],[depth+575,357]],'#fa4234',19,4);
+    trace([[0,692],[845,98],[1664,636],[depth,96],[depth+69,48],[depth+338,339],[depth+513,270]],'#f5e3b8',11,5);
+
+    // Black fan of tapered planes wraps from the east wall around the corner.
+    for(const [i,[run,y,t,wid]] of [[2130,776,708,22],[1690,760,619,53],
+      [2270,519,505,29],[1360,314,363,101],[2040,132,216,27],[1570,76,111,19]].entries()){
+      const c=i===1||i===4?'#8f2820':'#221d1d';
+      const a=[w-1,t-wid,end-1],b=[w-1,t+wid,end-1];
+      facet([w-1,y,end-run],a,b,c,3);
+      facet(b,a,[x+638+i*40,400+(t-400)*.36,end-1],iron,3);
+    }
+
+    // Bound wool lies flat against the stone. Visitors can cross either
+    // runner, including the open diagonal between its two pedestals.
+    for (const {x:X,z:Z,rx,rz,side} of runners) {
+      block([X,1.9,Z],2*rx,3.8,2*rz,'#321d20');
+      flat([X,4,Z],2*rx,2*rz,true,'#67242b',16,0,side);
+    }
+
+    // Slender fluted columns and a thin brass reveal under each nameplate.
+    for (const display of displays) {
+      const {x:cx,z:cz,rx,rz,top,model,scale}=display;
+      obstacle(cx,cz,rx,rz);
+      const span=rx*2, length=rz*2;
+      const slab=(h,t,u,v,c,m=0)=>block([cx,h,cz],span-u,t,length-v,c,m);
+      slab(9,10,24,24,black);
+      slab(15,2,26,26,bronze,27);
+      const bottom=16, shoulder=top-28;
+      slab((bottom+shoulder)/2,shoulder-bottom,38,38,'#543e34',9);
+      slab(shoulder+1,2,24,24,bronze,27);
+      slab(top-14,24,0,0,iron);
+      slab(top-1.5,1,2,2,pale,27);
+      slab(top-.5,1,4,4,coal);
+      // Positive contact radius for rear caps, negative scale for the R5.
+      const foot=scale*(model==='r5'?-1:model==='ef'?27:31);
+      flat([cx,top+.1,cz],span-5,length-5,true,'#eeddbf',9,0,foot);
+      lamp([cx,top,cz],south,315,H);
+      block([cx,H-6,cz+315],16,12,118,black);
     }
   }
 

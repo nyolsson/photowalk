@@ -59,6 +59,21 @@ window.createInteractiveGallery = function({photos, place, exhibits, kit, displa
   outline.splice(5,0,[front,z0-half],[front,z0+half]);
   const projection={x:(front+far)/2,z:z0,rx:(far-front)/2,rz:half};
 
+  // The curved wall and the shadow on the soffit follow the same rail.
+  const mix=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t);
+  const trim=(a,b,len)=>mix(a,b,len/Math.hypot(a[0]-b[0],a[1]-b[1]));
+  const arc=(a,b,c,n)=>Array.from({length:n+1},(_,i)=>{
+    const t=i/n;return mix(mix(a,b,t),mix(b,c,t),t);
+  });
+  const [entry,first,mid,end,corner]=path;
+  const rail=[
+    ...arc([-cut,0],entry,first,32),
+    ...arc(trim(mid,first,117),mid,trim(mid,end,117),12),
+    ...arc(trim(end,mid,103),end,trim(end,corner,130),16),
+    ...arc(trim(corner,end,156),corner,[-half+156,back-start],12),
+    [0,back-start]
+  ];
+
   function build({face,flat,block,picture,letters,add,rt,east,west,vert,triangle}){
     const accent=kit.metal, glow=kit.cove, inside=kit.walk;
     const down=[0,-1,0], tau=Math.PI*2;
@@ -66,7 +81,7 @@ window.createInteractiveGallery = function({photos, place, exhibits, kit, displa
     // selects the room's wall wash and the entrance wall illustrations.
     for(const s of [-1,1]){
       const inward=[0,0,-s];
-      face([x0+thick/2,top/2,z0+s*(cut-0.5)],inward,thick,top,'#1e2a37',0);
+      face([x0+thick/2,top/2,z0+s*(cut-0.5)],inward,thick,top,'#1e2a37',0,0,top);
       for(const d of [16,thick-16]){
         face([x0+d,top/2,z0+s*(cut-10)],inward,5,top-16,glow,5);
         flat([x0+d,top-10,z0],5,cut*2,false,glow,5);
@@ -74,11 +89,11 @@ window.createInteractiveGallery = function({photos, place, exhibits, kit, displa
       block([x0-5,top/2,z0+s*(cut+16)],31,top,12,accent,27,0,west);
       face([x0-13,top/2,z0+s*(cut+29)],west,3,top,glow,5);
     }
-    flat([x0+thick/2,top,z0],thick,cut*2,false,'#171b26',0);
+    flat([x0+thick/2,top,z0],thick,cut*2,false,'#171b26',0,0,top);
     block([x0-5,top+15,z0],2*cut+62,30,12,accent,27,0,west);
     letters([x0-3,958,z0],west,1180,221,{gallerySign:true});
     face(pos(0,(ceiling+top)/2,0),east,2*cut,ceiling-top,inside,1,0,-2);
-    face(pos(0,1059,1),east,2*cut,42,'#111822',0);
+    face(pos(0,1059,1),east,2*cut,42,'#111822',0,0,ceiling);
     face(pos(0,1037,1.25),east,2*cut,2.8,'#b99870',5);
     face(pos(0,top+3,1.25),east,2*cut,4,'#a2784e',27);
     for(const side of [-1,1])face(pos(side*(cut+2),top/2,1.25),east,4,top+10,'#a2784e',27);
@@ -198,19 +213,6 @@ window.createInteractiveGallery = function({photos, place, exhibits, kit, displa
     }
 
     // Mirror a single sweep of plaster and continuous skirting around the room.
-    const mix=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t);
-    const trim=(a,b,len)=>mix(a,b,len/Math.hypot(a[0]-b[0],a[1]-b[1]));
-    const arc=(a,b,c,n)=>Array.from({length:n+1},(_,i)=>{
-      const t=i/n;return mix(mix(a,b,t),mix(b,c,t),t);
-    });
-    const [entry,first,mid,end,corner]=path;
-    const rail=[
-      ...arc([-cut,0],entry,first,32),
-      ...arc(trim(mid,first,117),mid,trim(mid,end,117),12),
-      ...arc(trim(end,mid,103),end,trim(end,corner,130),16),
-      ...arc(trim(corner,end,156),corner,[-half+156,back-start],12),
-      [0,back-start]
-    ];
     for(const s of [-1,1]){
       for(let i=1;i<rail.length;i++){
         const [u0,d0]=rail[i-1], [u1,d1]=rail[i];
@@ -220,7 +222,7 @@ window.createInteractiveGallery = function({photos, place, exhibits, kit, displa
         face(at(ceiling/2,0),n,len+.25,ceiling,inside,1,0,-2);
         face(at(19,1),n,len+.3,38,'#0e151d',0);
         face(at(39,1.25),n,len+.36,2.8,'#916e47',27);
-        face(at(1059,1),n,len+.3,42,'#111822',0);
+        face(at(1059,1),n,len+.3,42,'#111822',0,0,ceiling);
         face(at(1037,1.25),n,len+.36,2.8,'#b99870',5);
       }
     }
@@ -233,5 +235,5 @@ window.createInteractiveGallery = function({photos, place, exhibits, kit, displa
       downlight(mark[0],mark[2]);
     }
   }
-  return {name,x0,z0,cut,top,start,far,front,prints,tour,projection,arrival,contains,clear,outline,build};
+  return {name,x0,z0,cut,top,ceiling,rail,start,far,front,prints,tour,projection,arrival,contains,clear,outline,build};
 };

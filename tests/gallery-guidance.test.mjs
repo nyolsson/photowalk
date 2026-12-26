@@ -20,6 +20,7 @@ function setup() {
     x:0,z:0,yaw:0,pitch:0,eye:330,then:0,walkSpeed:500,jumpOffset:()=>0,
     turned:false,raf:0,jumpStart:null,cameraHeight:330,
     visit:{},guests:{update:noop},edgePhone:false,entrance:null,draw:noop,schedule:noop,
+    createFoyerInspector:()=>({current:null}),
     motionEnabled:()=>true,pathTo:p=>[p],clear:()=>true,rayAt:noop,pickPhoto:()=>-1};
   ctx.window=ctx;
   runInNewContext(read('portals/navigation.js'),ctx);

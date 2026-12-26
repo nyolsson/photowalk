@@ -1,0 +1,55 @@
+body:has(#foyerInspect[open]) #museum > :not(#view) { visibility: hidden; }
+#foyerInspect, #foyerInspect::backdrop {
+  background: transparent;
+}
+#foyerInspect[open] {
+  --edge: clamp(12px, 2.5vmin, 28px);
+  position: fixed;
+  inset: 0;
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  padding: max(var(--edge), env(safe-area-inset-top)) max(var(--edge), env(safe-area-inset-right))
+           max(var(--edge), env(safe-area-inset-bottom)) max(var(--edge), env(safe-area-inset-left));
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: auto 1fr auto;
+  align-items: center;
+  column-gap: 12px;
+  overflow: hidden;
+  cursor: grab;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+#foyerInspect:active { cursor: grabbing; }
+#foyerInspect h2, #foyerInspect p {
+  margin: 0;
+  pointer-events: none;
+  letter-spacing: .04em;
+  text-shadow: 0 1px 5px #000;
+}
+#foyerInspect h2 {
+  color: #f7f3eb;
+  font-size: clamp(17px, 2.5vmin, 22px);
+  font-weight: 500;
+}
+#foyerInspect button:not(:hover) { background: #18191b99; }
+#foyerInspect p {
+  grid-area: 3 / 1 / 4 / -1;
+  text-align: center;
+  font-size: 14px;
+  color: #d2d0cc;
+}
+#foyerInspect p span:last-child { display: none; }
+@media (pointer: coarse) {
+  #foyerInspect p span:first-child { display: none; }
+  #foyerInspect p span:last-child { display: inline; }
+}
+@media (max-height: 460px) {
+  #foyerInspect[open] { --edge: 8px; }
+  #foyerInspect p { font-size: 13px; }
+}
