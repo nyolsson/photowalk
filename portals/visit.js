@@ -241,6 +241,13 @@ window.createMuseumVisit = function ({ stop, redraw, land, motionEnabled, joysti
     // Keep the entry URL and history intact until popstate. Repaint the
     // destination underneath the live frame before the crossfade begins.
     if (wasLive && destination !== item) {
+      // A standalone walk can leave a museum bookmark at the original wall.
+      // Retarget that bookmark after Back without adding a history entry.
+      if (fromHistory && !onDisk && !preview && location.hash === '#walk=' + item.entry.id) {
+        const wall = new URL(location.href);
+        wall.hash = 'walk=' + destination.entry.id;
+        history.replaceState(history.state, '', wall.href);
+      }
       progress = 0;
       item = destination;
       land(item.p);

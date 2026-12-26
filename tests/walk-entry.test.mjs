@@ -169,6 +169,25 @@ test('either end can return through its partner, with one iframe and one history
   }
 });
 
+test('a linked return updates an existing wall bookmark only after Back and preserves the query',()=>{
+  for (const [start,end] of [[0,1],[1,0]]) {
+    const page='https://museum.invalid/?preload=off';
+    for (const hash of ['#walk='+doors[start].id,'#index','']) {
+      const env=setup(false,doors,page+hash);
+      const edits=[];
+      env.history.replaceState=(state,title,url)=>edits.push([state,url]);
+      const send=openDoor(env,start);
+      send('arrive',doors[end].id);
+      send('return');
+      assert.equal(env.history.backs,1);
+      assert.deepEqual(edits,[]);
+      env.history.state=null;
+      env.events.popstate({state:null});
+      assert.deepEqual(edits,hash.startsWith('#walk=') ? [[null,page+'#walk='+doors[end].id]] : []);
+    }
+  }
+});
+
 test('reject unrelated or one-way partners and stale frames, and preserve the original camera on a round trip',()=>{
   const env=setup(false,doors,'file:///museum/index.html');
   const {frames,history,timeline}=env;
