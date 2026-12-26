@@ -208,9 +208,9 @@
   }
   function help(){
     if(info.open){info.close();return}
-    if(!ready)return;
     clear();
-    const metres=hypot(state.x,state.d);
+    // The photograph and its controls are available before Explore creates the coast.
+    const metres=active?hypot(state.x,state.d):0;
     $('dist').textContent=metres<.1?'Camera position':metres.toFixed(1)+' m from the original viewpoint';
     info.showModal();
   }
@@ -238,8 +238,10 @@
     state.zoom=clamp(state.zoom*exp(-px*.0012),min(.67,frameZoom(camera.aspect)),2.8);
   };
   window.addEventListener('keydown',e=>{
-    if(!ready||e.altKey||e.metaKey||e.ctrlKey||info.open)return;
+    if(e.altKey||e.metaKey||e.ctrlKey||info.open)return;
     const k=e.code;
+    if(k==='Slash'&&!e.repeat)return help();
+    if(!ready)return;
     if(/^(Key[WASDQE]|Arrow(Left|Right|Up|Down)|Page(Up|Down)|Shift(Left|Right))$/.test(k)){
       if(!active&&k.startsWith('Shift'))return;
       e.preventDefault();enter();cancel();keys.add(k);showKeys();return;
@@ -254,7 +256,6 @@
       state.pitch=0;state.zoom=1;
     }
     if(k==='KeyF')full();
-    if(k==='Slash')help();
     if(k==='Escape'&&clean)controls(false);
     if(k==='Enter'&&!active&&e.target.tagName!=='BUTTON')enter();
   });

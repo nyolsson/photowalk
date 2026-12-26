@@ -12,10 +12,12 @@ function mount(hold) {
   const pause=stage=>{if(stage===hold){paused.resolve();return resume.promise;}};
   const element={classList:{add:noop,remove:noop,toggle:noop},focus:noop,querySelectorAll:()=>[],
     addEventListener:noop,setAttribute:noop};
+  const nodes={info:{open:false,showModal(){this.open=true;},close(){this.open=false;}}};
+  const getElementById=id=>nodes[id]??={...element};
   let begin;
   const ctx={
     AbortController,innerWidth:800,innerHeight:500,devicePixelRatio:1,location:{hash:''},
-    document:{body:element,head:{append:noop},createElement:()=>element,getElementById:()=>element,addEventListener:noop},
+    document:{body:element,head:{append:noop},createElement:()=>element,getElementById,addEventListener:noop},
     matchMedia:()=>({matches:false}),addEventListener(type,fn){events[type]=fn;},
     requestAnimationFrame(){calls.push('frame');},cancelAnimationFrame:noop,clearTimeout:noop,
     coastLighting:{},THREE:{...T,WebGLRenderer:class {
@@ -33,9 +35,24 @@ function mount(hold) {
   };
   ctx.window=ctx;
   runInNewContext(read('3d/the-keyhole/walk.js'),ctx);
-  const done=begin();
-  return {calls,done,paused:paused.promise,resume:resume.resolve,hide:persisted=>events.pagehide({persisted})};
+  const done=hold==='print'?undefined:begin();
+  return {calls,done,nodes,events,paused:paused.promise,resume:resume.resolve,hide:persisted=>events.pagehide({persisted})};
 }
+
+test('Keyhole help opens from the photograph without starting the coast renderer',()=>{
+  const {nodes,events,calls}=mount('print');
+  nodes.help.onclick();
+  assert.equal(nodes.info.open,true);
+  assert.equal(nodes.dist.textContent,'Camera position');
+  nodes.close.onclick();
+  assert.equal(nodes.info.open,false);
+  events.keydown({code:'Slash',metaKey:true});
+  events.keydown({code:'Slash',repeat:true});
+  assert.equal(nodes.info.open,false);
+  events.keydown({code:'Slash',shiftKey:true});
+  assert.equal(nodes.info.open,true);
+  assert.deepEqual(calls,[]);
+});
 
 for(const stage of ['maps','coast','standby'])test('Keyhole cannot restart after closing during '+stage,async()=>{
   const visit=mount(stage);
