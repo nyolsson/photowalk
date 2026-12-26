@@ -108,7 +108,7 @@ window.createExhibitWalls = function ({ photos, eye, visibleTo, visit, blockers,
     const left = p.width / 2 + rightEdge;
     const top = -p.height / 2 + labelHeight + gap + signHeight;
     const vx = dx + 5 * nx + left * nz, vz = dz + 5 * nz - left * nx;
-    const vy = eye - v.height + top;
+    const vy = (p.y ?? eye) - v.height + top;
     const ahead = vx * v.s - vz * v.c;
     const d = ahead * v.cp + vy * v.sp;
     const turn = nz * v.s + nx * v.c;
@@ -140,16 +140,16 @@ window.createExhibitWalls = function ({ photos, eye, visibleTo, visit, blockers,
       // A separate frustum for the sign keeps it usable at the edge of a close-up.
       const anchor = p.width / 2 + rightEdge + signWidth / 2;
       const sign = { x: p.x + nz * anchor + 5 * nx, z: p.z - nx * anchor + 5 * nz,
-        y: eye - p.height / 2 + labelHeight + gap + signHeight / 2,
+        y: (p.y ?? eye) - p.height / 2 + labelHeight + gap + signHeight / 2,
         rx: Math.abs(nz) * signWidth / 2, ry: signHeight / 2, rz: Math.abs(nx) * signWidth / 2 };
       const facing = canSeeWall && front / dist > .28;
       item.inView = facing && v.visible(sign) && mount(item, v, dx, dz);
       button.hidden = !item.inView;
       if (!canSeeWall) continue;
-      const art = { x: p.x + 20 * nx, z: p.z + 20 * nz, y: eye,
+      const art = { x: p.x + 20 * nx, z: p.z + 20 * nz, y: p.y ?? eye,
         rx: Math.abs(nz) * (p.width / 2 - 21), ry: p.height / 2 - 21, rz: Math.abs(nx) * (p.width / 2 - 21) };
       const seen = v.visible(art) && [-.9, 0, .9].some(offset =>
-        visibleTo({ dx: art.x - v.x + art.rx * offset, dy: eye - v.height,
+        visibleTo({ dx: art.x - v.x + art.rx * offset, dy: art.y - v.height,
           dz: art.z - v.z + art.rz * offset }, 1, .0001));
       // A tap-to-approach stops here even on a phone. Keep the existing
       // high-detail trigger for larger screens and oblique views as well.

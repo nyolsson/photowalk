@@ -7,9 +7,10 @@ const $ = (id)=>document.getElementById(id);
 // One coordinate system drives the floor, the shelves, the map and movement.
 const width = 9600, run = 4000, thick = 440, depth = 3 * run + 2 * thick, entry = depth + thick, end = entry + 2500;
 const partitionHeight = 795, eye = 330, door = 420, left = 1200, middleWidth = 6300, right = middleWidth - left;
+const canopyHangY = eye + 96;
 const bands = [run, run * 2 + thick, depth];
 const finishKit = {
-  paints:['#384c62','#554454','#756657','#615754'], plaster:'#51505a', stone:'#766d66', walk:'#1f2a3a', metal:'#c5a576', cove:'#ffd395'
+  paints:['#384c62','#554454','#756657','#615754'], plaster:'#51505a', stone:'#766d66', walk:'#22495b', metal:'#c5a576', cove:'#ffd395'
 };
 const foyer = { front: finishKit.paints[3] };
 const rooms = ['Land and Tide','In Passing','Human Geometry'].map((name,row)=>({
@@ -34,7 +35,7 @@ function placeFrame({number,width,height}, row, wall, x, z, n) {
   // Studio edits the east bay as part of the middle row. Visitors and
   // rendering use the physical room, including its numbered centre print.
   if(row===1 && x>middleWidth)row=4;
-  Object.assign(p, {row,wall,x,z,n,width,height});
+  Object.assign(p, {row,wall,x,y:row===4 ? canopyHangY : eye,z,n,width,height});
   hangings.push(p);
   return p;
 }
@@ -49,7 +50,7 @@ function hang(row, wall, numbers, x0,z0, x1,z1, maxSize=535, maxHeight=368) {
 }
 const a=left+door, b=right-door, c=right+door;
 const B=2*(run+thick), M=run+thick, E=M+run;
-// Studio [{"row":2,"name":"Spiral and Stone","ids":[1,23,3],"x":0,"z":12675,"X":0,"Z":9085,"w":649,"h":449,"scale":1},{"row":2,"name":"Built for Speed","ids":[5,4,6],"x":1675,"z":8880,"X":4625,"Z":8880,"w":603,"h":396,"scale":1},{"row":2,"name":"Built for Speed","ids":[8,9,7],"x":5640,"z":8880,"X":9360,"Z":8880,"w":603,"h":396,"scale":1},{"row":2,"name":"Lines of Flight","ids":[10,12,11],"x":9600,"z":9057,"X":9600,"Z":12703,"w":590,"h":464,"scale":1},{"row":2,"name":"City Light","ids":[13,15,14,17,16,19,20],"x":9410,"z":12880,"X":1735,"Z":12880,"w":620,"h":415,"scale":1},{"row":1,"name":"On the Wing","ids":[24,25,26,27,28,29],"x":0,"z":8330,"X":0,"Z":4550,"w":448,"h":340,"scale":1},{"row":1,"name":"In Good Company","ids":[33],"x":0,"z":4440,"X":780,"Z":4440,"w":440,"h":330,"scale":1},{"row":1,"name":"In Good Company","ids":[34,36,35,68,37],"x":1620,"z":4440,"X":4680,"Z":4440,"w":480,"h":338,"scale":1},{"row":1,"name":"In Good Company","ids":[38],"x":5520,"z":4440,"X":6300,"Z":4440,"w":440,"h":330,"scale":1},{"row":1,"name":"Over the Rooftops","ids":[31],"x":6300,"z":4610,"X":6300,"Z":5700,"w":640,"h":447,"scale":1},{"row":1,"name":"Over the Rooftops","ids":[32],"x":6300,"z":7180,"X":6300,"Z":8270,"w":608,"h":415,"scale":1},{"row":1,"name":"Last Light","ids":[21,22,40,39],"x":4680,"z":8440,"X":1620,"Z":8440,"w":500,"h":346,"scale":1},{"row":1,"name":"Big Sur","ids":[66],"x":9380,"z":5818,"X":9380,"Z":7178,"w":852,"h":566,"scale":1},{"row":0,"name":"Weather in Silver","ids":[43,45,44],"x":0,"z":3820,"X":0,"Z":180,"w":642,"h":420,"scale":1},{"row":0,"name":"The High Road","ids":[51,47,48,49,50,52,54],"x":236,"z":0,"X":9364,"Z":0,"w":640,"h":416,"scale":1},{"row":0,"name":"Last Light on Water","ids":[55,56,57],"x":9600,"z":180,"X":9600,"Z":3820,"w":640,"h":425,"scale":1},{"row":0,"name":"Along the Tide Line","ids":[58,59,60],"x":9380,"z":4000,"X":5640,"Z":4000,"w":615,"h":399,"scale":1},{"row":0,"name":"Along the Tide Line","ids":[61,62,63],"x":4614,"z":4000,"X":1686,"Z":4000,"w":615,"h":399,"scale":1},{"row":0,"name":"The Sierra","ids":[64],"x":3200,"z":2000,"s":-1,"w":705,"h":455,"scale":1},{"row":0,"name":"The Sierra","ids":[65],"x":3200,"z":2000,"s":1,"w":705,"h":455,"scale":1},{"row":0,"name":"Pacific Dusk","ids":[53],"x":6400,"z":2000,"s":-1,"w":705,"h":455,"scale":1},{"row":0,"name":"Pacific Dusk","ids":[67],"x":6400,"z":2000,"s":1,"w":705,"h":455,"scale":1}]
+// Studio [{"row":2,"name":"Spiral and Stone","ids":[1,23,3],"x":0,"z":12675,"X":0,"Z":9085,"w":649,"h":449,"scale":1},{"row":2,"name":"Built for Speed","ids":[5,4,6],"x":1675,"z":8880,"X":4625,"Z":8880,"w":603,"h":396,"scale":1},{"row":2,"name":"Built for Speed","ids":[8,9,7],"x":5640,"z":8880,"X":9360,"Z":8880,"w":603,"h":396,"scale":1},{"row":2,"name":"Lines of Flight","ids":[10,12,11],"x":9600,"z":9057,"X":9600,"Z":12703,"w":590,"h":464,"scale":1},{"row":2,"name":"City Light","ids":[13,15,14,17,16,19,20],"x":9410,"z":12880,"X":1735,"Z":12880,"w":620,"h":415,"scale":1},{"row":1,"name":"On the Wing","ids":[24,25,26,27,28,29],"x":0,"z":8330,"X":0,"Z":4550,"w":448,"h":340,"scale":1},{"row":1,"name":"In Good Company","ids":[33],"x":0,"z":4440,"X":780,"Z":4440,"w":440,"h":330,"scale":1},{"row":1,"name":"In Good Company","ids":[34,36,35,68,37],"x":1620,"z":4440,"X":4680,"Z":4440,"w":480,"h":338,"scale":1},{"row":1,"name":"In Good Company","ids":[38],"x":5520,"z":4440,"X":6300,"Z":4440,"w":440,"h":330,"scale":1},{"row":1,"name":"Over the Rooftops","ids":[31],"x":6300,"z":4610,"X":6300,"Z":5700,"w":640,"h":447,"scale":1},{"row":1,"name":"Over the Rooftops","ids":[32],"x":6300,"z":7180,"X":6300,"Z":8270,"w":608,"h":415,"scale":1},{"row":1,"name":"Last Light","ids":[21,22,40,39],"x":4680,"z":8440,"X":1620,"Z":8440,"w":500,"h":346,"scale":1},{"row":1,"name":"Big Sur","ids":[66],"x":9380,"z":5818,"X":9380,"Z":7178,"w":962,"h":640,"scale":1},{"row":0,"name":"Weather in Silver","ids":[43,45,44],"x":0,"z":3820,"X":0,"Z":180,"w":642,"h":420,"scale":1},{"row":0,"name":"The High Road","ids":[51,47,48,49,50,52,54],"x":236,"z":0,"X":9364,"Z":0,"w":640,"h":416,"scale":1},{"row":0,"name":"Last Light on Water","ids":[55,56,57],"x":9600,"z":180,"X":9600,"Z":3820,"w":640,"h":425,"scale":1},{"row":0,"name":"Along the Tide Line","ids":[58,59,60],"x":9380,"z":4000,"X":5640,"Z":4000,"w":615,"h":399,"scale":1},{"row":0,"name":"Along the Tide Line","ids":[61,62,63],"x":4614,"z":4000,"X":1686,"Z":4000,"w":615,"h":399,"scale":1},{"row":0,"name":"The Sierra","ids":[64],"x":3200,"z":2000,"s":-1,"w":705,"h":455,"scale":1},{"row":0,"name":"The Sierra","ids":[65],"x":3200,"z":2000,"s":1,"w":705,"h":455,"scale":1},{"row":0,"name":"Pacific Dusk","ids":[53],"x":6400,"z":2000,"s":-1,"w":705,"h":455,"scale":1},{"row":0,"name":"Pacific Dusk","ids":[67],"x":6400,"z":2000,"s":1,"w":705,"h":455,"scale":1}]
 hang(2,"Spiral and Stone",[1,23,3],0,12675,0,9085,649,449);
 hang(2,"Built for Speed",[5,4,6],1675,8880,4625,8880,603,396);
 hang(2,"Built for Speed",[8,9,7],5640,8880,9360,8880,603,396);
@@ -62,7 +63,7 @@ hang(1,"In Good Company",[38],5520,4440,6300,4440,440,330);
 hang(1,"Over the Rooftops",[31],6300,4610,6300,5700,640,447);
 hang(1,"Over the Rooftops",[32],6300,7180,6300,8270,608,415);
 hang(1,"Last Light",[21,22,40,39],4680,8440,1620,8440,500,346);
-hang(1,"Big Sur",[66],9380,5818,9380,7178,852,566);
+hang(1,"Big Sur",[66],9380,5818,9380,7178,962,640);
 hang(0,"Weather in Silver",[43,45,44],0,3820,0,180,642,420);
 hang(0,"The High Road",[51,47,48,49,50,52,54],236,0,9364,0,640,416);
 hang(0,"Last Light on Water",[55,56,57],9600,180,9600,3820,640,425);
@@ -219,7 +220,7 @@ function smallSculptures(write, startWork) {
 
 const obstacles = [sculpture, ...smallWorks];
 
-// Start in In Passing. Keep the featured print shortcut inside the arch.
+// Start in In Passing. Keep the featured print shortcut beneath the canopy.
 const hallStart = {x:interactive.x0-1600, z:interactive.z0+500};
 let {x,z} = hallStart, yaw = Math.atan2(interactive.x0-x,z-interactive.z0), pitch = 0;
 
@@ -317,12 +318,14 @@ let walkOverview = false, galleryZoom = 1;
 function focalLength() {
   let lens = normalLens();
   // Only the overview shortcut uses a wide lens. Ease back to the visitor's
-  // ordinary view when leaving the threshold. Portrait phones keep their lens.
+  // ordinary view when leaving the threshold. Frame the centre three on
+  // portrait screens and the five forward-facing pictures on wide screens.
   if (walkOverview) {
     const d = Math.hypot(x - roomStart(), z - interactive.z0) / 715;
     const q = Math.min(1, Math.max(0, (innerWidth / innerHeight - 1.04) / .49));
+    const overview = innerWidth * (.72 - .32*q*q*(3-2*q));
     if (d >= 1) walkOverview = false;
-    else lens -= Math.max(0, lens - innerWidth * .34) * q*q*(3-2*q) * (1-d*d*(3-2*d));
+    else lens -= Math.max(0, lens - overview) * (1-d*d*(3-2*d));
   }
   return lens * (entrance?.zoom ?? galleryZoom);
 }
@@ -363,7 +366,7 @@ function pickPhoto(ray, includeLabel = true) {
     if (angle >= -1e-5) continue;
     const d = ((p.x - x) * nx + (p.z - z) * nz + 20) / angle;
     if (d <= 0 || d >= nearest) continue;
-    const h = cameraHeight + ray.dy * d - eye;
+    const h = cameraHeight + ray.dy * d - p.y;
     const w = (x + ray.dx * d - p.x) * nz - (z + ray.dz * d - p.z) * nx;
     const label = includeLabel && w > p.width / 2 + 18 && w < p.width / 2 + 138 && h >= -p.height / 2 && h <= -p.height / 2 + 50;
     if (!label && (Math.abs(h) > p.height / 2 || Math.abs(w) > p.width / 2)) continue;
@@ -585,7 +588,9 @@ function viewingSpot(p) {
   const inset = wide && innerHeight < 1020 ? mapWidth + 42 : 16;
   const labelFit = (p.width / 2 + 140 - offset) * lens / (side - inset);
   const pictureFit = Math.max(p.width / (innerWidth * .79), p.height / (innerHeight * .54)) * lens;
-  const limit = p.row !== 4 ? 915 : p.x === interactive.front ? 1100 : 1010;
+  // On narrow screens allow space for the larger centre print and its card.
+  const centreLimit = wide ? 1100 : 1190;
+  const limit = p.row !== 4 ? 915 : p.x === interactive.front ? centreLimit : 1010;
   const distance = Math.min(limit, Math.max(510, pictureFit, labelFit + 5));
   return { offset, distance };
 }
@@ -597,7 +602,7 @@ function preparePrintView(p) {
   const { offset, distance } = viewingSpot(p);
   const [nx, , nz] = p.n;
   selectedPhoto = p.slot;
-  pitch = 0;
+  pitch = Math.atan2(p.y - eye, distance);
   return {
     x: p.x + distance * nx + offset * nz,
     z: p.z + distance * nz - offset * nx,
@@ -732,7 +737,7 @@ function museumGuests() {
       function spot(frame) {
         // Stagger the trio against each angled wall so the silhouettes
         // stay separate from the doorway, even with the portrait lens.
-        const gap=frame.row===4 ? (frame===from?1000+i*95:960+i*45)
+        const gap=frame.row===4 ? (frame===from?1140+i*65:980+i*40)
           : standOff+(height<260?-105:i*42);
         const [nx,,nz]=frame.n;
         return [frame.x+nx*gap+nz*offset,frame.z+nz*gap-nx*offset];
@@ -1366,7 +1371,7 @@ function architecture() {
       ceiling - 42,
       c[2]
     ], n, off);
-    const sin = off / Math.hypot(off, ceiling - eye - 62), cos = Math.sqrt(1 - sin * sin);
+    const sin = off / Math.hypot(off, ceiling - c[1] - 62), cos = Math.sqrt(1 - sin * sin);
     const axis = add(scale(vert, cos), n, sin);
     block(add(mount, vert, 16), 17, 38, 15, dark, 12, 0, n);
     const head = add(mount, vert, -16);
@@ -1375,7 +1380,7 @@ function architecture() {
 
   function picture(p, i) {
     const n = p.n, u = rt(n);
-    const w = p.width, h = p.height, c = [p.x, eye, p.z];
+    const w = p.width, h = p.height, c = [p.x, p.y, p.z];
     const atFrame = (a, b, d)=>add(add(add(c, u, a), vert, b), n, d);
     // One continuous front surface per artwork. The mat, bevel and
     // print share a depth and a filtered edge. No competing depth layers.
@@ -1574,7 +1579,7 @@ function architecture() {
     tube(scale(add(a,b),.5),axis,R,S,l,r,color,type,count);
   }
   roomId=4;
-  interactive.build({face,flat,block,lamp,picture,letters,add,rt,scale,east,west,vert,eye,quad,oculus,triangle});
+  interactive.build({face,flat,block,picture,letters,add,rt,east,west,vert,triangle});
   furnishings.length=0;
   furnishings.push({...interactive.projection,room:4});
   const mark=faces.length;
@@ -1721,7 +1726,7 @@ uniform vec3 eyePos;
 uniform vec3 pixel; // inverse frame size and vertical offset of the current strip
 uniform float mirror;
 uniform float blendDetail;
-uniform sampler2D previousArt,detailArt,lightmap,plaster, limestone, art, lettering, pool;
+uniform sampler2D wallInk,previousArt,detailArt,lightmap,plaster, limestone, art, lettering, pool;
 uniform float reflectionBias;
 ${window.printShimmer}
 
@@ -1996,6 +2001,38 @@ vec3 floorFinish(vec3 illumination,float theta){
 
 void main(){
  int type=int(M.x+.5);
+ // Through the Frame ceiling, light fittings, suspended sheets and cove.
+ if(type==41||type==42){
+   vec2 v=P.xz-vec2(8160.,6440.);
+   float grain=texture(plaster,P.xz/226.).r-.5;
+   float a=atan(v.y,v.x);
+   float falloff=exp(-max(0.,length(v)/570.-1.)*6.);
+   vec3 paint=type==41 ? C*(.82+.75*grain)+vec3(.082,.060,.039)*falloff
+                       : C*(.71+.28*cos(3.*a-.51)+.18*sin(8.*a)+.27*cos(a)+grain*.57);
+   outputColor=vec4(paint,1.);return;
+ }
+ if(type==48||type==49){
+   vec3 V=normalize(vec3(eyePos.x,eyePos.y*mirror,eyePos.z)-P);
+   vec3 n=normalize(N);
+   if(dot(n,V)<0.)n=-n;
+   vec3 r=reflect(-V,n);
+   vec2 plan=P.xz-vec2(8160.,6440.);
+   float grain=texture(carving,P/86.).r-.5;
+   float edge=min(940.-abs(plan.x),466.-abs(plan.y));
+   float lip=exp(-abs(edge)/91.);
+   if(type==49){
+     float cove=exp(-abs(P.y-1098.)/71.);
+     vec3 stone=vec3(.54,.60,.62)+vec3(.43,.207,.025)*lip;
+     if(P.y<1210.)stone=vec3(.53,.45,.37)+vec3(.52,.39,.24)*cove;
+     outputColor=vec4(stone+.13*grain,1.);return;
+   }
+   float sheen=pow(max(0.,dot(r,normalize(vec3(-.53,.65,.72)))),8.);
+   float key=clamp(dot(n,normalize(vec3(-.7,-.77,.55))),0.,1.);
+   vec3 tint=C*(.60+.54*key+.14*grain+.14*sin((P.x+P.y+P.z)/93.));
+   tint+=vec3(.70,.84,.89)*(.33*sheen+.168*pow(1.-max(0.,dot(n,V)),3.));
+   tint+=vec3(.28,.15,.052)*lip;
+   outputColor=vec4(film(tint),1.);return;
+ }
  if(type>=25){outputColor=vec4(material(type),1.);return;}
  if(type>=21){outputColor=vec4(objectFinish(type),1.);return;}
  if(type==19||type==20){sculpture(type-16);return;}
@@ -2063,31 +2100,38 @@ void main(){
   float fine=texture(plaster,plan.yx/125.).r-.5;
   col*=.995+.71*grit+.41*fine;
   col+=vec3(.009,.007,.004)*(1.-theta);
-  if(M.y==-1.){
-   // Soft spill from the fluted bronze reveals, with a dark field behind the print.
-   float x=abs((UV.x-.5)*M.z),y=P.y;
-   float arch=length(vec2(x,max(0.,y-379.)));
-   float rim=exp(-abs(619.-arch)/40.);
-   float crown=exp(-abs(619.-arch)/116.)*smoothstep(360.,905.,y);
-   vec2 beam=vec2((x-310.)/268.,(y-740.)/358.);
-   float spot=exp(-dot(beam,beam));
-   col=(C*(.56+.56*spot+.32*crown)+vec3(1.,.68,.38)*(.24*rim+.05*crown+.045*spot))
-       *(.99+.74*grit+.44*fine)*(.53+.47*smoothstep(0.,145.,y));
-   if(arch>645.)col=vec3(.106,.084,.073)*(.98+.13*cos(x*.45)+1.1*grit+.41*fine);
-  }else if(M.y>=1024.){
-   // Each photo has a directional wash and a recessed lighting track.
-   float along=(UV.x-.5)*M.z+58.;
-   float radius=294.+.167*(840.-P.y);
-   vec2 beam=vec2(along/radius,(P.y-568.)/368.);
-   float spot=exp(-dot(beam,beam));
-   float cove=exp(-abs(P.y-1004.)/80.)+.38*exp(-abs(P.y-48.)/38.);
-   float joint=.66+.34*smoothstep(0.,125.,M.z*min(UV.x,1.-UV.x));
-   vec2 extent=vec2(floor(M.y/1024.),mod(M.y,1024.))*.5;
-   vec2 delta=abs(vec2(along-2.,P.y-311.))-extent;
-   float shadow=1.-.52*exp(-length(max(delta,vec2(0.)))/23.);
-   vec3 wash=vec3(.66+.16*smoothstep(0.,230.,P.y))+vec3(1.,.88,.72)*(.76*spot+.92*cove);
-   col=(C*wash+vec3(1.,.66,.34)*cove*.052)*joint*shadow*(.99+.66*grit+.35*fine);
+  if(M.y==-2.){
+   // Through the Frame has one continuous wall lit by the seven print positions.
+   float spot=0.,shadow=1.;
+   float width=212.+.26*(1030.-P.y);
+   ${interactive.tour.map(p=>`{
+     float dx=distance(P.xz,vec2(${p.x.toFixed(1)},${p.z.toFixed(1)}));
+     vec2 beam=vec2(dx/width,(P.y-637.)/350.);
+     spot+=exp(-dot(beam,beam));
+     vec2 delta=abs(vec2(dx,P.y-${(p.y-18).toFixed(1)}))-vec2(${p.width.toFixed(1)},${p.height.toFixed(1)})*.5;
+     shadow*=1.-.60*exp(-length(max(delta,vec2(0.)))/22.);
+   }`).join('')}
+   float lip=exp(-abs(P.y-1033.)/78.);
+   float base=exp(-abs(P.y-39.)/54.);
+   vec3 wash=vec3(.62+.14*smoothstep(0.,235.,P.y))+vec3(1.,.89,.72)*(1.39*spot+.73*lip);
+   float textureGrain=texture(plaster,(P.xy+vec2(abs(P.z-6440.),0.))/520.).r-.5;
+   col=(C*wash+vec3(1.,.66,.34)*(.042*lip+.040*base))*shadow*(.99+.63*textureGrain);
    if(afterDark)col*=.82;
+   if(P.x<7100.&&normal.x>0.){
+     float offset=P.z-6440.;
+     float dx=offset-sign(offset)*1150.;
+     float dy=P.y-501.;
+     vec2 plate=vec2(.5-dx/844.,.5-dy/675.);
+     vec2 beam=vec2(dx/343.,(dy-77.)/346.);
+     float lamp=exp(-dot(beam,beam));
+     col+=lamp*vec3(.054,.079,.094);
+     vec2 uv=vec2(.5*plate.x+(offset>0.?0.:.5),plate.y);
+     vec4 inkSample=texture(wallInk,uv);
+     if(all(lessThan(abs(plate-.5),vec2(.50)))){
+       float density=clamp(.74+textureGrain*1.2+grain*.06+.13*lamp,.0,1.);
+       col=col*(1.-inkSample.a*density)+inkSample.rgb*density;
+     }
+   }
   }
  }else if(type==2){
   vec2 st=plan/vec2(464.,315.);
@@ -2129,15 +2173,9 @@ void main(){
    float fresnel=pow(1.-theta,3.);
    vec2 screen=clamp((gl_FragCoord.xy+vec2(0.,pixel.z))*pixel.xy+vec2(vein)*.014,.002,.998);
    vec3 ref=textureLod(pool,screen,2.95+reflectionBias+vein*4.-fresnel).rgb;
-   vec3 tint=afterDark?vec3(.25,.25,.29):vec3(.64,.54,.46);
+   vec3 tint=afterDark?vec3(.20,.21,.23):vec3(.54,.46,.37);
    float poolLight=.11*exp(-abs(radius-545.)/136.);
    col=mix(tint*brightness+poolLight*vec3(.9,.81,.62),ref,(.16+.38*fresnel)*(1.-.76*seam));
-   // Flush brass inlay at the foot of the arch, filtered at grazing angles.
-   vec2 local=P.xz-vec2(${interactive.front.toFixed(1)},${interactive.z0.toFixed(1)});
-   float r=length(local),aa=max(.45,.6*fwidth(r));
-   float band=stroke(r-618.,3.4,aa)+stroke(r-645.,1.35,aa);
-   col+=vec3(.076,.044,.022)*exp(-abs(r-545.)/180.);
-   col=mix(col,vec3(.55,.39,.23)+.22*ref+vein,band*min(1.,2./aa)*step(local.x,0.));
   }else {col=floorFinish(light,theta); if(afterDark)col*=vec3(.73,.75,.82);}
  }else if(type==13){
   col=C*.91;
@@ -2158,6 +2196,7 @@ void main(){
     if (name) gl.uniform1i(gl.getUniformLocation(program, name), i);
   });
   gl.uniform1i(gl.getUniformLocation(program, 'previousArt'), 8);
+  gl.uniform1i(gl.getUniformLocation(program, 'wallInk'), 12);
   const split = gl.getUniformLocation(program, 'thresholds');
   gl.uniform4f(split, bands[0] + thick / 2, bands[1] + thick / 2, depth, left);
   return {
@@ -2196,6 +2235,12 @@ function loadMaterials(gl, wallLights) {
     }
     return tex;
   }
+  // Units 10 and 11 are reserved for bloom.
+  const ink = window.drawCameraStencils();
+  gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,true);
+  texture(12,ink);
+  gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false);
+  ink.width=ink.height=1;
   const neutral = texture(1);
   bind(8, neutral);
   const assets = [0, 2, 3].map((i)=>({
@@ -2254,6 +2299,9 @@ function uploadSigns(gl, texture, model) {
   atlas.width = atlasWidth;
   atlas.height = atlasHeight;
   const ctx = atlas.getContext('2d');
+  const family = document.defaultView?.getComputedStyle(document.documentElement)
+    .getPropertyValue('--museum-type').trim() || 'system-ui, Arial, sans-serif';
+  const lettering = (size, weight = 500) => 'small-caps ' + weight + ' ' + size + 'px ' + family;
   let sx = 0, sy = 0, rh = 0;
   const titles = model.faces.filter((q)=>q.text);
   const alreadySet = new Map();
@@ -2261,7 +2309,8 @@ function uploadSigns(gl, texture, model) {
   function extent({ text }) {
     if (text.sign) return [2040, 574];
     if (text.gallerySign) return [1290, 238];
-    if (text.guideSign) return [668, 180];
+    // Pack the return sign beside the 1290px entrance sign on the same row.
+    if (text.guideSign) return [736, 180];
     if (text.chapter != null) return [560, 96];
     if (text.feature) return [776, 174];
     return [232, 96];
@@ -2291,7 +2340,7 @@ function uploadSigns(gl, texture, model) {
 
     function line(str, y, font, color, spacing = 0, x = w / 2, max = w * .96) {
       ctx.fillStyle = color;
-      ctx.font = 'small-caps ' + font;
+      ctx.font = font;
       ctx.letterSpacing = spacing + 'px';
       ctx.fillText(str, x, y, max);
     }
@@ -2305,21 +2354,20 @@ function uploadSigns(gl, texture, model) {
         for (let j = -66; j <= 66; j++) ctx.lineTo(w / 2 + j, 48 + i * 14 + 4.5 * Math.sin(j * .125));
         ctx.stroke();
       }
-      line('Step ' + interactive.name, 158, '500 74px Arial, sans-serif', '#fff6e4', 8);
+      line('Step ' + interactive.name, 158, lettering(74), '#fff6e4', 8);
     } else if (t.guideSign) {
-      line('Main galleries', 53, '500 26px Arial, sans-serif', '#edc889', 4);
-      line(rooms[1].name, 118, '500 53px Arial, sans-serif', '#fff8e6', 6);
+      line('A 3D experience with the Canon R5', 68, lettering(38), '#fff8e6', 2);
+      line('Step inside the photos', 120, lettering(27), '#d6e4e6', 4);
     } else if (t.feature) {
       // Match the museum's small caps and fit the entire line without stretching it.
-      const titleFont = size => '600 '+size+'px -apple-system, BlinkMacSystemFont, system-ui, "Helvetica Neue", Arial, sans-serif';
-      ctx.font = 'small-caps '+titleFont(68);
+      ctx.font = lettering(68);
       ctx.letterSpacing = '2px';
       const fit = Math.min(1, w * .94 / ctx.measureText(t.feature.title).width);
       // Scale after fitting so even long side-wall titles shrink by a quarter.
       const scale = interactive.prints.includes(t.feature) ? fit * .75 : fit;
-      line(t.feature.title, 70, titleFont(68 * scale), '#fff4dd', 2 * scale);
+      line(t.feature.title, 70, lettering(68 * scale), '#fff4dd', 2 * scale);
       const place = (t.location ?? t.feature.wall).toUpperCase();
-      line(place, 139, '500 23px Arial, sans-serif', '#e5bd83', 9);
+      line(place, 139, lettering(23), '#e5bd83', 9);
       const inset = Math.max(121, ctx.measureText(place).width / 2 + 34);
       ctx.fillStyle='#bc925d';
       for (const s of [-1,1]) ctx.fillRect(w/2+s*(inset+45)-45,137,90,1.6);
@@ -2328,15 +2376,15 @@ function uploadSigns(gl, texture, model) {
       ctx.shadowOffsetY = 5;
       ctx.shadowOffsetX = 1;
       ctx.shadowColor = '#2825214a';
-      line($('guideTitle').textContent, 231, '500 86px Arial, sans-serif', ink, 6);
+      line($('guideTitle').textContent, 231, lettering(86), ink, 6);
       ctx.shadowColor = 'transparent';
-      line($('byline').textContent, 390, '500 52px Arial, sans-serif', ink, 12);
+      line($('byline').textContent, 390, lettering(52), ink, 12);
     } else if (t.label != null) {
       // Balance two short lines instead of squeezing long titles into one.
       const title = photos[t.label].title;
-      const font = '600 18px Arial, sans-serif';
+      const font = lettering(18, 600);
       ctx.textAlign = 'left';
-      ctx.font = 'small-caps ' + font;
+      ctx.font = font;
       ctx.letterSpacing = '1.25px';
       const cuts = Array.from(title.matchAll(/ (?=[A-Za-z])/g), (m)=>m.index);
       const distance = (i)=>Math.abs(i - title.length / 2);
@@ -2347,9 +2395,9 @@ function uploadSigns(gl, texture, model) {
       } else {
         line(title, 32, font, '#191b1d', 1.25, 14, 204);
       }
-      line('Nathan Olsson', 73, '500 14px Arial, sans-serif', '#424449', 1.6, 14, 204);
+      line('Nathan Olsson', 73, lettering(14), '#424449', 1.6, 14, 204);
     } else if (t.chapter != null) {
-      line(rooms[t.chapter].name, 48, '500 43px Arial, sans-serif', ink, 5);
+      line(rooms[t.chapter].name, 48, lettering(43), ink, 5);
     }
     ctx.restore();
   }
@@ -2602,7 +2650,7 @@ function uploadGeometry(gl, model, sculptureMesh) {
       const [nx, , nz] = p.n;
       const half = (p.width - 42) / 2;
       const print = {
-        p, first: at / stride, count: 6, x: q.c[0], y: eye, z: q.c[2],
+        p, first: at / stride, count: 6, x: q.c[0], y: q.c[1], z: q.c[2],
         rx: Math.abs(nz) * half, ry: (p.height - 42) / 2, rz: Math.abs(nx) * half
       };
       emit(q);
@@ -2823,7 +2871,7 @@ function adaptivePrints(gl, texture, mobile) {
   // Measure the print in actual drawing-buffer pixels for texture selection.
   function projectedLength(v, p, facing, ahead) {
     const pixels = v.F * view.width / innerWidth;
-    const depth = Math.max(24, ahead * v.cp + (eye - v.height) * v.sp);
+    const depth = Math.max(24, ahead * v.cp + (p.y - v.height) * v.sp);
     return pixels * Math.max(p.height - 42, (p.width - 42) * Math.min(1, facing / depth)) / depth;
   }
 
@@ -2852,7 +2900,7 @@ function adaptivePrints(gl, texture, mobile) {
       // Use the real door jambs, both ends of each divider and the foyer columns.
       // An edge may be visible through a passage even if the center is hidden.
       const clear = [0, -.96, .96].some(k=>{
-        const ray = { dx: (dx + k * g.rx) / dist, dy: (eye - v.height) / dist, dz: (dz + k * g.rz) / dist };
+        const ray = { dx: (dx + k * g.rx) / dist, dy: (g.y - v.height) / dist, dz: (dz + k * g.rz) / dist };
         return visibleTo(ray, dist);
       });
       if (!clear) continue;
@@ -3107,7 +3155,7 @@ function makeInterior() {
       const dx = p.x + 20 * p.n[0] - x, dz = p.z + 20 * p.n[2] - z;
       const q = Math.min(1, t / .68), aim = q * q * (3 - 2 * q);
       heading += angleDelta(Math.atan2(dx, -dz) - yaw) * aim;
-      tilt *= 1 - aim;
+      tilt += (Math.atan2(p.y - eyeHeight, Math.hypot(dx,dz)) - tilt) * aim;
       // A portrait on a wide screen opens onto a wider world. Limit the
       // crop so the doorway doesn't appear to rush backwards on entry.
       const fit = innerHeight / (p.height - 42);

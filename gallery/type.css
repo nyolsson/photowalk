@@ -1,8 +1,12 @@
-/* Keep the bottom-left movement panels and their inherited fonts intact.
-   Override the component font shorthands without changing sizes or weights. */
-body :where(*):not(:where(#museum, #museum > footer, #stage,
-    #walkControls, #walkControls *, #dock, #dock *)) {
-  font-family: -apple-system,BlinkMacSystemFont,system-ui,"Helvetica Neue",Arial,sans-serif !important;
+:root {
+  /* Also used for the canvas lettering in gallery/museum.js. */
+  --museum-type: -apple-system, BlinkMacSystemFont, system-ui, "Helvetica Neue", Arial, sans-serif;
+}
+
+/* Keep the same small caps in the museum, walks and controls even where
+   component font shorthands set individual sizes and weights. */
+body, body :where(*) {
+  font-family: var(--museum-type) !important;
   font-variant-caps: small-caps !important;
   text-transform: none !important;
 }

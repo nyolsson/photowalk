@@ -3,19 +3,22 @@ window.createInteractiveGallery = function({photos, place, exhibits, kit, displa
   const name = 'Through the Frame';
   const cut=600, top=790, ceiling=1080, start=x0+thick, far=width, span=run/2;
   const pos=(u,y,d)=>[start+d,y,z0+u];
-  // Three faceted bays on each side of a forward-set centre wall. Its
-  // hanging belongs to the numbered catalogue, so never place it twice.
+  // Studio places the numbered centre print. The room adds three bays on
+  // each side, with the back wall just behind the centre frame.
   const centre=photos.filter(p=>p.row===4);
-  const front=centre[0]?.x ?? far-220, half=752, back=front+74;
+  const front=centre[0]?.x ?? far-220, half=752, back=front+12;
   const arrival={x:front-1340,z:z0,yaw:Math.PI/2};
-  const path = [[-1420,0],[-1680,740],[-1925,1670],[-1650,2530],[-half,back-start]];
+  // (u, d) measures lateral offset and depth from the doorway. Straight
+  // segments set the frame planes and collision limits. The plaster rounds
+  // their corners without changing the alignment of any print.
+  const path = [[-1540,0],[-1680,132],[-1940,1165],[-1895,2350],[-half,back-start]];
   path.push(...path.slice().reverse().map(([u,d])=>[-u,d]));
   const planes=path.slice(1).map(([u1,d1],i)=>{
     const [u,d]=path[i], length=Math.hypot(u1-u,d1-d);
     return {d:(d+d1)/2,u:(u+u1)/2,length,n:[(u-u1)/length,0,(d1-d)/length]};
   });
   // Looking in from In Passing, negative u is to the visitor's left.
-  // Keep the six Index cards in order. The arrow tour also visits the arch.
+  // The six Index cards remain in order. The tour includes the centre print.
   const sequence = ['arches-after-dark','the-golden-path','beyond-the-parapet',
     'pantheon','spanish-steps','colosseum-at-blue-hour'];
   // Locations travel with the walk when the room is rehung. The gallery
@@ -29,10 +32,16 @@ window.createInteractiveGallery = function({photos, place, exhibits, kit, displa
   const prints=sequence.map((key,i)=>{
     const item=exhibits.find(e=>e.id===key);
     const p=photos.find(f=>f.title===item.photo);
-    const plane=planes[i<3 ? i+1 : i+2], {d,u,n,length}=plane;
+    const plane=planes[i<3 ? i+1 : i+2], {n,length}=plane;
+    // Slide the innermost pair toward the centre along their own walls.
+    if(i===2 || i===3){
+      const slide=i===2 ? 72 : -72;
+      plane.d+=slide*n[2];
+      plane.u-=slide*n[0];
+    }
     const [pw,ph] = displaySizes[p.id];
-    const frame=place(p.id+1,4,name,start+d-58*n[2]+n[0]*12,z0+u+58*n[0]+n[2]*12,n,
-      Math.min(length-274,620),ph>pw?475:412);
+    const frame=place(p.id+1,4,name,start+plane.d+n[0]*12,z0+plane.u+n[2]*12,n,
+      Math.min(length-245,670),ph>pw?480:445);
     plane.frame=frame;
     plane.location=locations[key];
     return frame;
@@ -49,19 +58,15 @@ window.createInteractiveGallery = function({photos, place, exhibits, kit, displa
   const outline = path.map(([u,d])=>[start+d,z0+u]);
   outline.splice(5,0,[front,z0-half],[front,z0+half]);
   const projection={x:(front+far)/2,z:z0,rx:(far-front)/2,rz:half};
-  function build({face,flat,block,lamp,picture,letters,add,rt,scale,east,west,vert,eye,quad,oculus,triangle}){
-    const accent=kit.metal, glow=kit.cove, dark='#171b26';
-    const skin='#292634',mat=27;
-    const inside=kit.walk;
-    // A deep reveal with the same limestone, reveals and letter scale as the public halls.
+
+  function build({face,flat,block,picture,letters,add,rt,east,west,vert,triangle}){
+    const accent=kit.metal, glow=kit.cove, inside=kit.walk;
+    const down=[0,-1,0], tau=Math.PI*2;
+    // The opening has two illuminated reveals. Material parameter -2
+    // selects the room's wall wash and the entrance wall illustrations.
     for(const s of [-1,1]){
       const inward=[0,0,-s];
-      face([x0+thick/2,top/2,z0+s*(cut-0.5)],inward,thick,top,skin,mat);
-      face(pos(s*(cut+Math.abs(path[0][0]))/2,ceiling/2,0),east,Math.abs(path[0][0])-cut,ceiling,inside,1);
-      for(let i=0;i<15;i++){
-        const d=12+i*(thick-24)/14;
-        block([x0+d,top/2,z0+s*(cut-4)],15,top,10,i===0||i===14?accent:skin,i===0||i===14?27:mat,0,inward);
-      }
+      face([x0+thick/2,top/2,z0+s*(cut-0.5)],inward,thick,top,'#1e2a37',0);
       for(const d of [16,thick-16]){
         face([x0+d,top/2,z0+s*(cut-10)],inward,5,top-16,glow,5);
         flat([x0+d,top-10,z0],5,cut*2,false,glow,5);
@@ -69,110 +74,163 @@ window.createInteractiveGallery = function({photos, place, exhibits, kit, displa
       block([x0-5,top/2,z0+s*(cut+16)],31,top,12,accent,27,0,west);
       face([x0-13,top/2,z0+s*(cut+29)],west,3,top,glow,5);
     }
-    flat([x0+thick/2,top,z0],thick,cut*2,false,dark,0);
+    flat([x0+thick/2,top,z0],thick,cut*2,false,'#171b26',0);
     block([x0-5,top+15,z0],2*cut+62,30,12,accent,27,0,west);
     letters([x0-3,958,z0],west,1180,221,{gallerySign:true});
-    face(pos(0,(ceiling+top)/2,0),east,2*cut,ceiling-top,inside,1);
-    letters(pos(0,(ceiling+top)/2,2),east,692,185,{guideSign:true});
-    // Drum of the light well. Its small concentric rebates catch the reflected sky.
-    const ox=8160, radius=710;
-    for (const s of [-1,1]){
-      flat([ox+s*(radius+(1430-radius)/2),ceiling,z0],1430-radius+22,4004,false,inside,18);
-      flat([ox,ceiling,z0+s*(span+radius)/2],2*radius,span-radius,false,inside,18);
-    }
-    oculus(ox,z0,ceiling,radius,null);
-    const count=96;
-    function ring(y,r,h,color,type){
-      for(let k=0;k<count;k++){
-        const at=a=>[ox+Math.cos(a)*r,y,z0+Math.sin(a)*r];
-        const a=at(2*Math.PI*k/count), b=at(2*Math.PI*(k+1)/count);
-        quad(scale(add(a,b),.5),add(b,a,-1),[0,-h,0],color,type);
+    face(pos(0,(ceiling+top)/2,0),east,2*cut,ceiling-top,inside,1,0,-2);
+    face(pos(0,1059,1),east,2*cut,42,'#111822',0);
+    face(pos(0,1037,1.25),east,2*cut,2.8,'#b99870',5);
+    face(pos(0,top+3,1.25),east,2*cut,4,'#a2784e',27);
+    for(const side of [-1,1])face(pos(side*(cut+2),top/2,1.25),east,4,top+10,'#a2784e',27);
+    letters(pos(0,(ceiling+top)/2,2),east,1012,247.5,{guideSign:true});
+
+    function downlight(x,z){
+      const rings=[
+        [27,1079,'#080d14',5], [21,1078,'#78654c',42],
+        [17,1077,'#17181d',5], [11,1076,'#ffdfb2',5]
+      ];
+      for(const [r,y,color,type] of rings){
+        const pt=i=>[x+r*Math.cos(tau*i/24),y,z+r*Math.sin(tau*i/24)];
+        for(let j=0;j<24;j++) triangle([x,y,z],pt(j),pt(j+1),color,type,down);
       }
     }
-    ring(1131,567,106,'#615052',18);
-    ring(1182,563,6,glow,5);
-    ring(1218,563,70,kit.plaster,18);
-    flat([ox,1250,z0],1150,1150,false,'#63687f',6);
-    // The brass section follows a semicircle above the opening and drops
-    // straight to the skirting. The inner lip catches the light from the ring.
-    const atFront=(u,y,depth=0)=>[front-depth,y,z0+u];
-    const height=ceiling/2, spring=379;
-    const moulding=[
-      [611,1,dark,27],[611,24,accent,27],[617,24,glow,5],[621,24,dark,27],
-      [627,24,dark,27],[627,11,'#976e43',27],[643,11,accent,27],[643,20,accent,27],
-      [646,20,dark,27],[646,1]
-    ];
-    const profile=(angle,y)=>moulding.map(([radius,d])=>
-      atFront(radius*Math.cos(angle),y+radius*Math.sin(angle),d));
-    let last=profile(0,0);
-    function sweep(next){
-      for(let j=0;j<moulding.length-1;j++){
-        const [,,c,m]=moulding[j];
-        triangle(last[j],last[j+1],next[j+1],c,m);
-        triangle(last[j],next[j+1],next[j],c,m);
+
+    // Each metal sheet is an elliptical saddle. Rotate its analytic normals
+    // with the surface, then close the edge with a six-unit return.
+    function sheet(origin,w,h,tilt,roll,rotation,color,bend){
+      const ct=Math.cos(tilt), st=Math.sin(tilt);
+      const cr=Math.cos(roll), sr=Math.sin(roll);
+      const c=Math.cos(rotation), s=Math.sin(rotation);
+      function turn(x,y,z){
+        [y,z]=[y*ct-z*st,y*st+z*ct];
+        [x,y]=[x*cr-y*sr,x*sr+y*cr];
+        return [x*c-z*s,y,x*s+z*c];
       }
-      last=next;
-    }
-    for(let i=0;i<=80;i++)sweep(profile(i*Math.PI/80,spring));
-    sweep(profile(Math.PI,0));
-    face(atFront(0,height),west,half*2,ceiling,'#213046',1,0,-1);
-    for(const s of [-1,1]){
-      const side=[0,0,s];
-      face(atFront(s*half,height,(front-back)/2),side,back-front,ceiling,skin,1);
-      for(let j=0;j<7;j++){
-        const u=s*(658+14*j);
-        block(atFront(u,height,9),9,ceiling,18,'#49372b',25,0,west);
-        face(atFront(u+s*4,height,18.3),west,1.4,ceiling,accent,27);
+      function vertex(u,v,depth=0){
+        const lift=bend*(u*u-.46*v*v);
+        const point=add(origin,turn(w*u,lift+depth,h*v));
+        const normal=turn(2*u*bend/w,-1,-.92*v*bend/h);
+        const length=Math.hypot(...normal);
+        return {point,normal:normal.map(x=>x/length)};
       }
-      lamp(atFront(s*320,eye),west,320,ceiling);
-    }
-    block(atFront(0,8,6),1220,16,12,dark,0,0,west);
-    face(atFront(0,16,13),west,1220,2,accent,27);
-    block(atFront(0,ceiling-7,320),978,14,14,dark,12,0,west);
-    for(const p of centre) picture(p,p.id);
-    if(centre.length===1){
-      letters(atFront(0,774,3),west,894,200,{feature:centre[0]});
-    }
-    // Perimeter. Bronze edges, softly washed fields and deep-set framed prints.
-    for (const p of planes){
-      if(p===planes[4])continue; // Behind the projecting wall.
-      const {u,d,n,length,frame}=p, tangent=rt(n);
-      const at=(y,depth=0,t=0)=>add(add(pos(u,y,d),n,depth),tangent,t);
-      // Pass the frame's actual dimensions to the wall shader. The portrait's
-      // soft shadow follows the photograph if the hanging order changes.
-      const frameSize = frame ? Math.round(frame.width)*1024 + Math.round(frame.height) : 0;
-      face(at(ceiling/2),n,length+.3,ceiling,frame?inside:dark,1,0,frameSize);
-      for(const s of [-1,1]){
-        const y=s>0?ceiling-35:22;
-        block(at(y,6),length+2,s>0?70:44,12,dark,0,0,n);
-        face(at(s>0?ceiling-70:44,13),n,length,4,accent,27);
-        face(at(s>0?ceiling-76:48,13),n,length,s>0?3:1.6,glow,5);
+      function bothSides(a,b,c,tone,smooth){
+        triangle(a.point,b.point,c.point,tone,48,smooth ? [a.normal,b.normal,c.normal] : undefined);
+        triangle(c.point,b.point,a.point,tone,48,smooth ? [c.normal,b.normal,a.normal] : undefined);
       }
-      if(!frame){
-        const num=27;
-        for (let j=0;j<num;j++){
-          const sw=length/num, offset=-length/2+(j+.5)*sw;
-          block(at(528,8,offset),sw*.71,954,16,skin,mat,0,n);
-          face(at(528,16.4,offset+sw*.345),n,1.75,954,accent,27);
+      const sides=60, rings=5;
+      function spoke(i){
+        const angle=i*tau/sides, u=Math.cos(angle), v=Math.sin(angle);
+        const row=Array.from({length:rings+1},(_,j)=>vertex(j/rings*u,j/rings*v));
+        row.push(vertex(u,v,6));
+        return row;
+      }
+      let a=spoke(0);
+      for(let i=1;i<=sides;i++){
+        const b=spoke(i);
+        bothSides(a[rings],b[rings],a[rings+1],'#938679',false);
+        bothSides(b[rings],b[rings+1],a[rings+1],'#938679',false);
+        for(let j=1;j<=rings;j++){
+          bothSides(a[j-1],a[j],b[j],color,true);
+          if(j>1)bothSides(b[j],b[j-1],a[j-1],color,true);
         }
-        continue;
+        a=b;
       }
-      // A small reveal between bays emphasizes the change of angle.
-      for (const s of [-1,1]){
-        const t=s*(length/2-20);
-        block(at(527,4,t),14,958,8,dark,0,0,n);
-        face(at(527,8.2,t),n,2,958,accent,27);
+    }
+
+    function canopy(){
+      const ox=8160, edge=466, roofHeight=1212;
+      const roof=(x,z,w,h)=>flat([x,ceiling,z0+z],w,h,false,'#192331',41);
+      roof(ox-1190,0,500,4004);
+      roof(ox+1190,0,500,4004);
+      for(const sign of [-1,1]){
+        roof(ox,sign*(2002+edge)/2,1880,2002-edge);
+        face([ox,1146,z0+sign*edge],[0,0,-sign],1880,132,'#ae9270',49);
+        face([ox+sign*940,1146,z0],[-sign,0,0],edge*2,132,'#ae9270',49);
+        face([ox,1090,z0+sign*(edge-8)],[0,0,-sign],1864,20,'#3c4145',27);
+        face([ox+sign*932,1090,z0],[-sign,0,0],2*edge-16,20,'#3c4145',27);
+        flat([ox,1079,z0+sign*(edge-4)],1880,8,false,'#bea17f',27);
+        flat([ox+sign*936,1079,z0],8,2*edge,false,'#bea17f',27);
       }
-      const center=[frame.x,eye,frame.z];
+      flat([ox,roofHeight,z0],1880,2*edge,false,'#d1c6b7',49);
+      for(const s of [-1,1])downlight(start+376,z0+1150*s);
+
+      const petrol='#105969', inkBlue='#193f54', teal='#32848a', fog='#adcbc8', stone='#8c8c89';
+      // x/z offsets, radii, three angles, colour, curvature and suspension height.
+      const pieces=[
+        [-963,-233,147,187,.22,.1,-.35,inkBlue,28,1111],
+        [-879,140,173,224,-.27,-.12,.22,teal,-28,1052],
+        [-715,286,99,109,.17,.35,0,fog,23,1135],
+        [-628,-172,216,203,.28,-.13,-.48,teal,30,1031],
+        [-400,-321,133,99,.1,.2,-.28,stone,-22,1117],
+        [-396,193,191,233,-.24,.04,.49,petrol,22,1105],
+        [-204,300,116,113,-.39,.17,.3,fog,10,1013],
+        [-138,-108,219,262,-.22,.29,-.62,inkBlue,36,1000],
+        [52,-262,149,149,-.17,-.22,0,stone,33,1114],
+        [147,222,181,217,.32,.11,-.29,teal,-30,1078],
+        [189,23,132,107,-.22,-.37,0,fog,23,989],
+        [405,-174,181,236,-.36,-.09,.18,petrol,-30,1065],
+        [540,215,228,165,.31,.27,.38,inkBlue,31,1033],
+        [690,-54,144,194,.11,-.07,-.48,teal,-24,1130],
+        [800,286,103,126,.27,.34,.62,stone,28,1103],
+        [912,-220,154,200,-.16,.29,.4,fog,-20,1050],
+        [938,110,138,123,.13,-.05,-.25,petrol,12,1056]
+      ];
+      for(const [x,z,w,h,tilt,roll,rotation,color,bend,height] of pieces){
+        const cx=ox+x*.8, cy=height+39, cz=z0+z*.84;
+        sheet([cx,cy,cz],w*.75,h*.74,tilt*.63,roll*.66,rotation,color,bend*.65);
+        block([cx,(cy+roofHeight)/2+1,cz],1.9,roofHeight-cy,1.9,'#514d47',27);
+      }
+    }
+    canopy();
+
+    function display(frame,n,label,width,height,text){
       picture(frame,frame.id);
-      letters(at(eye+frame.height/2+107,3,-58),n,744,167,{feature:frame,location:p.location});
-      for (const s of [-1,1]){
-        const r=add(center,n,20.35);
-        face(add(r,vert,s*(frame.height/2-1.6)),n,frame.width,2.6,accent,27);
-        face(add(r,tangent,s*(frame.width/2-1.6)),n,2.6,frame.height,accent,27);
+      letters(label,n,width,height,text);
+      const rim=add([frame.x,frame.y,frame.z],n,20.35), tangent=rt(n);
+      for(const s of [-1,1]){
+        face(add(rim,vert,s*(frame.height/2-1.6)),n,frame.width,2.6,accent,27);
+        face(add(rim,tangent,s*(frame.width/2-1.6)),n,2.6,frame.height,accent,27);
       }
-      lamp(center,n,372,ceiling);
-      block(at(ceiling-7,384,-58),length*.62,14,14,dark,12,0,n);
+    }
+    for(const p of centre){
+      display(p,west,[p.x+8,p.y+p.height/2+107,z0],784,174,{feature:p});
+      for(const s of [-1,1])downlight(front-148,z0+s*172);
+    }
+
+    // Mirror a single sweep of plaster and continuous skirting around the room.
+    const mix=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t);
+    const trim=(a,b,len)=>mix(a,b,len/Math.hypot(a[0]-b[0],a[1]-b[1]));
+    const arc=(a,b,c,n)=>Array.from({length:n+1},(_,i)=>{
+      const t=i/n;return mix(mix(a,b,t),mix(b,c,t),t);
+    });
+    const [entry,first,mid,end,corner]=path;
+    const rail=[
+      ...arc([-cut,0],entry,first,32),
+      ...arc(trim(mid,first,117),mid,trim(mid,end,117),12),
+      ...arc(trim(end,mid,103),end,trim(end,corner,130),16),
+      ...arc(trim(corner,end,156),corner,[-half+156,back-start],12),
+      [0,back-start]
+    ];
+    for(const s of [-1,1]){
+      for(let i=1;i<rail.length;i++){
+        const [u0,d0]=rail[i-1], [u1,d1]=rail[i];
+        const len=Math.hypot(u1-u0,d1-d0);
+        const n=[(u0-u1)/len,0,s*(d1-d0)/len];
+        const at=(y,t)=>add(pos(s*(u0+u1)/2,y,(d0+d1)/2),n,t);
+        face(at(ceiling/2,0),n,len+.25,ceiling,inside,1,0,-2);
+        face(at(19,1),n,len+.3,38,'#0e151d',0);
+        face(at(39,1.25),n,len+.36,2.8,'#916e47',27);
+        face(at(1059,1),n,len+.3,42,'#111822',0);
+        face(at(1037,1.25),n,len+.36,2.8,'#b99870',5);
+      }
+    }
+
+    for(const {u,d,n,frame,location} of planes){
+      if(!frame)continue;
+      const label=add(pos(u,frame.y+frame.height/2+107,d),n,3);
+      display(frame,n,label,744,167,{feature:frame,location});
+      const mark=add(pos(u,ceiling,d),n,384);
+      downlight(mark[0],mark[2]);
     }
   }
   return {name,x0,z0,cut,top,start,far,front,prints,tour,projection,arrival,contains,clear,outline,build};

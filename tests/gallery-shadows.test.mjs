@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { runInNewContext } from 'node:vm';
-import { catalogPath, collectionFor, renderWalls } from '../scripts/catalog-core.mjs';
+import { catalogPath, collectionFor, renderWalls, roomWalks } from '../scripts/catalog-core.mjs';
 import { read } from '../scripts/catalog.mjs';
 
 const museum = read('gallery/museum.js');
@@ -13,8 +13,7 @@ function section(start,end) {
 }
 
 // Use the real wall packing and only the footprint header of the lightmap.
-function gallery(addPanels = false) {
-  const catalog = JSON.parse(read(catalogPath));
+function gallery(addPanels = false, catalog = JSON.parse(read(catalogPath))) {
   const collection = collectionFor(catalog);
   if (addPanels) {
     // A future edition may already use these panels. Keep all its prints in
@@ -39,7 +38,7 @@ function gallery(addPanels = false) {
     renderWalls(section('const { photoTitles,','const keys ='),catalog.walls),
     section('function architecture()', 'function createProgram('),
     section('const atlasWidth = 2048, atlasHeight','function sculptureGeometry('),
-    '({model:architecture(),hallTour,changedWallLights,wallLightPixels,uploadSigns,document})'
+    '({model:architecture(),hallTour,interactive,changedWallLights,wallLightPixels,uploadSigns,document})'
   ].join('\n'),{window:{museumCollection:collection},document});
 }
 
@@ -105,6 +104,69 @@ test('both faces of optional Human Geometry panels get separate tiles without di
       assert.equal(frames[0].width>frames[0].height,q.n[0]<0);
     }
   }
+});
+
+test('the complete lettering atlas fits the R5 sign, titles and placards in sans-serif small caps',()=>{
+  const {model,document,uploadSigns} = gallery();
+  const lines = [], positions = new Map();
+  const css = read('gallery/type.css');
+  const family = css.match(/--museum-type:\s*([^;]+);/)[1];
+  assert.match(family, /,\s*sans-serif$/);
+  assert.match(css, /font-variant-caps:\s*small-caps/);
+  const brush = {
+    save(){},restore(){},translate(){},fillRect(){},beginPath(){},lineTo(){},stroke(){},
+    measureText(){return {width:150};},
+    fillText(text,x,y){
+      lines.push(text);
+      positions.set(text,{x,y,size:parseFloat(this.font.match(/[\d.]+px/)[0])});
+      assert.match(this.font,/^small-caps /);
+      assert.ok(this.font.endsWith(family));
+    }
+  };
+  document.createElement = ()=>({getContext:()=>brush});
+  document.getElementById = id=>({textContent:id});
+  document.defaultView = {getComputedStyle:()=>({getPropertyValue:key=>{
+    assert.equal(key,'--museum-type');
+    return family;
+  }})};
+  uploadSigns({pixelStorei(){}},()=>{},model);
+  assert.equal(lines.filter(text=>text==='A 3D experience with the Canon R5').length,1);
+  assert.equal(lines.filter(text=>text==='Step inside the photos').length,1);
+  const title = positions.get('A 3D experience with the Canon R5');
+  const caption = positions.get('Step inside the photos');
+  assert.equal(title.x,caption.x);
+  assert.ok(caption.y>title.y && caption.size<title.size);
+  assert.ok(!lines.includes('Main galleries'));
+  assert.ok(model.faces.filter(q=>q.text).every(q=>q.letter));
+});
+
+test('Through the Frame raises all seven prints and spaces their facing edges evenly',()=>{
+  // Keep the original formats in slot order even after Studio swaps photographs.
+  const catalog = JSON.parse(read(catalogPath));
+  const sizes = [[4300,2868],[4300,2867],[3200,2134],[4000,2667],[2048,1366],[4300,2867]];
+  for (const {print,slot} of roomWalks(catalog)) catalog.prints[print-1].size = sizes[slot-1];
+  const centre = catalog.walls.find(w=>w.row===1 && w.x>6300);
+  Object.assign(centre,{w:962,h:640,scale:1});
+  catalog.prints[centre.ids[0]-1].size = [4300,2847];
+
+  const {model,interactive} = gallery(false,catalog);
+  const faces = model.faces.filter(q=>q.hanging);
+  const prints = interactive.tour.map(p=>faces.find(q=>q.hanging===p));
+  assert.equal(prints.length,7);
+  assert.equal(faces.filter(q=>q.roomId===4).length,7);
+  for (const q of prints) {
+    assert.equal(q.hanging.y,426,q.hanging.title);
+    assert.equal(q.c[1],426,q.hanging.title);
+  }
+  for (const q of faces) if (q.roomId!==4) assert.equal(q.c[1],330,q.hanging.title);
+
+  // Measure between the rendered corners in plan, including the frame depth.
+  const edge = ({c,r},side)=>[c[0]+side*r[0]/2,c[2]+side*r[2]/2];
+  const gaps = prints.slice(1).map((q,i)=>{
+    const [x,z] = edge(prints[i],1), [X,Z] = edge(q,-1);
+    return Math.hypot(X-x,Z-z);
+  });
+  assert.ok(Math.max(...gaps)-Math.min(...gaps)<1,'edge gaps: '+gaps.join(', '));
 });
 
 test('Through the Frame shrinks fitted side titles by 25% and keeps the centre and location lines',()=>{

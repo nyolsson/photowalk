@@ -77,7 +77,7 @@ test('guest clock is independent of rendering and stops outside active museum vi
   assert.equal(timers.size,0);
 });
 
-test('Through the Frame has one moving trio left of the arch that clears on approach and exit',()=>{
+test('Through the Frame has one moving trio left of the centre print that clears on approach and exit',()=>{
   const {env,run,visible,timers,build}=museum();
   const model=build();
   run('blockers').push(...model.faces.filter(q=>[1,2,17].includes(q.type) && q.d[1]<0));

@@ -304,41 +304,8 @@ window.buildAfterlight = function (api) {
     }
   }
 
-  function eclipse() {
-    room(4);
-    const x=8160,z=6440;
-    // Suspended, concentric aperture with six luminous sectors. Each carries a
-    // different phase of the same small fluctuation used over the walls.
-    arc(x,z,[[668,946,bronze,27],[673,948,black,27],[673,977,nickel,27],[608,977,
-      honey,5],[608,943,graphite,27],[668,946]],104);
-    arc(x,z,[[487,917,honey,5],[489,923,gunmetal,27],[489,944,black,27],[434,944,
-      core,5],[434,919,core,5],[447,917,black,27],[487,917]],104);
-    for(let j=0;j<6;j++){
-      const t=TAU*(j+.5)/6;
-      const station=u=>polar(x,z,t+(u-.5)*(PI/3-.062),556,933);
-      pathSection(station,18,[
-        [-13,-8,core,5],[13,-8,honey,5],[13,1,bronze,27],[13,7,black,27],
-        [-13,7,bronze,27],[-13,1,honey,5],[-13,-8]
-      ],t);
-      const a=t-PI/6;
-      for(const u of [0,1]) {
-        const end=station(u);
-        rod(end,polar(x,z,a+u*PI/3,556,945),4,bronze,27,6);
-      }
-      rod(polar(x,z,a,480,929),polar(x,z,a,633,961),5,bronze,27,6);
-      rod(polar(x,z,a,640,977),polar(x,z,a,746,1082),4,bronze,27,6);
-      for(let i=0;i<8;i++){
-        const at=a+TAU*i/48;
-        const start=polar(x,z,at,i?635:613,944);
-        const end=polar(x,z,at,663,944);
-        rod(start,end,i?2.1:3.5,i?bronze:core,i?27:5,6);
-      }
-    }
-  }
-
   foyer();
   geometry();
   passing();
   tide();
-  eclipse();
 };

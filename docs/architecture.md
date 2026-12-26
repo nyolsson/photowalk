@@ -19,7 +19,7 @@ The registry includes exact titles for compatibility with [placard matching](../
 
 ## What visitors see
 
-Visitors start in **In Passing** facing the “Step Through the Frame” doorway. The Keyhole (66) is visible through the opening. The centre wall is authored in Studio’s middle row, east of the In Passing doorway. The renderer assigns it to physical room 4. The same wall coordinates set the featured shortcut, the arch, the map outline and the collision boundary. The threshold still gives a wide view of all seven walks.
+Visitors start in **In Passing** facing the “Step Through the Frame” doorway. The Keyhole (66) is visible through the opening. The centre wall is authored in Studio’s middle row, east of the In Passing doorway. The renderer assigns it to physical room 4. The same wall coordinates set the featured shortcut, the centre display, the map outline and the collision boundary. The shortcut frames five photographs on wide displays and the centre three on phones. Turn left or right to see the outer bays.
 
 The numbered Index follows `mainSequence`, including the centre print. Its featured card leads to the same hanging. Six walks occupy the angled bays and the separate Index strip. Arches After Dark and Colosseum at Blue Hour flank the room. Each of the seven photographs has a title and location above its frame. Inside the exhibition, `interactive.tour` inserts the centre print between slots 3 and 4 for the arrow keys. In the three traditional halls, `hallTour` follows 61 prints, including the walks for Split Decision in Human Geometry and Around the Bend in In Passing.
 
