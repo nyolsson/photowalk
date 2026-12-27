@@ -1479,9 +1479,6 @@ dialog::backdrop {
       #guide .guideReminder { margin-top: 6px; }
     }
 
-/* Shared Through the Frame icon. */
-#openWalks svg,#guideWalks svg { color:var(--ui-accent); flex:none; }
-#openWalks { background:rgba(26,30,36,.86); border-color:#b5c1cb55; }
 #walkSection { max-width:920px; margin:12px auto 0; padding:0 18px; }
 #featuredWalk:not([hidden]) {
   display:flex; align-items:center; width:100%; gap:clamp(10px,2vw,20px); text-align:left;
@@ -1504,21 +1501,17 @@ dialog::backdrop {
 #walkStrip .thumb { width:100%; height:auto; aspect-ratio:3/2; object-fit:contain; background:#1a1a1e; border-radius:4px; }
 #walkStrip small { margin-top:-5px; color:#cbb796; font-size:.92em; letter-spacing:.035em; }
 #walkStrip button:hover { color:var(--ui-accent); }
-#guide .guideActions #guideWalks { flex:1.45; background:#373d43; border-color:#758293; color:var(--ink); }
-#guide .guideActions #guideWalks:hover { background:#454c53; }
 @media(max-width:630px){
   #walkSection { padding:0 12px; margin-top:6px; }
   #walkStrip { grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px 9px; }
   #walkStrip button { font-size:12px; gap:5px; }
   #guide .guideActions { flex-wrap:wrap; }
-  #guide .guideActions #guideWalks { order:3; flex-basis:100%; }
 }
 @media(max-width:400px) {
   header .row { gap:6px; }
   header .pill { padding:0 10px; font-size:13px; gap:6px; }
 }
 @media(max-width:350px) {
-  #openIndex svg,#openWalks svg { display:none; }
   #allWalks { font-size:12px; }
 }
 

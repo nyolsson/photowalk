@@ -89,7 +89,6 @@ export function checkGallery(catalog, read) {
   // Run the production room buttons and position indicator in museum coordinates.
   const plan = get('#plan'), drawing = get('mapDrawing');
   plan.getBoundingClientRect = ()=>({left:20,width:43});
-  get('openWalks').lastElementChild = element('span');
   run(section(museum,'const blockers =', '// One visitor preference') +
       section(museum,'function travel(', 'function walkToFloor(') +
       section(museum,'const angleDelta =','\n') + '\n' +
@@ -119,7 +118,13 @@ export function checkGallery(catalog, read) {
   context.innerHeight=720;
   run('refitRoom()');
   assert(run('pathTo({x:left,z:depth}).length'),'Route around the worktable to Human Geometry');
-  run('visitGallery(); returnToHall(); map()');
+  const backToHall = get('backToHall');
+  assert.equal(backToHall.hidden,true,'No room shortcut in the Study header');
+  run('visitGallery(); map()');
+  assert.equal(backToHall.hidden,false,'In Passing exit available at The Keyhole');
+  backToHall.onclick();
+  run('map()');
+  assert.equal(backToHall.hidden,true,'Hide the exit after returning to the hall');
   assert.equal(get('mapLocation').textContent,'In Passing','Return from Through the Frame');
   assert(run(`(() => {
     const ray = rayAt(innerWidth/2,innerHeight/2);
@@ -166,6 +171,7 @@ export function checkGallery(catalog, read) {
       button.onclick({detail:1,clientX});
       run('map()');
       assert.equal(get('mapLocation').textContent,names[id],'Map destination for '+names[id]);
+      assert.equal(backToHall.hidden,id!==4,'Show the return button only in Through the Frame');
       assert.equal(button['aria-current'],'location');
       assert.equal(plan.children.filter(b=>b['aria-current']).length,1);
       if(id===5){

@@ -1586,6 +1586,8 @@ window.onblur = stopInput;
 // Doorways are slightly wider on the drawing to survive the small scale.
 function createPlan() {
   const drawing = $('mapDrawing'), caption = $('mapLocation'), hint = $('mapHint');
+  const backToHall = $('backToHall');
+  backToHall.onclick = returnToHall;
   drawing.setAttribute('viewBox', '0 0 ' + width + ' ' + end);
   function shape(tag, attrs) {
     const node = document.createElementNS('http://www.w3.org/2000/svg', tag);
@@ -1682,6 +1684,7 @@ function createPlan() {
       timer = setTimeout(()=>caption.classList.toggle('arrival',false),1450);
     }
     current = room;
+    backToHall.hidden = room !== 4;
     buttons[room].setAttribute('aria-current','location');
     floors.forEach((floor,i)=>floor.classList.toggle('here',i === room));
     caption.textContent = destinations[room][0];
@@ -1689,21 +1692,12 @@ function createPlan() {
 }
 
 const showRoom = createPlan(), compass = $('compass');
-let mappedX, mappedZ, mappedYaw, mappedAction;
+let mappedX, mappedZ, mappedYaw;
 function map() {
-  const action = inGallery() ? 'In Passing' : interactive.name;
-  if (x === mappedX && z === mappedZ && yaw === mappedYaw && action === mappedAction) return;
+  if (x === mappedX && z === mappedZ && yaw === mappedYaw) return;
   mappedX = x;
   mappedZ = z;
   mappedYaw = yaw;
-  const link = $('openWalks');
-  if (mappedAction !== action) {
-    mappedAction = action;
-    link.lastElementChild.textContent = action;
-    const label = inGallery() ? 'Return to In Passing' : 'Visit The Keyhole in ' + interactive.name;
-    link.setAttribute('aria-label',label);
-    link.title=label;
-  }
   showRoom(currentRoom());
   compass.style.left = x/width*100+'%';
   compass.style.top = z/end*100+'%';
@@ -5212,7 +5206,6 @@ function showGuide(welcome = false, touch = primaryTouch()) {
   $('moreGuide').querySelector('summary').textContent = welcome ? 'More tips' : 'More controls';
   describeControls(touch);
   $('moreGuide').open = false;
-  $('guideWalks').hidden=welcome;
   guide.classList.toggle('welcome', welcome);
   updateScreenControl();
   $('guideAction').textContent = welcome ? 'Enter gallery' : 'Resume visit';
@@ -5448,8 +5441,6 @@ function openList() {
   index.scrollTop = 0;
 }
 $('guideIndex').onclick = $('openIndex').onclick = openList;
-$('guideWalks').onclick = visitGallery;
-$('openWalks').onclick = () => inGallery() ? returnToHall() : visitGallery();
 $('exitIndex').onclick = ()=>index.close();
 const pairs = window.createPairShow({
   index, photos, printNotes, thumbnail, showPhoto, stopInput,
