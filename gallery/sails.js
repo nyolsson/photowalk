@@ -86,13 +86,6 @@ vec3 sailRoom(int type){
  float day=sunAngle.z;
  float grain=texture(plaster,(P.xz+vec2(0.,P.y))/390.).r-.5;
  if(type==60){
-   if(n.z>.9){
-     vec3 light=LM.x<0.?vec3(.31):texture(lightmap,LM).rgb*(255./150.);
-     light=mix(light,vec3(dot(light,vec3(.27,.62,.11))),.5);
-     float falloff=smoothstep(M.y-70.,soffit-74.,P.y);
-     vec3 wash=C*mix(light,vec3(.182),falloff)+C*vec3(.14,.122,.089)*day;
-     return (wash+grain*.24)*contact(soffit-P.y);
-   }
    float wash=exp(-max(0.,aperture(P.xz,0.))/360.);
    return hallCeiling(C+grain*.22+vec3(.049,.032,.017)*wash*(.45+.55*day),grain);
  }
@@ -232,7 +225,7 @@ vec4 sailGlass(){
 
 // Indexed, double-sided sheets. Only the narrow cut faces need extra vertices.
 // The two passes share a VAO, with no updates to the geometry while walking.
-window.createSails = function(gl,program,bind,bandHeight,throughOpening) {
+window.createSails = function(gl,program,bind,bandHeight) {
   const {leaves,point}=window.humanGeometry;
   const vertices=[], indices=[], stride=11;
   const sub=(a,b)=>a.map((v,i)=>v-b[i]);
@@ -329,7 +322,9 @@ window.createSails = function(gl,program,bind,bandHeight,throughOpening) {
     gl.uniform4f(scale,1/w,strip?1/rows:1/h,height/rows,strip?h/rows:1);
   }
   function draw(v,mirror,w,h,row,dest,strip){
-    const visible=panels.filter(p=>v.visible(p,mirror) && throughOpening(p));
+    // The glass can be seen over the low divider as well as through
+    // either doorway. The camera tests the full height of each sheet.
+    const visible=panels.filter(p=>v.visible(p,mirror));
     if(!visible.length)return;
     const first=visible[0].first, last=visible[visible.length-1];
     const end=last.first+last.count;

@@ -21,11 +21,11 @@ const gallery=runInNewContext([
   section('function viewingSpot(', 'function approach('),
   section('function mapRoom(', 'function roomStart('),
   section('function architecture()', 'function createProgram('),
-  section('function uploadGeometry(', 'function adaptivePrints('),
+  section('function sculptureGeometry(', 'function adaptivePrints('),
   'let galleryZoom,walkOverview,selectedPhoto,innerWidth,innerHeight; function stopInput(){} function schedule(){}',
   'const walls=window.createExhibitWalls({photos,visit:{url(){}}});',
   '({model:architecture(),furnishings,hangings,clear,clearSegment,pathTo,preparePrintView,',
-  '  uploadGeometry,look(X,Z,yaw=0,bottom=0,top=1){x=X;z=Z;innerWidth=1280;innerHeight=720;return camera(640,330,yaw,0,bottom,top)},',
+  '  sculptureGeometry,uploadGeometry,look(X,Z,yaw=0,bottom=0,top=1){x=X;z=Z;innerWidth=1280;innerHeight=720;return camera(640,330,yaw,0,bottom,top)},',
   '  land(east,w,h){innerWidth=w;innerHeight=h;mapRoom(2,east);return {x,z}}})'
 ].join('\n'),{window,atob,navigator:{connection:{saveData:true}},document:{
   querySelector(){},getElementById(){return {append(){}}},createElement(){return {style:{},setAttribute(){}}}
@@ -92,7 +92,7 @@ test('glass stays overhead, uses two indexed passes and copies only a visible ma
       draws++;
     }
   },{get:(o,k)=>o[k]??(()=>{})});
-  const glass=window.createSails(gl,{},()=>{},(w,h)=>h,()=>true);
+  const glass=gallery.sculptureGeometry(gl,{},()=>{},(w,h)=>h);
   const stride=11;
   assert(vertices.length/stride<65536 && vertices.every(Number.isFinite));
   assert(indices.every(i=>i<vertices.length/stride));
@@ -108,6 +108,10 @@ test('glass stays overhead, uses two indexed passes and copies only a visible ma
   glass.draw(view,-1,800,400,0,null,false);
   glass.draw({visible:()=>false},1,800,400,0,null,false);
   assert.deepEqual([draws,blits],[4,1]);
+  // From the middle of the aisle, neither doorway is directly ahead.
+  // The top of the glass should still be visible over the divider.
+  glass.draw(gallery.look(3150,4620,Math.PI),1,800,400,0,null,false);
+  assert.deepEqual([draws,blits],[6,2]);
   glass.dispose();
 });
 
@@ -123,6 +127,17 @@ test('retired light wells preserve baked tile addresses and the old vertex bake 
   assert(baked>0 && stream!==baked && stream!==baked+headings,'review the vertex order before reusing furnitureShade');
 });
 
+test('the Built for Speed divider ends at the stone cap with open space above both doors',()=>{
+  const fronts=faces.filter(q=>!q.tri && q.c[2]===8880 && q.type===1 && q.d[1]===-795);
+  assert.equal(fronts.length,3);
+  const caps=faces.filter(q=>q.c[2]===8660 && q.c[1]===795 && q.type===2 && q.d[2]===440);
+  assert.equal(caps.length,3);
+  const filler=faces.filter(q=>!q.tri && q.c[2]>=8440 && q.c[2]<=8880 &&
+    q.c[0]-Math.abs(q.r[0])/2<6300 && Math.abs(q.r[0])>0 &&
+    q.c[1]+Math.abs(q.d[1])/2>795 && q.c[1]-Math.abs(q.d[1])/2<1400);
+  assert.equal(filler.length,0,'no plaster or backing panel between the low wall and the ceiling');
+});
+
 test('room partitions preserve partial sightlines, reflected views and the gap above low walls',()=>{
   const box={x:3100,y:330,z:8000,rx:35,ry:30,rz:20};
   const solid=gallery.look(3100,10400);
@@ -130,19 +145,20 @@ test('room partitions preserve partial sightlines, reflected views and the gap a
   assert(!solid.visible(box,-1));
   assert(solid.visible({...box,y:40},-1),'the reflected ray crosses the divider below floor level');
   assert(solid.visible({...box,z:8880}),'do not clip a section straddling the wall itself');
+
+  assert(solid.visible({...box,y:1150}),'over the car prints toward In Passing');
+  const reverse=gallery.look(3100,6720,Math.PI);
+  assert(!reverse.visible({...box,z:9400}));
+  assert(reverse.visible({...box,z:9400,y:1150}),'over the wall toward Human Geometry');
   for(const x of [1200,5100]){
     const v=gallery.look(x,10400);
     assert(v.visible({...box,x}));
     assert(v.visible({...box,x:x+680}),'part of the section shows through the door');
     assert(!v.visible({...box,x:x+800}));
     const farther=gallery.look(x,10900);
-    assert(!farther.visible({...box,x,y:1150}),'behind the lintel');
-    assert(farther.visible({...box,x,y:1150},-1),'the reflection fits beneath the lintel');
+    assert(farther.visible({...box,x,y:1150}),'open all the way up above the door');
+    assert(farther.visible({...box,x,y:1150},-1),'the reflection stays visible through the door');
   }
-  const reverse=gallery.look(1200,6720,Math.PI);
-  assert(reverse.visible({...box,x:1200,z:9400}));
-  assert(!reverse.visible({...box,x:1200,z:9400,y:1100}),'the lintel also faces In Passing');
-  assert(reverse.visible({...box,x:1200,z:8670,y:1100}),'in front of the inset lintel');
   const low=gallery.look(3100,5960);
   assert(!low.visible({...box,z:3560}));
   assert(low.visible({...box,z:3560,y:1150}),'the Land and Tide ceiling clears the low wall');

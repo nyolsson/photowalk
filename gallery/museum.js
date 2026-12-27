@@ -7,7 +7,7 @@ const $ = (id)=>document.getElementById(id);
 // One coordinate system drives the floor, the shelves, the map and movement.
 const width = 9600, run = 4000, thick = 440, depth = 3 * run + 2 * thick, entry = depth + thick, end = entry + 2500;
 const partitionHeight = 795, eye = 330, door = 420, left = 1200, middleWidth = 6300, right = middleWidth - left;
-const hallHeight = 1400, lintelInset = 16, canopyHangY = eye + 96;
+const hallHeight = 1400, canopyHangY = eye + 96;
 const bands = [run, run * 2 + thick, depth];
 const finishKit = {
   paints:['#384c62','#554454','#adcbc8'], plaster:'#51505a', stone:'#766d66', walk:'#22495b', metal:'#c5a576', cove:'#ffd395'
@@ -1359,22 +1359,10 @@ function architecture() {
       flat([span+thick/2,top+224,Z],thick,2*cut,false,finishKit.stone,18,-1);
     }
     if(row===0)galleryWall(0,width,B,south,H);
-    else for (const [lo,hi] of spans(B-thick)){
-      const lower=galleryWall(lo,Math.min(hi,span),B,south);
-      if(row===2){
-        // Continue the existing pools of light above the prints. The new
-        // plaster borrows the last row of the wall tile below it.
-        face([(lo+hi)/2,(H+partitionHeight)/2,B],south,hi-lo,H-partitionHeight,
-             front,60,0,partitionHeight).spill=lower;
-      }
-    }
+    // Both shared dividers end at the stone cap. Only the foyer end
+    // of Human Geometry has a full-height wall above its entrance.
+    else for (const [lo,hi] of spans(B-thick))galleryWall(lo,Math.min(hi,span),B,south);
     if(row===2){
-      const y=(H+partitionHeight)/2;
-      face([width/2,y,B-lintelInset],north,width,H-partitionHeight,dark);
-      for(const x of [left,right]){
-        face([x,y,B],south,door*2,H-partitionHeight,front,60,0,partitionHeight);
-        flat([x,partitionHeight,B-lintelInset/2],2*door,lintelInset,false,dark);
-      }
       galleryWall(0,left-door,E,north,H);
       galleryWall(left+door,width,E,north,H);
       wall([left,(jambTop+H)/2,E],north,2*door,H-jambTop);
@@ -2741,9 +2729,7 @@ function sculptureGeometry(gl, program, bind, bandHeight) {
     gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
   }
   surfaceGrain();
-  const divider = [bands[1] + thick];
-  return window.createSails(gl, program, bind, bandHeight,
-    box=>z >= divider[0] - 48 || throughDoors(box,divider));
+  return window.createSails(gl, program, bind, bandHeight);
 }
 
 // The floor spans three rooms. Keep it independent of all other room batches.
@@ -2787,7 +2773,7 @@ function uploadGeometry(gl, model) {
 
   const worldSpace = new Set([22, 33, 37, 38, 39, 48]);
   function emit(q) {
-    if (q.vertexNormals && (q.uv || worldSpace.has(q.type)) && !q.w && !q.lightPanel && !q.spill) {
+    if (q.vertexNormals && (q.uv || worldSpace.has(q.type)) && !q.w && !q.lightPanel) {
       // Smooth triangles use unit axes and no baked tile. Their materials
       // use either explicit coordinates or world space. Inventing UVs at
       // each corner would prevent sharing the latter across triangles.
@@ -2807,10 +2793,10 @@ function uploadGeometry(gl, model) {
       const uv = q.uv?.[corner];
       const u = q.letter ? (q.letter[0] + a * q.letter[2]) / atlasWidth : a;
       const v = q.letter ? (q.letter[1] + b * q.letter[3]) / atlasHeight : b;
-      const light = q.lightPanel || q.spill || q;
+      const light = q.lightPanel || q;
       const uAxis = q.lightPanel ? 2 : 0, vAxis = q.lightPanel ? 1 : 2;
       const lu = q.lightPanel ? clampUV((p[uAxis] - light.c[uAxis]) / light.r[uAxis] + .5) : a;
-      const lv = q.lightPanel ? clampUV((p[vAxis] - light.c[vAxis]) / light.d[vAxis] + .5) : q.spill ? 0 : b;
+      const lv = q.lightPanel ? clampUV((p[vAxis] - light.c[vAxis]) / light.d[vAxis] + .5) : b;
       const s = light.w ? (light.x + .5 + lu * (light.w - 1)) / model.width : -1;
       const t = light.w ? (light.y + .5 + lv * (light.h - 1)) / model.height : -1;
       const dir = q.vertexNormals ? q.vertexNormals[corner] : q.smooth ? q.smooth[a] : n;
@@ -2975,36 +2961,33 @@ function camera(F, height, yaw, pitch, bottom = 0, top = 1) {
       hi = Math.min(hi, (left + door - x) / distance);
     }
   }
-  // Land and Tide has a low divider. Human Geometry has a lintel
-  // over both doors, set back from the divider on the In Passing side.
+  // Both gallery dividers leave the space above the cap open.
   const partitions = [];
   for (const band of [bands[0], bands[1]]) {
     const forward = z < band - margin;
     if (!forward && z <= band + thick + margin) continue;
     const face = forward ? band : band + thick;
-    const tall = band === bands[1];
-    const lintel = tall && forward ? band + thick - lintelInset : face;
     const fromMiddle = face === bands[0] + thick || face === bands[1];
     const span = fromMiddle ? middleWidth : width;
     const open = centre=>inLens({x:centre, y:0, z:face, rx:door, ry:partitionHeight, rz:0}, 1);
     partitions.push({
-      sign: forward ? 1 : -1, near: Math.abs(face - z), far: Math.abs(lintel - z),
-      start: 0, end: span, height: tall ? hallHeight : partitionHeight,
+      sign: forward ? 1 : -1, distance: Math.abs(face - z),
+      start: 0, end: span, height: partitionHeight,
       west: open(left), east: open(right)
     });
   }
   // The entrance to Through the Frame is perpendicular to those doors.
   const sideWall = x < middleWidth - margin && {
-    near: middleWidth - x, far: middleWidth - x, height: hallHeight,
+    distance: middleWidth - x, height: hallHeight,
     start: bands[0] + thick / 2, end: bands[1] + thick / 2
   };
   function blocked(wall, box, eyeY, dx, dz) {
     const side = wall === sideWall;
     const distance = side ? dx : dz * wall.sign, radius = side ? box.rx : box.rz;
-    if (distance - radius <= wall.far) return false;
-    // Project the entire box onto the wall, including the inset lintel.
+    if (distance - radius <= wall.distance) return false;
+    // Project the entire box onto the near face of the wall.
     // With the virtual eye below the floor, rays can pass under the wall.
-    const near = wall.near / (distance + radius), far = wall.far / (distance - radius);
+    const near = wall.distance / (distance + radius), far = wall.distance / (distance - radius);
     const low = box.y - eyeY - box.ry, high = box.y - eyeY + box.ry;
     const bottom = eyeY + low * (low < 0 ? far : near);
     const top = eyeY + high * (high > 0 ? far : near);
@@ -3017,7 +3000,6 @@ function camera(F, height, yaw, pitch, bottom = 0, top = 1) {
       return bottom > interactive.top + .1 || hi < interactive.z0 - interactive.cut - .1 ||
              lo > interactive.z0 + interactive.cut + .1;
     }
-    if (bottom > partitionHeight + .1) return true;
     if (wall.west && hi >= left - door - .1 && lo <= left + door + .1) return false;
     if (wall.east && hi >= right - door - .1 && lo <= right + door + .1) return false;
     return true;
@@ -3041,9 +3023,9 @@ function camera(F, height, yaw, pitch, bottom = 0, top = 1) {
 
 // Cull an exhibit only when its entire footprint misses both doorways.
 // The low walls never hide an adjacent ceiling, so keep those tests separate.
-function throughDoors(box, planes = bands) {
+function throughDoors(box) {
   const dz = box.z - z;
-  for (const band of planes) {
+  for (const band of bands) {
     const plane = dz > 0 ? band : band + thick;
     const dist = (plane - z) * Math.sign(dz);
     if (dist <= 0 || dist >= Math.abs(dz) - box.rz) continue;
