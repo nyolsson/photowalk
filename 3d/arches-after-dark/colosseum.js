@@ -113,10 +113,15 @@ window.romeColosseum = function romeColosseum(T,scene,uniforms) {
   geo.setAttribute('baySample',new T.Float32BufferAttribute(baySamples,3));
   geo.setAttribute('tone',new T.Float32BufferAttribute(tones,1));
   geo.setIndex(indices);
+  // Blend the projected sky and the fading print over the same margins.
+  const skyMargins = `
+    const float nightTop=.085, duskTop=.13, duskSide=.09;
+  `;
   // Use the original clouds only inside the clear portion of each lens.
   // Everywhere else, sample a continuous, gently stratified sky in world
   // directions. It has neither an azimuth seam nor a pole at the zenith.
   const atmosphere = `
+    ${skyMargins}
     uniform sampler2D printA, printB;
     uniform mat4 lensA, lensB;
     uniform float phase;
@@ -127,16 +132,7 @@ window.romeColosseum = function romeColosseum(T,scene,uniforms) {
     float blueB(vec3 p){
       return smoothstep(.19,.34,p.b)*smoothstep(.038,.115,p.b-p.g)*smoothstep(.06,.18,p.b-p.r);
     }
-    // A tall screen sees past the top of the negative. Carry the colour
-    // of the last clear strip up into the sky. Soften the grain as the
-    // strip stretches. The roof in 02 nearly reaches the top edge.
-    vec2 skyStrip(vec2 uv,float depth) {
-      float over=max(0.,uv.y-1.);
-      return vec2(uv.x+.1*over,min(1.,uv.y)-depth*over/(depth+over));
-    }
-    // A colour key at infinity cuts a second, stationary silhouette into
-    // the clouds. Fade entirely within clear sky in the *sampled* UVs,
-    // leaving room for filtering on both the entry and full-size prints.
+    // Keep the fade clear of the skyline on both preview and full maps.
     float clearNight(vec2 uv) {
       // 02 has a lamp on the left and only 4% sky above the highest pier.
       float side=smoothstep(.062,.121,min(uv.x,1.-uv.x));
@@ -147,7 +143,7 @@ window.romeColosseum = function romeColosseum(T,scene,uniforms) {
     }
     float clearDusk(vec2 uv) {
       // 41 has unobstructed cloud above v=.819 on the west and .494
-      // over the lower galleries. Keep the open sky at both margins.
+      // over the lower galleries.
       float high=.65+.204*smoothstep(.04,.285,uv.x);
       float west=(1.-smoothstep(.0,.066,uv.x))*smoothstep(.33,.49,uv.y);
       float low=.525-.218*smoothstep(.791,.975,uv.x);
@@ -206,10 +202,8 @@ window.romeColosseum = function romeColosseum(T,scene,uniforms) {
         dark+=vec3(.18,.056,.048)*duskGlow*exp(-h*6.)*veil*glow;
         vec4 f=lensA*vec4(dir,0.);
         vec2 q=.5+.5*f.xy/max(.1,f.w);
-        vec2 strip=skyStrip(q,.026);
-        vec3 pa=texture2D(printA,strip,3.*smoothstep(1.,1.042,q.y)).rgb;
-        float weight=step(.1,f.w)*(1.-smoothstep(.983,1.+.047*span,q.y));
-        dark=mix(dark,pa,weight*clearNight(strip));
+        float weight=step(.1,f.w)*smoothstep(0.,nightTop*span,1.-q.y);
+        dark=mix(dark,texture2D(printA,q).rgb,weight*clearNight(q));
       }
       if(phase>0.) {
         blue=mix(vec3(.113,.151,.307),vec3(.115,.233,.481),smoothstep(.095,.68,h));
@@ -218,17 +212,11 @@ window.romeColosseum = function romeColosseum(T,scene,uniforms) {
         blue*=1.+veil*.9;
         vec4 g=lensB*vec4(dir,0.);
         vec2 r=.5+.5*g.xy/max(.1,g.w);
-        // Keep the clouds on both sides of 41 fixed in the world, all
-        // the way to the edge of the final print. Turn the outer strip
-        // back into the lens and soften it as it leaves the photograph.
-        vec2 strip=skyStrip(r,.13);
-        float side=clamp(strip.x,0.,1.);
-        float over=abs(strip.x-side);
-        strip.x=side+(side-strip.x)*.035/(.035+over);
-        float spill=length(vec2(over,max(0.,r.y-1.)));
-        vec3 pb=texture2D(printB,strip,3.*smoothstep(0.,.091,spill)).rgb;
-        float weight=step(.1,g.w)*(1.-smoothstep(0.,.153*span,spill));
-        blue=mix(blue,pb,weight*clearDusk(strip));
+        // Fade inside both sides of 41. Reflecting the left margin doubles
+        // the bright diagonal cloud over the cypresses as the visitor turns.
+        float side=smoothstep(0.,duskSide*span,min(r.x,1.-r.x));
+        float weight=step(.1,g.w)*side*smoothstep(0.,duskTop*span,1.-r.y);
+        blue=mix(blue,texture2D(printB,r).rgb,weight*clearDusk(r));
       }
       return mix(dark,blue,phase);
     }
@@ -358,6 +346,7 @@ window.romeColosseum = function romeColosseum(T,scene,uniforms) {
         gl_Position=vec4(position.xy,0.,1.);
       }`,
     fragmentShader:`
+      ${skyMargins}
       uniform sampler2D printA,printB;
       uniform vec2 frame;
       uniform float widthRatio;
@@ -366,9 +355,14 @@ window.romeColosseum = function romeColosseum(T,scene,uniforms) {
         vec2 uv=.5+.5*printCoord.xy/printCoord.z;
         vec2 bounds=min(uv,1.-uv);
         float still=smoothstep(.9,1.,abs(frame.y));
-        if(frame.x*widthRatio<=1.50001) bounds.x+=.045*still;
+        // Widen only the sky edges visible inside the viewport. Keep
+        // the street and the edges flush with the screen as photographed.
+        float side=.045, top=.044;
+        if(frame.x*widthRatio<=1.50001) bounds.x+=side*still;
+        else if(frame.y<0.) side=mix(side,duskSide,smoothstep(.25,.5,uv.y));
         if(frame.x<=1.00001) bounds.y+=.095*still;
-        float border=smoothstep(.0,.045,bounds.x)*smoothstep(.0,uv.y<.5 ? .095 : .044,bounds.y);
+        else top=frame.y>0. ? nightTop : duskTop;
+        float border=smoothstep(.0,side,bounds.x)*smoothstep(.0,uv.y<.5 ? .095 : top,bounds.y);
         vec3 rgb=frame.y>0. ? texture2D(printA,uv).rgb : texture2D(printB,uv).rgb;
         gl_FragColor=vec4(rgb,border*abs(frame.y));
         #include <colorspace_fragment>
