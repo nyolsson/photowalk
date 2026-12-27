@@ -132,19 +132,25 @@ test('the curved ceiling shadow stays within 1 cm of both mirrored runs of plast
   assert(gap(0,1420)>1000,'the open centre stays clear');
 });
 
-test('the foyer map landing has a clear route to Human Geometry past all four gear displays',()=>{
+test('the study has two clear approaches to Human Geometry around a single worktable',()=>{
   const {model,foyer,landing,clear,clearSegment} = gallery();
   const galleryLabels = model.faces.filter(q=>q.text?.gear);
   const start = landing(3), hall = landing(2);
   assert.equal(start.x,hall.x);
   assert(start.z>foyer.front && hall.z<foyer.front);
-  assert(clearSegment(start,hall),'automatic route through the doorway');
-  for (let z=start.z;z>=hall.z;z--) assert(clear(start.x,z),'walking at z='+z);
+  const {table}=foyer;
+  assert(!clearSegment(start,hall),'the table interrupts the direct path');
+  assert(table.z-table.rz-foyer.fold.lip>800,'clear landing at the entrance');
+  for(const side of [-1,1]){
+    const x=table.x+side*(table.rx+200);
+    const path=[start,{x,z:start.z},{x,z:table.z-450},{x:start.x,z:table.z-450},hall];
+    for(let i=1;i<path.length;i++) assert(clearSegment(path[i-1],path[i]),'open side aisle '+side);
+  }
 
   // At both breakpoints every deck centre and the full nameplate must be visible.
   for (const [width,height] of [[1280,720],[390,844]]) {
     const eye = landing(3,width,height);
-    assert(clear(eye.x,eye.z) && clearSegment(eye,hall));
+    assert(clear(eye.x,eye.z));
     for (const d of foyer.displays) {
       const plaque = galleryLabels.find(q=>q.text.gear===d.name && q.c[2]>d.z);
       assert(plaque);
@@ -154,26 +160,15 @@ test('the foyer map landing has a clear route to Human Geometry past all four ge
   }
   assert.equal(foyer.displays.length,4);
   assert.equal(new Set(foyer.displays.map(d=>d.name)).size,4);
-  assert.equal(foyer.runners.length,2);
-  const offsets=[];
-  for (const rug of foyer.runners) {
-    // Keep a full cross aisle between the folded doorway and the display.
-    assert(rug.z-rug.rz-foyer.fold.lip>=500,'clear stone before both runners');
-    const z=rug.z-rug.rz;
-    assert(clearSegment({x:start.x,z},{x:rug.x+rug.side*rug.rx,z}),'walk across the front of the runner');
-    const pair=foyer.displays.filter(d=>Math.abs(d.x-rug.x)+d.rx<rug.rx && Math.abs(d.z-rug.z)+d.rz<rug.rz);
-    assert.equal(pair.length,2);
-    assert.equal(pair[0].x+pair[1].x,2*rug.x);
-    assert.equal(pair[0].z+pair[1].z,2*rug.z);
-    const near=pair.find(d=>d.near), far=pair.find(d=>!d.near);
-    assert(far.x<near.x && far.z<near.z,'each pair runs from back left to front right');
-    offsets.push([near.x-rug.x,near.z-rug.z]);
-    for (const [offset,radius] of [[near.x-rug.x,rug.rx],[near.z-rug.z,rug.rz]]) {
-      assert(offset>radius/3 && offset<radius/2,'pillars sit in from the corners');
-    }
-    assert(clear(rug.x,rug.z),'open path between stands');
+  const tops=model.faces.filter(q=>q.roomId===3 && q.type===9);
+  assert.equal(tops.length,1);
+  assert.deepEqual([...tops[0].c],[table.x,table.top+.1,table.z]);
+  assert.equal(tops[0].r[0],2*table.rx);
+  for(const d of foyer.displays) {
+    assert(Math.abs(d.x-table.x)+d.rx<=table.rx);
+    assert.equal(d.z,table.z);
+    assert.equal(d.top,table.top);
   }
-  assert.deepEqual(offsets[0],offsets[1],'both runners have the same stagger');
   for (const base of foyer.displays) {
     const {x,z,rx,rz,name} = base;
     assert(!clearSegment({x:start.x,z},base),'automatic route into '+name);
@@ -183,12 +178,12 @@ test('the foyer map landing has a clear route to Human Geometry past all four ge
   }
 });
 
-test('each existing gear stand has a single sloped glass placard facing the landing',()=>{
+test('each object has a flat glass placard parallel to the oak, with a fine metal bevel',()=>{
   const {model,foyer,document,uploadSigns} = gallery();
   const brush = {
-    roundRect(){},fill(){},createLinearGradient(){return {addColorStop(){}};},
+    scale(){},roundRect(){},fill(){},createLinearGradient(){return {addColorStop(){}};},
     save(){},restore(){},translate(){},fillRect(){},fillText(){},
-    beginPath(){},lineTo(){},stroke(){},measureText(){return {width:300};}
+    beginPath(){},moveTo(){},lineTo(){},stroke(){},measureText(){return {width:300};}
   };
   document.createElement = ()=>({getContext:()=>brush});
   let width,height;
@@ -207,64 +202,64 @@ test('each existing gear stand has a single sloped glass placard facing the land
   assert.equal(labels.length,4);
   for (const d of foyer.displays) {
     const glass=labels.find(q=>q.text.gear===d.name);
-    const {width,base}=foyer.placard, {sign}=d;
-    assert.equal(glass.c[0],d.x);
+    const {width,base,bevel}=foyer.placard, {sign}=d;
+    assert.equal(glass.c[0],sign.x);
     assert.equal(glass.c[2],sign.z);
-    assert.equal(glass.r[0],width);
-    assert.equal(glass.d[2],sign.run);
-    assert.equal(glass.d[1],-sign.rise);
-    assert.equal(glass.c[1],d.top+base+sign.rise/2);
-    assert(glass.c[1]+sign.rise/2<d.top+16);
-    assert(sign.z-sign.run/2<d.z+d.rz);
-    assert(sign.z-sign.run/2>d.z+40);
-    assert.match(glass.text.year,/^20[0-9]{2}$/);
-    assert(glass.text.kind && glass.text.fact.length);
+    assert.deepEqual([...glass.r],[width-2*bevel,0,0]);
+    assert.deepEqual([...glass.d],[0,0,sign.run-2*bevel]);
+    assert.equal(glass.c[1],foyer.table.top+base);
+    assert(bevel>0 && bevel<base && base<=3);
+    assert(Math.abs(sign.x-foyer.table.x)+width/2<=foyer.table.rx-20,'leave oak at both ends');
+    assert.equal(sign.z+sign.run/2,foyer.table.z+68);
+    assert.equal(glass.letter[2],990,'retain sharp lettering up close');
+    for (const gear of foyer.displays) assert(Math.abs(sign.x-gear.x)>=gear.rx+width/2+8,'separate glass and gear');
+    assert.deepEqual([glass.text.kind,glass.text.year,...glass.text.fact],[d.kind,d.year,...d.fact]);
     const [, ,w,h] = glass.letter;
-    assert(Math.abs(Math.hypot(...glass.r)/Math.hypot(...glass.d)-w/h)<1e-6);
+    const sightline=Math.atan2(330-glass.c[1],foyer.table.z+foyer.table.rz+100-sign.z);
+    const projected=glass.d[2]*Math.sin(sightline)/glass.r[0];
+    assert(Math.abs(projected/(h/w)-1)<.1,'preserve type proportions from the table edge');
   }
 });
 
-test('the darkroom covers the entire rear wall without painted corner overlays',()=>{
-  const {model,foyer,left,end} = gallery();
-  const walls = model.faces.filter(q=>q.roomId===3 && q.type===14);
-  assert.equal(walls.length,1);
-  const [rear] = walls;
-  assert(rear.occludes);
-  assert.deepEqual([...rear.c],[left,foyer.height/2,end]);
-  assert.equal(rear.r[0],-2*left);
-  assert.equal(-rear.d[1],foyer.height);
-  assert(!model.faces.some(q=>q.roomId===3 && q.type===3 && q.tri));
+test('the darkroom print hangs on its own mount with plaster on all sides',()=>{
+  const {model,foyer,left,end}=gallery();
+  const walls=model.faces.filter(q=>q.roomId===3);
+  const rear=walls.find(q=>q.type===3 && q.c[2]===end);
+  const prints=walls.filter(q=>q.type===14);
+  assert.equal(prints.length,1);
+  const [print]=prints;
+  assert(rear.occludes && print.c[2]<end);
+  assert.equal(print.c[0],left);
+  assert(print.r[0]<0 && Math.abs(print.r[0])<left*1.25);
+  assert(print.c[1]+print.d[1]/2>100);
+  assert(print.c[1]-print.d[1]/2<foyer.height-100);
 });
 
-test('the staggered gear portraits and dials fit the opposing foyer walls',()=>{
-  const {model,foyer:{front,height,dial,portraits},left,end} = gallery();
-  const sides = model.faces.filter(q=>q.roomId===3 && q.type===3 && q.param);
-  assert.equal(sides.length,2);
-  assert.equal(portraits.length,2);
-  const {y,r,offset} = dial, mid = (front+end)/2;
-  assert(r>0 && y-r>0 && y+r<height);
-  assert(offset>r,'the dials sit on opposite sides of the foyer midpoint');
-  for (const side of [-1,1]) {
-    const z = mid+side*offset;
-    assert(z-r>front && z+r<end);
-    const wall = sides.find(q=>q.param===side);
-    const p = portraits.find(p=>p.display.side===side);
-    assert(wall?.occludes && p);
-    assert.deepEqual([...wall.c],[left+side*left,height/2,mid]);
-    assert.equal(wall.r[2],side*(end-front));
-    assert.equal(-wall.d[1],height);
-    assert(p.rx>0 && p.rx<left);
-    assert.equal(p.x+side*p.rx,wall.c[0]);
-    assert.deepEqual([p.y,p.z,p.ry,p.rz],[y,z,r,r]);
+test('the study pairs two preview prints on each side wall without new stops',()=>{
+  const {model,previews,foyer,left,end}=gallery();
+  const prints=model.faces.filter(q=>q.roomId===3 && q.type===16);
+  assert.equal(prints.length,4);
+  assert.deepEqual(Array.from(prints,q=>q.index+1),[53,67,41,2]);
+  for(const side of [-1,1]){
+    const pair=prints.filter(q=>side*q.r[2]>0);
+    assert.equal(pair.length,2);
+    for(const q of pair){
+      assert(previews.tiles[q.index]);
+      assert(Math.abs(q.c[0]-left-side*left)<20);
+      assert(Math.abs(q.c[2]-(foyer.front+end)/2)+Math.abs(q.r[2])/2<400);
+      assert(q.d[1]<0 && -q.d[1]<=250.001);
+    }
+    assert(Math.abs(pair[0].c[2]-pair[1].c[2])>Math.abs(pair[0].r[2]+pair[1].r[2])/2);
   }
 });
 
-test('the darkroom view fits the full mural below the controls with no title or byline',()=>{
-  const {model,muralView,foyer} = gallery();
+test('the darkroom view keeps the mounted print below the controls and clears the table',()=>{
+  const {model,muralView,foyer,clear,left,end} = gallery();
   const wall = model.faces.find(q=>q.type===14 && q.roomId===3);
   assert(!model.faces.some(q=>q.text?.sign),'no separate title over the photographic mural');
   for(const [w,h] of [[1440,900],[390,844],[844,390],[667,320]]){
     const {eye,d,f} = muralView(w,h);
+    assert(clear(left,end-d));
     assert(wall.c[2]-d>foyer.front);
     assert(Math.abs(wall.r[0])*f/d<=w+.01);
     const top = wall.c[1]-wall.d[1]/2;
@@ -404,8 +399,8 @@ test('every gallery sign, including the entrance and four gear plaques, uses the
   const properties = new Map([['--museum-type',family],['--museum-caps',caps]]);
   const requested = new Set();
   const brush = {
-    roundRect(){},fill(){},createLinearGradient(){return {addColorStop(){}};},
-    save(){},restore(){},translate(){},fillRect(){},beginPath(){},lineTo(){},stroke(){},
+    scale(){},roundRect(){},fill(){},createLinearGradient(){return {addColorStop(){}};},
+    save(){},restore(){},translate(){},fillRect(){},beginPath(){},moveTo(){},lineTo(){},stroke(){},
     measureText(){return {width:150};},
     fillText(text,x,y,maxWidth){
       lines.push(text);
@@ -426,27 +421,20 @@ test('every gallery sign, including the entrance and four gear plaques, uses the
   runInNewContext(read('gallery/foyer-blueprint.js'),{window:wall,Path2D:class {}});
   wall.drawFoyerBlueprint(brush,museumLettering());
   assert.deepEqual(lines.slice(doorwayStart),[
-    'Take a','closer look','Click or tap any lens','to rotate it in 3D.',
-    'See every','angle','Click or tap the camera','to rotate it in 3D.',
-    'Explore the gear','behind these photos',
-    'Click or tap the gear.','Drag to rotate.','Scroll or pinch','to zoom.'
+    'The Photographer’s Study','Dusk to night','Curve and arch',
+    'At the worktable','Select the camera or a lens','to see it up close.'
   ]);
-  const heading=positions.get('Explore the gear'), subline=positions.get('behind these photos');
-  assert.deepEqual(heading.style,positions.get('Take a').style);
-  assert.deepEqual(subline.style,positions.get('Click or tap the camera').style);
-  assert.ok(heading.size>subline.size && heading.y<subline.y);
-  for(const line of [heading,subline]){
-    assert.equal(line.align,'center');
-    assert.equal(line.x,1552);
-    assert.equal(line.maxWidth,undefined,'keep natural letter proportions');
-    assert.ok(Math.abs(line.y-1544)+line.size*.42<78,'keep type inside the doorway stencil');
-  }
+  const heading=positions.get('The Photographer’s Study');
+  assert.equal(heading.align,'center');
+  assert.equal(heading.x,1552);
+  assert.equal(heading.maxWidth,undefined,'keep natural letter proportions');
+  assert.ok(Math.abs(heading.y-1544)+heading.size*.42<78,'keep type inside the doorway stencil');
   assert.deepEqual(requested,new Set(properties.keys()));
   assert.equal(gear.size,4);
   for (const name of gear) {
     assert.equal(lines.filter(text=>text===name).length,1);
+    assert.equal(positions.get(name).align,'left');
     assert.equal(positions.get(name).size,32);
-    assert.equal(positions.get(name).maxWidth,435);
   }
   assert.equal(lines.filter(text=>text==='A 3D experience with the Canon R5').length,1);
   assert.equal(lines.filter(text=>text==='Step inside the photos').length,1);
@@ -496,7 +484,6 @@ test('Through the Frame shrinks fitted side titles by 25% and keeps the centre a
   const longTitle = faces.find(q=>q!==keyhole).text.feature.title;
   const lines = [];
   const brush = {
-    roundRect(){},fill(){},createLinearGradient(){return {addColorStop(){}};},
     save(){},restore(){},translate(){},fillRect(){},
     measureText(text){return {width:text===longTitle ? 776*.94*2 : 300};},
     fillText(text,x,y){lines.push([text,x,y,parseFloat(this.font.match(/[\d.]+px/)[0]),this.letterSpacing]);}

@@ -58,19 +58,32 @@ window.buildAfterlight = function (api) {
   }
   function foyer() {
     room(3);
-    const {left:x,end,foyer:{front:z,height:H,fold,runners,displays},salon,
+    const {left:x,end,foyer:{front:z,height:H,fold,table,displays},salon,displaySizes,
       face,flat,east,south,north,lamp}=api;
     const depth=end-z, mid=(end+z)/2, w=2*x;
     const coal='#242122', iron='#211e20', paper='#fff8e7';
 
-    // The side walls carry the two engraved dials. Keep the photographic
-    // mural uninterrupted all the way to the corners.
-    face([x,H/2,end],north,w,H,'#82202a',14).occludes=true;
+    // A mounted silver print leaves the plaster visible on all four sides.
+    face([x,H/2,end],north,w,H,'#635b52',3).occludes=true;
+    block([x,425,end-10],1360,628,20,iron,25);
+    face([x,425,end-20.5],north,1334,602,paper);
+    face([x,425,end-21],north,1220,500,paper,14);
     face([x,(H+740)/2,z],south,840,H-740,'#392f2b',3).occludes=true;
-    flat([x,H,mid],w,depth,false,'#453f40',3);
+    flat([x,H,mid],w,depth,false,'#837970',3);
     for (const s of [-1,1]) {
       const side=x+s*x;
-      face([side,H/2,mid],scale(east,-s),depth,H,'#373435',3,0,s).occludes=true;
+      const n=scale(east,-s);
+      face([side,H/2,mid],n,depth,H,'#645c53',3,0,s).occludes=true;
+      // Two pairs of working prints, each under one mat. Reuse the preview
+      // atlas and its original aspect ratios without adding catalogue stops.
+      block([side-s*8,390,mid],842,362,16,iron,25,0,n);
+      face([side-s*16.5,390,mid],n,818,338,paper);
+      const pair=s<0?[53,67]:[41,2];
+      pair.forEach((number,i)=>{
+        const [pw,ph]=displaySizes[number-1], k=Math.min(360/pw,250/ph);
+        const print=face([side-s*17,390,mid+s*(i-.5)*388],n,pw*k,ph*k,paper,16);
+        print.index=number-1;
+      });
       block([side-s*4,8,mid],8,16,depth,black);
       block([side-s*4,17,mid],8,2,depth,bronze,27);
       block([x+s*810,8,z+4],780,16,8,iron);
@@ -107,7 +120,7 @@ window.buildAfterlight = function (api) {
     // Studio positions, read left to right across each row, facing the door.
     // These contact prints have their own album, separate from the Index.
     // Local wall coordinates match the two Studio panels. Keep the bottom
-    // row visible above the lenses from the centre aisle.
+    // row visible above the lenses from the map landing.
     const framePositions=[
       [83,145,112,151],[236,126,132,168],[399,120,131,178],[584,188,106,144],
       [90,302,98,130],[222,300,110,148],[352,296,104,138],[467,304,94,126],
@@ -137,33 +150,21 @@ window.buildAfterlight = function (api) {
       }
     }
 
-    // Bound wool lies flat against the stone. Visitors can cross either
-    // runner, including the open diagonal between its two pedestals.
-    for (const {x:X,z:Z,rx,rz,side} of runners) {
-      block([X,1.9,Z],2*rx,3.8,2*rz,'#321d20');
-      flat([X,4,Z],2*rx,2*rz,true,'#67242b',16,0,side);
+    // One oak worktable with two slab trestles. Either long side can be
+    // approached, with a continuous route around both ends of the table.
+    const {x:X,z:Z,rx,rz,top,leg}=table;
+    obstacle(X,Z,rx,rz);
+    for (const s of [-1,1]) {
+      block([X+s*leg,5,Z],44,10,174,iron);
+      block([X+s*leg,top/2-12,Z],36,top-44,158,'#805d42',25);
+      block([X+s*leg,top-33,Z],48,6,172,'#483628',25);
     }
-
-    // Slender fluted columns and a thin brass reveal under each nameplate.
-    for (const display of displays) {
-      const {x:cx,z:cz,rx,rz,top,model,scale}=display;
-      obstacle(cx,cz,rx,rz);
-      const span=rx*2, length=rz*2;
-      const slab=(h,t,u,v,c,m=0)=>block([cx,h,cz],span-u,t,length-v,c,m);
-      slab(9,10,24,24,black);
-      slab(15,2,26,26,bronze,27);
-      const bottom=16, shoulder=top-28;
-      slab((bottom+shoulder)/2,shoulder-bottom,38,38,'#543e34',9);
-      slab(shoulder+1,2,24,24,bronze,27);
-      slab(top-14,24,0,0,iron);
-      slab(top-1.5,1,2,2,pale,27);
-      slab(top-.5,1,4,4,coal);
-      // Positive contact radius for rear caps, negative scale for the R5.
-      const foot=scale*(model==='r5'?-1:model==='ef'?27:31);
-      flat([cx,top+.1,cz],span-5,length-5,true,'#eeddbf',9,0,foot);
-      lamp([cx,top,cz],south,315,H);
-      block([cx,H-6,cz+315],16,12,118,black);
-    }
+    block([X,51,Z],2*leg,29,24,'#71513a',25);
+    block([X,top-18,Z],2*rx,28,2*rz,'#43342a',25);
+    block([X,top-2,Z],2*rx,4,2*rz,'#926b48',25);
+    flat([X,top+.1,Z],2*rx,2*rz,true,'#ac8058',9);
+    block([X,H-6,Z+315],2*rx-70,12,18,iron);
+    for (const d of displays) lamp([d.x,top,d.z],south,315,H);
   }
 
   function geometry() {

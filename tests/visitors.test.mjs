@@ -237,16 +237,16 @@ test('the folded foyer clips the family and the Split Decision link at the same 
   look(1538);
   assert(!link.hidden && !link.style.clipPath);
   assert(family.every(p=>!p.canvas.hidden && !p.canvas.style.clipPath));
-  look(1590);
+  look(1661);
   assert(!link.hidden);
   assert.match(link.style.clipPath,/^path\(/);
   assert.match(family[0].canvas.style.clipPath,/^path\(/);
-  look(1596);
+  look(1670);
   assert(link.hidden);
   assert(!run('visibleTo({dx:5-x,dy:-143.5,dz:10708-z},1,.0001)'));
   assert(family[1].canvas.hidden && family[2].canvas.hidden);
   assert(!family[0].canvas.hidden && family[0].canvas.style.clipPath);
-  look(1596,11000);
+  look(1670,11000);
   assert(family.every(p=>p.canvas.hidden));
   look(1538);
   assert(!link.hidden && !link.style.clipPath);
@@ -283,10 +283,15 @@ test('a visitor can enter at the edge of a stationary sideways view from the foy
 test('a family across the foyer cannot paint over the foreground telephoto lens',()=>{
   const {run,visible,part}=museum();
   run(part('function pickGear(', 'function inspectGear('));
-  run('x=2020; z=15670; yaw=-.39; pitch=-.04');
+  // At 23 s the adult is back at the start of the route. Look through
+  // the centre of the telephoto lens at that spot from the rear wall.
+  run(`const lens=foyer.displays.find(d=>d.model==='rf70');
+    const guest=guests.byRoom[2].find(g=>g.id===10).people[0];
+    z=end-150; x=lens.x+(lens.x-guest.x)*(z-lens.z)/(lens.z-guest.z);
+    yaw=Math.atan2(lens.x-x,z-lens.z); pitch=-.04;`);
   assert(run('clear(x,z)'));
   visible(23000);
-  const adult=run('guests.byRoom[2].find(g=>g.id===10).people[0].canvas');
+  const adult=run('guest.canvas');
   assert(adult && !adult.hidden,'head visible over the display');
   const {transform,clipPath}=adult.style;
   const [ox,oy,scale]=transform.match(/translate3d\(([^p]+)px,([^p]+)px,0\) scale\(([^)]+)\)/).slice(1).map(Number);
@@ -303,9 +308,10 @@ test('a family across the foyer cannot paint over the foreground telephoto lens'
       });
     });
   }
-  assert(exposed(644,342));
-  for(const y of [360,373,389,396]) {
-    assert.equal(run('pickGear(rayAt(644,'+y+'))?.model'),'rf70');
-    assert(!exposed(644,y),'guest hidden by display at y='+y);
+  assert(exposed(638,336),'head visible');
+  assert(exposed(638,360),'leg visible just above the lens');
+  for(const y of [368,371,374,377]) {
+    assert.equal(run('pickGear(rayAt(638,'+y+'))?.model'),'rf70');
+    assert(!exposed(638,y),'guest hidden by display at y='+y);
   }
 });

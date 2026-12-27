@@ -114,7 +114,7 @@ export function checkGallery(catalog, read) {
       return screenX>0 && screenX<innerWidth && pickPhoto(rayAt(screenX,innerHeight/2))+1;
     })()`),featured.print,'Featured print visible through the doorway');
   }
-  const names = ['Land and Tide','In Passing','Human Geometry','Foyer','Through the Frame'];
+  const names = ['Land and Tide','In Passing','Human Geometry','The Photographer’s Study','Through the Frame'];
   assert.equal(drawing.children.filter(node=>node.tag==='polygon').length, names.length);
   for (const node of drawing.children) {
     if (node.points) assert(node.points.split(/[ ,]/).every(v=>Number.isFinite(Number(v))), 'Invalid map coordinates');
@@ -154,7 +154,7 @@ export function checkGallery(catalog, read) {
   const entryButton = plan.children.find(b=>Number(b.dataset.room)===3);
   entryButton.onclick({detail:0});
   run('map()');
-  assert.equal(get('mapLocation').textContent,'Foyer','Keyboard map entry');
+  assert.equal(get('mapLocation').textContent,'The Photographer’s Study','Keyboard map entry');
   const ids = catalog.prints.map(p => p.id);
   checkLinks(catalog,read,run('photos'));
   run('photos.forEach(p=>window.MuseumArt.url(p.id))');

@@ -387,7 +387,7 @@ test('the wall plaque stays readable without a pointer, tap or Enter shortcut',(
   shortcuts({key:'Enter',target:view,preventDefault:unexpected});
 });
 
-test('Through the Frame pairs the R5 and lens at one scale above the gear room lettering in the atlas',()=>{
+test('Through the Frame pairs the R5 and lens at one scale above the study lettering in the atlas',()=>{
   const stack=[],marks=[],lines=[];
   let x=0,y=0,sx=1,sy=1;
   let chip;
@@ -444,9 +444,9 @@ test('Through the Frame pairs the R5 and lens at one scale above the gear room l
   const right=inPanel('lens',sheet.width/2,0,sheet.width,820);
   assert.deepEqual([left.sx,left.sy],[right.sx,right.sy],'camera and lens should share a scale');
   assert.equal(marks.length,2,'only Through the Frame uses the camera and lens drawings');
-  assert.match(copy(0,864,1024,1376),/lens/i);
-  assert.match(copy(1024,864,sheet.width,1376),/camera/i);
-  assert.match(copy(1064,1464,2040,1624),/gear/i);
+  assert.match(copy(0,864,1024,1376),/Dusk to night/);
+  assert.match(copy(1024,864,sheet.width,1376),/Curve and arch/);
+  assert.match(copy(1064,1464,2040,1624),/Photographer’s Study/);
 });
 
 test('the 24 mm section shows 21 elements in 15 groups and one straight optical axis',()=>{
@@ -473,7 +473,7 @@ test('the 24 mm section shows 21 elements in 15 groups and one straight optical 
   assert(Math.abs(segments[1][0]/4.2-125.7-20)<.001,'axis ends 20 mm past the RF flange');
 });
 
-test('the foyer landing picks each model and its front nameplate, leaving the aisle clear',()=>{
+test('the foyer landing picks each model and its tabletop placard, leaving the aisle clear',()=>{
   for (const [innerWidth,innerHeight] of [[1280,720],[390,844]]) {
     const {foyer,x,z,eye,normalLens,rayAt,pickGear} = runInNewContext([
       plan,section('const blockers =','function pickPhoto('),
@@ -490,26 +490,27 @@ test('the foyer landing picks each model and its front nameplate, leaving the ai
     assert.equal(pickGear(rayAt(innerWidth/2,innerHeight/2)),null);
     for (const d of foyer.displays) {
       assert.equal(pick(d.x,d.top+d.height*d.scale/2,d.z),d,d.name+' at '+innerWidth);
-      assert.equal(pick(d.x,d.top+foyer.placard.base+d.sign.rise/2,d.sign.z),d,d.name+' placard at '+innerWidth);
+      assert.equal(pick(d.sign.x,d.top+foyer.placard.base,d.sign.z),d,d.name+' placard at '+innerWidth);
+      assert.equal(pick(d.x,d.top-14,d.z+d.rz+.5),null);
     }
   }
 });
 
-test('each side-wall portrait selects its pedestal model only inside the circular dial',()=>{
-  const {foyer,x,z,eye,pickGear}=runInNewContext([
+test('both sides of the worktable open the right object and the side walls do not',()=>{
+  const {foyer,x,eye,pickGear}=runInNewContext([
     plan,section('const blockers =','function pickPhoto('),
     section('function pickGear(', 'function inspectGear('),
-    'const x=left,z=(foyer.front+end)/2; ({foyer,x,z,eye,pickGear})'
+    'const x=left; let z; ({foyer,x,eye,pickGear:(from,ray)=>{z=from;return pickGear(ray);}})'
   ].join('\n'));
-  assert.deepEqual(Array.from(foyer.portraits,p=>p.display.model).sort(),['r5','rf24']);
-  assert.notEqual(foyer.portraits[0].z,foyer.portraits[1].z,'stagger the portraits along the aisle');
-  for(const p of foyer.portraits){
-    // A diagonal crosses the rim while still inside the dial's bounding square.
-    const aim=offset=>pickGear({dx:p.x-x,dy:p.y-eye+offset,dz:p.z-z-offset});
-    const edge=foyer.dial.r/Math.SQRT2;
-    assert.equal(aim(0),p.display,p.display.name);
-    assert.equal(aim(edge-1),p.display,'inside the rim');
-    assert.equal(aim(edge+1),null,'outside the rim');
+  for (const side of [-1,1]) {
+    const from=foyer.table.z+side*780;
+    assert.equal(pickGear(from,{dx:side*1200,dy:60,dz:0}),null);
+    for(const d of foyer.displays){
+      const aim=(y,z)=>pickGear(from,{dx:d.x-x,dy:y-eye,dz:z-from});
+      assert.equal(aim(d.top+d.height*d.scale/2,d.z),d);
+      assert.equal(aim(d.top-16,d.z+side*d.rz),null);
+      if (side>0) assert.equal(pickGear(from,{dx:d.sign.x-x,dy:d.top+foyer.placard.base-eye,dz:d.sign.z-from}),d);
+    }
   }
 });
 
@@ -591,7 +592,7 @@ test('gear builds on demand and shares the studio light across models after a fa
     createElement:()=>({remove(){}}),
     head:{append:script=>requests.push(script)}
   };
-  const {displays,portraits}=runInNewContext(plan+'foyer');
+  const {displays}=runInNewContext(plan+'foyer');
   const builds=[];
   const window={foyerMeshes:([display],compact)=>{
     builds.push([display.model,compact]);
@@ -633,7 +634,9 @@ test('gear builds on demand and shares the studio light across models after a fa
     assert.deepEqual(builds.at(-1),[d.model,true]);
     assert.equal(uniforms.lensOnStand,d.model==='r5'?0:1,d.name);
   }
-  for(const {display:d} of portraits){
+  // Keep the renderer’s optional relief mode covered outside the study.
+  for(const [i,d] of displays.slice(0,2).entries()){
+    d.side=i?1:-1;
     gear.draw(view,1,[d],false,false,{x:13,y:475,z:14000,angle:.3});
     assert.deepEqual(drawnRelief.slice(0,3),[13,475,14000]);
     assert.equal(Math.sign(drawnRelief[3]),d.side,'relief faces its wall');
