@@ -883,8 +883,10 @@ function preparePrintView(p) {
 }
 
 function approach(id, quick = false) {
-  const { x, z, yaw } = preparePrintView(hangings[id]);
+  const p = hangings[id];
+  const { x, z, yaw } = preparePrintView(p);
   travel({ x, z }, yaw, quick);
+  if (route.length && living.has(p.id)) living.prepare(p);
 }
 
 function landAtPrint(p) {
@@ -1400,12 +1402,12 @@ let joystickEnabled = true;
 const primaryTouch = ()=>matchMedia('(pointer: coarse)').matches;
 
 // A close-up can fill the walking pad. Keep stills reserved for walking,
-// but let a deliberate tap on either half of a rippling print enter it.
+// but let a deliberate tap on either half of a moving print select it.
 function overClosePrint(X, Y) {
   const id = pickPhoto(rayAt(X, Y));
   if (id < 0) return false;
   const p = hangings[id];
-  return !ripplingPrints.has(p.id) && Math.hypot(x - p.x, z - p.z) < 1000;
+  return !living.has(p.id) && !ripplingPrints.has(p.id) && Math.hypot(x - p.x, z - p.z) < 1000;
 }
 
 // The two Rome photographs were made with different lenses minutes
@@ -4954,10 +4956,10 @@ function printOpening(p) {
   };
 }
 const living = window.createLivingPrints({
-  view, template: $('livingPrints'), project: printOpening,
+  view, template: $('livingPrints'), project: printOpening, wallFilm: $('wallFilm'),
   allowed: () => !document.hidden && !entrance && !inspector.current && !visit.active &&
-    !guide.open && !index.open && !viewer.open && motionEnabled() && !reducedMotion.matches &&
-    !navigator.connection?.saveData
+    !guide.open && !index.open && !viewer.open,
+  autoplay: () => motionEnabled() && !reducedMotion.matches && !navigator.connection?.saveData
 });
 window.addEventListener('pagehide', stopFilm);
 view.addEventListener('webglcontextlost', (event)=>{
@@ -5064,7 +5066,7 @@ function draw(eyeHeight) {
   map();
   updateCaption(hangings[selectedPhoto]);
   render(eyeHeight);
-  living.update(hangings[selectedPhoto]);
+  living.update(hangings[selectedPhoto], guideView && route.length > 0);
 }
 window.onresize = ()=>{
   suspendHover();

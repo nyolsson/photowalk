@@ -154,6 +154,13 @@ button:focus-visible,summary:focus-visible {
   opacity: 0;
   transition: opacity 1.35s ease-in-out;
 }
+#wallFilm {
+  position: fixed;
+  z-index: 2;
+  transform: translate(-50%, -100%);
+  background: #24282de6;
+  color: var(--ui-button-text);
+}
 #view:focus { outline: none; }
 header,footer {
   position: fixed;

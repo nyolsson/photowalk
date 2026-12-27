@@ -16,6 +16,7 @@ const meadow = {id:49,slot:2,n:[0,0,1],x:5845,y:330,z:0,width:574,height:397,lab
 const stars = {id:66,slot:5,n:[1,0,0],x:6470,y:330,z:2000,width:620,height:496,labelBox:{x:424,y:-214,depth:3,w:196,h:96}};
 function setup(width=1280,height=720) {
   const timers = new Map(), films = [], shown = new Set();
+  const wallFilm={hidden:true,style:{}};
   const caption={hidden:true,style:{},setAttribute(k,v){this[k]=v;}}, title={}, place={}, detail={}, choices=[];
   const marker={offset:50,getBoundingClientRect(){return {top:parseFloat(caption.style.top)+this.offset};}};
   for (const line of [title,detail,place]) line.append=node=>{node.parentElement=line;};
@@ -35,12 +36,13 @@ function setup(width=1280,height=720) {
       films.push(clip);
       return clip;
     }},
-    $:id=>({landingCaption:caption,landingTitle:title,landingPlace:place,landingDetail:detail,plan})[id] ??
+    $:id=>({landingCaption:caption,landingTitle:title,landingPlace:place,landingDetail:detail,plan,wallFilm})[id] ??
       {content:{querySelectorAll:()=>entries}},view:{after:v=>shown.add(v)},
     printCaption:p=>p.location || '',selectPhoto:slot=>choices.push(slot),
     setTimeout(fn,ms){timers.set(fn,ms);return fn;},clearTimeout:fn=>timers.delete(fn),
     innerWidth:width,innerHeight:height,eye:330,x:0,z:0,yaw:0,pitch:0,clear:()=>true,
-    route:[],navigation:{},jumpStart:null,render:{ready:()=>true},selectedPhoto:-1,
+    route:[],travel(point,yaw){ctx.route=[{...point,yaw}];},hangings:{[meadow.slot]:meadow,[stars.slot]:stars},
+    navigation:{},jumpStart:null,render:{ready:()=>true},selectedPhoto:-1,
     entrance:null, inspector:{}, visit:{}, guide:{}, index:{}, viewer:{},
     navigator:{connection:{}},MuseumArt:{url:async()=>{}},motionEnabled:()=>true,reducedMotion:{}
   };
@@ -48,10 +50,10 @@ function setup(width=1280,height=720) {
     read('gallery/living-prints.js'), section('function normalLens()', 'let walkOverview'),
     section('const hasCaption =','for (const p of hangings)'),
     section('let walkOverview','let cameraHeight'),section('const angleDelta =','\n'),
-    section('function viewingSpot(', 'function approach('),
+    section('function viewingSpot(', 'function landAtPrint('),
     section('function printOpening(', "window.addEventListener('pagehide'"),
     section('const landingCaption =', 'function draw(eyeHeight)'),
-    '({living,updateCaption,refitPrint,land(p){({x,z,yaw}=preparePrintView(p));return selectedSpot;},zoom(k){galleryZoom=k;}})'
+    '({living,approach,updateCaption,refitPrint,land(p){({x,z,yaw}=preparePrintView(p));return selectedSpot;},zoom(k){galleryZoom=k;}})'
   ].join('\n'),ctx);
   function tick(delay) {
     assert.equal(timers.size,1);
@@ -60,7 +62,7 @@ function setup(width=1280,height=720) {
     timers.delete(fn);
     fn();
   }
-  return {ctx,films,shown,timers,tick,caption,title,place,detail,choices,marker,plan,...api,...api.living};
+  return {ctx,films,shown,timers,tick,caption,title,place,detail,choices,marker,plan,wallFilm,...api,...api.living};
 }
 
 test('portrait phones centre a moving print, use one caption and restore the wall on departure',()=>{
@@ -278,7 +280,51 @@ test('landscape measures long words once per stop and retains painted text if th
   assert.equal(s.caption['data-short-stop'],'false');
 });
 
-test('the film starts only after an uninterrupted head-on selection, then dissolves once',()=>{
+test('the first tap starts either film inline and the wall reveals it from zero only after arrival',()=>{
+  for (const p of [stars,meadow]) {
+    const s=setup(390,844);
+    s.approach(p.slot);
+    const [v]=s.films;
+    assert.equal(v.src,(p.id+1)+'.mp4');
+    assert(v.muted && v.playsInline);
+    v.onplaying();
+    s.update(p,true);
+    s.approach(p.slot,true); // double tap accelerates the original approach
+    assert(!v.released && v.loop);
+    Object.assign(s.ctx,s.ctx.route.pop());
+    s.update(p);
+    s.update(p);
+    assert.equal(v.style.opacity,undefined);
+    v.currentTime=3;
+    v.readyState=4;
+    s.tick(1400);
+    assert.equal(v.currentTime,0);
+    assert.equal(v.style.opacity,'1');
+    assert(parseFloat(v.style.width)>250 && !v.loop && s.wallFilm.hidden);
+    assert.equal(s.films.length,1);
+    s.ctx.x++;
+    s.update(p);
+    assert(v.released && !s.shown.size && !s.timers.size);
+  }
+});
+
+test('leaving the route or switching films releases the hidden decoder and cancels the reveal',()=>{
+  const s=setup(844,390);
+  s.approach(stars.slot);
+  s.ctx.route=[];
+  s.update(stars);
+  assert(s.films[0].released && !s.timers.size);
+  s.approach(stars.slot);
+  Object.assign(s.ctx,s.ctx.route.pop());
+  s.update(stars);
+  s.approach(meadow.slot);
+  assert(s.films[1].released && s.shown.size===1);
+  s.ctx.viewer.open=true;
+  s.update(meadow,true);
+  assert(s.films[2].released && !s.timers.size && s.wallFilm.hidden);
+});
+
+test('direct links start only after an uninterrupted head-on selection, then dissolve once',()=>{
   const s=setup();
   s.land(meadow);
   s.update({id:2});
@@ -371,7 +417,7 @@ test('a stale autoplay rejection cannot interrupt an explicit film and a stall r
   assert(error && v.released && !s.shown.size);
 });
 
-test('blocked autoplay keeps the still until a new approach',async()=>{
+test('blocked autoplay keeps the still and offers a direct wall retry until departure',async()=>{
   const s=setup();
   s.land(stars);
   s.update(stars);
@@ -380,9 +426,32 @@ test('blocked autoplay keeps the still until a new approach',async()=>{
   await Promise.resolve();
   s.update(stars);
   assert.equal(s.shown.size+s.timers.size,0);
+  assert(!s.wallFilm.hidden);
+  s.wallFilm.onclick();
+  assert(s.wallFilm.hidden && s.shown.has(s.films[1]));
+  s.films[1].onerror();
+  assert(!s.wallFilm.hidden);
   s.update(undefined);
+  assert(s.wallFilm.hidden);
   s.land(stars);
   s.update(stars);
   s.tick(1400);
-  assert.equal(s.films.length,2);
+  assert.equal(s.films.length,3);
+});
+
+test('motion and data preferences allow explicit play without automatic preloading',()=>{
+  for (const block of [c=>c.motionEnabled=()=>false,c=>c.reducedMotion.matches=true,c=>c.navigator.connection.saveData=true]) {
+    const s=setup(390,844);
+    block(s.ctx);
+    s.approach(meadow.slot);
+    Object.assign(s.ctx,s.ctx.route.pop());
+    s.update(meadow);
+    assert(!s.films.length && !s.timers.size && !s.wallFilm.hidden);
+    s.wallFilm.onclick();
+    s.films[0].onplaying();
+    s.update(meadow);
+    assert(s.wallFilm.hidden && s.shown.size===1);
+    s.update(undefined);
+    assert(!s.shown.size && s.wallFilm.hidden);
+  }
 });

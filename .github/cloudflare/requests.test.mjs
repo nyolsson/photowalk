@@ -63,13 +63,83 @@ test('Studio service reads work while anonymous edge requests are denied', async
   }
 });
 
-test('film seeking forwards byte ranges without spending the print allowance', async () => {
+function filmRequest(range) {
   const req = request('/gallery/motion/01.mp4?v=2', 'Mozilla/5.0 (iPhone)');
   req.headers.set('CF-Connecting-IP', '192.0.2.10');
-  req.headers.set('Range', 'bytes=1024-');
-  const env = { ASSETS: { fetch: req => req } };
-  assert.equal(await worker.fetch(req, env), req);
-  assert.equal(req.headers.get('Range'), 'bytes=1024-');
+  req.headers.set('Range', range);
+  return req;
+}
+
+test('Safari receives two bytes without reading the entire film or spending the print allowance', async () => {
+  let reads = 0, cancelled = false;
+  const body = new ReadableStream({
+    pull(controller) {
+      controller.enqueue(Uint8Array.of(0, 255, 1, 2));
+      if (++reads === 100) controller.close();
+    },
+    cancel() { cancelled = true; }
+  });
+  const env = { ASSETS: { fetch: () => new Response(body, { headers: {
+    'Content-Type': 'video/mp4', 'Content-Length': '400', ETag: '"film"'
+  } }) } };
+  const res = await worker.fetch(filmRequest('bytes=0-1'), env);
+  assert.equal(res.status, 206);
+  assert.equal(res.headers.get('Content-Type'), 'video/mp4');
+  assert.equal(res.headers.get('ETag'), '"film"');
+  assert.equal(res.headers.get('Accept-Ranges'), 'bytes');
+  assert.equal(res.headers.get('Content-Range'), 'bytes 0-1/400');
+  assert.equal(res.headers.get('Content-Length'), '2');
+  assert.deepEqual(new Uint8Array(await res.arrayBuffer()), Uint8Array.of(0, 255));
+  await new Promise(resolve => setImmediate(resolve)); // Upstream cancellation follows downstream completion.
+  assert.ok(cancelled && reads < 100);
+});
+
+test('film seeks span chunks, handle suffixes and work when the asset has no length header', async () => {
+  for (const headers of [{ 'Content-Length': '10' }, {}]) {
+    const env = { ASSETS: { fetch: () => new Response(new ReadableStream({
+      start(controller) {
+        for (const text of ['012', '345', '6789']) controller.enqueue(new TextEncoder().encode(text));
+        controller.close();
+      }
+    }), { headers }) } };
+    for (const [range, expected, text] of [
+      ['0-', '0-9', '0123456789'], ['2-7', '2-7', '234567'], ['8-99', '8-9', '89'],
+      ['4-', '4-9', '456789'], ['-3', '7-9', '789'], ['-20', '0-9', '0123456789']
+    ]) {
+      const res = await worker.fetch(filmRequest('bytes=' + range), env);
+      assert.equal(res.status, 206);
+      assert.equal(res.headers.get('Content-Range'), 'bytes ' + expected + '/10');
+      assert.equal(res.headers.get('Content-Length'), String(text.length));
+      assert.equal(await res.text(), text);
+    }
+    for (const range of ['10-', '9-2', '-0']) {
+      const res = await worker.fetch(filmRequest('bytes=' + range), env);
+      assert.equal(res.status, 416);
+      assert.equal(res.headers.get('Content-Range'), 'bytes */10');
+      assert.equal(res.body, null);
+    }
+  }
+});
+
+test('film ranges respect crawler rules, upstream responses and If-Range validators', async () => {
+  const blocked = filmRequest('bytes=0-1');
+  blocked.headers.set('User-Agent', 'Googlebot-Video');
+  assert.equal((await worker.fetch(blocked)).status, 403);
+  const req = filmRequest('bytes=0-1');
+  const full = new Response('film', { headers: { ETag: '"v2"' } });
+  const env = { ASSETS: { fetch: () => full } };
+  const other = new Request('https://example.com/gallery/collection.js', req);
+  for (const skipped of [other, new Request(req, { method: 'HEAD' }), filmRequest('bytes=0-1,3-4'),
+    filmRequest('bytes=-'), filmRequest('invalid')]) {
+    assert.equal(await worker.fetch(skipped, env), full);
+  }
+  for (const response of [new Response('fi', { status: 206 }), new Response(null, { status: 404 })]) {
+    assert.equal(await worker.fetch(req, { ASSETS: { fetch: () => response } }), response);
+  }
+  req.headers.set('If-Range', '"v1"');
+  assert.equal(await worker.fetch(req, env), full);
+  req.headers.set('If-Range', '"v2"');
+  assert.equal(await (await worker.fetch(req, env)).text(), 'fi');
 });
 
 test('a burst of print requests leaves navigation, previews and films available', async () => {

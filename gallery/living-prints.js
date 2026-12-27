@@ -2,19 +2,23 @@
 // Films live in an inert template, keyed by permanent print number. Both
 // views share one decoder. The still stays underneath through loading,
 // playback and the return dissolve, without repainting the WebGL room.
-window.createLivingPrints = function({view, template, project, allowed}) {
+window.createLivingPrints = function({view, template, project, allowed, autoplay, wallFilm}) {
   const films = new Map([...template.content.querySelectorAll('video')].map(v => [
     Number(v.dataset.print), v.getAttribute('src')
   ]));
   const has = id => films.has(id + 1);
-  let landing = null, video = null, timer, manual = false;
+  let landing = null, approaching = null, video = null, timer, revealTimer;
+  let inViewer = false, requested = false;
 
   function stop() {
+    clearTimeout(revealTimer);
     clearTimeout(timer);
+    approaching = null;
+    wallFilm.hidden = true;
+    inViewer = requested = false;
     if (!video) return;
     const old = video;
     video = null;
-    manual = false;
     old.onplaying = old.onwaiting = old.onended = old.onerror = null;
     old.pause();
     old.removeAttribute('src');
@@ -24,7 +28,7 @@ window.createLivingPrints = function({view, template, project, allowed}) {
 
   function start(id, mount, onFinish) {
     stop();
-    manual = !!onFinish;
+    inViewer = !!onFinish;
     const clip = video = document.createElement('video');
     clip.className = 'livingPrint';
     clip.setAttribute('aria-hidden', 'true');
@@ -37,7 +41,8 @@ window.createLivingPrints = function({view, template, project, allowed}) {
     function finish(failed) {
       if (clip !== video) return;
       stop();
-      onFinish?.(failed);
+      if (onFinish) onFinish(failed);
+      else if (failed && landing && allowed()) offerPlayback(project(landing));
     }
     const failed = () => finish(true);
     function waiting() {
@@ -48,7 +53,7 @@ window.createLivingPrints = function({view, template, project, allowed}) {
     clip.onwaiting = waiting;
     clip.onplaying = () => {
       clearTimeout(timer);
-      clip.style.opacity = '1';
+      if (!approaching) clip.style.opacity = '1';
     };
     clip.onended = () => {
       clearTimeout(timer);
@@ -64,36 +69,81 @@ window.createLivingPrints = function({view, template, project, allowed}) {
     start(id, clip => stage.append(clip), onFinish);
   }
 
-  function playOnWall() {
-    const rect = project(landing);
-    if (!rect || !allowed()) return;
-    start(landing.id, clip => {
-      Object.assign(clip.style, rect);
+  // Request playback during the tap itself. Keep the moving image hidden
+  // until the camera settles, then rewind without a second play() request.
+  function prepare(p) {
+    if (inViewer || approaching === p || !allowed() || !autoplay()) return;
+    landing = null;
+    start(p.id, clip => {
+      approaching = p;
+      clip.loop = true;
+      Object.assign(clip.style, {left:'0px', top:'0px', width:'1px', height:'1px'});
       view.after(clip);
     });
   }
 
-  function update(p) {
-    if (manual) return;
+  function offerPlayback(rect) {
+    if (!rect) return;
+    wallFilm.style.left = parseFloat(rect.left) + parseFloat(rect.width)/2 + 'px';
+    wallFilm.style.top = parseFloat(rect.top) + parseFloat(rect.height) - 8 + 'px';
+    wallFilm.hidden = false;
+  }
+
+  function playOnWall(explicit = false) {
+    if (!landing || inViewer || !allowed()) return stop();
+    const rect = project(landing);
+    if (!rect) return stop();
+    if (!explicit && !autoplay()) {
+      stop();
+      return offerPlayback(rect);
+    }
+    if (approaching === landing) {
+      approaching = null;
+      Object.assign(video.style, rect);
+      video.loop = false;
+      if (video.currentTime > 0) video.currentTime = 0;
+      if (video.readyState >= 2) video.style.opacity = '1';
+      return;
+    }
+    start(landing.id, clip => {
+      requested = explicit;
+      Object.assign(clip.style, rect);
+      view.after(clip);
+    });
+  }
+  wallFilm.onclick = () => playOnWall(true);
+
+  function update(p, travelling = false) {
+    if (inViewer) return;
+    if (approaching) {
+      if (approaching !== p || !allowed() || !autoplay()) stop();
+      else if (travelling && !landing) return;
+    }
     const rect = p && has(p.id) && project(p);
     if (!rect) {
-      if (landing) stop();
+      if (landing || approaching) stop();
       landing = null;
       return;
     }
     if (!allowed()) {
       stop();
       landing = p;
-    } else if (landing !== p) {
+    } else if (!autoplay() && !requested) {
       stop();
       landing = p;
-      timer = setTimeout(playOnWall, 1400);
-    } else if (video) {
+      offerPlayback(rect);
+    } else if (landing !== p) {
+      if (!approaching) stop();
+      landing = p;
+      revealTimer = setTimeout(playOnWall, 1400);
+    } else if (video && !approaching) {
       Object.assign(video.style, rect);
+    } else if (!wallFilm.hidden) {
+      offerPlayback(rect);
     }
     // Keep the landing after playback or cancellation. Only a fresh
     // approach can start another film, even if the room redraws.
   }
 
-  return {has, update, stop, playInViewer};
+  return {has, prepare, update, stop, playInViewer};
 };

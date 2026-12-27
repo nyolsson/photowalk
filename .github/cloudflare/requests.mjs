@@ -36,6 +36,52 @@ const robots = [
   'Sitemap: https://nathanolsson.com/sitemap.xml', ''
 ].join('\n');
 
+// Workers Static Assets sends the full MP4 even for Safari's two-byte probe.
+// Stop reading at the requested boundary and keep long seeks off the JS heap.
+function filmSlice(body, start, end) {
+  let offset = 0;
+  const slice = body.pipeThrough(new TransformStream({
+    transform(chunk, controller) {
+      const from = Math.max(0, start - offset);
+      const to = Math.min(chunk.byteLength, end + 1 - offset);
+      if (from < to) controller.enqueue(chunk.subarray(from, to));
+      offset += chunk.byteLength;
+      if (offset > end) controller.terminate();
+    }
+  }));
+  // Workers derives Content-Length from the stream itself. Node uses the header.
+  return typeof FixedLengthStream === 'undefined' ? slice :
+    slice.pipeThrough(new FixedLengthStream(end - start + 1));
+}
+
+async function filmRange(request, response, range) {
+  if (response.status !== 200 || !response.body) return response;
+  const headers = new Headers(response.headers);
+  const validator = request.headers.get('If-Range');
+  if (validator && (validator.startsWith('W/') ||
+      (validator !== headers.get('ETag') && validator !== headers.get('Last-Modified')))) return response;
+
+  // Fall back to measuring the file only if the binding omits its length.
+  let size = Number(headers.get('Content-Length') ?? NaN), bytes;
+  if (!Number.isSafeInteger(size) || size < 0) {
+    bytes = new Uint8Array(await response.arrayBuffer());
+    size = bytes.byteLength;
+  }
+  const start = range[1] ? Number(range[1]) : Math.max(0, size - Number(range[2]));
+  const end = range[1] && range[2] ? Math.min(size - 1, Number(range[2])) : size - 1;
+  if (start > end) {
+    if (!bytes) await response.body.cancel();
+    return new Response(null, { status: 416, headers: {
+      'Accept-Ranges': 'bytes', 'Content-Range': 'bytes */' + size
+    } });
+  }
+  headers.set('Accept-Ranges', 'bytes');
+  headers.set('Content-Range', 'bytes ' + start + '-' + end + '/' + size);
+  headers.set('Content-Length', end - start + 1);
+  const body = bytes ? bytes.subarray(start, end + 1) : filmSlice(response.body, start, end);
+  return new Response(body, { status: 206, headers });
+}
+
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
@@ -79,6 +125,10 @@ export default {
           });
         }
       }
+    }
+    if (request.method === 'GET' && asset.startsWith('/gallery/motion/') && asset.endsWith('.mp4')) {
+      const range = request.headers.get('Range')?.match(/^bytes=(\d*)-(\d*)$/i);
+      if (range && (range[1] || range[2])) return filmRange(request, await env.ASSETS.fetch(request), range);
     }
     return env.ASSETS.fetch(request);
   }
