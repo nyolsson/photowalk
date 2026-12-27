@@ -38,7 +38,7 @@ window.drawCameraStencils = function(lettering) {
   c.translate(500,400);
   c.scale(scale,scale);
   c.translate(-300,-210);
-  window.drawFoyerBody(c);
+  const sensor=window.drawFoyerBody(c);
   c.restore();
 
   c.translate(1000,0);
@@ -63,5 +63,5 @@ window.drawCameraStencils = function(lettering) {
   c.stroke(ring);
   c.restore();
   window.drawFoyerBlueprint(c,lettering);
-  return sheet;
+  return {sheet,sensor};
 };

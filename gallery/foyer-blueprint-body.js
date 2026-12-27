@@ -164,7 +164,12 @@ window.drawFoyerBody = function(ctx) {
   draw('M-3.4 -164 Q-3.4 -169 0 -169 Q3.4 -169 3.4 -164 V-154 Q3.4 -149 0 -149 Q-3.4 -149 -3.4 -154 Z',1.6,.98,'#c62726');
   draw('M-107 -76 H106 V77 H68 Q47 98 0 98 Q-47 98 -68 77 H-107 Z',2.3,.74,dark(.32));
   draw('M-101 -68 H102 V69 H-101 Z',1.8,.65);
-  draw('M-96 -65 H96 V63 H-96 Z',3,.95,wash(-97,-65,92,53,[0,.23],[.42,.124],[1,.029]));
+  // The sensor sits one unit above the optical axis. Capture the caller's
+  // scale and placement here so the wall coating follows the silver frame.
+  const sensor=new Path2D(), w=192, h=128;
+  sensor.rect(-w/2,-h/2-1,w,h);
+  draw(sensor,3,.95,wash(-97,-65,92,53,[0,.23],[.42,.124],[1,.029]));
+  const {a,d,e,f}=ctx.getTransform();
   draw('M-103 85 H-70 Q0 142 70 85 H103 M-27 138 L-21 115 M-87 110 L-78 94',2,.68);
   // The twelve pads have uneven pitch on the lower contact board.
   for (const [x,y] of [[-68,99],[-55,106],[-44,112],[-31,116],[-13,119],[0,120],
@@ -172,4 +177,5 @@ window.drawFoyerBody = function(ctx) {
     oval(x,y,3,1.35,.95,silver(.82));
   }
   ctx.restore();
+  return [e,f-d,a*w/2,d*h/2]; // centre and half-size in canvas pixels
 };

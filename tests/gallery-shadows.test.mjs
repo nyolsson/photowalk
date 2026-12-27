@@ -519,7 +519,7 @@ test('a cached wall sheet yields before upload and respects disposal and context
       isContextLost(){return lost;}
     };
     const loaded = runInNewContext(loader+'\nloadMaterials(gl, [])',{
-      gl, sheet, asset:id=>id, museumLettering(){}, window:{drawCameraStencils:()=>({})},
+      gl, sheet, asset:id=>id, museumLettering(){}, window:{drawCameraStencils:()=>({sheet:{}})},
       Image:class {
         addEventListener(event,fn){if (event==='load') this.upload=fn;}
         set src(value){this.upload();}

@@ -73,6 +73,16 @@ void main(){
   gl_Position=vec4(focal.x*(v.x*turn.y+v.z*turn.x),focal.y*(v.y*turn.w-forward*turn.z),d-48.,d);
 }`;
 
+// Both the physical R5 and the Through the Frame drawing use millimetres
+// from the centre of the silicon, with positive Y towards the viewfinder.
+window.r5SensorCoating = `
+vec3 sensorCoating(vec2 p,float angle){
+  float hue=smoothstep(.012,.144,angle+.0028*p.x-.0008*p.y);
+  vec3 coating=mix(vec3(.008,.231,.225),vec3(.194,.097,.352),hue);
+  vec2 edge=vec2(18.,12.)-abs(p);
+  return coating*(.55+.45*smoothstep(0.,5.,min(edge.x,edge.y)));
+}`;
+
 const fragment=`#version 300 es
 precision highp float;
 precision highp int;
@@ -175,6 +185,7 @@ const vec3 diffuse=vec3(194.,148.,32.);
 vec3 rearDir(vec3 v){
   return vec3(v.z*spin.x-v.x*spin.y,v.y,-v.z*spin.y-v.x*spin.x);
 }
+${window.r5SensorCoating}
 vec3 sensorGlass(vec3 n,vec3 v,bool cover){
   // The RF mount sits about 20 mm in front of the coated sensor. A strip
   // can only reflect in the silicon where its ray clears the mount.
@@ -183,13 +194,8 @@ vec3 sensorGlass(vec3 n,vec3 v,bool cover){
   vec3 ray=rearDir(r)*vec3(-1.,1.,-1.);
   float bore=length(p+19.9*ray.xy/max(.05,ray.z));
   float openMount=1.-smoothstep(21.,28.,bore);
-  float angle=1.-sat(dot(v,n));
-  float hue=smoothstep(.012,.144,angle+.0028*p.x-.0008*p.y);
-  vec3 coating=mix(vec3(.008,.231,.225),vec3(.194,.097,.352),hue);
-  // The frame cuts the light at the edge of the silicon. The lower
-  // bevel of the filter picks up a narrow blue-green reflection.
-  vec2 edge=vec2(18.,12.)-abs(p);
-  coating*=.55+.45*smoothstep(0.,5.,min(edge.x,edge.y));
+  vec3 coating=sensorCoating(p,1.-sat(dot(v,n)));
+  // The lower bevel of the filter picks up a narrow blue-green reflection.
   if(cover)coating=mix(vec3(.017,.154,.215),vec3(.019,.424,.311),
     .7*lobe(p.y+12.25,.45)+.28*lobe(abs(p.x)-18.2,.48));
   vec3 box=inspectionLight?radiance(r,clearCoat):vec3(.11);

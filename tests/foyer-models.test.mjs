@@ -390,26 +390,47 @@ test('the wall plaque stays readable without a pointer, tap or Enter shortcut',(
 test('Through the Frame pairs the R5 and lens at one scale above the gear room lettering in the atlas',()=>{
   const stack=[],marks=[],lines=[];
   let x=0,y=0,sx=1,sy=1;
+  let chip;
+  class Path2D {
+    ellipse(){} arc(){} moveTo(){} quadraticCurveTo(){}
+    rect(u,v,w,h){this.bounds=[u,v,w,h];}
+  }
   const brush={
     save(){stack.push([x,y,sx,sy]);},
     restore(){[x,y,sx,sy]=stack.pop();},
     translate(dx,dy){x+=dx*sx;y+=dy*sy;},
     scale(a,b){sx*=a;sy*=b;},
     beginPath(){},moveTo(){},lineTo(){},setLineDash(){},
-    stroke(){},fill(){},measureText(){return {width:1};},
+    clip(){},rotate(){},stroke(){},measureText(){return {width:1};},
+    getTransform(){return {a:sx,d:sy,e:x,f:y};},
+    createLinearGradient(){return {addColorStop(){}};},
+    fill(path){
+      if(!path.bounds)return;
+      const [u,v,w,h]=path.bounds;
+      chip=[x+u*sx,y+v*sy,x+(u+w)*sx,y+(v+h)*sy];
+    },
     fillText(text,u,v){lines.push({text,u:x+u*sx,v:y+v*sy});}
   };
   // Track the optical centre of the R5 and the midpoint of the 24 mm section.
   const window={
-    drawFoyerBody(){marks.push({part:'body',u:x+376*sx,v:y+232*sy,sx,sy});},
+    paintFoyerCanon(){},
     drawFoyerLens(_,axis){marks.push({part:axis?'axis':'lens',u:x+264*sx,v:y+210*sy,sx,sy});}
   };
   const document={createElement:()=>({getContext:()=>brush})};
-  const context=createContext({window,document,Path2D:class {}});
-  for(const file of ['gallery/foyer-blueprint.js','gallery/stencils.js']){
+  const context=createContext({window,document,Path2D});
+  for(const file of ['gallery/foyer-blueprint-body.js','gallery/foyer-blueprint.js','gallery/stencils.js']){
     runInContext(read(file),context,{filename:file});
   }
-  const sheet=window.drawCameraStencils(()=>'sans-serif');
+  const drawBody=window.drawFoyerBody;
+  window.drawFoyerBody=c=>{
+    marks.push({part:'body',u:x+376*sx,v:y+232*sy,sx,sy});
+    return drawBody(c);
+  };
+  const {sheet,sensor:[cx,cy,rx,ry]}=window.drawCameraStencils(()=>'sans-serif');
+  // The shader's rectangle must match the actual fill under every canvas transform.
+  assert(chip && rx>0 && ry>0);
+  [cx-rx,cy-ry,cx+rx,cy+ry].forEach((edge,i)=>assert(Math.abs(edge-chip[i])<1e-6));
+  assert(cx>rx && cx+rx<sheet.width/2 && cy>ry && cy+ry<820);
   function inPanel(part,left,top,right,bottom){
     const hits=marks.filter(m=>m.part===part && m.u>=left && m.u<right && m.v>=top && m.v<bottom);
     assert.equal(hits.length,1,part+' should appear once in the panel at '+left+','+top);

@@ -2364,6 +2364,8 @@ vec3 floorFinish(vec3 illumination,float theta){
 }
 
 const vec2 inkSize=vec2(2048.,1888.);
+uniform vec4 wallSensor;
+${window.r5SensorCoating}
 // Preserve fine silver strokes as they fall below a display pixel.
 float silverDensity(float alpha,float texel) {
  return 1.+.44*(1.-alpha)*smoothstep(1.,5.,fwidth(texel));
@@ -2710,11 +2712,21 @@ void main(){
      float lamp=exp(-dot(beam,beam));
      col+=lamp*vec3(.054,.079,.094);
      vec2 uv=vec2(.5*plate.x+(offset>0.?0.:.5),plate.y);
-     vec4 inkSample=texture(wallInk,uv*vec2(2048.,820.)/inkSize);
+     vec2 texel=uv*vec2(2048.,820.);
+     vec4 inkSample=texture(wallInk,texel/inkSize);
      if(all(lessThan(abs(plate-.5),vec2(.50)))){
        float density=clamp(.74+textureGrain*1.2+grain*.06+.13*lamp,.0,1.);
-       density*=silverDensity(inkSample.a,uv.x*inkSize.x);
+       density*=silverDensity(inkSample.a,texel.x);
        col=col*(1.-inkSample.a*density)+inkSample.rgb*density;
+       if(offset>0.){
+         // Keep the etched border and a little of the diagonal silver wash.
+         // One half of the three-unit pen stroke covers .28 mm of the chip.
+         vec2 p=(texel-wallSensor.xy)/wallSensor.zw*vec2(18.,-12.);
+         vec2 inset=vec2(18.,12.)-abs(p);
+         vec2 mask=smoothstep(vec2(.29),.29+max(fwidth(p),vec2(.08)),inset);
+         vec3 glass=sensorCoating(p,glassMotion*(1.-theta));
+         col=mix(col,.42*col+1.24*glass,mask.x*mask.y);
+       }
      }
    }
   }
@@ -2834,7 +2846,7 @@ function loadMaterials(gl, wallLights) {
     return tex;
   }
   // Units 10 and 11 are reserved for bloom.
-  const ink = window.drawCameraStencils(museumLettering());
+  const {sheet:ink,sensor} = window.drawCameraStencils(museumLettering());
   gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,true);
   texture(12,ink);
   gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false);
@@ -2888,7 +2900,7 @@ function loadMaterials(gl, wallLights) {
     });
     if (unit !== 4) image.src = asset(id);
   }
-  return { texture, neutral, bind, ready: ()=>!pending, dispose: ()=>{ disposed = true; } };
+  return { texture, neutral, bind, sensor, ready: ()=>!pending, dispose: ()=>{ disposed = true; } };
 }
 
 const atlasWidth = 2048, atlasHeight = 2560;
@@ -3877,7 +3889,8 @@ function makeInterior() {
   const mobileGPU = touchScreen || navigator.deviceMemory <= 2;
   const { program, u } = createProgram(gl);
   const model = architecture();
-  const { bind, texture, neutral, ready, dispose } = loadMaterials(gl, changedWallLights(model.faces));
+  const { bind, texture, neutral, sensor, ready, dispose } = loadMaterials(gl, changedWallLights(model.faces));
+  gl.uniform4fv(gl.getUniformLocation(program,'wallSensor'),sensor);
   blockers.length = 0;
   signBlockers.length = 0;
   for (const q of model.faces){
