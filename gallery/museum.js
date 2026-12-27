@@ -2123,19 +2123,21 @@ void main(){
    vec2 st=pos/vec2(1260.,360.)+.5;
    float aa=max(.32,fwidth(pos.x)*.54);
    vec2 offsetToDoor=thresholds.wz-eyePos.xz;
-   float dx=glassMotion*offsetToDoor.x/clamp(offsetToDoor.y,1.,1900.);
+   // Both images stay visible from their intended viewpoints with motion off.
+   float slope=offsetToDoor.x/clamp(offsetToDoor.y,1.,1900.);
    float cell=(floor(st.x*45.)+.5)/45.;
    // A side pass peels across the glass. Walking straight at the doorway
    // reveals the whole R5 before the print rises out of the field of view.
-   float side=smoothstep(.125,.32,dx+.245*(cell-.5));
+   float side=smoothstep(.125,.32,slope+.245*(cell-.5));
    float closeUp=1.-smoothstep(${foyer.bixby.fadeEnd},${foyer.bixby.fadeStart},length(offsetToDoor));
-   float reveal=glassMotion*mix(side,1.,closeUp);
+   float reveal=mix(side,1.,closeUp);
    vec3 scene=texture(bixby,vec3(st,0.)).rgb;
    vec3 trace=texture(bixby,vec3(st,1.)).rgb;
    vec3 ink=mix(scene*.9,trace*1.2,reveal);
    float seam=min(UV.x,1.-UV.x)*28.;
    float glass=1.-smoothstep(.1,1.3+aa,seam);
    float centre=2.*UV.x-1.;
+   float dx=glassMotion*slope;
    float reflection=.45+.45*cos(cell*7.+dx*4.);
    float glint=pow(max(0.,1.-abs(centre+dx*.5)),5.);
    ink*=1.-glass*min(.48,.64/aa);

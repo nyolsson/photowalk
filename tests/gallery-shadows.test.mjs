@@ -115,6 +115,13 @@ test('Bixby glass spans the gear entrance above the lettering and the RF24 stays
   assert(!lenses[0].study);
 });
 
+test('Bixby changes with the viewpoint even when motion effects are off',()=>{
+  const print=section('if(type==52){','float seam=min(UV.x');
+  assert.match(print,/mix\(side,1\.,closeUp\)/);
+  assert.doesNotMatch(print,/\bglassMotion\b/);
+  assert.match(section('float seam=min(UV.x','if(type==50){'),/\bglassMotion\b/);
+});
+
 test('the curved ceiling shadow stays within 1 cm of both mirrored runs of plaster',()=>{
   const {model:{faces},interactive:{rail,ceiling},canopyPlanes}=gallery();
   const fascia=faces.filter(q=>q.roomId===4 && q.type===0 && q.param===ceiling);
