@@ -250,7 +250,7 @@ class Mesh {
 // Paint one mipmapped sheet for all lettering. Pack by height, then emit
 // in object order so the transparent pass is a single range per model.
 function lettering(mesh,items){
-  const sheet=document.createElement('canvas'), pad=6;
+  const sheet=typeof document==='undefined'?new OffscreenCanvas(1,1):document.createElement('canvas'), pad=6;
   sheet.width=items.length>1?2048:mesh.compact?512:1024;
   const sorted=[...mesh.decals].sort((a,b)=>b.h*b.detail-a.h*a.detail);
   for(let density=mesh.compact?3:9;density>0;density--){

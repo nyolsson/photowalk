@@ -1,7 +1,7 @@
 'use strict';
 // World-space controls for the prints listed in 3d/registry.js.
 // Each is a real link in the exact perspective of its caption card.
-window.createExhibitWalls = function ({ photos, eye, visibleTo, visit, blockers, closeDistance }) {
+window.createExhibitWalls = function ({ photos, eye, visibleTo, visit, blockers, clipJambs, closeDistance }) {
   const entries = new Map();
   const folders = new Map();
   const signs = document.getElementById('plaques');
@@ -83,9 +83,17 @@ window.createExhibitWalls = function ({ photos, eye, visibleTo, visit, blockers,
         cuts.push([Math.min(l,r),Math.max(l,r)]);
     }
     let path='', start=-10;
+    // Intersect each surviving strip with the sloped foyer opening in
+    // sign pixels, so the same path restricts both painting and taps.
     function expose(end) {
-      if (Math.min(end,signWidth)-Math.max(start,0)>.01)
-        path+='M'+start*scale+' -40H'+end*scale+'V'+(signHeight*scale+48)+'H'+start*scale+'Z';
+      const l=Math.max(start,0), r=Math.min(end,signWidth);
+      if (r-l<=.01) return;
+      const clip=clipJambs?.([vx+l*nz,vy,vz-l*nx],[nz/scale,0,-nx/scale],[0,-1/scale,0],
+        (r-l)*scale,signHeight*scale,l*scale);
+      if (clip===null) return false;
+      if (clip) path+=clip;
+      else if (cuts.length) path+='M'+start*scale+' -40H'+end*scale+'V'+(signHeight*scale+48)+'H'+start*scale+'Z';
+      return true;
     }
     if (cuts.length) {
       for (const [left,right] of cuts.sort((a,b)=>a[0]-b[0])) {
@@ -94,7 +102,7 @@ window.createExhibitWalls = function ({ photos, eye, visibleTo, visit, blockers,
       }
       expose(signWidth+10);
       if (!path) return false;
-    }
+    } else if (clipJambs && !expose(signWidth+10)) return false;
     button.style.clipPath=path ? 'path("'+path+'")' : '';
     return true;
   }

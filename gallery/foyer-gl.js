@@ -506,22 +506,57 @@ window.createFoyerGear=function(gl,sceneProgram,texture,schedule){
     const shader=gl.createShader(type);
     gl.shaderSource(shader,src);
     gl.compileShader(shader);
-    if(!gl.getShaderParameter(shader,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(shader));
     gl.attachShader(program,shader);gl.deleteShader(shader);
   }
   gl.linkProgram(program);
-  if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
-  gl.useProgram(program);
-  const u={};
-  for(const name of ['eyePos','focal','turn','spin','mirror','base','relief','spread','backdrop','lettering','studio','inspectionLight','cameraBody','lensOnStand']){
-    u[name]=gl.getUniformLocation(program,name);
+  // Let the driver compile in parallel with the entrance. Reading status
+  // or uniform locations before we need them would wait for the link.
+  let u;
+  function prepareProgram(){
+    if(u)return;
+    if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
+    gl.useProgram(program);
+    u={};
+    for(const name of ['eyePos','focal','turn','spin','mirror','base','relief','spread','backdrop','lettering','studio','inspectionLight','cameraBody','lensOnStand']){
+      u[name]=gl.getUniformLocation(program,name);
+    }
+    gl.uniform1i(u.lettering,14);
+    gl.uniform1i(u.studio,14);
+    gl.useProgram(sceneProgram);
   }
-  gl.uniform1i(u.lettering,14);
-  gl.uniform1i(u.studio,14);
-  gl.useProgram(sceneProgram);
   const small=new Map(), full=new Map();
+  const built=new Map();
+  let worker;
+  function build(displays,ready){
+    if(disposed || worker || !window.Worker || !window.OffscreenCanvas || !source || source.startsWith('file:'))return false;
+    // Share the exact versioned builders from this page. Disk previews,
+    // blocked workers and immediate arrivals retain the synchronous path.
+    const base=new URL('.',source).href;
+    const scripts=Array.from(document.scripts,s=>s.src).filter(src=>
+      src.startsWith(base) && /^foyer-(models|rf|ef|r5|blueprint-lens)\.js(\?|$)/.test(src.slice(base.length)));
+    try {
+      worker=new Worker(new URL('foyer-worker.js?v=1',source));
+      worker.onmessage=({data:mesh})=>{
+        const display=displays.find(d=>d.model===mesh.items[0].display.model);
+        if(disposed || small.has(display))mesh.sheet.close();
+        else {
+          built.set(display,mesh);
+          ready(display);
+        }
+      };
+      worker.onerror=e=>{
+        e.preventDefault();
+        worker.terminate();
+        if(!disposed)for(const d of displays)if(!small.has(d) && !built.has(d))ready(d);
+      };
+      worker.postMessage({scripts,models:displays.map(d=>d.model)});
+    } catch {worker?.terminate();return false;}
+    return true;
+  }
   function upload(display,compact){
-    const {items,vertices,indices,sheet,stride}=window.foyerMeshes([display],compact);
+    const mesh=compact && built.get(display);
+    if(mesh)built.delete(display);
+    const {items,vertices,indices,sheet,stride}=mesh || window.foyerMeshes([display],compact);
     const vao=gl.createVertexArray(),vbo=gl.createBuffer(),ibo=gl.createBuffer();
     gl.bindVertexArray(vao);
     gl.bindBuffer(gl.ARRAY_BUFFER,vbo);
@@ -539,8 +574,9 @@ window.createFoyerGear=function(gl,sceneProgram,texture,schedule){
     const labels=texture(14,sheet);
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAX_LEVEL,4);
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false);
-    sheet.width=sheet.height=1;
-    const item={...items[0],vao,vbo,ibo,labels};
+    if(mesh)sheet.close();
+    else sheet.width=sheet.height=1;
+    const item={...items[0],display,vao,vbo,ibo,labels};
     (compact?small:full).set(display,item);
     return item;
   }
@@ -557,6 +593,7 @@ window.createFoyerGear=function(gl,sceneProgram,texture,schedule){
     });
   }
   function draw(v,mirror,visible,detail=false,settled=false,portrait=null){
+    prepareProgram();
     gl.useProgram(program);
     gl.uniform3f(u.eyePos,v.x,v.height,v.z);
     gl.uniform4f(u.turn,v.s,v.c,v.sp,v.cp);
@@ -620,6 +657,9 @@ window.createFoyerGear=function(gl,sceneProgram,texture,schedule){
   }
   function dispose(){
     disposed=true;
+    worker?.terminate();
+    for(const mesh of built.values())mesh.sheet.close();
+    built.clear();
     if(environment)gl.deleteTexture(environment);
     for(const item of [...small.values(),...full.values()]){
       gl.deleteVertexArray(item.vao);gl.deleteBuffer(item.vbo);gl.deleteBuffer(item.ibo);
@@ -628,6 +668,13 @@ window.createFoyerGear=function(gl,sceneProgram,texture,schedule){
     small.clear();full.clear();
     gl.deleteProgram(program);
   }
-  return {draw,inspect,dispose};
+  // Warm only the moving-view mesh. A direct foyer arrival may have
+  // already populated this cache in draw(), including via a reflection.
+  function prepare(display){
+    if(disposed || small.has(display))return;
+    upload(display,true);
+    gl.bindVertexArray(null);
+  }
+  return {draw,inspect,build,prepareProgram,prepare,dispose};
 };
 })();

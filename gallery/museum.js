@@ -194,7 +194,7 @@ function jumpOffset(now) {
 
 let raf = 0, then = 0;
 const blockers = [];
-const signBlockers = [];
+const overlayBlockers = [];
 // Convert the screen position to a ray using the same lens as WebGL.
 function normalLens() {
   return Math.min(innerHeight * .9, innerWidth * (innerWidth < 760 ? .92 : .61));
@@ -234,16 +234,121 @@ function rayAt(X, Y) {
   };
 }
 
+// Project the actual folded plaster, including its recessed faces. A ray
+// endpoint lies behind a triangle if it is beyond the face and inside all
+// three planes from the eye through its edges. Keep these planes in world
+// units so picking, screen-facing visitors and tilted signs agree.
+const jambs = [];
+let jambView;
+function jambShadows() {
+  if (jambView && jambView.x===x && jambView.z===z && jambView.height===cameraHeight)
+    return jambView.shadows;
+  const shadows=[];
+  for (const q of jambs) {
+    const [a,b,c]=q.tri.map(([X,Y,Z])=>[X-x,Y-cameraHeight,Z-z]);
+    const [nx,ny,nz]=q.norm;
+    const d=nx*a[0]+ny*a[1]+nz*a[2];
+    if (Math.abs(d)<1e-6) continue;
+    const sign=Math.sign(d);
+    const edge=([u,v,w],[i,j,k])=>[sign*(v*k-w*j),sign*(w*i-u*k),sign*(u*j-v*i),0];
+    shadows.push([[sign*nx,sign*ny,sign*nz,Math.abs(d)],edge(a,b),edge(b,c),edge(c,a)]);
+  }
+  jambView={x,z,height:cameraHeight,shadows};
+  return shadows;
+}
+
+// The same volumes drive exhibit picking and mask visitors beyond the gear.
+function displayParts(d,hit) {
+  const body=d.model==='r5';
+  hit(d.top,d.top+d.height*d.scale,(body?69:44)*d.scale,45*d.scale,d.angle,!body);
+  hit(d.top-28,d.top,d.rx,d.rz,0,false);
+  hit(4,d.top-28,d.rx-19,d.rz-19,0,false);
+}
+
+// Only overlays across the doorway need these extra shadows. Cache them
+// with the jambs while turning. The eye is always above the display tops.
+function foyerOverlayShadows() {
+  const doorway=jambShadows();
+  if (jambView.overlays) return jambView.overlays;
+  const shadows=doorway.slice();
+  for (const d of foyer.displays) {
+    if (z<=d.z-d.rz) continue;
+    displayParts(d,(lo,hi,rx,rz,angle,round)=>{
+      const s=Math.sin(angle),c=Math.cos(angle);
+      const ring=round ? Array.from({length:16},(_,i)=>
+        [rx*Math.cos(i*Math.PI/8),rx*Math.sin(i*Math.PI/8)]) :
+        [[-rx,-rz],[rx,-rz],[rx,rz],[-rx,rz]];
+      const corners=ring.map(([u,v])=>[d.x-x+c*u+s*v,d.z-z-s*u+c*v]);
+      const planes=[[0,0,-1,z-d.z+d.rz]];
+      // Trace the bottom edges of the near faces, the top edges on
+      // the far side, and the vertical edge wherever they switch.
+      const near=corners.map(([a,b],i)=>{
+        const [u,v]=corners[(i+1)%corners.length];
+        const cross=a*v-b*u;
+        const h=cameraHeight-(cross<0?lo:hi);
+        planes.push([(b-v)*h,-cross,(u-a)*h,0]);
+        return cross<0;
+      });
+      corners.forEach(([a,b],i)=>{
+        if(near[i]!==near.at(i-1)) planes.push(near[i]?[b,0,-a,0]:[-b,0,a,0]);
+      });
+      shadows.push(planes);
+    });
+  }
+  return jambView.overlays=shadows;
+}
+
+// Subtract a convex shadow in the overlay's own pixel coordinates. Keep
+// the outside of each cut and pass only the inside on to the next edge.
+// A single CSS path clips both the blurred silhouette and link hit area.
+function clipOverlay(origin, right, down, width, height, shadows, offset=0) {
+  const rect=[[0,0],[width,0],[width,height],[0,height]];
+  let pieces=[rect];
+  for (const planes of shadows) {
+    const cuts=[];
+    let missed=false;
+    for (const [nx,ny,nz,d] of planes) {
+      const dot=v=>nx*v[0]+ny*v[1]+nz*v[2];
+      const a=dot(right), b=dot(down), c=dot(origin)-d;
+      const u=a*width, v=b*height;
+      if (c+Math.max(0,u)+Math.max(0,v)<=0) { missed=true; break; }
+      if (c+Math.min(0,u)+Math.min(0,v)<0) cuts.push([a,b,c]);
+    }
+    if (missed) continue;
+    if (!cuts.length) return null;
+    const kept=[];
+    for (let polygon of pieces) {
+      for (const [a,b,c] of cuts) {
+        const inside=[], outside=[];
+        let p=polygon.at(-1), h=a*p[0]+b*p[1]+c;
+        for (const q of polygon) {
+          const k=a*q[0]+b*q[1]+c;
+          if ((h<0)!==(k<0)) {
+            const t=h/(h-k);
+            const cross=[p[0]+(q[0]-p[0])*t,p[1]+(q[1]-p[1])*t];
+            inside.push(cross);
+            outside.push(cross);
+          }
+          (k<0?outside:inside).push(q);
+          p=q; h=k;
+        }
+        if (outside.length>=3) kept.push(outside);
+        if (inside.length<3) break;
+        polygon=inside;
+      }
+    }
+    if (!kept.length) return null;
+    pieces=kept;
+  }
+  if (pieces[0]===rect) return '';
+  return pieces.map(poly=>'M'+poly.map(([u,v])=>(u+offset).toFixed(3)+' '+v.toFixed(3)).join('L')+'Z').join('');
+}
+
 function visibleTo(ray, depth, epsilon = 1) {
-  // The folded jambs narrow the opening toward the floor. Reject hits on
-  // photographs in Human Geometry hidden by those angled edges.
-  const fold = foyer.fold;
-  if (z>fold.lip && ray.dz<0) {
-    const t=(fold.lip-z)/ray.dz;
-    if (t<=depth-epsilon) {
-      const h=(cameraHeight+t*ray.dy)/fold.height;
-      const u=Math.abs(x+t*ray.dx-left);
-      if (h>=0 && h<=1 && u>=fold.foot+h*(fold.outer-fold.foot) && u<=fold.outer) return false;
+  const endZ=z+ray.dz*depth;
+  if (Math.max(z,endZ)>=foyer.fold.deep && Math.min(z,endZ)<=foyer.fold.lip) {
+    for (const planes of jambShadows()) {
+      if (planes.every(([a,b,c,d])=>(a*ray.dx+b*ray.dy+c*ray.dz)*(depth-epsilon)>=d)) return false;
     }
   }
   for (const q of blockers){
@@ -428,7 +533,9 @@ const visit = createMuseumVisit({
   motionEnabled
 });
 const walls = createExhibitWalls({
-  photos, eye, visibleTo, visit, blockers: signBlockers,
+  photos, eye, visibleTo, visit, blockers: overlayBlockers,
+  clipJambs: (origin,right,down,w,h,offset) => z>=foyer.fold.deep
+    ? clipOverlay(origin,right,down,w,h,foyerOverlayShadows(),offset) : '',
   closeDistance: p => viewingSpot(p).distance
 });
 
@@ -553,7 +660,7 @@ function walkToFloor(ray) {
   }, yaw, true);
 }
 
-function mapRoom(room, east) {
+function mapRoom(room, east, farRight = false) {
   if (room === 4) return visitGallery();
   galleryZoom = 1;
   stopInput();
@@ -567,6 +674,13 @@ function mapRoom(room, east) {
   // Look along the ridges towards The Sierra from either Land and Tide door.
   yaw = room === 0 ? (east ? -.96 : 1.09) : 0;
   pitch = room === 0 ? .135 : 0;
+  // The third bay has no entrance of its own. Face Pacific Dusk from
+  // the open space behind the stone seat, level with the other arrivals.
+  if (room === 0 && farRight) {
+    x = width - left;
+    yaw = -.94;
+    pitch = .06;
+  }
   // Look through the open curl from the west or across the sweep from the east.
   if (room === 2) {
     if (!east) yaw = normalLens() > innerWidth*.8 ? .82 : 1.05;
@@ -656,8 +770,8 @@ function museumGuests() {
     });
     (byRoom[from.row]??=[]).push({from,to,people,phase,period,id});
   });
-  const doorway=[...byRoom[1],...byRoom[4]];
-  let active=[];
+  // A doorway can frame visitors from another hall. Cull by sightline, not room.
+  const parties=Object.values(byRoom).flat();
   const smooth=t=>{ t=Math.max(0,Math.min(1,t)); return t*t*(3-2*t); };
   let timer=0, focus;
   function hide(p) {
@@ -665,8 +779,7 @@ function museumGuests() {
   }
   function stop() {
     clearTimeout(timer);
-    for (const group of active) for (const p of group.people) hide(p);
-    active=[];
+    for (const group of parties) for (const p of group.people) hide(p);
   }
 
   // Paint a low-resolution mask only when the pose changes. Forward and
@@ -744,21 +857,41 @@ function museumGuests() {
   function update(now, idle=false) {
     clearTimeout(timer);
     if (document.hidden || visit.active || entrance || guide.open || viewer.open || index.open ||
-        !motionEnabled() || z>=depth || !render.ready?.()) return stop();
-    const room=inGallery()?4:Math.floor((z+thick/2)/M);
+        !motionEnabled() || !render.ready?.()) return stop();
     const s=Math.sin(yaw), c=Math.cos(yaw), sp=Math.sin(pitch), cp=Math.cos(pitch);
     const F=focalLength(), half=innerWidth/2, mid=innerHeight/2;
+    // Each jamb casts a wedge between the eye and the visitor. Work in
+    // canvas pixels so a turn or a pitched camera clips even a hand or foot.
+    function guestClip(centre,bottom,scale,distance) {
+      const pixel=scale*distance/F;
+      const right=[c*pixel,0,s*pixel], down=[s*sp*pixel,-cp*pixel,-c*sp*pixel];
+      const u=(centre-half)*distance/F-72*pixel;
+      const v=(bottom-mid)*distance/F-160*pixel;
+      const ahead=distance*cp+v*sp;
+      const origin=[s*ahead+c*u,distance*sp-v*cp,-c*ahead+s*u];
+      const shadows=[];
+      // Broad phase in plan view, enclosing all four corners and the eye.
+      const cx=origin[0]+72*right[0]+88*down[0], cz=origin[2]+72*right[2]+88*down[2];
+      const spanX=Math.abs(cx)+144*Math.abs(right[0])+176*Math.abs(down[0]);
+      const spanZ=Math.abs(cz)+144*Math.abs(right[2])+176*Math.abs(down[2]);
+      for (const q of overlayBlockers) {
+        if (q.c[1]+q.d[1]/2>0 || q.c[1]-q.d[1]/2<cameraHeight) continue;
+        const X=q.c[0]-x, Z=q.c[2]-z, rx=q.r[0], rz=q.r[2];
+        if (Math.abs(2*X-cx)>spanX+Math.abs(rx) ||
+            Math.abs(2*Z-cz)>spanZ+Math.abs(rz)) continue;
+        const d=Z*rx-X*rz, sign=Math.sign(d);
+        if (!sign) continue;
+        const edge=(a,b)=>[sign*b,0,-sign*a,0];
+        shadows.push([[-sign*rz,0,sign*rx,Math.abs(d)],
+          edge(X-rx/2,Z-rz/2),edge(-X-rx/2,-Z-rz/2)]);
+      }
+      if (z>=foyer.fold.deep) shadows.push(...foyerOverlayShadows());
+      return clipOverlay(origin,right,down,144,176,shadows);
+    }
+
     if (!idle) focus=hangings[pickPhoto({dx:s*cp,dy:sp,dz:-c*cp})];
     let delay=500;
-    // Ease the trio into view on foot before crossing the room boundary.
-    const reveal=room===1 ? smooth((x-middleWidth+thick)/thick)
-      *smooth((interactive.cut-Math.abs(z-interactive.z0))/110) : 1;
-    const nearby=room===1 && reveal>0 ? doorway : byRoom[room];
-    if (active!==nearby) {
-      stop();
-      active=nearby ?? [];
-    }
-    for (const g of active) {
+    for (const g of parties) {
       for (const p of g.people) {
         const time=now/1000+g.phase-p.i*.31;
         const leg=Math.floor(time/g.period), t=time-leg*g.period;
@@ -777,12 +910,15 @@ function museumGuests() {
         const h=F*p.height*forward/(base*top);
         const centre=half+F*lateral/((base+top)/2);
         // Clear the print and label only on approach or zoom, independent of screen centre.
-        let clearance=g.from.row===4 ? reveal : 1;
+        let clearance=1;
         if (focus) {
           const [nx,,nz]=focus.n;
           const toward=-(dx*nx+dz*nz);
           const wall=(x-focus.x)*nx+(z-focus.z)*nz;
-          const close=smooth((1900-wall/galleryZoom)/400);
+          // A distant print down a side wall can be in focus through the door.
+          // Measure the approach along the viewing ray, as pickPhoto does.
+          const incidence=(c*nz-s*nx)*cp;
+          const close=smooth((1900-wall/(incidence*galleryZoom))/400);
           if (close && toward>0 && wall>=toward) {
             // Project the print edges back onto the plane through this guest.
             const ratio=toward/wall;
@@ -792,8 +928,10 @@ function museumGuests() {
           }
         }
         const alpha=clearance*smooth((far-360)/480)*smooth((5500-far)/1200);
-        if (!alpha || bottom<0 || bottom-h>innerHeight ||
-            !visibleTo({dx,dz,dy:p.height*.5-cameraHeight},1,.01)) { hide(p); continue; }
+        if (!alpha || bottom<0 || bottom-h>innerHeight) { hide(p); continue; }
+        const scale=h/155;
+        const path=guestClip(centre,bottom,scale,(base+top)/2);
+        if (path===null) { hide(p); continue; }
         if (!p.canvas) {
           const el=p.canvas=document.createElement('canvas');
           el.width=144; el.height=176;
@@ -811,14 +949,17 @@ function museumGuests() {
         const action=p.height<260?0:1+Math.abs(g.id+leg+p.i)%3;
         const step=ramp?Math.floor(distance*12*(p.height<260?1.55:1))%12:0;
         pose(p,side,Math.round(turn*5)/5,step,action,amount);
-        const scale=h/155;
+        p.canvas.style.clipPath=path ? 'path("'+path+'")' : '';
         if (p.canvas.hidden) p.canvas.hidden=false;
         p.canvas.style.transform='translate3d('+(centre-72*scale)+'px,'+(bottom-160*scale)+'px,0) scale('+scale+')';
         p.canvas.style.opacity=String(alpha*(.75-.24*turn));
         delay=Math.min(delay,ramp || (rest<5 && amount<1) || t>g.period-.5 ? 42 : 180);
       }
     }
-    timer=setTimeout(()=>update(performance.now(),true),delay);
+    // A visitor can arrive at the edge even when the centre faces away.
+    // Check the most forward ray across all four corners of the viewport.
+    const seesHall=c*cp*F+Math.abs(s)*half+Math.abs(c*sp)*mid>0;
+    if (z<depth || seesHall || delay<500) timer=setTimeout(()=>update(performance.now(),true),delay);
   }
   return {update,stop};
 }
@@ -950,10 +1091,7 @@ function pickGear({dx,dy,dz}) {
       nearest=a;
       found=d;
     }
-    const body=d.model==='r5';
-    hit(d.top,d.top+d.height*d.scale,(body?69:44)*d.scale,45*d.scale,d.angle,!body);
-    hit(d.top-28,d.top,d.rx,d.rz,0,false);
-    hit(4,d.top-28,d.rx-19,d.rz-19,0,false);
+    displayParts(d,hit);
   }
   if (!found && dx && z>foyer.front) {
     for (const p of foyer.portraits) {
@@ -1053,7 +1191,7 @@ function createPlan() {
   });
   const walls = [
     [[0,end],[0,0],[width,0],[width,upper]],
-    [[width,lower],[width,lobby]], [[foyerWidth,lobby],[foyerWidth,end],[0,end]],
+    [[width,lower],[width,lobby],[foyerWidth,lobby],[foyerWidth,end],[0,end]],
     [[split,upper],[split,z0-cut]], [[split,z0+cut],[split,lower]], bay
   ];
   for (const edge of bands) {
@@ -1091,16 +1229,20 @@ function createPlan() {
     button.onpointerleave = button.onblur = ()=>highlight();
     button.onfocus = ()=>{ if (button.matches(':focus-visible')) highlight(id); };
     button.onclick = e=>{
-      // Navigate on the first click, including a tap or keyboard activation.
-      if (e.detail > 1 && lastClick === id) return;
-      lastClick = id;
-      let east = false;
+      // Land and Tide has three bays separated by two display walls.
+      // Keyboard activation retains the first landing in each room.
+      let east = false, farRight = false;
       if (e.detail && id < 3) {
         const bounds = plan.getBoundingClientRect();
-        east = (e.clientX-bounds.left) * width / bounds.width > rooms[id].span/2;
+        const hit = (e.clientX-bounds.left) * width / bounds.width;
+        east = hit > (id === 0 ? width/3 : rooms[id].span/2);
+        farRight = id === 0 && hit > 2*width/3;
       }
+      const target = id === 0 ? (farRight ? 'right' : east ? 'middle' : 'left') : id;
+      if (e.detail > 1 && lastClick === target) return;
+      lastClick = target;
       highlight();
-      mapRoom(id,east);
+      mapRoom(id,east,farRight);
     };
     plan.append(button);
     buttons[id] = button;
@@ -1711,6 +1853,7 @@ float stroke(float d,float width,float aa){
 uniform float lightPhase;
 uniform float dialTurn;
 uniform highp sampler2DArray bixby;
+uniform vec4 bixbyTile;
 uniform float glassMotion;
 uniform vec3 sunAngle;
 // The new halls share the local sun. Keep the other finishes on their
@@ -2131,9 +2274,17 @@ void main(){
    float side=smoothstep(.125,.32,slope+.245*(cell-.5));
    float closeUp=1.-smoothstep(${foyer.bixby.fadeEnd},${foyer.bixby.fadeStart},length(offsetToDoor));
    float reveal=mix(side,1.,closeUp);
-   vec3 scene=texture(bixby,vec3(st,0.)).rgb;
-   vec3 trace=texture(bixby,vec3(st,1.)).rgb;
-   vec3 ink=mix(scene*.9,trace*1.2,reveal);
+   // Until the first pause, read the same coastline crop straight from
+   // the wall atlas. No canvas readback on entry or during a turn.
+   vec3 ink;
+   if(textureSize(bixby,0).x==1){
+     vec2 crop=vec2(st.x,(153.+st.y*300.)/700.);
+     ink=texture(art,bixbyTile.xy+crop*bixbyTile.zw).rgb*.9;
+   }else{
+     vec3 scene=texture(bixby,vec3(st,0.)).rgb;
+     vec3 trace=texture(bixby,vec3(st,1.)).rgb;
+     ink=mix(scene*.9,trace*1.2,reveal);
+   }
    float seam=min(UV.x,1.-UV.x)*28.;
    float glass=1.-smoothstep(.1,1.3+aa,seam);
    float centre=2.*UV.x-1.;
@@ -3259,6 +3410,7 @@ function adaptivePrints(gl, texture, mobile) {
   }
   return {
     update, cache, blend, requestsFull,
+    get quiet() { return planned && !busy(); },
     get settled() { return planned && !loading && !queue.length && !dirty; },
     dispose: ()=>{ disposed = true; cancel(); cache.clear(); }
   };
@@ -3423,47 +3575,106 @@ function foyerStudies(gl, program, redraw) {
   };
 }
 
+// Use the same pause as the wall photographs. Run at most one job between
+// frames and check again after yielding. A drag can start after a decode.
+function foyerPreparation(quiet) {
+  const jobs=[];
+  let pending=null;
+  function run(){
+    pending=null;
+    if(!jobs.length || !quiet())return;
+    jobs.shift()();
+    if(jobs.length)schedule();
+  }
+  function update(){
+    if(!jobs.length || pending!==null || !quiet())return;
+    pending=window.requestIdleCallback ? requestIdleCallback(run,{timeout:150}) : setTimeout(run,20);
+  }
+  function dispose(){
+    if(pending!==null){
+      if(window.requestIdleCallback)cancelIdleCallback(pending);
+      else clearTimeout(pending);
+    }
+    jobs.length=0;
+  }
+  return {add(job){jobs.push(job);},update,dispose};
+}
+
 // One print seen through a second, directional layer of silver ink.
 // Source frame coordinates below are in a 1050 × 700 view of Bixby at Dusk.
-function bixbyPrint(gl,program,redraw) {
-  const target=gl.TEXTURE_2D_ARRAY, prints=gl.createTexture();
-  function bindGlass() {
+function bixbyPrint(gl,program,redraw,prep) {
+  const target=gl.TEXTURE_2D_ARRAY, width=Math.min(2100,gl.getParameter(gl.MAX_TEXTURE_SIZE));
+  const tile=previews.tiles[foyer.bixby.print];
+  function bindGlass(tex) {
     gl.activeTexture(gl.TEXTURE0+15);
-    gl.bindTexture(target,prints);
+    gl.bindTexture(target,tex);
   }
-  bindGlass();
+  function allocate(w,h){
+    const tex=gl.createTexture();
+    bindGlass(tex);
+    gl.texParameteri(target,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
+    gl.texParameteri(target,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+    gl.texParameteri(target,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
+    gl.texImage3D(target,0,gl.RGBA8,w,h,2,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
+    return tex;
+  }
+  let prints=allocate(1,1), staging=null, started=false, disposed=false;
   gl.uniform1i(gl.getUniformLocation(program,'bixby'),15);
-  gl.texParameteri(target,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
-  gl.texParameteri(target,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
-  gl.texParameteri(target,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
-  gl.texImage3D(target,0,gl.RGBA8,1,1,2,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
-  let started=false, disposed=false;
+  gl.uniform4f(gl.getUniformLocation(program,'bixbyTile'),
+    (tile[0]+.5)/previews.width,(tile[1]+.5)/previews.height,
+    (tile[2]-1)/previews.width,(tile[3]-1)/previews.height);
+
+  function preview(){
+    if(!sheet.naturalWidth)return;
+    compose(sheet,tile,Math.min(tile[2],width),false);
+  }
   async function load(){
     if(started || disposed)return;
     started=true;
-    let pic=new Image(), tile=[];
+    let pic=new Image();
     try {
       pic.src=await window.MuseumArt.url(foyer.bixby.print);
       await pic.decode();
     } catch {
       // The wall atlas has the same frame if full detail is unavailable.
+      if(!sheet.naturalWidth){started=false;return;}
       pic=sheet;
-      tile=previews.tiles[foyer.bixby.print];
-      if(!pic.naturalWidth){started=false;return;}
     }
     if(disposed || gl.isContextLost())return;
+    prep.add(()=>compose(pic,pic===sheet?tile:[],width,true));
+    schedule();
+  }
+  function compose(pic,tile,w,split){
     const cv=document.createElement('canvas');
-    cv.width=Math.min(2100,gl.getParameter(gl.MAX_TEXTURE_SIZE));
-    cv.height=Math.round(cv.width*300/1050);
+    cv.width=w;
+    cv.height=Math.round(w*300/1050);
     const ctx=cv.getContext('2d');
-    bindGlass();
-    gl.texImage3D(target,0,gl.RGBA8,cv.width,cv.height,2,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
+    staging=allocate(cv.width,cv.height);
     const addPrint=layer=>gl.texSubImage3D(target,0,0,0,layer,cv.width,cv.height,1,gl.RGBA,gl.UNSIGNED_BYTE,cv);
     ctx.scale(cv.width/1050,cv.height/300);
     ctx.translate(0,-153);
     ctx.drawImage(pic,...tile,0,0,1050,700);
     addPrint(0);
 
+    function finish(){
+      bindGlass(staging);
+      drawTrace(ctx,pic,tile);
+      addPrint(1);
+      gl.generateMipmap(target);
+      gl.texParameteri(target,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
+      gl.deleteTexture(prints);
+      prints=staging;
+      staging=null;
+      cv.width=cv.height=1;
+      redraw();
+    }
+    // Both passes keep sampling the completed preview between uploads.
+    if(split){
+      bindGlass(prints);
+      prep.add(finish);
+    }else finish();
+  }
+  function drawTrace(ctx,pic,tile){
     // The coastline stays registered across the two views. Only the sensor
     // carries the full uncropped photograph into the second view.
     const g=ctx.createLinearGradient(40,140,760,515);
@@ -3497,13 +3708,12 @@ function bixbyPrint(gl,program,redraw) {
     ctx.scale(.608,.608);ctx.translate(-376,-232);
     window.drawFoyerBody(ctx);
     ctx.drawImage(pic,...tile,301.5,181.6,149,99);
-    addPrint(1);
-    gl.generateMipmap(target);
-    gl.texParameteri(target,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
-    cv.width=cv.height=1;
-    redraw();
   }
-  return {load,dispose(){disposed=true;gl.deleteTexture(prints);}};
+  return {preview,load,dispose(){
+    disposed=true;
+    gl.deleteTexture(prints);
+    if(staging)gl.deleteTexture(staging);
+  }};
 }
 
 // The local solar angle advances in the original direction. Keep daylight
@@ -3538,14 +3748,17 @@ function makeInterior() {
   const { bind, texture, neutral, sensor, ready, dispose } = loadMaterials(gl, changedWallLights(model.faces), hallFloor);
   gl.uniform4fv(gl.getUniformLocation(program,'wallSensor'),sensor);
   blockers.length = 0;
-  signBlockers.length = 0;
+  overlayBlockers.length = 0;
+  jambs.length = 0;
+  jambView = null;
   for (const q of model.faces){
+    if (q.type===4 && q.tri) jambs.push(q);
     if ((q.type === 1 || q.type === 2 || q.type === 17 || q.occludes) && q.d[1] < 0) {
       blockers.push(q);
-      signBlockers.push(q);
+      overlayBlockers.push(q);
     } else if ((q.type === 25 || q.type === 27) && q.d[1] < -500) {
       // Include the tall doorway trim without adding its slats to every picking ray.
-      signBlockers.push(q);
+      overlayBlockers.push(q);
     }
   }
   uploadSigns(gl, texture, model);
@@ -3554,7 +3767,7 @@ function makeInterior() {
   const still = stillRenderer(gl, mobileGPU);
   const sails=sculptureGeometry(gl,program,bind,still.bandHeight);
   const glow=!mobileGPU && window.bloomPass ? window.bloomPass(gl) : null;
-  // Build detailed meshes only on the first sightline into the foyer.
+  // Keep direct arrivals synchronous and share the same cache with idle work.
   let gear;
   const exhibits=()=>gear??=window.createFoyerGear(gl,program,texture,schedule);
   // Include raised lettering and switches, but not the much wider plinths.
@@ -3580,8 +3793,20 @@ function makeInterior() {
   const water = gl.createFramebuffer(), depthBuf = gl.createRenderbuffer();
   const reflection = texture(6);
   let rw = 0, rhPixels = 0, lastView = null;
-  const studies=foyerStudies(gl,program,()=>{lastView=null;schedule();});
-  const glass=bixbyPrint(gl,program,()=>{lastView=null;schedule();});
+  const studies=foyerStudies(gl,program,invalidateView);
+  const quiet=()=>!navigation.looking && !turned && !entrance && !inspector.current &&
+    lastView && (prints.quiet || (guide.open && !document.hidden && !visit.active)) && !gl.isContextLost();
+  const prep=foyerPreparation(quiet);
+  const glass=bixbyPrint(gl,program,()=>{if(lastView?.bixby)invalidateView();},prep);
+  prep.add(glass.preview);
+  // Resolve uniforms and upload compact models one at a time after
+  // the first stop. Direct arrivals can also use them immediately.
+  prep.add(()=>exhibits().prepareProgram());
+  let firstView=true;
+  function queueModel(display){
+    prep.add(()=>exhibits().prepare(display));
+    schedule();
+  }
   const quality = $('quality'), resolution = $('resolution');
   const bufferLimit = Math.min(8192, gl.getParameter(gl.MAX_RENDERBUFFER_SIZE));
   const limits = mobileGPU ? {
@@ -3635,6 +3860,14 @@ function makeInterior() {
 
   function render(eyeHeight) {
     if (!ready() || document.hidden) return;
+    if(firstView){
+      firstView=false;
+      // Wait for each worker result before queuing its upload. A slow
+      // worker must not cause the idle task to rebuild the same model.
+      if(!guide.open || !exhibits().build(foyer.displays,queueModel)){
+        for(const display of foyer.displays)queueModel(display);
+      }
+    }
     sizeBuffers();
     if (inspector.current) {
       if (lastView) studies.update(null);
@@ -3688,7 +3921,7 @@ function makeInterior() {
       v.halls = scene.halls.filter(g=>v.visible(g));
       v.reflect = scene.floor.slabs.some(g=>v.visible(g));
       studies.update(v,scene.studies,v.reflect);
-      if(z<depth && (v.visible(foyer.bixby) || (v.reflect && v.visible(foyer.bixby,-1)))) glass.load();
+      v.bixby=z<depth && (v.visible(foyer.bixby) || (v.reflect && v.visible(foyer.bixby,-1)));
       // Turning on the spot only changes the frustum. Passage sightlines
       // stay fixed until the visitor moves.
       const turning = old && x===old.x && z===old.z;
@@ -3712,6 +3945,11 @@ function makeInterior() {
     }
     const v = lastView;
     const repaint = prints.update(v, changed, now);
+    // Anticipate a turn at the door, but a distant sweep alone should
+    // never fetch the full print or start an upload.
+    const nearDoor=z>=bands[1]+thick && z<depth && x<2*left;
+    if((v.bixby || (nearDoor && !navigator.connection?.saveData)) && quiet())glass.load();
+    prep.update();
     // The wave clock wakes only for a visible, unoccluded moving print.
     // Leave the museum's idle multisample pass and cached reflections intact.
     const movingPrints = [];
@@ -3836,6 +4074,7 @@ function makeInterior() {
     clearTimeout(waveTimer);
     motionEffects.removeEventListener('change', invalidateView);
     reducedMotion.removeEventListener('change', invalidateView);
+    prep.dispose();
     gear?.dispose();
     studies.dispose();
     glass.dispose();

@@ -46,7 +46,7 @@ test('the Index links to the full walk directory', () => {
 });
 
 test('a map shortcut must arrive at the room named on its button', () => {
-  const load = replaceIn('gallery/museum.js', 'mapRoom(id,east);', 'mapRoom(3,east);');
+  const load = replaceIn('gallery/museum.js', 'mapRoom(id,east,farRight);', 'mapRoom(3,east,farRight);');
   assert.throws(()=>checkGallery(catalog,load), /Map destination/);
 });
 

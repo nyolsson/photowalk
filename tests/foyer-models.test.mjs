@@ -698,3 +698,132 @@ test('gear builds on demand and shares the studio light across models after a fa
   assert.equal(units.at(-1),14);
   assert.equal(units.length,11,'no late upload on a disposed context');
 });
+
+test('compact gear can arrive from the worker, a direct view or a local fallback in any order',()=>{
+  const displays=runInNewContext(plan+'foyer.displays');
+  const [camera,ef,rf24,rf70]=displays;
+  const base='https://example.test/museum/gallery/';
+  const document={
+    currentScript:{src:base+'foyer-gl.js?v=20'},
+    scripts:Array.from(read('index.html').matchAll(/<script src="(gallery\/[^"]+)"/g),
+      ([,path])=>({src:new URL(path,'https://example.test/museum/').href}))
+  };
+  let worker,terminated=false,vao,links=0;
+  const closed=[],builds=[],uploads=[];
+  class Worker {
+    constructor(url){assert.equal(url.pathname,'/museum/gallery/foyer-worker.js');worker=this;}
+    postMessage({scripts,models}){
+      assert.equal(scripts.length,5);
+      assert(scripts.every(s=>s.startsWith(base)&&s.includes('?v=')));
+      assert.deepEqual(models,displays.map(d=>d.model));
+    }
+    terminate(){terminated=true;}
+  }
+  const mesh=d=>({items:[{display:{model:d.model},first:0,count:3,blend:3,ink:3,inkCount:0}],
+    sheet:{id:d.model,close(){closed.push(d.model);}},stride:12});
+  const window={Worker,OffscreenCanvas:class{},foyerMeshes:([d],compact)=>{
+    builds.push([d.model,compact]);
+    return mesh(d);
+  }};
+  const gl=new Proxy({
+    getProgramParameter(){links++;return true;},
+    createVertexArray:()=>({}),bindVertexArray:v=>{vao=v;}
+  },{get:(obj,key)=>obj[key]??(()=>{})});
+  runInNewContext(read('gallery/foyer-gl.js'),{window,document,Worker,URL});
+  const create=()=>window.createFoyerGear(gl,{},(_,sheet)=>uploads.push(sheet.id),()=>{});
+  const gear=create();
+  const ready=[];
+  assert(gear.build(displays,d=>ready.push(d)));
+  assert.equal(ready.length,0,'no warmup until a worker result arrives');
+  assert.equal(links,0,'do not wait for compilation during entry');
+  gear.prepareProgram();
+  worker.onmessage({data:mesh(camera)});
+  assert.equal(ready.shift(),camera);
+  gear.prepare(camera);
+  assert.equal(vao,null,'restore the scene VAO');
+  const view={w:1,h:1,s:0,c:1,sp:0,cp:1,x:1200,z:15350,height:330,pixels:400};
+  gear.draw(view,-1,[camera,ef]);
+  worker.onmessage({data:mesh(ef)});
+  gear.prepare(ef);
+  assert.deepEqual(uploads,['r5','ef']);
+  assert.deepEqual(builds,[['ef',true]],'a direct view only builds missing models');
+  assert.equal(links,1);
+  worker.onmessage({data:mesh(rf24)});
+  gear.dispose();
+  assert(terminated);
+  worker.onmessage({data:mesh(rf70)});
+  assert.deepEqual(closed,['r5','ef','rf24','rf70'],'release uploaded, duplicate, unused and late bitmaps');
+
+  window.Worker=undefined;
+  const local=create();
+  assert.equal(local.build(displays,()=>assert.fail()),false);
+  local.prepare(camera);
+  local.draw(view,1,[camera]);
+  assert.deepEqual(builds,[['ef',true],['r5',true]]);
+  local.dispose();
+});
+
+test('Bixby keeps both preview layers bound until two quiet upload slots finish',async()=>{
+  const idle=new Map(),uploads=[],removed=[];
+  let id=0,bound,quiet=true,redraws=0,decode;
+  const requestIdleCallback=cb=>{idle.set(++id,cb);return id;};
+  const cancelIdleCallback=k=>idle.delete(k);
+  const ctx=new Proxy({createLinearGradient:()=>({addColorStop(){}})},{get:(o,k)=>o[k]??(()=>{})});
+  const gl=new Proxy({
+    createTexture:()=>++id,getParameter:()=>4096,isContextLost:()=>false,
+    bindTexture:(_,tex)=>{bound=tex;},deleteTexture:tex=>removed.push(tex),
+    texSubImage3D:(_,level,x,y,layer,w,h)=>uploads.push([bound,layer,w,h])
+  },{get:(o,k)=>o[k]??(()=>{})});
+  const {foyerPreparation,bixbyPrint}=runInNewContext(plan+
+    section('function foyerPreparation(', 'function gallerySun(')+'({foyerPreparation,bixbyPrint})',{
+    window:{requestIdleCallback,drawFoyerBody(){},MuseumArt:{url:async id=>{assert.equal(id,52);return 'bixby';}}},
+    document:{createElement:()=>({getContext:()=>ctx})},Path2D:class{},
+    Image:class{decode(){return new Promise(resolve=>{decode=resolve;});}},
+    previews:{tiles:{52:[32,40,480,320]},width:4096,height:4096},sheet:{naturalWidth:4096},
+    schedule(){},requestIdleCallback,cancelIdleCallback
+  });
+  const prep=foyerPreparation(()=>quiet);
+  const flush=()=>{
+    prep.update();
+    prep.update();
+    assert.equal(idle.size,1);
+    const [[k,cb]]=idle;
+    idle.delete(k);cb();
+  };
+  const glass=bixbyPrint(gl,{},()=>redraws++,prep);
+  prep.add(glass.preview);
+  assert.equal(uploads.length,0,'the first view uses the atlas directly');
+  flush();
+  const preview=bound;
+  assert.deepEqual(uploads,[[preview,0,480,137],[preview,1,480,137]]);
+  const loading=glass.load();
+  await new Promise(resolve=>setImmediate(resolve));
+  quiet=false;
+  decode();
+  await loading;
+  prep.update();
+  assert.equal(idle.size,0,'a decode finishing during a turn cannot upload');
+  quiet=true;
+  flush();
+  const full=uploads[2][0];
+  assert.notEqual(full,preview);
+  assert.equal(bound,preview);
+  prep.update();
+  quiet=false;
+  flush();
+  assert.equal(uploads.length,3,'input arriving after scheduling postpones the last layer');
+  assert.equal(bound,preview);
+  assert.equal(redraws,1);
+  quiet=true;
+  flush();
+  assert.deepEqual(uploads.slice(2),[[full,0,2100,600],[full,1,2100,600]]);
+  assert.equal(bound,full);
+  assert.equal(redraws,2);
+  assert(removed.includes(preview));
+  prep.add(()=>assert.fail('disposed work ran'));
+  prep.update();
+  prep.dispose();
+  glass.dispose();
+  assert.equal(idle.size,0);
+  assert(removed.includes(full));
+});

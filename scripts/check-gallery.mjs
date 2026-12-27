@@ -119,6 +119,9 @@ export function checkGallery(catalog, read) {
   for (const node of drawing.children) {
     if (node.points) assert(node.points.split(/[ ,]/).every(v=>Number.isFinite(Number(v))), 'Invalid map coordinates');
   }
+  const border = run('[width,depth+thick/2]+" "+[left*2,depth+thick/2]');
+  assert(drawing.children.some(node=>node.tag==='polyline' && node.points.includes(border)),
+    'Human Geometry needs a continuous outside wall beside the foyer');
   assert.equal(plan.children.length,names.length);
   for (const button of plan.children) {
     const id = Number(button.dataset.room);
@@ -136,9 +139,17 @@ export function checkGallery(catalog, read) {
         assert(pct>=0 && pct<=100,'Map heading outside plan');
       }
       run('galleryZoom=2');
-      button.onclick({detail:2,clientX:25});
+      button.onclick({detail:2,clientX:east?46:25});
       assert.equal(run('galleryZoom'),2,'A double click must only jump once');
     }
+  }
+  const land = plan.children.find(b=>Number(b.dataset.room)===0);
+  for (const [detail,clientX,aisle] of [[1,27,1200],[1,40,5100],[2,56,8400],[0,0,1200]]) {
+    land.onclick({detail,clientX});
+    assert.equal(run('x'),aisle,'Land and Tide bay');
+    assert(run('clear(x,z)'),'Walkable Land and Tide landing');
+    if (aisle===8400) assert(run('pickPhoto(rayAt(innerWidth/2,innerHeight/2))>=0'),
+      'Right bay faces the display wall');
   }
   const entryButton = plan.children.find(b=>Number(b.dataset.room)===3);
   entryButton.onclick({detail:0});
