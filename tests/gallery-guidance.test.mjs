@@ -29,7 +29,7 @@ function setup() {
     "'use strict';",section('const width =','const rooms ='),
     section('let route = []'),section('const angleDelta ='),
     section('function travel(', 'function viewingSpot('),
-    section('let gearGaze = null;', 'window.onblur = stopInput;'),
+    section('function frame(now)', 'window.onblur = stopInput;'),
     '()=>route.length>0'
   ].join('\n'),ctx);
   let time=0;
@@ -58,25 +58,40 @@ function towardGear(){
   return walk;
 }
 
-test('the gear room tilt follows distance, including stops and backing up',()=>{
+test('walking up to the gear room, stopping and backing up keep the chosen view',()=>{
   const {ctx,advance}=towardGear();
-  advance(1);
-  assert.equal(ctx.pitch,.1);
-  advance(30);
-  const midway=ctx.pitch;
-  assert(midway>.1 && midway<.39);
+  const {yaw,pitch,z}=ctx;
+  function steady(frames) {
+    for(let i=0;i<frames;i++) {
+      advance(1);
+      assert.equal(ctx.pitch,pitch);
+      assert.equal(ctx.yaw,yaw);
+    }
+  }
+  steady(75);
+  assert.equal(ctx.z,z+750);
   ctx.onkeyup({key:'w'});
-  advance(40);
-  assert.equal(ctx.pitch,midway);
+  steady(40);
+  assert.equal(ctx.z,z+750);
   ctx.onkeydown({key:'s'});
-  advance(31);
-  assert.equal(ctx.pitch,.1);
+  steady(75);
+  assert.equal(ctx.z,z);
   ctx.onkeyup({key:'s'});
   ctx.onkeydown({key:'w'});
-  advance(75);
-  assert(Math.abs(ctx.pitch-Math.atan2(565,1350))<1e-6);
-  advance(124);
-  assert(Math.abs(ctx.pitch+.045)<1e-6);
+  steady(220);
+  assert(ctx.z>12880);
+});
+
+test('a floor glide under the foyer print keeps the visitor’s pitch',()=>{
+  const {ctx,advance,guiding}=towardGear();
+  const {x,yaw,pitch}=ctx;
+  ctx.travel({x,z:12880},yaw,true);
+  advance(6);
+  assert(guiding() && ctx.z>12880-1600);
+  assert.equal(ctx.pitch,pitch);
+  advance(40);
+  assert(!guiding());
+  assert.equal(ctx.pitch,pitch);
 });
 
 test('the entrance respects manual look, off-axis movement and motion preferences',()=>{
@@ -90,6 +105,7 @@ test('the entrance respects manual look, off-axis movement and motion preference
   advance(30);
   drag('mouse',300)();
   const manual=ctx.pitch;
+  assert.notEqual(manual,.1);
   advance(40);
   assert.equal(ctx.pitch,manual);
 });

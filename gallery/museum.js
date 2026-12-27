@@ -17,10 +17,9 @@ const foyer = {
   front: entry+60, height: 985, jambTop: 740,
   dial: {y:490,r:350,offset:530},
   trim: 48, lampOffset: 252,
-  // Bixby at Dusk, print 53. The 3.0 s tilt and 4.1–5.891 s fade
-  // on the reference walk are distances so visitors can stop or back up.
+  // Bixby at Dusk, print 53. The fade follows distance so visitors can stop or back up.
   bixby: {x:left,y:1156,z:depth-20,rx:631,ry:181,rz:6,print:52,
-    tiltStart:2085,tiltPeak:1350,fadeStart:1864.454,fadeEnd:1383.903,fade:.89},
+    fadeStart:1864.454,fadeEnd:1383.903,fade:.89},
   plaque: {x:left-840, y:514, z:depth-12, w:504, h:216},
   fold: {foot:256, outer:515, height:765, lip:entry+122, deep:entry-54},
   // Leave a clear landing beyond the folded jambs before the first runner edge.
@@ -968,30 +967,6 @@ function museumGuests() {
 }
 const guests=museumGuests();
 
-let gearGaze = null;
-function followGearEntrance(oldX,oldZ) {
-  const b=foyer.bixby, distance=depth-z;
-  if (entrance || turned || navigation.looking || navigation.pending ||
-      !motionEnabled() || reducedMotion.matches || distance<=0 ||
-      Math.abs(x-left)>door || Math.abs(angleDelta(yaw-Math.PI))>.32) {
-    gearGaze=null;
-    return;
-  }
-  // Only take up an aligned approach crossing the cue. Start at the
-  // visitor's current pitch. A manual look releases the camera immediately.
-  const r=Math.hypot(x-left,distance);
-  if (gearGaze===null) {
-    if (z<=oldZ || pitch<-.18 || pitch>.4 || r>=b.tiltStart ||
-        Math.hypot(oldX-left,depth-oldZ)<b.tiltStart) return;
-    gearGaze=pitch;
-  }
-  const ease=t=>t<=0?0:t>=1?1:t*t*(3-2*t);
-  const lift=ease((b.tiltStart-r)/(b.tiltStart-b.tiltPeak));
-  pitch=gearGaze+(Math.atan2(565,b.tiltPeak)-gearGaze)*lift;
-  pitch+=(-.045-pitch)*ease((b.tiltPeak-distance)/(b.tiltPeak-120));
-  if (r>=b.tiltStart || distance<=120) gearGaze=null;
-}
-
 function frame(now) {
   raf = 0;
   if (inspector.current) {
@@ -1022,7 +997,6 @@ function frame(now) {
   const dz = distance * (-Math.cos(yaw) * f + Math.sin(yaw) * s);
   if (dx && clear(x + dx, z)) x += dx;
   if (dz && clear(x, z + dz)) z += dz;
-  if ((x!==oldX || z!==oldZ) && (s || f || selectedPhoto<0)) followGearEntrance(oldX,oldZ);
   cameraHeight = eye + jumpOffset(now);
   draw(cameraHeight);
   guests.update(now);
@@ -1052,7 +1026,6 @@ window.onkeydown = (e)=>{
   if (!e.repeat) showPressedKey(e, true);
   if (e.key.toLowerCase() === 'r') {
     route = [];
-    gearGaze = null;
     navigation.reset();
     galleryZoom = 1;
     pitch = 0;
@@ -1152,7 +1125,6 @@ const navigation = createNavigation(view, {
   },
   rotate(turn, tilt) {
     turned = true;
-    gearGaze = null;
     yaw += turn;
     pitch = Math.max(-1.3, Math.min(1.3, pitch + tilt));
   },
@@ -1183,7 +1155,6 @@ const navigation = createNavigation(view, {
 
 function stopInput() {
   navigation.reset();
-  gearGaze = null;
   turned = false;
   updateWalkControls(false);
   keys.clear();
