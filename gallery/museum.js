@@ -50,7 +50,6 @@ const rooms = ['Land and Tide','In Passing','Human Geometry'].map((name,row)=>({
 }));
 const photos = photoTitles.map((title,id)=>({title,id,slot:id}));
 const panels = [], panelWidth = 140, panelHeight = 690, panelLength = 1500;
-const tideDisc = { x:width/2, z:run/2, r:146, angle:-.38 };
 const furnishings = [];
 function spans(z){
   return z === depth ? [[0,left-door],[left+door,2400]] :
@@ -112,8 +111,6 @@ const roomName=p=>p.row===4 ? interactive.name : rooms[p.row].name;
 hangings.sort((p,q)=>p.slot-q.slot);
 
 
-const obstacles = [tideDisc];
-
 // Start in In Passing. Keep the featured print shortcut beneath the canopy.
 const hallStart = {x:interactive.x0-1600, z:interactive.z0+500};
 let {x,z} = hallStart, yaw = Math.atan2(interactive.x0-x,z-interactive.z0), pitch = 0;
@@ -131,9 +128,6 @@ function clear(X, Z) {
        Math.hypot(Math.max(0,Math.abs(X-o.x)-o.rx),Math.max(0,Math.abs(Z-o.z)-o.rz)) < r) return false;
   }
   if (Z > depth - r && X > 2400 - r) return false;
-  for (const work of obstacles){
-    if (Math.hypot(X - work.x, Z - work.z) < work.r + r) return false;
-  }
   for (const edge of bands){
     const inside = Z > edge - r && Z < edge + thick + r + (edge === depth ? 60 : 0);
     if (!inside) continue;
@@ -324,7 +318,6 @@ function clearSegment(a,b) {
     if(hit(2400-r,width,depth-r,end))return false;
   }
   for(const p of panels)if(hit(p.x-panelWidth/2-r,p.x+panelWidth/2+r,p.z-p.length/2-r,p.z+p.length/2+r))return false;
-  for(const p of obstacles)if(disc(p.x,p.z,p.r+r))return false;
   for(const p of furnishings){
     if(p.rz==null){if(disc(p.x,p.z,p.rx+r))return false;continue;}
     const x1=p.x-p.rx,x2=p.x+p.rx,z1=p.z-p.rz,z2=p.z+p.rz;
@@ -571,8 +564,9 @@ function mapRoom(room, east) {
   // enough to include the two front nameplates without changing the lens.
   z = room === 3 ? end - (normalLens() > innerWidth*.8 ? 118 : 470)
                  : room * (run + thick) + run - 540;
-  yaw = 0;
-  pitch = 0;
+  // Look along the ridges towards The Sierra from either Land and Tide door.
+  yaw = room === 0 ? (east ? -.96 : 1.09) : 0;
+  pitch = room === 0 ? .135 : 0;
   // Look through the open curl from the west or across the sweep from the east.
   if (room === 2) {
     if (!east) yaw = normalLens() > innerWidth*.8 ? .82 : 1.05;
@@ -796,10 +790,6 @@ function museumGuests() {
             const edge=focus.width/2+(offset>0?145:0);
             clearance*=1-close*(1-smooth((Math.abs(offset)-edge*ratio-85)/145));
           }
-        }
-        for (const work of obstacles) {
-          const t=((work.x-x)*dx+(work.z-z)*dz)/(far*far);
-          if (t>0 && t<1) clearance*=smooth((Math.hypot(x+t*dx-work.x,z+t*dz-work.z)-work.r)/110);
         }
         const alpha=clearance*smooth((far-360)/480)*smooth((5500-far)/1200);
         if (!alpha || bottom<0 || bottom-h>innerHeight ||
@@ -1061,9 +1051,6 @@ function createPlan() {
     const points = i === 4 ? bay : [[a,b],[c,b],[c,d],[a,d]];
     return shape('polygon', {points:points.join(' ')});
   });
-  for (const work of obstacles) {
-    shape('circle', {cx:work.x, cy:work.z, r:Math.max(185,work.r-40)});
-  }
   const walls = [
     [[0,end],[0,0],[width,0],[width,upper]],
     [[width,lower],[width,lobby]], [[foyerWidth,lobby],[foyerWidth,end],[0,end]],
@@ -1175,7 +1162,7 @@ function architecture() {
   // 6 roof diffuser, 7 paving, 8 contact study, 9 display case, 10 print, 11 lettering, 12 steel,
   // 13 floor inlay, 14 darkroom mural, 15 fixture lens, 16 woven runner, 17 passage plaster, 18 soffit.
   // 60–66 Human Geometry (plaster, reveal, sky, walnut, bronze, wire and optical glass).
-  // 22–24 Land and Tide (pierced stone, base and pins).
+  // 21–23 Folded Gold (mineral plaster, limestone and bronze).
   // 32–39 In Flight (sky, plaster, porcelain, edge, suspension, bronze, oak and upholstery).
   // 50 gear room plaque, 51 mitred entrance trim.
 
@@ -1232,70 +1219,6 @@ function architecture() {
 
   function letters(c, n, w, h, content) {
     face(c, n, w, h, '#ffffff', 11).text = content;
-  }
-  function roof(X, Z, length, T) {
-    const plaster = finishKit.plaster, trim = finishKit.metal;
-
-    function well(x, span, w, d, rise, gain) {
-      const edges = [];
-      for (const s of [-1, 1]){
-        edges.push(flat([x + s * (span + w) / 4, T, Z], (span - w) / 2, length, false, plaster, 1, 18));
-        edges.push(flat([x, T, Z + s * (length + d) / 4], w, (length - d) / 2, false, plaster, 1, 18));
-        face([x + s * w / 2, T + rise / 2, Z], scale(east, -s), d, rise, plaster, 1, 15);
-        face([x, T + rise / 2, Z + s * d / 2], scale(south, -s), w, rise, plaster, 1, 15);
-        block([x + s * (w / 2 - 6), T + rise - 10, Z], 12, 18, d, trim);
-        block([x, T + rise - 10, Z + s * (d / 2 - 6)], w - 24, 18, 12, trim);
-      }
-      flat([x, T + rise, Z], w, d, false, '#fbfcff', 6, -1).emission=[gain,gain*.978,gain*.95];
-      return edges;
-    }
-    const edges = well(X, 3200, 2350, 2350, 218, 3.12);
-    oculus(X, Z, T, 1175, edges);
-    for (const s of [-1, 1]){
-      const x = X + s * 3200;
-      well(x, 3200, 675, 1930, 164, 3.55);
-      for (const dz of [-450, 450])block([x, T + 128, Z + dz], 675, 66, 21, trim);
-    }
-  }
-
-  function oculus(x, z, y, r, edges) {
-    const count = 80;
-
-    function point(i, R, h, square) {
-      const angle = i * 2 * Math.PI / count;
-      const u = Math.cos(angle), v = Math.sin(angle);
-      const radius = square ? R / Math.max(Math.abs(u), Math.abs(v)) : R;
-      return [x + radius * u, y + h, z + radius * v];
-    }
-
-    function ring(a, b, h, col, type, square = false) {
-      for(let i = 0; i < count; i++){
-        const p = point(i, a, h), q = point(i, b, h, square);
-        const t = point(i + 1, a, h), u = point(i + 1, b, h, square);
-        for (const tri of [
-          [p, q, u],
-          [p, u, t]
-        ]){
-          const f = quad(p, east, north, col, type);
-          // Continue the adjoining plaster and its baked light up to the rim.
-          if (square && edges) {
-            const dx = q[0] + u[0] - 2 * x, dz = q[2] + u[2] - 2 * z;
-            const alongX = Math.abs(dx) > Math.abs(dz);
-            const side = alongX ? dx < 0 ? 0 : 2 : dz < 0 ? 1 : 3;
-            f.ceilingEdge = edges[side];
-          }
-          f.tri = tri;
-          f.norm = [0, -1, 0];
-        }
-      }
-    }
-    ring(r - 89, r, 0, edges ? finishKit.plaster : finishKit.walk, 1, true);
-    ring(r - 110, r - 89, 0, finishKit.metal, 27);
-    ring(r - 134, r - 110, 0, finishKit.cove, 5);
-    for(let i = 0; i < count; i++){
-      const p = point(i, r - 134, 104), q = point(i + 1, r - 134, 104);
-      quad(scale(add(p, q), .5), add(q, p, -1), [0, -212, 0], finishKit.plaster, 18);
-    }
   }
   // Cylinders, including angled gallery luminaires. R, axis and S form a local basis.
 
@@ -1412,7 +1335,6 @@ function architecture() {
     paintColor=front;
     const B=row*(run+thick), E=B+run, Z=B+run/2;
     const far=B-(row>0?thick/2:0), near=E+(row<2?thick/2:0);
-    if(row===0)roof(span/2,(far+near)/2,near-far,H);
     wall([0,H/2,(near+far)/2],east,near-far,H);
     if(row!==1) wall([width,H/2,(near+far)/2],west,near-far,H);
     else {
@@ -1477,33 +1399,37 @@ function architecture() {
       }
     }
     // Flush brass inlays turn the corners, leaving all doorways clear.
-    const line=(x,z,w,d)=>flat([x,1.05,z],w,d,true,finishKit.metal,13);
-    line(210,Z,5,run-420);
-    if(row===1){
-      const l=run/2-210-interactive.cut;
-      for(const s of [-1,1])line(span-210,Z+s*(interactive.cut+l/2),5,l);
-    }else line(span-210,Z,5,run-420);
-    for(const [edge,sign] of [[B,1],[E,-1]]){
-      const pieces=edge===0?[[0,span]]:edge===depth?[[0,left-door],[left+door,width]]:spans(edge);
-      for(let [lo,hi] of pieces){
-        if(lo===0)lo+=210;
-        hi=Math.min(hi,span-210);
-        line((lo+hi)/2,edge+210*sign,hi-lo,5);
+    if(row!==0){
+      const line=(x,z,w,d)=>flat([x,1.05,z],w,d,true,finishKit.metal,13);
+      line(210,Z,5,run-420);
+      if(row===1){
+        const l=run/2-210-interactive.cut;
+        for(const s of [-1,1])line(span-210,Z+s*(interactive.cut+l/2),5,l);
+      }else line(span-210,Z,5,run-420);
+      for(const [edge,sign] of [[B,1],[E,-1]]){
+        const pieces=edge===depth?[[0,left-door],[left+door,width]]:spans(edge);
+        for(let [lo,hi] of pieces){
+          if(lo===0)lo+=210;
+          hi=Math.min(hi,span-210);
+          line((lo+hi)/2,edge+210*sign,hi-lo,5);
+        }
       }
     }
+    // In Land and Tide the lighting track sits in the level perimeter reveal.
     // Keep the slimmer In Passing rail clear of the suspended porcelain.
-    const insetX=row===1?228:457, insetZ=row===1?154:378;
+    const insetX=[204,228,457][row], insetZ=[193,154,378][row];
     const rail=row===1?9:14, drop=row===1?14:23;
     const dividerOffset = 255;
     for(const p of photos){
       if(p.row!==row)continue;
       const divider=p.n[0]&&p.x!==0&&p.x!==span;
-      lamp([p.x,eye,p.z],p.n,divider?dividerOffset:p.n[0]?insetX:insetZ);
+      if(row!==0 || !divider)lamp([p.x,eye,p.z],p.n,divider?dividerOffset:p.n[0]?insetX:insetZ);
       picture(p,p.id);
     }
     for(const s of [-1,1]){
       block([span/2+s*(span/2-insetX),H-drop/2-.5,Z],rail,drop,run-2*insetZ+rail+2,dark,12);
       block([span/2,H-drop/2-.5,Z+s*(run/2-insetZ)],span-2*insetX+rail,drop,rail,dark,12);
+      if(row===0)continue;
       for(const p of panels)if(p.row===row)block([p.x+s*(panelWidth/2+dividerOffset),H-12,Z],14,23,1620,dark,12);
     }
   }
@@ -1554,20 +1480,14 @@ function packLighting(faces) {
     [301,314], [31,140,2], [75,19,2], [125,16,2], [89,16,2],
     [260,197], [270,197,2], [19,166,24], [19,19,12], [92,118],
     [95,50], [85,51], [51,75,2],
+    // Land and Tide and Human Geometry formerly had matching oculi and side wells.
+    [25,236,4], [132,53,4], [158,16,8], [72,236,8], [39,65,8], [130,12,8], [46,12,8],
     // In Passing's former two rectangular wells. Preserve the atlas slots
     // for their horizontal and vertical faces without emitting any geometry.
     [41,248,4], [98,63,4], [151,17,4], [117,17,4]
   ];
   for (const [w,h,count=1] of retired) {
     for (let i=0;i<count;i++) baked.unshift({w,h});
-  }
-  // Human Geometry followed Land and Tide in the original bake. Keep its
-  // retired wells after the matching tiles still used by Land and Tide.
-  const oldWells = [
-    [25,236,2], [132,53,2], [158,16,4], [72,236,4], [39,65,4], [130,12,4], [46,12,4]
-  ];
-  for (const [w,h,count] of oldWells) {
-    for (let i=0;i<count;i++) baked.push({w,h});
   }
   baked.sort((a, b)=>b.h - a.h || b.w - a.w);
   for (const q of baked){
@@ -1839,47 +1759,6 @@ vec3 material(int type){
 }
 
 
-uniform vec2 discCentre;
-
-vec3 objectFinish(int type) {
- vec4 vein=texture(carving,P/610.)-.5;
- vec4 patina=texture(carving,P/133.)-.5;
- vec3 grit=texture(carving,P/34.).rgb-.5;
- vec3 n=normalize(N+.075*patina.xyz+.11*grit);
- vec3 v=normalize(vec3(eyePos.x,eyePos.y*mirror,eyePos.z)-P);
- if(dot(n,v)<0.)n=-n;
- float light=.55+.57*max(0.,dot(n,normalize(vec3(-.45,1.,.5))))+.16*n.y;
- float rim=pow(1.-max(0.,dot(n,v)),3.);
- vec3 r=reflect(-v,n);
- float gloss=exp(-27.*r.x*r.x-11.*pow(abs(r.y-.76),2.));
- float weather=vein.x*.07+patina.b*.1+grit.r*.08;
- float radius=length(P.xz-discCentre);
- if(type==23) {
-  float shade=1.-.25*(1.-smoothstep(0.,24.,P.y));
-  if(P.y>119.5)shade*=.72+.28*smoothstep(28.,90.,radius);
-  vec3 marble=vec3(.83,.8,.74)+weather+vein.z*.08;
-  return marble*shade*(.86+.19*n.y-.09*n.x+.06*n.z);
- }
- if(type==24)return vec3(.16,.15,.12)*light+gloss*.35;
- float u=UV.x,d=UV.y;
- float aa=clamp(fwidth(d)*.65,.25,4.);
- float worn=smoothstep(-.32,.29,.53*vein.z+patina.x+.45*grit.y);
- vec3 base;
- float line=0.;
- float swirl=sin(P.y*.13+vein.r*4.+P.x*.038+patina.y*.6);
- base=vec3(.11,.223,.212)+weather+vec3(.082,.105,.093)*vein.g;
- base+=.09*smoothstep(.87,1.,swirl);
- float rings=abs(d-77.);
- line=max(stroke(rings-27.,1.1,aa),stroke(rings-32.,.73,aa));
- float ray=abs(fract(u*32.)-.5)*38.;
- float engraving=stroke(rings+ray-20.,1.22,aa);
- base*=1.-.55*engraving;
- line=max(line,stroke(rings+ray-17.5,.71,aa));
- vec3 inlay=vec3(.94,.79,.52)*(.82+.26*light);
- base=mix(base,inlay,line*(.4+.6*worn)*(1.-smoothstep(1.,4.,aa)));
- return base*light + vec3(.74,.85,.92)*(.26*rim+.25*gloss+.08*max(r.y,0.));
-}
-
 // World-space courses meet at the middle of each opening.
 uniform vec4 thresholds;
 vec3 paving(vec2 p, out float relief, out float seam) {
@@ -1889,7 +1768,6 @@ vec3 paving(vec2 p, out float relief, out float seam) {
  float aa=length(footprint)*.56;
  vec2 q;
  vec3 tone;
- float aggregate=0.;
  if(p.y>=thresholds.z){
   // Long expansion joints in a single polished concrete pour.
   q=(p-vec2(thresholds.w,thresholds.z))/vec2(800.,980.)+.5;
@@ -1911,22 +1789,16 @@ vec3 paving(vec2 p, out float relief, out float seam) {
   tone=mix(vec3(.685,.673,.663),vec3(.767,.753,.736),course);
   seam=groove(q,vec2(220.,79.),.78);
  }else{
-  // Far gallery. Cool terrazzo with scattered dark and pale inclusions.
-  q=p/520.;
-  vec2 chip=p/13.;
-  vec2 id=floor(chip);
-  float seed=hash(id);
-  vec2 center=vec2(hash(id+13.),hash(id-5.))*.48+.26;
-  vec2 delta=fract(chip)-center;
-  float dist=abs(delta.x+.4*delta.y)+abs(delta.y-.25*delta.x);
-  float fleck=1.-smoothstep(.205-aa/13.,.205+aa/13.,dist);
-  aggregate=(seed-.46)*.75*fleck*(1.-smoothstep(2.,12.,aa));
-  tone=vec3(.702,.71,.716);
-  seam=groove(q,vec2(520.),1.);
+  // Large honed slabs. The short dimension runs across the room.
+  q=(p-vec2(0.,thresholds.x))/vec2(480.,320.);
+  tone=vec3(.738,.701,.653);
+  seam=groove(q,vec2(480.,320.),.83);
+  float strata=textureGrad(limestone,uv*.34,dx*.34,dy*.34).r-.5;
+  tone+=.27*strata;
  }
  float tile=hash(floor(q));
  relief=textureGrad(limestone,uv+tile,dx,dy).r-.5;
- return tone*(.985+(tile-.5)*.052-.22*seam)+relief*.92+aggregate;
+ return tone*(.985+(tile-.5)*.052-.22*seam)+relief*.92;
 }
 // Foyer lighting in scene units, as on the floor plan.
 float poolAt(vec2 v){ return exp(-dot(v,v)); }
@@ -2127,6 +1999,7 @@ vec3 foyerStone(vec3 base,float theta,float relief,float seam){
  return (mix(col,reflected,gloss)+pow(reflected,vec3(3.))*.087)*occlusion*mix(1.,contact(3.*(edge-6.)),.38);
 }
 ${window.inFlight.shader()}
+${window.foldedGold.shader()}
 ${window.sailFinishes(window.humanGeometry)}
 vec3 floorFinish(vec3 illumination,float theta){
  float relief,seam;
@@ -2141,23 +2014,6 @@ vec3 floorFinish(vec3 illumination,float theta){
    float spill=poolAt(offset/vec2(442.,302.));
    stone+=vec3(.36,.326,.29)*spill*(1.-smoothstep(365.,530.,abs(offset.x)))*(1.-.45*seam);
  }
- if(P.z<thresholds.x){
-   vec2 delta=P.xz-discCentre;
-   vec2 offset=vec2(705.*sunAngle.x,300.-430.*sunAngle.y);
-   vec2 p=(delta-offset)*vec2(1.,.89);
-   float dist=length(p);
-   float disc=1.-smoothstep(865.,1245.,dist);
-   float well=1.-smoothstep(183.,315.,abs(abs(delta.x)-3200.));
-   well*=1.-smoothstep(680.,1050.,abs(p.y));
-   if(afterDark){
-     float arc=exp(-abs(dist-925.)/106.);
-     stone+=vec3(.087,.06,.043)*arc+vec3(.074,.061,.086)*disc;
-   }else{
-     vec3 hue=mix(vec3(1.,.8,.64),vec3(1.,.976,.936),sunAngle.z);
-     stone*=(vec3(.89,.90,.927)+.236*disc*hue+well*.12*hue);
-   }
-   stone*=.62+.38*smoothstep(122.,225.,length(delta));
- }
  bool middle=P.z>thresholds.x&&P.z<thresholds.y;
  float fresnel=pow(1.-theta,3.);
  vec2 uv=clamp((gl_FragCoord.xy+vec2(0.,pixel.z))*pixel.xy+vec2(relief)*.018,.002,.998);
@@ -2166,6 +2022,10 @@ vec3 floorFinish(vec3 illumination,float theta){
  float gloss=(.083+.34*fresnel)*(1.-.86*seam-relief);
  vec3 finish=mix(stone,reflected,gloss)+pow(reflected,vec3(4.))*.076*(1.-seam);
  finish*=mix(1.,contact(1.7*hallFloorGap()),.74)*mix(vec3(.73,.75,.82),vec3(1.),human);
+ if(P.z<thresholds.x){
+   vec3 honed=goldFloor(surface,reflected,gloss,seam);
+   return mix(finish,honed,smoothstep(0.,220.,thresholds.x-P.z));
+ }
  if(!middle)return finish;
  // Fade back to the shared sill within each short passage.
  float blend=smoothstep(0.,220.,edge(abs(P.z-thresholds.xy)));
@@ -2351,7 +2211,7 @@ void main(){
  if(type>=60&&type<=65){outputColor=vec4(sailRoom(type),1.);return;}
  if(type>=32&&type<=39){outputColor=vec4(film(max(flightFinish(type),vec3(0.))),1.);return;}
  if(type>=25){outputColor=vec4(material(type),1.);return;}
- if(type>=21){outputColor=vec4(objectFinish(type),1.);return;}
+ if(type>=21){outputColor=vec4(film(goldFinish(type)),1.);return;}
  if(type==14){
   outputColor=vec4(darkroomMural(),0.);
   return;
@@ -2493,6 +2353,10 @@ void main(){
   if(M.y>0.)col*=contact(M.y-P.y);
   if(abs(normal.y)<.01&&M.y>=0.&&P.z<${depth+1}.){
    // Reflected light on plaster only. The prints have their own pass.
+   if(P.z<thresholds.x){
+     float bounce=smoothstep(0.,220.,thresholds.x-P.z);
+     col+=C*(vec3(.28,.214,.19)*sunAngle.z+apricot*.43*smoothstep(360.,1390.,P.y))*bounce;
+   }
    if(P.x<=6300. && P.z>thresholds.x && P.z<thresholds.y){
      float bounce=smoothstep(0.,220.,edge(abs(P.z-thresholds.xy)));
      float high=smoothstep(100.,1170.,P.y);
@@ -2636,7 +2500,7 @@ void main(){
   };
 }
 
-function loadMaterials(gl, wallLights) {
+function loadMaterials(gl, wallLights, hallFloor) {
   let disposed = false;
   const aniso = gl.getExtension('EXT_texture_filter_anisotropic');
   const maxAniso = aniso ? Math.min(gl.getParameter(aniso.MAX_TEXTURE_MAX_ANISOTROPY_EXT), 4) : 0;
@@ -2699,6 +2563,10 @@ function loadMaterials(gl, wallLights) {
       }
       texture(unit, source, unit === 2 || unit === 3, unit > 0);
       if (unit === 0 && source) {
+        if(hallFloor){
+          const {w,h,pixels}=window.foldedGold.field();
+          gl.texSubImage2D(gl.TEXTURE_2D,0,hallFloor.x,hallFloor.y,w,h,gl.RGBA,gl.UNSIGNED_BYTE,pixels);
+        }
         for (const wall of wallLights) {
           const {x,y,w,h} = wall.q;
           gl.texSubImage2D(gl.TEXTURE_2D, 0, x, y, w, h, gl.RGBA, gl.UNSIGNED_BYTE, wallLightPixels(wall));
@@ -2847,7 +2715,6 @@ function uploadSigns(gl, texture, model) {
 
 function sculptureGeometry(gl, program, bind, bandHeight) {
   const uniform = (name)=>gl.getUniformLocation(program, name);
-  gl.uniform2f(uniform('discCentre'),tideDisc.x,tideDisc.z);
   gl.uniform1i(uniform('carving'), 7);
   gl.activeTexture(gl.TEXTURE0 + 7);
   // A small repeatable noise volume supplies the grain for stone, wood and metal.
@@ -2870,97 +2737,6 @@ function sculptureGeometry(gl, program, bind, bandHeight) {
   const divider = [bands[1] + thick];
   return window.createSails(gl, program, bind, bandHeight,
     box=>z >= divider[0] - 48 || throughDoors(box,divider));
-}
-
-// Keep the small pierced stone in Land and Tide in its own unculled range.
-function discGeometry(work) {
-  const { sin, cos, PI, hypot } = Math;
-  const data = [];
-  function write(a, b, c, d, material) {
-    for (const v of [a, b, c, a, c, d]){
-      const [X, Y, Z, nx, ny, nz, u = 0, vv = 0] = v;
-      data.push(X, Y, Z, nx, ny, nz, nx, ny, nz, u, vv, -1, -1, material, 0, 0, 0);
-    }
-  }
-  const c = cos(work.angle), s = sin(work.angle);
-
-  function vertex(x, y, z, nx, ny, nz, u, v) {
-    return [
-      work.x + c * x + s * z,
-      y,
-      work.z + c * z - s * x,
-      c * nx + s * nz,
-      ny,
-      c * nz - s * nx,
-      u,
-      v
-    ];
-  }
-
-  function sweep(segments, steps, at, material) {
-    let prev = Array.from({
-      length: steps + 1
-    }, (_, j)=>at(0, j));
-    for(let i = 1; i <= segments; i++){
-      const next = Array.from({
-        length: steps + 1
-      }, (_, j)=>at(i / segments, j));
-      for(let j = 1; j <= steps; j++)write(prev[j - 1], next[j - 1], next[j], prev[j], material);
-      prev = next;
-    }
-  }
-
-  function lathe(profile, material, segments, vertical = false, offset = 0) {
-    const last = profile.length - 1;
-    const points = profile.map(([radius, height], j)=>{
-      const [r0, h0] = profile[Math.max(0, j - 1)];
-      const [r1, h1] = profile[Math.min(j + 1, last)];
-      const length = hypot(h1 - h0, r1 - r0);
-      return [radius, height, (h1 - h0) / length, (r0 - r1) / length];
-    });
-    sweep(segments, last, (u, j)=>{
-      const a = 2 * PI * u, dx = cos(a), dy = sin(a);
-      const [r, h, n, t] = points[j];
-      if (vertical) return vertex(r * dx, 264 + r * dy, h, n * dx, n * dy, t, u, r);
-      return vertex(offset + r * dx, h, r * dy, n * dx, t, n * dy, u, h);
-    }, material);
-  }
-  const base = [
-    [134, 0],
-    [134, 9],
-    [145, 10],
-    [146, 12],
-    [146, 115],
-    [143, 119],
-    [141, 120],
-    [0, 120]
-  ];
-  lathe(base, 23, 64);
-  // Pierced stone on two short pins, with a bevel inside and outside.
-  for (const x of [-54, 54])lathe([
-    [8, 119],
-    [8, 127],
-    [5, 128],
-    [5, 167],
-    [0, 167]
-  ], 24, 12, false, x);
-  const stone = [
-    [35, -12],
-    [39, -16],
-    [110, -15],
-    [121, -11],
-    [125, -6],
-    [125, 5],
-    [121, 11],
-    [110, 15],
-    [39, 16],
-    [35, 12],
-    [34, 7],
-    [34, -7],
-    [35, -12]
-  ];
-  lathe(stone, 22, 96, true);
-  return new Float32Array(data);
 }
 
 // The floor spans three rooms. Keep it independent of all other room batches.
@@ -2986,8 +2762,7 @@ function uploadGeometry(gl, model) {
   }
   const stride = 17;
   const count = model.faces.reduce((total, q)=>total + (q.tri ? 3 : 6), 0);
-  const disc = discGeometry(tideDisc);
-  const vertices = new Float32Array(count * stride + disc.length);
+  const vertices = new Float32Array(count * stride);
   let at = 0;
   const clampUV = (value)=>Math.max(0, Math.min(1, value));
 
@@ -3002,10 +2777,10 @@ function uploadGeometry(gl, model) {
       const uv = q.uv?.[corner];
       const u = q.letter ? (q.letter[0] + a * q.letter[2]) / atlasWidth : a;
       const v = q.letter ? (q.letter[1] + b * q.letter[3]) / atlasHeight : b;
-      const light = q.ceilingEdge || q.lightPanel || q.spill || q;
+      const light = q.lightPanel || q.spill || q;
       const uAxis = q.lightPanel ? 2 : 0, vAxis = q.lightPanel ? 1 : 2;
-      const lu = q.ceilingEdge || q.lightPanel ? clampUV((p[uAxis] - light.c[uAxis]) / light.r[uAxis] + .5) : a;
-      const lv = q.ceilingEdge || q.lightPanel ? clampUV((p[vAxis] - light.c[vAxis]) / light.d[vAxis] + .5) : q.spill ? 0 : b;
+      const lu = q.lightPanel ? clampUV((p[uAxis] - light.c[uAxis]) / light.r[uAxis] + .5) : a;
+      const lv = q.lightPanel ? clampUV((p[vAxis] - light.c[vAxis]) / light.d[vAxis] + .5) : q.spill ? 0 : b;
       const s = light.w ? (light.x + .5 + lu * (light.w - 1)) / model.width : -1;
       const t = light.w ? (light.y + .5 + lv * (light.h - 1)) / model.height : -1;
       const dir = q.vertexNormals ? q.vertexNormals[corner] : q.smooth ? q.smooth[a] : n;
@@ -3075,13 +2850,11 @@ function uploadGeometry(gl, model) {
   }
   floor.count=at/stride-floor.first;
   for (const hall of halls) hall.text = batch(text.filter(q=>q.roomId === hall.id));
-  vertices.set(disc, at);
-  const stone = bounds({first:at/stride, count:disc.length/stride});
   // Keep the actual mat bounds and album slot, including Studio replacements.
   const studies = walls.filter(q=>q.type===8).map(q=>({
     x:q.c[0], y:q.c[1], z:q.c[2], rx:Math.abs(q.r[0])/2, ry:-q.d[1]/2, rz:0, slot:q.param-1
   }));
-  const scene = { halls, floor, stone, studies };
+  const scene = { halls, floor, studies };
   // All shaded surfaces precede the lettering. The original bake includes
   // the old labels but predates the six new side headings, each one quad.
   // The legacy furniture bake predates the new halls. Keep its exact size
@@ -3689,7 +3462,9 @@ function makeInterior() {
   const mobileGPU = touchScreen || navigator.deviceMemory <= 2;
   const { program, u } = createProgram(gl);
   const model = architecture();
-  const { bind, texture, neutral, sensor, ready, dispose } = loadMaterials(gl, changedWallLights(model.faces));
+  const hallFloor=model.faces.find(q=>q.type===7 && q.bake>0);
+  gl.uniform2f(gl.getUniformLocation(program,'goldOrigin'),hallFloor.x+.5,hallFloor.y+.5);
+  const { bind, texture, neutral, sensor, ready, dispose } = loadMaterials(gl, changedWallLights(model.faces), hallFloor);
   gl.uniform4fv(gl.getUniformLocation(program,'wallSensor'),sensor);
   blockers.length = 0;
   signBlockers.length = 0;
@@ -3846,7 +3621,6 @@ function makeInterior() {
       // Turning on the spot only changes the frustum. Passage sightlines
       // stay fixed until the visitor moves.
       const turning = old && x===old.x && z===old.z;
-      v.stone = turning ? old.stone : throughDoors(scene.stone);
       v.gear = turning ? old.gear : gearBounds.filter(g=>throughDoors(g));
       v.portraits = turning ? old.portraits : foyer.portraits.filter(g=>throughDoors(g));
       if (t > 0) v.closePrints = [];
@@ -3940,7 +3714,6 @@ function makeInterior() {
       }
       drawRange(start, end);
       gl.disable(gl.CULL_FACE);
-      if (v.stone && v.visible(scene.stone,mirror)) drawRange(scene.stone.first,scene.stone.first+scene.stone.count);
       const visible=v.gear.filter(g=>v.visible(g,mirror)).map(g=>g.display);
       if (visible.length) exhibits().draw(v,mirror,visible,false,finish);
       for (const portrait of v.portraits) {

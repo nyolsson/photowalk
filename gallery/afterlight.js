@@ -44,97 +44,18 @@ window.humanGeometry = (() => {
 
 
 window.buildAfterlight = function (api) {
-  const {room,obstacle,block,rod,triangle,quad,vert,scale,add} = api;
-  const {sin,cos,PI,hypot,abs,sqrt} = Math, TAU=2*PI;
-  const bronze='#af8050', pale='#e6c99c', nickel='#a9aeb5', black='#171619',
-    gunmetal='#38343b', oak='#41322b', graphite='#242126', earth='#624132',
-    core='#fff6df', honey='#e5ab6d', pearl='#efe9db', ice='#d5eeff';
+  const {room,obstacle,block,rod,triangle,vert,scale,add} = api;
+  const {sin,cos,PI,hypot,abs} = Math;
+  const bronze='#af8050', pale='#e6c99c', black='#171619',
+    gunmetal='#38343b',
+    core='#fff6df';
   const cross=([a,b,c],[d,e,f])=>[b*f-c*e,c*d-a*f,a*e-b*d];
   const unit=a=>scale(a,1/hypot(...a));
   const sub=(a,b)=>add(a,b,-1);
-  function facet(a,b,c,col,type=0,phase=null) {
-    const q=triangle(a,b,c,col,type);
-    if (phase!=null && type===5) q.param=100+((phase%TAU)+TAU)%TAU;
+  function four(a,b,c,d,col,type) {
+    triangle(a,b,c,col,type);
+    triangle(a,c,d,col,type);
   }
-  function four(a,b,c,d,col,type=0,phase=null) {
-    facet(a,b,c,col,type,phase);
-    facet(a,c,d,col,type,phase);
-  }
-  const polar=(x,z,t,r,y)=>[x+r*cos(t),y,z+r*sin(t)];
-  // Turn a section around a vertical axis. Color and material belong to the outgoing edge.
-  function arc(x,z,section,n=64,a=0,b=TAU) {
-    for(let i=0;i<n;i++){
-      const t=a+(b-a)*i/n,u=a+(b-a)*(i+1)/n;
-      for (let j=0;j<section.length-1;j++) {
-        const [r,y,c,m]=section[j], [s,h]=section[j+1];
-        four(polar(x,z,t,r,y),polar(x,z,t,s,h),polar(x,z,u,s,h),polar(x,z,u,r,y),c,m);
-      }
-    }
-  }
-  function inlay(x,z,r,w,c=bronze,a=0,b=TAU,n=96) {
-    arc(x,z,[[r+w/2,1.5,c,27],[r-w/2,1.5]],n,a,b);
-  }
-  // Closed rings and free curves use the same extruded metal and opal cross sections.
-  function pathSection(fn,n,section,phase=0){
-    function station(t) {
-      const p=fn(t),T=unit(sub(fn(t+.0001),fn(t-.0001)));
-      const R=unit(cross(vert,T)),U=cross(T,R);
-      return section.map(([w,h])=>add(add(p,R,w),U,h));
-    }
-    let prev=station(0);
-    for(let i=1;i<=n;i++){
-      const next=station(i/n);
-      for(let j=0;j<section.length-1;j++){
-        const [, ,c,m]=section[j];
-        four(prev[j],prev[j+1],next[j+1],next[j],c,m,phase+TAU*i/n);
-      }
-      prev=next;
-    }
-  }
-  function cable(p,h,style=gunmetal) {
-    // A narrow triangular cord stays visible from any side.
-    const [x,y,z]=p;
-    if(h<=y+5) return;
-    for(let i=0;i<3;i++){
-      const t=i*TAU/3;
-      quad(polar(x,z,t,1.24,(y+h)*.5),[-4.30*sin(t),0,4.30*cos(t)],[0,h-y,0],style,27);
-    }
-    rod([x,h-12,z],[x,h,z],6,style,27,6);
-  }
-
-  // Each bench is a floating, curved case with a deeply recessed foot, bronze edging,
-  // a narrow opal reveal and hand-sized divisions in the leather cushion.
-  function bench(x,z,r,center,span,cushions,tone=earth) {
-    const a=center-span*.5,b=center+span*.5;
-    function layer(levels,material,cap,start,end,n) {
-      const profile=[];
-      for (let j=0;j<levels.length;j++) {
-        const [h,d,c,m]=levels[j];
-        profile.push([r+d,h,c,m??material]);
-      }
-      for(let j=levels.length-1;j>=0;j--){
-        const [h,d]=levels[j],[,,c,m]=levels[Math.max(0,j-1)];
-        profile.push([r-d,h,j?c:black,j?(m??material):0]);
-      }
-      profile.push(profile[0]);
-      arc(x,z,profile,n,start,end);
-      for(const [t,dir] of [[start,1],[end,-1]])for(let j=1;j<levels.length;j++){
-        const [y0,d0]=levels[j-1],[y1,d1]=levels[j];
-        const edge=(w,y)=>polar(x,z,t,r+w*dir,y);
-        four(edge(d0,y0),edge(-d0,y0),edge(-d1,y1),edge(d1,y1),cap,material);
-      }
-    }
-    const delta=4/r,n=Math.ceil(span*r/53);
-    layer([[0,33,black],[8,36,oak],[44,36,'#130f10']],25,graphite,a+delta,b-delta,n);
-    layer([[44,43,'#8f693e',27],[47,43,honey,5],[51,43,black]],27,bronze,a+delta,b-delta,n);
-    layer([[51,59,bronze,27],[54,63,oak],[69,63,pale,27],[71,62,graphite]],25,oak,a,b,n);
-    for(let j=0;j<cushions;j++){
-      const start=a+span*j/cushions+1.5/r,end=a+span*(j+1)/cushions-1.5/r;
-      layer([[71,55,black],[74,60,tone],[87,60,tone],[93,56,tone],[95,51,tone]],26,tone,
-        start,end,Math.max(4,Math.ceil(n/cushions)));
-    }
-  }
-
   function foyer() {
     room(3);
     const {left:x,end,foyer:{front:z,height:H,fold,runners,displays},salon,
@@ -167,8 +88,8 @@ window.buildAfterlight = function (api) {
       const A=at(foot,0,lip), B=at(outer,0,lip), C=at(outer,height,lip);
       const D=at(foot,0,deep), E=at(401,740,z+1);
       const folded=(a,b,c,col)=>{
-        if(s===1)facet(a,b,c,col,4);
-        else facet(c,b,a,col,4);
+        if(s===1)triangle(a,b,c,col,4);
+        else triangle(c,b,a,col,4);
       };
       folded(A,B,C,paper);
       folded(A,C,E,'#ecdcc7');
@@ -336,58 +257,303 @@ window.buildAfterlight = function (api) {
     }
   }
 
-  function trimBase(x,z) {
-    arc(x,z,[[134,2,black,27],[151,2,bronze,27],[151,9,honey,5],
-      [151,12,pale,27],[148,16,bronze,27],[145,16]],72);
-    arc(x,z,[[145,103,bronze,27],[148,104,pale,27],[148,109,bronze,27],[145,110]],72);
-  }
-
-  function tide() {
-    room(0);
-    const x=4800,z=2000;
-    // A bank of contour lines traces a wave as it shoals. Look along it from one
-    // side to see the crest, or from the other to see its bright leading edge.
-    for(let j=-5;j<=5;j++) {
-      const a=j/5;
-      const crest=(t)=>{
-        const f=t*2-1;
-        const u=a*(.92-.06*cos(PI*f))+.074*sin(PI*f);
-        const h=1036+127*sin(PI*(1.12*f-.45*a+.33))+54*cos(PI*(1.58*f+.52*a-.26))+92*a;
-        return [x+1190*u,h,z+1180*f*sqrt(1-.53*a*a)];
-      };
-      const h=20+(1-abs(a))*15;
-      const edge=j%4===0?'#ffe2ba':(j<0?ice:pearl);
-      const section=[
-        [-10,-h,edge,5],[10,-h,edge,5],[10,8-h,pale,27],[10,12-h,'#4a5460',27],
-        [10,h,nickel,27],[-10,h,'#3a4852',27],[-10,12-h,bronze,27],[-10,8-h,edge,5],[-10,-h]
-      ];
-      pathSection(crest,39,section,j*.53);
-      for(const t of [.10,.52,.90]){
-        const p=crest(t);
-        cable(p,hypot(p[0]-x,p[2]-z)<1041?1619:1401);
-      }
-    }
-    // Two hull-like lounges mediate between the water, forest and sky walls.
-    for(const s of [-1,1]) {
-      const cx=x+s*2990;
-      bench(cx+s*1190,z,1190,s>0?PI:0,1.10,5,'#414349');
-      obstacle(cx+s*82,z,160,655);
-    }
-    trimBase(x,z);
-    for(let j=0;j<4;j++) {
-      const r=[183,228,304,429][j];
-      for(let i=0;i<3;i++) {
-        const t=TAU*i/3+j*.43;
-        inlay(x,z,r,j===0?11:5,j%2?nickel:pale,t,t+TAU/3-.07-j*.21,32);
-      }
-    }
-  }
 
   foyer();
   geometry();
   window.inFlight.build(api);
-  tide();
+  window.foldedGold.build(api);
 };
+
+// Land and Tide · Folded Gold. Each section describes a different skyline
+// across the room, from the High Road wall towards Along the Tide Line.
+// The fifth follows print 65: low shoulder, central summit, saddle, high east ridge.
+window.foldedGold = (() => {
+  const {sin,cos,PI} = Math;
+  // Centre, intersections with the two tracks, and relief across the span.
+  const ridges = [
+    [ 280, 280, 280,[0,0]],
+    [1710,1580,1490,[19,26,35,29,31,17,14,18,6,-9,-18,-24,-19,4,12,22,41,53,36,29,25]],
+    [1940,1790,1640,[22,28,48,52,48,44,32,28,33,40,47,45,37,42,68,69,80,88,71,51,43]],
+    [2230,2010,1820,[44,42,44,58,45,19,26,38,34,11,-2,21,63,95,100,91,102,74,57,54,55]],
+    [2510,2130,1950,[140,155,148,95,44,-9,-46,-63,-50,-10,12,36,89,136,115,134,118,75,52,37,25]],
+    [2900,2640,2060,[-5,-25,-49,-58,-96,-110,-137,-114,-90,-84,-63,-52,-44,-31,-27,6,35,68,109,146,184,142,107,103,145,198,254,334,420,526,499,453,432]],
+    [3720,3280,2520,[22,16,17,3,-9,-45,-82,-126,-146,-157,-147,-129,-86,-22,26,57,64,68,74,82,137,158,178,222,241]],
+    [4860,4530,4150,[0,69,110,126,92,23,-33,-66,-95,-126,-114,-102,-51,32,112,162,157]],
+    [6790,7110,6350,[-8,-47,-121,-112,-92,-40,-15,87,135,142,104,69,65,33,36]],
+    [7610,8000,7380,[-37,-64,-117,-145,-152,-110,-46,-25,1,39,88,127,111,93,58,25]],
+    [9320,9320,9320,[0,0]]
+  ];
+  const benches = [
+    {x:1690,z:2230,half:489,r:92},
+    {x:7910,z:1730,half:465,r:92}
+  ];
+  const top=96, foot=16, footInset=.74, footWidth=1.65, footDepth=108, steps=128;
+  // Interpolate the silhouettes across the hall. Preserve the apex of the
+  // double summit, with softer transitions through the low foothills.
+  function section(row,t) {
+    const [x,left,right,levels]=ridges[row],last=levels.length-1;
+    if(row===0 || row===ridges.length-1)return [x,1400,260+3480*t];
+    const s=t*last,i=Math.min(last-1,Math.floor(s)),a=s-i,b=1-a;
+    const lo=levels[i],hi=levels[i+1];
+    const m=(hi-levels[Math.max(i-1,0)])*.45;
+    const n=(levels[Math.min(i+2,last)]-lo)*.45;
+    let depth=b*b*((1+2*a)*lo+a*m)+a*a*((1+2*b)*hi-b*n);
+    if(row===5 && (i===19 || i===20))depth=.22*depth+.78*(b*lo+a*hi);
+    // Let the long shoulders run out along the track as they lose height.
+    const end=t<.5 ? left : right;
+    const u=Math.min(1,t*5,(1-t)*5), fade=u*u*(3-2*u);
+    const shoulder=row===5 ? Math.min(1,t*5,(1-t)*9) : u;
+    const drift=57*sin(t*5+row*1.9);
+    depth+=2.1*sin(83*t+row*2)+1.4*sin(153*t+row)+.9*sin(206*t-row*5);
+    return [end+(x-end-.82*depth+drift)*fade,1400+depth*shoulder*shoulder*(3-2*shoulder),260+3480*t];
+  }
+  function build({room,flat,triangle,obstacle,block}) {
+    room(0);
+    const lime='#a06175';
+    // The tracks sit in a level reveal. At the south parapet it continues
+    // over the partition to meet the next hall at the original ceiling height.
+    flat([4800,1400,130],9600,260,false,lime,21);
+    flat([4800,1400,3980],9600,480,false,lime,21);
+    for(const x of [140,9460])flat([x,1400,2000],280,3480,false,lime,21);
+    function strip(a,b,type,tint,courseId) {
+      function face(p,q,r) {
+        const f=triangle(p.pos,q.pos,r.pos,tint,type,[p.n,q.n,r.n]);
+        if(p.uv){ f.uv=[p.uv,q.uv,r.uv]; f.param=courseId; }
+      }
+      for(let i=1;i<a.length;i++){
+        face(a[i-1],b[i-1],a[i]);
+        face(a[i],b[i-1],b[i]);
+      }
+    }
+    // A bowed soffit rolls up into each pocket, then turns sharply down
+    // to screen the cove light. Keep the perimeter flush with the track.
+    function course(j,t) {
+      const a=section(j,t), b=section(j+1,t);
+      const reach=b[0]-a[0], lip=Math.min(118,reach*.28);
+      const rise=Math.min(1,t*10,(1-t)*10);
+      const sag=Math.min(60,reach*.083)*(.8+.2*sin(j+7*t));
+      const stations=[[0,0],[.18,-.64*sag],[.39,-sag],[.63,-.64*sag]];
+      // The central span has no return. Beyond it the coves open west.
+      if(j!==7){
+        stations.push([1-lip/reach,0],[1-.39*lip/reach,.085*lip],[1-.07*lip/reach,.123*lip]);
+      }
+      stations.push([1,0]);
+      if(j>=8){
+        stations.reverse();
+        for(const station of stations)station[0]=1-station[0];
+      }
+      return stations.map(([k,h])=>({
+        pos:k===1 ? b : [a[0]+reach*k,a[1]+(b[1]-a[1])*k+h*rise,a[2]],
+        uv:[(1-k)*reach,k*reach]
+      }));
+    }
+    for(let j=0;j<ridges.length-1;j++){
+      const rows=Array.from({length:steps+1},(_,i)=>course(j,i/steps));
+      // Smooth along and across the plaster, keeping the two sides of
+      // each lip independent. The z coordinate is fixed within a row.
+      rows.forEach((row,i)=>{
+        const prev=rows[i-1]||row, next=rows[i+1]||row;
+        row.forEach((p,k)=>{
+          const l=(row[k-1]||p).pos, r=(row[k+1]||p).pos;
+          const u=prev[k].pos, v=next[k].pos;
+          const dx=(r[1]-l[1])/(r[0]-l[0]);
+          const dz=(v[1]-u[1]-dx*(v[0]-u[0]))/(v[2]-u[2]);
+          const len=Math.hypot(dx,1,dz);
+          p.n=[dx/len,-1/len,dz/len];
+        });
+        if(i)strip(row,prev,21,lime,j+1);
+      });
+    }
+    function carve({x,z,half,r}) {
+      // A shallow saddle along the length, easing into two river-worn ends.
+      // Sweep the perimeter through the bevel and across the seat.
+      obstacle(x,z,r,half);
+      for(const sign of [-1,1]){
+        block([x,foot/2,z+sign*half*footInset],r*footWidth,foot,footDepth,'#49362d',23);
+      }
+      const stone='#d0c5b4';
+      function loop(y,inset,angle) {
+        const east=[],west=[];
+        function point(u,v,nx,nz) {
+          const t=v/half,bow=t*t*10;
+          const radius=1+.009*sin(7*t+.7)+.005*cos(11*t);
+          const h=y+(bow-5*t)*((y-foot)/(top-foot));
+          const dy=sin(angle),dz=nz*cos(angle)-dy*(20*t-5)/half;
+          const length=Math.hypot(nx*cos(angle),dy,dz);
+          for(const side of [-1,1]){
+            const pos=[x+side*u*radius,h,z+v];
+            const n=[side*nx*cos(angle)/length,dy/length,dz/length];
+            (side===1?east:west).push({pos,n});
+          }
+        }
+        const round=49-inset;
+        function corner(side,i) {
+          const a=side*i*PI/18;
+          point(r-49+round*cos(a),side*(half-49)+round*sin(a),cos(a),sin(a));
+        }
+        for(let i=9;i>0;i--)corner(-1,i);
+        for(let i=0;i<=24;i++)point(r-inset,(half-49)*(i/12-1),1,0);
+        for(let i=1;i<=9;i++)corner(1,i);
+        // Join matched points across the saddle, then close the perimeter.
+        if(y===top)strip(east,west,22,stone);
+        if(y===foot)strip(west,east,22,stone);
+        return east.concat(west.reverse(),east[0]);
+      }
+      const rings=[[foot,12,-PI/2],[foot+2,6,-.85],[foot+7,2,-.3],
+                   [45,0,-.04],[top-14,.7,.06],[top-6,2,.34],[top-2,5,.9],[top,10,PI/2]];
+      let prev=loop(...rings[0]);
+      for(const ring of rings.slice(1)){
+        const next=loop(...ring);
+        strip(prev,next,22,stone);
+        prev=next;
+      }
+    }
+    benches.forEach(carve);
+  }
+  // Bake a small irradiance field from the actual curves. Reuse the top of
+  // this hall's retired floor lighting, leaving the shared sill untouched.
+  // Red = cove bounce, green = light admitted through the deep diffusers.
+  const columns=240;
+  function field() {
+    const pixels=new Uint8ClampedArray((columns+1)*(steps+1)*4);
+    // Preserve the falloff on the floor where several coves overlap.
+    const rolloff=v=>v<155 ? v : 255-100*Math.exp((155-v)/100);
+    for(let i=0;i<=steps;i++){
+      const t=i/steps;
+      const lines=ridges.slice(1,-1).map((_,j)=>section(j+1,t));
+      const mask=Math.min(1,t*6,(1-t)*6);
+      for(let k=0;k<=columns;k++){
+        const p=4*(i*(columns+1)+k);
+        let light=0,sky=0;
+        for(const [x,y] of lines){
+          const d=(9600*k/columns-x)/y;
+          light+=Math.exp(-12*d*d);
+          sky+=Math.exp(-38*d*d)*(.82+.18*sin(x*.003+3*t));
+        }
+        pixels[p]=rolloff(light*177*mask);
+        pixels[p+1]=rolloff(sky*236*mask);
+        pixels[p+3]=255;
+      }
+    }
+    return {w:columns+1,h:steps+1,pixels};
+  }
+
+  function shader(){
+    return `
+uniform vec2 goldOrigin;
+const vec4 goldSeats[2]=vec4[2](${benches.map(s=>'vec4('+[s.x,s.z,s.r,s.half].join(',')+')').join(',')});
+vec2 goldSlope(){
+ return mix(vec2(.12,.08),vec2(.62*sunAngle.x,.10-.38*sunAngle.y),smoothstep(0.,.25,sunAngle.z));
+}
+// Folded Gold, from the shadow of the near mountain to the last strip of sky.
+const vec3 plum=vec3(.282,.167,.282);
+const vec3 apricot=vec3(1.005,.569,.419);
+const vec3 horizon=vec3(1.155,.853,.518);
+vec3 goldLight(){
+ float day=sunAngle.z;
+ // Warm concealed light stays on after sunset. Daylight through the folds
+ // broadens it and shifts the pool with the same local sun as the sky.
+ vec2 size=vec2(textureSize(lightmap,0));
+ vec2 uv=(P.xz-vec2(0.,260.))/vec2(9600.,3480.);
+ vec2 travel=goldSlope()*(1400.-P.y)/vec2(9600.,3480.);
+ vec2 span=vec2(${columns}.,${steps}.);
+ float bounce=texture(lightmap,(goldOrigin+clamp(uv,0.,1.)*span)/size).r;
+ float sky=texture(lightmap,(goldOrigin+clamp(uv-travel,0.,1.)*span)/size).g;
+ return apricot*bounce*.345+
+    (vec3(.185,.179,.192)+mix(vec3(.42,.225,.16),vec3(.36,.31,.27),day)*sky)*day;
+}
+vec3 goldFloor(vec3 stone,vec3 reflected,float gloss,float seam){
+ float ao=1.;
+ vec2 offset=goldSlope()*${top}.;
+ for(int i=0;i<2;i++){
+   vec4 seat=goldSeats[i];
+   vec2 p=P.xz-seat.xy;
+   float gap=boxDistance(p,seat.zw-44.)-44.;
+   float castGap=boxDistance(p-offset,seat.zw-44.)-44.;
+   float foot=boxDistance(abs(p)-vec2(0.,${footInset}*seat.w),vec2(${footWidth/2}*seat.z,${footDepth/2}.));
+   ao*=1.-.425*exp(-max(gap,0.)/39.)-.15*exp(-max(gap,0.)/145.);
+   ao*=1.-.55*exp(-max(foot,0.)/14.);
+   ao*=1.-.33*sunAngle.z*(1.-smoothstep(-10.,28.,castGap));
+ }
+ vec3 fill=vec3(.487,.447,.497)+goldLight();
+ vec3 col=mix(stone*fill,reflected,gloss*1.16);
+ col+=pow(reflected,vec3(3.))*.19*(1.-seam);
+ return col*ao*mix(1.,contact(1.7*hallFloorGap()),.81);
+}
+// Broken edges of overlapping trowel passes, lit from the cove side.
+// Sample the relief in room space so that even the steep returns have grain.
+float limeRelief(vec3 p){
+ vec3 bed=texture(carving,p/vec3(1780.,1650.,2470.)).rgb-.5;
+ vec3 q=vec3(.81*p.x-.59*p.z,p.y,.59*p.x+.81*p.z);
+ vec3 drag=texture(carving,q/vec3(220.,340.,670.)+.026*bed).rgb-.5;
+ vec3 rake=vec3(.002,-.001,.001*sunAngle.x);
+ vec3 a=p/vec3(580.,670.,426.)+.033*bed+.012*drag;
+ float lo=texture(carving,a-rake).g;
+ float hi=texture(carving,a+rake).g;
+ float ridge=smoothstep(.31,.45,hi)-smoothstep(.31,.45,lo);
+ float sand=texture(plaster,p.xz/794.).r-.5;
+ return .043*bed.x+.124*drag.z+.097*ridge+.98*sand;
+}
+vec3 goldFinish(int type) {
+ float day=sunAngle.z;
+ if(type==21){
+   vec3 n=normalize(N);
+   float border=edge(min(P.xz,vec2(9600.,4220.)-P.xz));
+   float inner=edge(min(P.xz-vec2(280.,260.),vec2(9320.,3740.)-P.xz));
+   float wash=smoothstep(0.,189.,inner);
+   float side=.5+.5*sin(P.z*.00123-P.x*.0012+sunAngle.x*day*1.4);
+   float haze=smoothstep(1100.,6800.,length(eyePos.xz-P.xz));
+   vec3 shade=mix(plum,C,.10+.15*side+.15*day+.39*haze);
+   vec3 tone=shade;
+   if(M.y>0.){
+     float d=UV.x, back=UV.y;
+     float t=d/(d+back);
+     float bank=1.-smoothstep(2.,6.,M.y);
+     // Light fans out behind the foothills. At the other end of the hall
+     // the coves face the opposite way, across a quieter central span.
+     float pool=.5+.5*cos(.0024*P.z+M.y*1.9+day*sunAngle.x);
+     float strength=1.-smoothstep(6.,7.,M.y);
+     float spread=mix(496.,810.,bank)+112.*side;
+     float exposure=exp(-d/spread)*(1.-smoothstep(.08,1.2,t));
+     float facing=dot(n,normalize(vec3(.82,-.74,.36*sunAngle.x)));
+     float skylight=.76+.13*day+.11*side;
+     float fill=(.016+.45*bank+.09*haze)*skylight;
+     vec3 base=mix(shade,apricot,fill);
+     float light=sat(exposure*(.89+.15*facing)*skylight);
+     vec3 lit=mix(base,apricot,light);
+     float lip=exp(-d/(107.+42.*side+41.*bank))*(1.-smoothstep(.16,1.17,t));
+     lit=mix(lit,horizon,lip*(.53+.16*side+.16*bank)+.15*exp(-d/7.));
+     float bounce=exp(-d/590.)*(.10+.54*pool*pool)*(1.-smoothstep(.14,.91,t))*(1.-smoothstep(8.,9.,M.y));
+     float east=smoothstep(8.,9.,M.y)*exp(-back/438.)*smoothstep(.1,.84,t)*(1.-.55*haze);
+     vec3 indirect=mix(base,apricot,(bounce+east*.86)*skylight);
+     indirect=mix(indirect,horizon,east*east*(.35+.31*side));
+     tone=mix(shade,mix(indirect,lit,strength),wash);
+     tone*=.97+.048*facing+.04*pool-.053*exp(-back/25.)*strength;
+   }
+   tone*=.934+.066*day+.043*side+limeRelief(P);
+   return tone*mix(.82,1.,wash)*contact(border);
+ }
+ vec3 n=normalize(N);
+ vec3 v=normalize(vec3(eyePos.x,eyePos.y*mirror,eyePos.z)-P);
+ vec3 light=goldLight();
+ if(type==23)return C*(.69+.19*n.x+.55*light);
+ vec3 cloud=texture(carving,P/1340.).rgb-.5;
+ vec3 grain=texture(carving,P/vec3(540.,119.,908.)+cloud*.12).rgb-.5;
+ vec3 fine=texture(carving,P/67.).rgb-.5;
+ float pore=smoothstep(.269,.424,fine.x+.42*grain.g);
+ float strata=smoothstep(.21,.34,grain.g+.52*cloud.r);
+ vec3 body=C*(1.+.13*cloud.x+.135*grain.b+.145*fine.x-.205*pore+.087*strata);
+ vec2 slope=goldSlope();
+ float key=max(0.,dot(n,normalize(vec3(-slope.x,1.,-slope.y))));
+ vec3 lit=body*(vec3(.483,.465,.475)+light*.73)*(.785+.43*key+.065*n.x+.065*n.z);
+ float rim=pow(1.-sat(dot(n,v)),4.);
+ lit+=mix(apricot,horizon,.58)*(.053*rim+.083*max(n.y,0.));
+ return lit*(.67+.33*smoothstep(14.,46.,P.y));
+}
+`;
+  }
+  return {build,shader,field};
+})();
 
 // In Passing · In Flight. Units are the same as the museum plan (200 per metre).
 // The sky apertures, the sweep of the plaster and the sun projector share a profile.
