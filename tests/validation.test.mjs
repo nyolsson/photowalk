@@ -24,8 +24,8 @@ test('a broken file-only walk route fails independently of the web route', () =>
   assert.throws(()=>checkGallery(catalog,load), /Walk directory link/);
 });
 
-test('the opening camera must face the doorway from In Passing', () => {
-  const load = replaceIn('gallery/museum.js','yaw = Math.atan2(interactive.x0-x,z-interactive.z0)','yaw = 0');
+test('the opening camera must face the gear in the Study', () => {
+  const load = replaceIn('gallery/museum.js','frameRoom(3);','frameRoom(3); yaw = Math.PI;');
   assert.throws(()=>checkGallery(catalog,load), /Opening sightline/);
 });
 

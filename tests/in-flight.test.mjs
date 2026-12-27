@@ -22,7 +22,7 @@ const gallery = runInNewContext([
   section('function gallerySun(', 'function makeInterior('),
   'let galleryZoom,walkOverview,selectedPhoto; function stopInput(){} function schedule(){}',
   'const {faces}=architecture(); visitGallery(); const entrance={x,z}; returnToHall();',
-  '({faces,hallStart,entrance,back:{x,z},interactive,city,hangings,bands,left,right,door,thick,eye,clear,clearSegment,gallerySun,',
+  '({faces,entrance,back:{x,z},interactive,city,hangings,bands,left,right,door,thick,eye,clear,clearSegment,gallerySun,',
   '  landing(p,w,h){innerWidth=w;innerHeight=h;return {...viewingSpot(p),lens:normalLens()};},',
   '  route(start,end){({x,z}=start);return pathTo(end)}})'
 ].join('\n'),{window:{},guide:{},index:{},document:{querySelector(){return {focus(){}}},getElementById(){return {textContent:''}}}});
@@ -233,7 +233,8 @@ test('Beyond the Parapet fills the middle bay between the two Moving City doors'
 });
 
 test('the former pedestal, Through the Frame and both pairs of hall doors remain reachable',()=>{
-  const {hallStart,entrance,back,interactive,bands,left,right,thick,clear,clearSegment,route}=gallery;
+  const {entrance,back,interactive,bands,left,right,thick,clear,clearSegment,route}=gallery;
+  const hallStart={x:interactive.x0-1600,z:interactive.z0+500};
   function check(start,end) {
     const path=route(start,end);
     assert.deepEqual(path.at(-1),end,'path to '+JSON.stringify(end));

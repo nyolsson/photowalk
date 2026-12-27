@@ -72,6 +72,8 @@ export function checkGallery(catalog, read) {
     window:{}, document:{querySelector:get, getElementById:get, createElement:element,
       createElementNS:(_,tag)=>element(tag), head:get('head')},
     guide:get('guide'), index:get('index'), schedule() {},
+    location:{hash:''}, URLSearchParams, pairs:{has:()=>false},
+    showGuide(welcome) { get('guide').welcome=welcome; },
     sheet:{addEventListener() {}}, stage:get('stage'), viewer:get('viewer'), big:get('big'),
     stopInput() {}, clearTimeout() {}, setTimeout() {}, loadPrint() {}, draw() {},
     living:{has:()=>false, stop() {}},
@@ -91,20 +93,41 @@ export function checkGallery(catalog, read) {
   run(section(museum,'const blockers =', '// One visitor preference') +
       section(museum,'function travel(', 'function walkToFloor(') +
       section(museum,'const angleDelta =','\n') + '\n' +
-      section(museum,'function mapRoom(', 'function returnToHall(') +
+      section(museum,'function mapRoom(', 'function schedule(') +
+      section(museum,'function pickGear(', 'function inspectGear(') +
       section(museum,'function createPlan()', 'function createProgram(') +
       'const model = architecture();' +
       section(museum, '  blockers.length = 0;', '  uploadSigns(gl, texture, model);') +
+      section(museum,'const entryParams =', '\nschedule();') +
       'map();');
-  assert.equal(get('mapLocation').textContent,'In Passing','Arrival gallery');
-  assert(run('clear(x,z) && clearSegment({x:x-360,z},{x,z})'),'Obstructed entrance');
+  assert.equal(get('guide').welcome,true,'Fresh visits show the welcome screen');
+  assert.equal(get('mapLocation').textContent,'The Photographer’s Study','Arrival gallery');
+  for (const [w,h] of [[1280,720],[390,844],[844,390]]) {
+    context.innerWidth=w;
+    context.innerHeight=h;
+    run('refitRoom()');
+    assert(run('clear(x,z) && clearSegment({x:x-360,z},{x,z})'),'Obstructed entrance');
+    assert(run(`x===foyer.table.x && z>foyer.table.z && yaw===0 && pitch===0 &&
+      foyer.displays.every(d=>{
+        const scale=focalLength()/(z-d.z);
+        const X=innerWidth/2+(d.x-x)*scale;
+        const Y=innerHeight/2+(eye-d.top-d.height*d.scale/2)*scale;
+        return X>0 && X<innerWidth && Y>0 && Y<innerHeight && pickGear(rayAt(X,Y))===d;
+      })`),'Opening sightline must show all four instruments at '+w+'×'+h);
+  }
+  context.innerWidth=1280;
+  context.innerHeight=720;
+  run('refitRoom()');
+  assert(run('pathTo({x:left,z:depth}).length'),'Route around the worktable to Human Geometry');
+  run('visitGallery(); returnToHall(); map()');
+  assert.equal(get('mapLocation').textContent,'In Passing','Return from Through the Frame');
   assert(run(`(() => {
     const ray = rayAt(innerWidth/2,innerHeight/2);
     const distance = (interactive.x0-x)/ray.dx;
-    return distance>0 && Number.isFinite(distance) && ray.dy===0 &&
+    return distance>0 && Number.isFinite(distance) &&
       Math.abs(z+ray.dz*distance-interactive.z0)<1 &&
       clearSegment({x,z},{x:interactive.x0+80,z:interactive.z0});
-  })()`),'Opening sightline must be level and centred on the doorway');
+  })()`),'Return view must be centred on the doorway');
   const featured=catalog.walks.find(w=>w.featured);
   const centre=run('interactive.tour.filter(p=>mainSequence.includes(p)).map(p=>p.id+1)');
   if (featured && centre.includes(featured.print)) {

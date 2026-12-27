@@ -272,9 +272,8 @@ for (const p of hangings) {
 hangings.sort((p,q)=>p.slot-q.slot);
 
 
-// Start in In Passing, looking through the opening toward the featured print.
-const hallStart = {x:interactive.x0-1600, z:interactive.z0+500};
-let {x,z} = hallStart, yaw = Math.atan2(interactive.x0-x,z-interactive.z0), pitch = 0;
+// The entry route sets the camera before the first frame.
+let x, z, yaw, pitch;
 
 function inGallery() {
   return x >= middleWidth && Math.abs(z-interactive.z0) < run/2;
@@ -5231,7 +5230,7 @@ function aimGuideAtHelp() {
   guide.style.transformOrigin = x + 'px ' + y + 'px';
 }
 
-// The opening dolly approaches the doorway from the hall. Help never moves the camera.
+// The opening dolly slides across the Study. Help never moves the camera.
 function finishEntrance() {
   if (!entrance) return;
   x = entrance.endX;
@@ -5261,7 +5260,7 @@ function stepEntrance(now) {
   const remaining = t < .9 ? 1 - t * t / .9 : 10 * (1 - t) ** 2;
   x = entrance.endX - 360 * remaining;
   entrance.zoom = 1 - .19 * remaining;
-  // The opening view takes in the ceiling before settling on the doorway.
+  // The opening view takes in the ceiling before settling on the worktable.
   const reveal = Math.min(1, Math.max(0, (innerWidth / innerHeight - .84) / .78));
   const pan = Math.min(1, Math.max(0, (t - .28) / .72));
   pitch = entrance.endPitch + .34 * reveal * (1 - pan*pan*(3-2*pan));
@@ -5690,6 +5689,10 @@ if (arrival || printView || roomView || darkroomView || romeView || pairs.has(pa
   }
   view.focus({ preventScroll: true });
   if (!arrival && !printView && pairs.has(pairPlace)) pairs.open(pairPlace);
-} else showGuide(true);
+} else {
+  // Use the same responsive view of the gear as the Study map button and #foyer.
+  frameRoom(3);
+  showGuide(true);
+}
 schedule();
 })();
