@@ -62,6 +62,40 @@ test('In Passing alone has three skylights and four suspended shells clear of th
   }
 });
 
+test('suspension cables reach plaster or bronze and never terminate in the sky',()=>{
+  // Only the thin wire end caps, excluding the larger buttons and collars.
+  const wires=gallery.faces.filter(q=>q.tri && [suspension,65].includes(q.type) && Math.hypot(...q.d)<2);
+  const ends=new Map(wires.filter(q=>q.norm[1]>0).map(q=>[String(q.c),q]));
+  const roof=gallery.faces.filter(q=>[plaster,60,61].includes(q.type));
+  // Check the actual ceiling mesh at the fixing, independent of the
+  // equations that generated the rolled plaster and the bronze sides.
+  function supported([x,y,z]) {
+    return roof.some(({tri,c,r,d})=>{
+      if(!tri)return Math.abs(y-c[1])<1 && Math.abs(x-c[0])<=Math.abs(r[0])/2 &&
+        Math.abs(z-c[2])<=Math.abs(d[2])/2;
+      const [[X,Y,Z],[a,b,k],[u,v,w]]=tri;
+      const det=(a-X)*(w-Z)-(u-X)*(k-Z);
+      if(!det)return false;
+      const s=((x-X)*(w-Z)-(z-Z)*(u-X))/det;
+      const t=((z-Z)*(a-X)-(x-X)*(k-Z))/det;
+      return s>=0 && t>=0 && s+t<=1 && Math.abs(Y+s*(b-Y)+t*(v-Y)-y)<1;
+    });
+  }
+  let forks=0,glass=0;
+  for(const {type,c} of ends.values()){
+    if(type===65)glass++;
+    if(supported(c))continue;
+    // The only intermediate connections are Y-junctions under the wells.
+    const stays=wires.filter(q=>q.type===suspension && q.norm[1]<0 &&
+      q.c.every((v,i)=>Math.abs(v-c[i])<1e-6));
+    assert(type===suspension && stays.some(q=>q.norm[2]<0) && stays.some(q=>q.norm[2]>0),
+      'unsupported cable at '+c);
+    forks++;
+  }
+  assert.equal(forks,3);
+  assert.equal(glass,35);
+});
+
 test('curved reveals and porcelain have smooth unit normals and no collapsed triangles',()=>{
   for (const {type,tri,vertexNormals} of flight) {
     if (type!==plaster && type!==porcelain) continue;

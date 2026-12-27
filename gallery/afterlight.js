@@ -168,7 +168,7 @@ window.buildAfterlight = function (api) {
 
   function geometry() {
     room(2);
-    const {roof:r,seats,point,axis,rim,leaves}=window.humanGeometry;
+    const {roof:r,seats,point,axis,rim}=window.humanGeometry;
     const {flat}=api;
     const {height:H,rise}=r;
     const ceiling='#272423', lower=r.x-r.span, upper=r.x+r.span;
@@ -223,38 +223,53 @@ window.buildAfterlight = function (api) {
     }
 
     // Compression buttons on both faces and fine stainless suspension wire.
-    // Inside the light well the wires terminate at the upper glazing frame.
-    function pin(i,u,v) {
+    // Fan the inner cables out to the bronze sides of the light well.
+    // Outside the opening a vertical cable still meets the flat ceiling.
+    function pin(i,u,v,side) {
       const p=point(i,u,v);
       const tangent=sub(point(i,u+.001,v),point(i,u-.001,v));
       const across=sub(point(i,u,v+.001),point(i,u,v-.001));
       const normal=unit(cross(tangent,across));
-      const [x,y,z]=p;
-      let h=H;
+      const [x,,z]=p;
+      let top=[x,H,z];
       if(abs(z-axis(x))<rim(x)){
-        let lo=0, hi=1;
-        for(let k=0;k<10;k++){
-          const mid=(lo+hi)/2;
-          if(abs(z-axis(x))<rim(x,mid))lo=mid;else hi=mid;
-        }
-        h+=hi*rise;
+        side??=z<axis(x)?-1:1;
+        // Stay below the glazing. The bronze is ruled between matching
+        // stations on its two edges, sloping inward as it rises.
+        const h=.84;
+        const a=Math.acos(Math.max(-1,Math.min(1,(r.x-x)/(r.span-h*r.inset))));
+        const base=station(a,side,0), lip=station(a,side,1);
+        top=add(base,sub(lip,base),h);
       }
-      const top=[x,h,z];
+      const dir=unit(sub(top,p));
       rod(p,top,1.24,'#8e8982',65,4);
-      rod(add(top,vert,-10),top,5.2,bronze,64,8);
-      rod(add(p,vert,1),add(p,vert,17),3.9,bronze,64,7);
+      rod(add(top,dir,-11),add(top,dir,5),5.2,bronze,64,8);
+      rod(add(p,dir,1),add(p,dir,17),3.9,bronze,64,7);
       rod(add(p,normal,-7),add(p,normal,7),11.4,bronze,64,12);
       rod(add(p,normal,-8),add(p,normal,8),5.2,gunmetal,64,8);
     }
-    for(let i=0;i<leaves.length;i++){
-      // Follow the high edge through each half-turn.
-      for(const u of [.012,.62]){
-        let high=.03;
-        for(let v=.065;v<.98;v+=.035)if(point(i,u,v)[1]>point(i,u,high)[1])high=v;
-        pin(i,u,high);
-        if(u<.1 && i>=4 && i<11)pin(i,u,high>.5?high-.39:high+.39);
-      }
-    }
+    // Each row follows one rolled sheet. Place the clamps in its (u,v)
+    // coordinates and select a side of the bronze where the nearest side
+    // would route the wire through a neighbouring curl.
+    const hangers=[
+      [[.012,.975], [.38,.95,1]],
+      [[.012,.975], [.44,.94,1]],
+      [[.012,.975], [.62,.70,1]],
+      [[.012,.975], [.46,.93,1]],
+      [[.012,.975,1],[.012,.55,-1],[.32,.93,1]],
+      [[.012,.905,1],[.012,.515,-1],[.62,.205,-1]],
+      [[.012,.135,-1],[.012,.525,1],[.68,.06,-1]],
+      [[.012,.31,-1],[.012,.70,1],[.62,.07,-1]],
+      [[.012,.03,-1],[.012,.42,1],[.62,.07,-1]],
+      [[.012,.975,-1],[.012,.585,1],[.62,.91,-1]],
+      [[.012,.03,1],[.012,.42,-1],[.62,.91,-1]],
+      [[.012,.975],[.62,.90]],
+      [[.022,.95],[.62,.84]],
+      [[.04,.93],[.62,.66]]
+    ];
+    hangers.forEach((pins,i)=>{
+      for(const [u,v,side] of pins)pin(i,u,v,side);
+    });
   }
 
 
@@ -635,17 +650,17 @@ window.inFlight = (() => {
       for(let i=0;i<8;i++)k=hypot(u,offset());
       return {radius:k,angle:Math.atan2(offset(),u)};
     }
+    // Quarter-ellipse in section, tangent to the slab at its lower edge.
+    function rim({x,z,rx,rz,bank,bow,flare},t,a) {
+      const u=cos(t), v=sin(t), k=1+flare*(1-cos(a));
+      const dx=rx*u, dz=rz*v+bank*u+bow*(u*u-.35);
+      const p=[x+k*dx,ceiling+rise*(1-sin(a)),z+k*dz];
+      const n=normal([dx*flare*sin(a),-rise*cos(a),dz*flare*sin(a)],
+        [-rx*v,0,rz*u-(bank+2*bow*u)*v]);
+      return {p,n};
+    }
     function skylight(well,x0,x1,z0,z1) {
-      const {x,z,rx,rz,bank,bow,flare}=well;
-      // Quarter-ellipse in section, tangent to the slab at its lower edge.
-      function rim(t,a) {
-        const u=cos(t), v=sin(t), k=1+flare*(1-cos(a));
-        const dx=rx*u, dz=rz*v+bank*u+bow*(u*u-.35);
-        const p=[x+k*dx,ceiling+rise*(1-sin(a)),z+k*dz];
-        const n=normal([dx*flare*sin(a),-rise*cos(a),dz*flare*sin(a)],
-          [-rx*v,0,rz*u-(bank+2*bow*u)*v]);
-        return {p,n};
-      }
+      const {x,z}=well;
       // Tile the full slab right up to the tracks and adjacent ceilings.
       const corners=[[x1,z0],[x1,z1],[x0,z1],[x0,z0],[x1,z0]];
       // Follow rays from the opening centre to the rectangular bay.
@@ -657,7 +672,7 @@ window.inFlight = (() => {
         const arc=b-a+(b<a?2*PI:0), steps=Math.ceil(arc*48/PI);
         for(let j=0;j<steps;j++){
           const t=a+arc*j/steps;
-          const [U,,V]=rim(t,0).p;
+          const [U,,V]=rim(well,t,0).p;
           const k=i%2?(Z-z)/(V-z):(X-x)/(U-x);
           outer.push({p:j?[x+k*(U-x),ceiling,z+k*(V-z)]:[X,ceiling,Z],n:[0,-1,0]});
           angles.push(t);
@@ -665,11 +680,11 @@ window.inFlight = (() => {
       }
       outer.push(outer[0]);
       angles.push(angles[0]);
-      let ring=angles.map(t=>rim(t,0));
+      let ring=angles.map(t=>rim(well,t,0));
       for(let i=1;i<ring.length;i++)
         triangle([x,ceiling+rise,z],ring[i-1].p,ring[i].p,'#ffffff',32);
       for(let j=1;j<=12;j++){
-        const next=angles.map(t=>rim(t,j*PI/24));
+        const next=angles.map(t=>rim(well,t,j*PI/24));
         strip(ring,next,plaster,33);
         ring=next;
       }
@@ -718,15 +733,25 @@ window.inFlight = (() => {
         top=a;
         base=b;
       }
-      const h=Math.max(...wells.map(w=>{
-        const {radius}=profile(w,hook[0],hook[2]);
-        const c=Math.min(1,Math.max(0,1-(radius-1)/w.flare));
-        return ceiling+rise*(1-Math.sqrt(1-c*c));
-      }));
-      const pin=Y=>[hook[0],Y,hook[2]];
-      rod(hook,pin(h),1.04,'#e0c7a0',36,6);
-      rod(pin(h-11),pin(h),6,brass,36,10);
-      rod(hook,pin(hook[1]+8),4,brass,36,8);
+      // Keep a plumb drop to the porcelain. Beneath a skylight, split it
+      // into two stays fixed to opposite sides of the curved plaster.
+      const [x,,z]=hook, drop=[x,ceiling,z];
+      const wire=(a,b)=>rod(a,b,1.04,'#e0c7a0',36,6);
+      wire(hook,drop);
+      rod(hook,add(hook,vert,8),4,brass,36,8);
+      const well=wells.find(w=>profile(w,x,z).radius<1+w.flare);
+      if(!well){
+        rod(add(drop,vert,-11),drop,6,brass,36,10);
+        return;
+      }
+      rod(add(drop,vert,-5),add(drop,vert,5),4,brass,36,8);
+      const a=PI/8, radius=well.rx*(1+well.flare*(1-cos(a)));
+      const angle=Math.acos(Math.max(-1,Math.min(1,(x-well.x)/radius)));
+      for(const side of [-1,1]){
+        const {p,n}=rim(well,side*angle,a);
+        wire(drop,p);
+        rod(add(p,n,10),add(p,n,-4),6,brass,36,10);
+      }
     }
     wings.forEach(wing);
 
