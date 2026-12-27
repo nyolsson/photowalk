@@ -490,7 +490,7 @@ test('the foyer landing picks each model and its front nameplate, leaving the ai
     assert.equal(pickGear(rayAt(innerWidth/2,innerHeight/2)),null);
     for (const d of foyer.displays) {
       assert.equal(pick(d.x,d.top+d.height*d.scale/2,d.z),d,d.name+' at '+innerWidth);
-      assert.equal(pick(d.x,d.top-14,d.z+d.rz+.5),d,d.name+' nameplate at '+innerWidth);
+      assert.equal(pick(d.x,d.top+foyer.placard.base+d.sign.rise/2,d.sign.z),d,d.name+' placard at '+innerWidth);
     }
   }
 });

@@ -183,9 +183,10 @@ test('the foyer map landing has a clear route to Human Geometry past all four ge
   }
 });
 
-test('all four faces of each gear display share one outward-facing label in the full lettering atlas',()=>{
+test('each existing gear stand has a single sloped glass placard facing the landing',()=>{
   const {model,foyer,document,uploadSigns} = gallery();
   const brush = {
+    roundRect(){},fill(){},createLinearGradient(){return {addColorStop(){}};},
     save(){},restore(){},translate(){},fillRect(){},fillText(){},
     beginPath(){},lineTo(){},stroke(){},measureText(){return {width:300};}
   };
@@ -203,22 +204,23 @@ test('all four faces of each gear display share one outward-facing label in the 
     tiles.add(q.letter);
   }
   const labels = model.faces.filter(q=>q.text?.gear);
-  assert.equal(labels.length,16);
+  assert.equal(labels.length,4);
   for (const d of foyer.displays) {
-    const group = labels.filter(q=>q.text.gear===d.name);
-    assert.equal(new Set(group.map(q=>q.letter)).size,1);
-    for (const s of [-1,1]) {
-      const side = group.find(q=>q.c[0]===d.x+s*(d.rx+.5) && q.c[2]===d.z);
-      const end = group.find(q=>q.c[2]===d.z+s*(d.rz+.5) && q.c[0]===d.x);
-      assert(side && -s*side.r[2]>0 && Math.abs(side.r[2])<=2*d.rz);
-      assert(end && s*end.r[0]>0 && Math.abs(end.r[0])<=2*d.rx);
-      assert.equal(side.c[1],d.top-14);
-      assert.equal(end.c[1],side.c[1]);
-      for (const face of [side,end]) {
-        const [, ,w,h] = face.letter;
-        assert.equal(Math.hypot(...face.r) / Math.abs(face.d[1]), w / h);
-      }
-    }
+    const glass=labels.find(q=>q.text.gear===d.name);
+    const {width,base}=foyer.placard, {sign}=d;
+    assert.equal(glass.c[0],d.x);
+    assert.equal(glass.c[2],sign.z);
+    assert.equal(glass.r[0],width);
+    assert.equal(glass.d[2],sign.run);
+    assert.equal(glass.d[1],-sign.rise);
+    assert.equal(glass.c[1],d.top+base+sign.rise/2);
+    assert(glass.c[1]+sign.rise/2<d.top+16);
+    assert(sign.z-sign.run/2<d.z+d.rz);
+    assert(sign.z-sign.run/2>d.z+40);
+    assert.match(glass.text.year,/^20[0-9]{2}$/);
+    assert(glass.text.kind && glass.text.fact.length);
+    const [, ,w,h] = glass.letter;
+    assert(Math.abs(Math.hypot(...glass.r)/Math.hypot(...glass.d)-w/h)<1e-6);
   }
 });
 
@@ -402,14 +404,9 @@ test('every gallery sign, including the entrance and four gear plaques, uses the
   const properties = new Map([['--museum-type',family],['--museum-caps',caps]]);
   const requested = new Set();
   const brush = {
+    roundRect(){},fill(){},createLinearGradient(){return {addColorStop(){}};},
     save(){},restore(){},translate(){},fillRect(){},beginPath(){},lineTo(){},stroke(){},
-    measureText(text){
-      if (gear.has(text)) {
-        assert.equal(this.font, caps+' 500 44px '+family);
-        return {width:600};
-      }
-      return {width:150};
-    },
+    measureText(){return {width:150};},
     fillText(text,x,y,maxWidth){
       lines.push(text);
       const size=parseFloat(this.font.match(/[\d.]+px/)[0]);
@@ -448,7 +445,8 @@ test('every gallery sign, including the entrance and four gear plaques, uses the
   assert.equal(gear.size,4);
   for (const name of gear) {
     assert.equal(lines.filter(text=>text===name).length,1);
-    assert.equal(positions.get(name).size,44*(396*.91/600));
+    assert.equal(positions.get(name).size,32);
+    assert.equal(positions.get(name).maxWidth,435);
   }
   assert.equal(lines.filter(text=>text==='A 3D experience with the Canon R5').length,1);
   assert.equal(lines.filter(text=>text==='Step inside the photos').length,1);
@@ -498,6 +496,7 @@ test('Through the Frame shrinks fitted side titles by 25% and keeps the centre a
   const longTitle = faces.find(q=>q!==keyhole).text.feature.title;
   const lines = [];
   const brush = {
+    roundRect(){},fill(){},createLinearGradient(){return {addColorStop(){}};},
     save(){},restore(){},translate(){},fillRect(){},
     measureText(text){return {width:text===longTitle ? 776*.94*2 : 300};},
     fillText(text,x,y){lines.push([text,x,y,parseFloat(this.font.match(/[\d.]+px/)[0]),this.letterSpacing]);}

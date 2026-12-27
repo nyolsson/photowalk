@@ -24,11 +24,20 @@ const foyer = {
   fold: {foot:256, outer:515, height:765, lip:entry+122, deep:entry-54},
   // Leave a clear landing beyond the folded jambs before the first runner edge.
   runners: [-1,1].map(side=>({x:left+side*365,z:entry+1100,rx:260,rz:430,side})),
+  placard: {width:132, base:2.6, tilt:14*Math.PI/180},
   displays: [
-    {name:'Canon EOS R5',      side: 1, near:true,  model:'r5',   angle:-.32, height:97.5},
-    {name:'EF 16–35mm f/4L',  side:-1, near:true,  model:'ef',   angle:.81,  height:129},
-    {name:'RF 24–70mm L',     side:-1, near:false, model:'rf24', angle:.47,  height:144},
-    {name:'RF 70–200mm f/4L', side: 1, near:false, model:'rf70', angle:.06,  height:137}
+    {name:'Canon EOS R5',      side: 1, near:true,  model:'r5',   angle:-.32, height:97.5,
+      kind:'Camera body', year:'2020',
+      fact:['The sensor shifts to correct','camera shake across five axes.']},
+    {name:'EF 16–35mm f/4L',  side:-1, near:true,  model:'ef',   angle:.81,  height:129,
+      kind:'Ultra-wide zoom', year:'2014',
+      fact:['Canon’s first L-series wide-angle lens','with built-in image stabilization.']},
+    {name:'RF 24–70mm f/2.8L',     side:-1, near:false, model:'rf24', angle:.47,  height:144,
+      kind:'Standard zoom', year:'2019',
+      fact:['If you pack just one lens, this is it. Wide','landscapes and close portraits, even in low light.']},
+    {name:'RF 70–200mm f/4L', side: 1, near:false, model:'rf70', angle:.06,  height:137,
+      kind:'Telephoto zoom', year:'2021',
+      fact:['The barrel retracts to just 11.9 cm for travel.']}
   ]
 };
 // Facing Human Geometry, both runners repeat the same diagonal.
@@ -37,6 +46,11 @@ for (const d of foyer.displays) {
   const rug=foyer.runners.find(r=>r.side===d.side), end=d.near?1:-1;
   Object.assign(d,{x:rug.x+end*120,z:rug.z+end*176,top:200,
     rx:d.model==='r5'?68:57,rz:54,scale:.64});
+  // Set the back of each placard just ahead of the gear on its existing deck.
+  const {width,tilt}=foyer.placard;
+  const tileHeight=d.fact.length===1?175:200;
+  const length=width*tileHeight/495, run=length*Math.cos(tilt);
+  d.sign={z:d.z+42+run/2,rise:length*Math.sin(tilt),run,tileHeight};
 }
 // Stagger the moving prints across the aisle. The lens hangs close to
 // the door, the camera near the mural. Both use the pedestal inspector.
@@ -261,6 +275,8 @@ function jambShadows() {
 function displayParts(d,hit) {
   const body=d.model==='r5';
   hit(d.top,d.top+d.height*d.scale,(body?69:44)*d.scale,45*d.scale,d.angle,!body);
+  const {width,base}=foyer.placard, {sign}=d;
+  hit(d.top,d.top+base+sign.rise,width/2,sign.run/2,0,false,sign.z);
   hit(d.top-28,d.top,d.rx,d.rz,0,false);
   hit(4,d.top-28,d.rx-19,d.rz-19,0,false);
 }
@@ -273,13 +289,13 @@ function foyerOverlayShadows() {
   const shadows=doorway.slice();
   for (const d of foyer.displays) {
     if (z<=d.z-d.rz) continue;
-    displayParts(d,(lo,hi,rx,rz,angle,round)=>{
+    displayParts(d,(lo,hi,rx,rz,angle,round,cz=d.z)=>{
       const s=Math.sin(angle),c=Math.cos(angle);
       const ring=round ? Array.from({length:16},(_,i)=>
         [rx*Math.cos(i*Math.PI/8),rx*Math.sin(i*Math.PI/8)]) :
         [[-rx,-rz],[rx,-rz],[rx,rz],[-rx,rz]];
-      const corners=ring.map(([u,v])=>[d.x-x+c*u+s*v,d.z-z-s*u+c*v]);
-      const planes=[[0,0,-1,z-d.z+d.rz]];
+      const corners=ring.map(([u,v])=>[d.x-x+c*u+s*v,cz-z-s*u+c*v]);
+      const planes=[[0,0,-1,z-cz+rz]];
       // Trace the bottom edges of the near faces, the top edges on
       // the far side, and the vertical edge wherever they switch.
       const near=corners.map(([a,b],i)=>{
@@ -1068,9 +1084,9 @@ function pickGear({dx,dy,dz}) {
   if (z < foyer.front-500) return null;
   let nearest=Infinity, found=null;
   for (const d of foyer.displays) {
-    function hit(lo,hi,rx,rz,angle,round) {
+    function hit(lo,hi,rx,rz,angle,round,cz=d.z) {
       const s=Math.sin(angle),c=Math.cos(angle);
-      const X=c*(x-d.x)-s*(z-d.z), Z=s*(x-d.x)+c*(z-d.z);
+      const X=c*(x-d.x)-s*(z-cz), Z=s*(x-d.x)+c*(z-cz);
       const U=c*dx-s*dz, V=s*dx+c*dz;
       let a=0,b=nearest;
       function slab(origin,delta,r) {
@@ -1442,13 +1458,23 @@ function architecture() {
     face([left+s*door,jambTop/2,depth+jambDepth/2],scale(east,-s),jambDepth,jambTop,'#4a4140',17,0,jambTop);
   }
   for (const d of foyer.displays) {
-    // Share the same 396:88 lettering tile on all four faces, even on the wider R5.
-    const labelWidth=2*Math.min(d.rx,d.rz);
-    const labelHeight=labelWidth*88/396;
+    // Low graphite wedges, facing the landing. A recessed foot keeps a
+    // narrow shadow line between the brushed metal lip and the deck.
+    const {width:w,base}=foyer.placard;
+    const {z:Z,rise,run,tileHeight}=d.sign, X=d.x, y=d.top+base;
+    const rear=Z-run/2, front=Z+run/2;
+    const lip=d.z+d.rz;
+    block([X,d.top-1.5,(lip+front)/2],w-3,3,front-lip,'#1b2022');
+    block([X,d.top+.9,Z],w-1.2,1.8,run-1.2,'#0c0f10');
+    block([X,y-.4,Z],w-.4,.8,run-.4,'#34393a');
+    face([X,y+rise/2,rear],north,w,rise,'#1b2022');
     for (const s of [-1,1]) {
-      letters([d.x,d.top-14,d.z+s*(d.rz+.5)],scale(south,s),labelWidth,labelHeight,{gear:d.name});
-      letters([d.x+s*(d.rx+.5),d.top-14,d.z],scale(east,s),labelWidth,labelHeight,{gear:d.name});
+      const edge=X+s*w/2;
+      triangle([edge,y,rear],[edge,y+(s>0?rise:0),s>0?rear:front],
+        [edge,y+(s<0?rise:0),s<0?rear:front],'#222729',0,scale(east,s));
     }
+    const glass=quad([X,y+rise/2,Z],[w,0,0],[0,-rise,run],'#ffffff',11);
+    glass.text={gear:d.name,kind:d.kind,year:d.year,fact:d.fact,tileHeight};
   }
   // A pair of aligned passages cuts through each low partition. Partitions
   // have separate painted faces and one shared top, with no overlapping walls.
@@ -2763,7 +2789,7 @@ function uploadSigns(gl, texture, model) {
   const alreadySet = new Map();
 
   function extent({ text }) {
-    if (text.gear) return [396, 88];
+    if (text.gear) return [495, text.tileHeight];
     if (text.gallerySign) return [1290, 238];
     // Pack the return sign beside the 1290px entrance sign on the same row.
     if (text.guideSign) return [736, 180];
@@ -2828,11 +2854,40 @@ function uploadSigns(gl, texture, model) {
       ctx.fillStyle='#bc925d';
       for (const s of [-1,1]) ctx.fillRect(w/2+s*(inset+45)-45,137,90,1.6);
     } else if (t.gear) {
-      // Measure and draw in the same small caps, preserving model names and units.
-      ctx.font = lettering(44);
-      ctx.letterSpacing = '1px';
-      const fit = Math.min(1, w * .91 / ctx.measureText(t.gear).width);
-      line(t.gear, 45, lettering(44 * fit), '#f7e5c6', fit);
+      // A fine silver lip, an inset gasket and a soft reflection on smoked glass.
+      function layer(inset,radius,paint) {
+        ctx.fillStyle=paint;
+        ctx.beginPath();
+        ctx.roundRect(inset,inset,w-2*inset,h-2*inset,radius);
+        ctx.fill();
+      }
+      const rim=ctx.createLinearGradient(0,0,0,h);
+      rim.addColorStop(0,'#ddd9ce');
+      rim.addColorStop(.28,'#7d8585');
+      rim.addColorStop(1,'#485050');
+      layer(0,7,rim);
+      layer(.9,6,'#101315');
+      layer(3.4,4,'#3e4344');
+      const glass=ctx.createLinearGradient(0,0,w*.42,h*.53);
+      glass.addColorStop(0,'#2d3336');
+      glass.addColorStop(.54,'#1b2022');
+      glass.addColorStop(.55,'#15191b');
+      glass.addColorStop(1,'#0e1012');
+      layer(4.2,3.5,glass);
+      ctx.fillStyle='#ef5e49';
+      ctx.fillRect(30,33,27,2.2);
+      ctx.textAlign='left';
+      line(t.kind,34,lettering(15,550),'#bfc9ca',1.1,67);
+      ctx.textAlign='right';
+      line(t.year,34,lettering(15,550),'#bfc9ca',1,w-30);
+      ctx.textAlign='left';
+      line(t.gear,75,lettering(32,550),'#f6f3ec',-.6,30,w-60);
+      const rule=ctx.createLinearGradient(30,0,w-30,0);
+      rule.addColorStop(0,'#5d6263');
+      rule.addColorStop(1,'#25292b');
+      ctx.fillStyle=rule;
+      ctx.fillRect(30,103,w-60,.85);
+      t.fact.forEach((str,i)=>line(str,131+23*i,lettering(17.5,500),'#dce4e5',.15,30,w-60));
     } else if (t.label != null) {
       // Balance two short lines instead of squeezing long titles into one.
       const title = photos[t.label].title;
