@@ -95,6 +95,26 @@ test('the gear entrance surrounds the clear opening and keeps its plaque on the 
   assert(plaque.x>plaque.w/2 && plaque.x+plaque.w/2<left-door-trim);
 });
 
+test('Bixby glass spans the gear entrance above the lettering and the RF24 stays on its stand',()=>{
+  const {model:{faces},left,depth,foyer:{bixby,displays}}=gallery();
+  assert.equal(bixby.print,52,'zero-based index for print 53');
+  assert.deepEqual([bixby.x,bixby.y,bixby.z],[left,1156,depth-20]);
+  assert.deepEqual([bixby.rx,bixby.ry,bixby.rz],[631,181,6]);
+  assert(bixby.y-bixby.ry>877+80,'clear the top of the gear room lettering');
+  const glass=faces.filter(q=>q.type===52).sort((a,b)=>a.c[0]-b.c[0]);
+  assert.equal(glass.length,45);
+  for(const [i,q] of glass.entries()){
+    assert.equal(q.roomId,2);
+    assert.deepEqual([...q.c],[left+(i-22)*28,1156,depth-25.5]);
+    assert.equal(q.r[0],-27.45);
+    assert.equal(q.d[1],-360);
+    assert(!q.hanging,'glass is separate from the numbered print');
+  }
+  const lenses=displays.filter(d=>d.model==='rf24');
+  assert.equal(lenses.length,1);
+  assert(!lenses[0].study);
+});
+
 test('the curved ceiling shadow stays within 1 cm of both mirrored runs of plaster',()=>{
   const {model:{faces},interactive:{rail,ceiling},canopyPlanes}=gallery();
   const fascia=faces.filter(q=>q.roomId===4 && q.type===0 && q.param===ceiling);

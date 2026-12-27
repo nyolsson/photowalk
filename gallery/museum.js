@@ -17,8 +17,10 @@ const foyer = {
   front: entry+60, height: 985, jambTop: 740,
   dial: {y:490,r:350,offset:530},
   trim: 48, lampOffset: 252,
-  study: {x:left,y:1148,z:depth-17,rx:1010,ry:194,rz:17,
-    display:{model:'rf24',height:144,study:true}},
+  // Bixby at Dusk, print 53. The 3.0 s tilt and 4.1–5.891 s fade
+  // on the reference walk are distances so visitors can stop or back up.
+  bixby: {x:left,y:1156,z:depth-20,rx:631,ry:181,rz:6,print:52,
+    tiltStart:2085,tiltPeak:1350,fadeStart:1864.454,fadeEnd:1383.903,fade:.89},
   plaque: {x:left-840, y:514, z:depth-12, w:504, h:216},
   fold: {foot:256, outer:515, height:765, lip:entry+122, deep:entry-54},
   // Leave a clear landing beyond the folded jambs before the first runner edge.
@@ -548,6 +550,7 @@ let route = [], guideView = true, selectedPhoto = -1;
 // One visitor preference controls the gallery, the crossing and the walk.
 // Storage can be unavailable for local files or private browsing.
 const motionEffects = $('motionEffects');
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const motionKey = 'photowalk.motion';
 try { motionEffects.checked = localStorage.getItem(motionKey) !== 'off'; } catch {}
 const motionEnabled = () => motionEffects.checked;
@@ -965,6 +968,30 @@ function museumGuests() {
 }
 const guests=museumGuests();
 
+let gearGaze = null;
+function followGearEntrance(oldX,oldZ) {
+  const b=foyer.bixby, distance=depth-z;
+  if (entrance || turned || navigation.looking || navigation.pending ||
+      !motionEnabled() || reducedMotion.matches || distance<=0 ||
+      Math.abs(x-left)>door || Math.abs(angleDelta(yaw-Math.PI))>.32) {
+    gearGaze=null;
+    return;
+  }
+  // Only take up an aligned approach crossing the cue. Start at the
+  // visitor's current pitch. A manual look releases the camera immediately.
+  const r=Math.hypot(x-left,distance);
+  if (gearGaze===null) {
+    if (z<=oldZ || pitch<-.18 || pitch>.4 || r>=b.tiltStart ||
+        Math.hypot(oldX-left,depth-oldZ)<b.tiltStart) return;
+    gearGaze=pitch;
+  }
+  const ease=t=>t<=0?0:t>=1?1:t*t*(3-2*t);
+  const lift=ease((b.tiltStart-r)/(b.tiltStart-b.tiltPeak));
+  pitch=gearGaze+(Math.atan2(565,b.tiltPeak)-gearGaze)*lift;
+  pitch+=(-.045-pitch)*ease((b.tiltPeak-distance)/(b.tiltPeak-120));
+  if (r>=b.tiltStart || distance<=120) gearGaze=null;
+}
+
 function frame(now) {
   raf = 0;
   if (inspector.current) {
@@ -988,13 +1015,14 @@ function frame(now) {
   const f = keys.has('w') - keys.has('s') + navigation.forward;
   const s = keys.has('d') - keys.has('a') + navigation.right;
   const distance = walkSpeed * dt / Math.max(1, Math.hypot(s, f));
+  const oldX = x, oldZ = z;
   if (s || f) route = [];
   else followPath(dt);
-  const oldX = x, oldZ = z;
   const dx = distance * (Math.sin(yaw) * f + Math.cos(yaw) * s);
   const dz = distance * (-Math.cos(yaw) * f + Math.sin(yaw) * s);
   if (dx && clear(x + dx, z)) x += dx;
   if (dz && clear(x, z + dz)) z += dz;
+  if ((x!==oldX || z!==oldZ) && (s || f || selectedPhoto<0)) followGearEntrance(oldX,oldZ);
   cameraHeight = eye + jumpOffset(now);
   draw(cameraHeight);
   guests.update(now);
@@ -1024,6 +1052,7 @@ window.onkeydown = (e)=>{
   if (!e.repeat) showPressedKey(e, true);
   if (e.key.toLowerCase() === 'r') {
     route = [];
+    gearGaze = null;
     navigation.reset();
     galleryZoom = 1;
     pitch = 0;
@@ -1123,6 +1152,7 @@ const navigation = createNavigation(view, {
   },
   rotate(turn, tilt) {
     turned = true;
+    gearGaze = null;
     yaw += turn;
     pitch = Math.max(-1.3, Math.min(1.3, pitch + tilt));
   },
@@ -1153,6 +1183,7 @@ const navigation = createNavigation(view, {
 
 function stopInput() {
   navigation.reset();
+  gearGaze = null;
   turned = false;
   updateWalkControls(false);
   keys.clear();
@@ -1539,9 +1570,15 @@ function architecture() {
     }
     for(const s of [-1,1]){
       casing(left+s*(door+trim/2),jambTop/2,trim,jambTop);
-      lamp([left+s*lampOffset,foyer.study.y,depth],north,378,H,true);
+      lamp([left+s*lampOffset,foyer.bixby.y,depth],north,378,H,true);
     }
     casing(left,jambTop+trim/2,2*(door+trim),trim);
+    // The narrow open seams between the glass strips show the backing.
+    const b=foyer.bixby;
+    block([b.x,b.y,depth-11],1262,362,10,'#16191a',0,0,north);
+    for(let i=-22;i<=22;i++){
+      block([b.x-i*28,b.y,b.z],27.45,360,11,'#263132',0,0,north).type=52;
+    }
     // The wall label is for reading. Only the exhibits inside open an inspector.
     block([p.x,p.y,(depth+p.z)/2],p.w,p.h,depth-p.z,graphite,0,0,north).type=50;
   }
@@ -1908,7 +1945,8 @@ float stroke(float d,float width,float aa){
 }
 uniform float lightPhase;
 uniform float dialTurn;
-uniform float lensSpread;
+uniform highp sampler2DArray bixby;
+uniform float glassMotion;
 uniform vec3 sunAngle;
 const bool afterDark = true;
 vec3 material(int type){
@@ -2431,29 +2469,45 @@ vec3 entranceWall(vec3 paint,vec3 light,float grain) {
  paint*=1.-.64*exp(-length(max(plaque,0.))/14.);
  float frame=max(abs(wall.x)-${door+foyer.trim}.,wall.y-${foyer.jambTop+foyer.trim}.);
  paint*=1.-.49*exp(-max(0.,frame)/15.);
- // Let the floating components catch the same red light as the jamb.
- vec2 table=wall-vec2(0.,${foyer.study.y}.);
- float falloff=poolAt(table/vec2(690.,232.));
- paint*=1.-.85*falloff;
- paint+=vec3(.27,.014,.02)*poolAt(table/vec2(616.,128.));
- // Soft shadows on the plaster follow the five opaque parts. Use the
- // same axial offsets as the RF24, projected down from the overhead spots.
- if(abs(table.y)<295. && abs(table.x)<1080.){
-   vec2 q=table/4.08+vec2(-2.,6.);
-   float s=lensSpread*.979;
-   float d=boxDistance(q+vec2(57.8+165.*s,0.),vec2(13.,43.));
-   d=min(d,boxDistance(q+vec2(32.9+93.*s,0.),vec2(12.,43.)));
-   d=min(d,boxDistance(q+vec2(2.2+12.*s,0.),vec2(19.,41.)));
-   d=min(d,boxDistance(q-vec2(34.5+96.*s,0.),vec2(18.,38.)));
-   d=min(d,boxDistance(q-vec2(61.4+165.*s,0.),vec2(9.,32.)));
-   paint*=.46+.54*smoothstep(-7.,18.,d);
- }
+ vec2 under=wall-vec2(0.,1145.);
+ float shadowEdge=boxDistance(under,vec2(627.,179.));
+ paint*=1.-.35*exp(-max(0.,shadowEdge)/21.)-.27*(1.-smoothstep(0.,11.,shadowEdge));
+ paint+=vec3(.032,.019,.013)*poolAt((wall-vec2(170.,1150.))/vec2(840.,302.));
  vec2 tag=vec2(wall.x,877.-wall.y);
  return gearLettering(paint,(light+lamps)*(1.+grain),tag,vec2(1552.,1544.),vec2(488.,80.));
 }
 
 void main(){
  int type=int(M.x+.5);
+ if(type==52){
+   // Fine lenticular glass over the paired prints. The far edges aim
+   // back toward a visitor in the aisle so the front reads as one image.
+   vec2 pos=vec2(thresholds.w-P.x,${foyer.bixby.y}.-P.y);
+   vec2 st=pos/vec2(1260.,360.)+.5;
+   float aa=max(.32,fwidth(pos.x)*.54);
+   vec2 offsetToDoor=thresholds.wz-eyePos.xz;
+   float dx=glassMotion*offsetToDoor.x/clamp(offsetToDoor.y,1.,1900.);
+   float cell=(floor(st.x*45.)+.5)/45.;
+   // A side pass peels across the glass. Walking straight at the doorway
+   // reveals the whole R5 before the print rises out of the field of view.
+   float side=smoothstep(.125,.32,dx+.245*(cell-.5));
+   float closeUp=1.-smoothstep(${foyer.bixby.fadeEnd},${foyer.bixby.fadeStart},length(offsetToDoor));
+   float reveal=glassMotion*mix(side,1.,closeUp);
+   vec3 scene=texture(bixby,vec3(st,0.)).rgb;
+   vec3 trace=texture(bixby,vec3(st,1.)).rgb;
+   vec3 ink=mix(scene*.9,trace*1.2,reveal);
+   float seam=min(UV.x,1.-UV.x)*28.;
+   float glass=1.-smoothstep(.1,1.3+aa,seam);
+   float centre=2.*UV.x-1.;
+   float reflection=.45+.45*cos(cell*7.+dx*4.);
+   float glint=pow(max(0.,1.-abs(centre+dx*.5)),5.);
+   ink*=1.-glass*min(.48,.64/aa);
+   ink+=vec3(.97,.95,.90)*(.023*glint*reflection+.026*pow(1.-UV.y,4.)+.008);
+   ink+=vec3(.98,.92,.82)*stroke(seam-1.,.38,aa)*min(1.,1./aa)*step(.5,UV.x)*.20;
+   float bevel=180.-abs(pos.y);
+   ink+=vec3(.32,.31,.28)*stroke(bevel-1.,.55,aa)*min(1.,1./aa);
+   outputColor=vec4(ink,1.);return;
+ }
  if(type==50){
    vec4 mark=texture(wallInk,(vec2(32.,1416.)+UV*vec2(1008.,432.))/inkSize);
    float fibre=texture(plaster,P.xy/118.).r-.5;
@@ -2760,7 +2814,7 @@ void main(){
   if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(program));
   gl.useProgram(program);
   const u = {};
-  const names = ['lightPhase','dialTurn','lensSpread','sunAngle','eyePos', 'turn', 'focal', 'mirror', 'pixel', 'reflectionBias', 'blendDetail', 'wave', 'tileSpan'];
+  const names = ['lightPhase','dialTurn','glassMotion','sunAngle','eyePos', 'turn', 'focal', 'mirror', 'pixel', 'reflectionBias', 'blendDetail', 'wave', 'tileSpan'];
   for (const name of names)u[name] = gl.getUniformLocation(program, name);
   const units = ['lightmap', 'detailArt', 'plaster', 'limestone', 'art', 'lettering', 'pool'];
   units.forEach((name, i)=>{
@@ -3749,6 +3803,89 @@ function foyerStudies(gl, program, redraw) {
   };
 }
 
+// One print seen through a second, directional layer of silver ink.
+// Source frame coordinates below are in a 1050 × 700 view of Bixby at Dusk.
+function bixbyPrint(gl,program,redraw) {
+  const target=gl.TEXTURE_2D_ARRAY, prints=gl.createTexture();
+  function bindGlass() {
+    gl.activeTexture(gl.TEXTURE0+15);
+    gl.bindTexture(target,prints);
+  }
+  bindGlass();
+  gl.uniform1i(gl.getUniformLocation(program,'bixby'),15);
+  gl.texParameteri(target,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
+  gl.texParameteri(target,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+  gl.texParameteri(target,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
+  gl.texImage3D(target,0,gl.RGBA8,1,1,2,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
+  let started=false, disposed=false;
+  async function load(){
+    if(started || disposed)return;
+    started=true;
+    let pic=new Image(), tile=[];
+    try {
+      pic.src=await window.MuseumArt.url(foyer.bixby.print);
+      await pic.decode();
+    } catch {
+      // The wall atlas has the same frame if full detail is unavailable.
+      pic=sheet;
+      tile=previews.tiles[foyer.bixby.print];
+      if(!pic.naturalWidth){started=false;return;}
+    }
+    if(disposed || gl.isContextLost())return;
+    const cv=document.createElement('canvas');
+    cv.width=Math.min(2100,gl.getParameter(gl.MAX_TEXTURE_SIZE));
+    cv.height=Math.round(cv.width*300/1050);
+    const ctx=cv.getContext('2d');
+    bindGlass();
+    gl.texImage3D(target,0,gl.RGBA8,cv.width,cv.height,2,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
+    const addPrint=layer=>gl.texSubImage3D(target,0,0,0,layer,cv.width,cv.height,1,gl.RGBA,gl.UNSIGNED_BYTE,cv);
+    ctx.scale(cv.width/1050,cv.height/300);
+    ctx.translate(0,-153);
+    ctx.drawImage(pic,...tile,0,0,1050,700);
+    addPrint(0);
+
+    // The coastline stays registered across the two views. Only the sensor
+    // carries the full uncropped photograph into the second view.
+    const g=ctx.createLinearGradient(40,140,760,515);
+    g.addColorStop(0,'#38353b');g.addColorStop(.42,'#1c232b');g.addColorStop(1,'#10171c');
+    ctx.clearRect(0,153,1050,300);
+    ctx.lineCap='round';ctx.lineJoin='round';
+    function line(d,c,w){
+      ctx.strokeStyle=c;ctx.lineWidth=w;ctx.stroke(new Path2D(d));
+    }
+    const sky=ctx.createLinearGradient(0,198,0,284);
+    sky.addColorStop(0,'rgba(247,141,108,0)');sky.addColorStop(.7,'rgba(247,141,108,.18)');sky.addColorStop(.73,'rgba(247,141,108,.02)');sky.addColorStop(1,'rgba(247,141,108,0)');
+    ctx.fillStyle=sky;ctx.fillRect(0,190,415,102);
+    line('M0 256H420','rgba(255,186,142,.92)',1.6);
+    line('M0 287H212 M7 291H88 M0 339H100 M99 346H149 M39 385H209 M2 408H187 M22 438H110 M78 416H127','rgba(220,225,219,.28)',.9);
+    line('M0 325L90 324 94 316 110 310 129 317 141 324 194 323 M89 328H160','rgba(235,223,198,.52)',1.1);
+    line('M156 352L186 345 203 328 212 308 231 295 257 281 296 277 318 267 344 263 357 273 394 270 426 267 441 257 460 259 490 255 519 245 556 227 595 201 647 166 689 157 740 166 784 182 862 193 899 182 944 175 1010 163 1050 166','rgba(238,222,191,.89)',1.62);
+    line('M155 352L185 350 211 359 245 366 289 362 314 378 358 383 369 380 392 388 438 388 453 403 493 414 538 410 566 397','rgba(202,226,229,.8)',1.4);
+    line('M146 360L188 357 218 367 262 372 292 370 335 389M375 392L447 408 458 418 414 436 397 455 M461 414Q485 425 420 455 M442 431L386 449 M501 261L614 264 791 283 865 295 902 315 Q941 339 977 465','rgba(180,201,199,.44)',1.2);
+    line('M288 362L306 332 323 319 337 291 357 273M391 386L415 346 421 335 425 296 442 259M435 385L445 352 457 353 476 310 471 294 492 255M254 359L256 329 289 305 316 271','rgba(200,215,208,.24)',1);
+    line('M922 306Q943 314 949 337T987 453 M938 326Q953 351 964 381L1008 453 M541 263L606 265','rgba(247,186,134,.76)',1.5);
+    ctx.globalCompositeOperation='destination-over';
+    ctx.fillStyle=g;ctx.fillRect(0,153,1050,300);
+    ctx.globalCompositeOperation='source-over';
+    // The last 30% of the preview slider fades the contour to charcoal.
+    // Bake that endpoint once, keeping the R5 and sensor at full brightness.
+    const t=(foyer.bixby.fade-.7)/.3;
+    ctx.globalAlpha=t*t*(3-2*t);
+    ctx.fillStyle='#080a0c';ctx.fillRect(0,153,1050,300);
+    ctx.globalAlpha=1;
+    ctx.translate(728,310);
+    ctx.scale(.608,.608);ctx.translate(-376,-232);
+    window.drawFoyerBody(ctx);
+    ctx.drawImage(pic,...tile,301.5,181.6,149,99);
+    addPrint(1);
+    gl.generateMipmap(target);
+    gl.texParameteri(target,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
+    cv.width=cv.height=1;
+    redraw();
+  }
+  return {load,dispose(){disposed=true;gl.deleteTexture(prints);}};
+}
+
 function makeInterior() {
   const canvas = view;
   const gl = canvas.getContext('webgl2', {
@@ -3796,7 +3933,6 @@ function makeInterior() {
   });
   let polished = false, waveTimer = 0;
   const onMotionChange = () => { lastView = null; schedule(); };
-  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   reducedMotion.addEventListener('change', onMotionChange);
   motionEffects.addEventListener('change', onMotionChange);
   model.faces.length = 0;
@@ -3809,6 +3945,7 @@ function makeInterior() {
   const reflection = texture(6);
   let rw = 0, rhPixels = 0, lastView = null;
   const studies=foyerStudies(gl,program,()=>{lastView=null;schedule();});
+  const glass=bixbyPrint(gl,program,()=>{lastView=null;schedule();});
   const quality = $('quality'), resolution = $('resolution');
   const bufferLimit = Math.min(8192, gl.getParameter(gl.MAX_RENDERBUFFER_SIZE));
   const limits = mobileGPU ? {
@@ -3909,6 +4046,7 @@ function makeInterior() {
       v.halls = scene.halls.filter(g=>v.visible(g));
       v.reflect = scene.floor.slabs.some(g=>v.visible(g));
       studies.update(v,scene.studies,v.reflect);
+      if(z<depth && (v.visible(foyer.bixby) || (v.reflect && v.visible(foyer.bixby,-1)))) glass.load();
       // Turning on the spot only changes the frustum. Passage sightlines
       // stay fixed until the visitor moves.
       const turning = old && x===old.x && z===old.z;
@@ -3927,13 +4065,10 @@ function makeInterior() {
       const position=(hour-12)*Math.PI/12;
       gl.uniform3f(u.sunAngle,Math.sin(position),Math.cos(position),.5+.5*Math.cos(position));
       gl.uniform1f(u.lightPhase,motionEnabled()?(x+z)*.0009:0);
-      const approach = Math.max(0,Math.min(1,(3550-Math.hypot(x-left,z-depth))/2010));
       const motion=motionEnabled()&&!reducedMotion.matches;
-      // The barrel opens along its own axis as the visitor approaches.
-      v.spread=motion ? approach*approach*(3-2*approach) : 1;
       v.dialTurn=motion ? .63*Math.tanh((z-(foyer.front+end)/2)/980) : 0;
       gl.uniform1f(u.dialTurn,v.dialTurn);
-      gl.uniform1f(u.lensSpread,v.spread);
+      gl.uniform1f(u.glassMotion,motion?1:0);
       gl.uniform4f(u.turn, v.s, v.c, v.sp, v.cp);
       gl.uniform2f(u.focal, 1 / v.w, 1 / v.h);
     }
@@ -4017,11 +4152,6 @@ function makeInterior() {
       }
       const visible=v.gear.filter(g=>v.visible(g,mirror)).map(g=>g.display);
       if (visible.length) exhibits().draw(v,mirror,visible,false,finish);
-      const study=foyer.study;
-      if(v.z<depth && v.visible(study,mirror) && throughDoors(study)){
-        exhibits().draw(v,mirror,[study.display],false,finish,
-          {...study,angle:1.27-.84*v.spread,spread:v.spread});
-      }
       for (const portrait of v.portraits) {
         if(!v.visible(portrait,mirror))continue;
         const d=portrait.display, angle=d.side*v.dialTurn+(d.model==='r5'?-.16:.20);
@@ -4066,6 +4196,7 @@ function makeInterior() {
     reducedMotion.removeEventListener('change', onMotionChange);
     gear?.dispose();
     studies.dispose();
+    glass.dispose();
     glow?.dispose();
     still.dispose();
     prints.dispose();

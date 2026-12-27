@@ -11,6 +11,12 @@ function section(start,end) {
 }
 const plan = section('const width =','const rooms =');
 
+// Exercise the exploded RF24 independently of the current entrance artwork.
+const study = {
+  x:1200,y:1148,z:12880-17,rx:1010,ry:194,rz:17,
+  display:{model:'rf24',height:144,study:true}
+};
+
 // Use the entry page's actual scripts in order. Only the rasterization of
 // the lettering is stubbed. Its layout, packing and geometry all run.
 function build(brushOverrides={},compact=false,model) {
@@ -105,10 +111,9 @@ for (const compact of [true,false]) test((compact?'Floor':'Inspection')+' meshes
   if(compact)assert(triangles<100000,'keep the four distant displays under 100k triangles');
 });
 
-test('RF24 stand, inspector and doorway share the 24 mm front element and Canon body dimensions',()=>{
+test('RF24 stand, inspector and exploded model share the 24 mm front element and Canon body dimensions',()=>{
   // Canon manual ENG-14 measures length from the metal mount, excluding caps.
-  const study=runInNewContext(plan+'foyer.study.display');
-  for(const [compact,model] of [[true,study],[true,'rf24'],[false,'rf24']]){
+  for(const [compact,model] of [[true,study.display],[true,'rf24'],[false,'rf24']]){
     const {vertices,indices,items,stride}=build({},compact,model);
     let radius=0,front=0,flange=Infinity,filter=0,vertex=0,edge=0;
     for(const index of indices.subarray(0,items[0].ink)){
@@ -117,7 +122,7 @@ test('RF24 stand, inspector and doorway share the 24 mm front element and Canon 
       front=Math.max(front,y);
       if(kind===4 && r>32)flange=Math.min(flange,y);
       if(y>141 && y<143 && r<41.5)filter=Math.max(filter,r);
-      if(kind===(model===study?7:8)){
+      if(kind===(model===study.display?7:8)){
         vertex=Math.max(vertex,y);
         edge=Math.max(edge,r);
       }
@@ -131,8 +136,7 @@ test('RF24 stand, inspector and doorway share the 24 mm front element and Canon 
   }
 });
 
-test('the doorway lens opens within its bounds and each decal travels with its barrel section',()=>{
-  const study=runInNewContext(plan+'foyer.study');
+test('the exploded RF24 opens within its bounds and each decal travels with its barrel section',()=>{
   const {vertices,indices,items,stride}=build({},true,study.display);
   assert.equal(stride,13,'axial travel follows the usual twelve floats');
   assert.equal(vertices.length%stride,0);
@@ -194,8 +198,8 @@ test('the doorway lens opens within its bounds and each decal travels with its b
   }
 });
 
-test('RF24 doorway mesh has 21 elements with six bonded interfaces and 14 opening air gaps',()=>{
-  const {vertices,indices,items,stride}=build({},true,runInNewContext(plan+'foyer.study.display'));
+test('the exploded RF24 mesh has 21 elements with six bonded interfaces and 14 opening air gaps',()=>{
+  const {vertices,indices,items,stride}=build({},true,study.display);
   const [{blend,ink}]=items,groups=[];
   // Work from the actual transparent draw range, in mount-to-front order.
   // A new travel value means a rigid group. Each ground rim bounds one element.
@@ -566,7 +570,7 @@ test('gear builds on demand and shares the studio light across models after a fa
     createElement:()=>({remove(){}}),
     head:{append:script=>requests.push(script)}
   };
-  const {displays,portraits,study}=runInNewContext(plan+'foyer');
+  const {displays,portraits}=runInNewContext(plan+'foyer');
   const builds=[];
   const window={foyerMeshes:([display],compact)=>{
     builds.push([display.model,compact]);

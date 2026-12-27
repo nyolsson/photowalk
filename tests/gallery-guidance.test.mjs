@@ -21,13 +21,15 @@ function setup() {
     turned:false,raf:0,jumpStart:null,cameraHeight:330,
     visit:{},guests:{update:noop},edgePhone:false,entrance:null,draw:noop,schedule:noop,
     createFoyerInspector:()=>({current:null}),
-    motionEnabled:()=>true,pathTo:p=>[p],clear:()=>true,rayAt:noop,pickPhoto:()=>-1};
+    motionEnabled:()=>true,reducedMotion:{matches:false},
+    pathTo:p=>[p],clear:()=>true,rayAt:noop,pickPhoto:()=>-1};
   ctx.window=ctx;
   runInNewContext(read('portals/navigation.js'),ctx);
   const guiding=runInNewContext([
-    "'use strict';",section('let route = []'),section('const angleDelta ='),
+    "'use strict';",section('const width =','const rooms ='),
+    section('let route = []'),section('const angleDelta ='),
     section('function travel(', 'function viewingSpot('),
-    section('function frame(now)', 'window.onblur = stopInput;'),
+    section('let gearGaze = null;', 'window.onblur = stopInput;'),
     '()=>route.length>0'
   ].join('\n'),ctx);
   let time=0;
@@ -47,6 +49,50 @@ function setup() {
   assert(guiding() && ctx.z<0 && ctx.yaw>0);
   return {ctx,guiding,advance,drag};
 }
+
+function towardGear(){
+  const walk=setup();
+  const {ctx}=walk;
+  ctx.onkeydown({key:'w'});
+  Object.assign(ctx,{x:1200,z:12880-2100,yaw:Math.PI,pitch:.1});
+  return walk;
+}
+
+test('the gear room tilt follows distance, including stops and backing up',()=>{
+  const {ctx,advance}=towardGear();
+  advance(1);
+  assert.equal(ctx.pitch,.1);
+  advance(30);
+  const midway=ctx.pitch;
+  assert(midway>.1 && midway<.39);
+  ctx.onkeyup({key:'w'});
+  advance(40);
+  assert.equal(ctx.pitch,midway);
+  ctx.onkeydown({key:'s'});
+  advance(31);
+  assert.equal(ctx.pitch,.1);
+  ctx.onkeyup({key:'s'});
+  ctx.onkeydown({key:'w'});
+  advance(75);
+  assert(Math.abs(ctx.pitch-Math.atan2(565,1350))<1e-6);
+  advance(124);
+  assert(Math.abs(ctx.pitch+.045)<1e-6);
+});
+
+test('the entrance respects manual look, off-axis movement and motion preferences',()=>{
+  for(const state of [{reducedMotion:{matches:true}},{motionEnabled:()=>false},{x:1800}]){
+    const {ctx,advance}=towardGear();
+    Object.assign(ctx,state);
+    advance(75);
+    assert.equal(ctx.pitch,.1);
+  }
+  const {ctx,advance,drag}=towardGear();
+  advance(30);
+  drag('mouse',300)();
+  const manual=ctx.pitch;
+  advance(40);
+  assert.equal(ctx.pitch,manual);
+});
 
 for(const [device,start] of [['mouse',300],['touch',650]]) {
   test(device+' look keeps the destination and releases the camera until the next glide',()=>{
