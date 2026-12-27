@@ -4959,7 +4959,8 @@ const living = window.createLivingPrints({
   view, template: $('livingPrints'), project: printOpening, wallFilm: $('wallFilm'),
   allowed: () => !document.hidden && !entrance && !inspector.current && !visit.active &&
     !guide.open && !index.open && !viewer.open,
-  autoplay: () => motionEnabled() && !reducedMotion.matches && !navigator.connection?.saveData
+  // System Reduce Motion skips the fade but still lets the selected film play.
+  autoplay: () => motionEnabled() && !navigator.connection?.saveData
 });
 window.addEventListener('pagehide', stopFilm);
 view.addEventListener('webglcontextlost', (event)=>{

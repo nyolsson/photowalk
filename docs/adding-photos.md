@@ -26,7 +26,9 @@ Record the short caption in `printCaptions` in [gallery/museum.js](../gallery/mu
 <video data-print="50" src="gallery/motion/50-meadow.mp4"></video>
 ```
 
-Run `node scripts/validate.mjs --strict` to check the pairing, paths and unregistered files. Follow [the validation guide](validation.md) and preview locally. Load the gallery with `#print=50` or `#print=67` in a fresh page, substituting the new number. Also approach by clicking the print from across the room. After 1.4 seconds at rest, the film should play once inside the mat and dissolve back. Move away mid-film to check that it stops. Reduced motion, disabled gallery motion and data saver suppress automatic playback.
+Run `node scripts/validate.mjs --strict` to check the pairing, paths and unregistered files. Follow [the validation guide](validation.md) and preview locally. Load the gallery with `#print=50` or `#print=67` in a fresh page, substituting the new number. Also approach by clicking the print from across the room. After 1.4 seconds at rest, the film should play once inside the mat and dissolve back. Move away mid-film to check that it stops.
+
+With system **Reduce Motion** on, the film should still play automatically and skip the fade. Turning off the gallery’s **Motion effects** or enabling data saver should show **Play film** and wait for a tap before loading the video.
 
 Click the framed photograph again to open the viewer. Try **Bring to life** and **Back to still**. Start the slideshow and play the film again. The slideshow should wait for the return to the still before resuming. An interrupted film leaves it paused. Check the next unpaired print has no film button.
 

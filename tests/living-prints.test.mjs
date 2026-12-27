@@ -280,11 +280,13 @@ test('landscape measures long words once per stop and retains painted text if th
   assert.equal(s.caption['data-short-stop'],'false');
 });
 
-test('the first tap starts either film inline and the wall reveals it from zero only after arrival',()=>{
-  for (const p of [stars,meadow]) {
+test('the first tap starts either film and reveals it from zero on arrival, with or without system Reduce Motion',()=>{
+  for (const p of [stars,meadow]) for (const reduced of [false,true]) {
     const s=setup(390,844);
+    s.ctx.reducedMotion.matches=reduced;
     s.approach(p.slot);
     const [v]=s.films;
+    assert(v, 'first tap should prepare the film');
     assert.equal(v.src,(p.id+1)+'.mp4');
     assert(v.muted && v.playsInline);
     v.onplaying();
@@ -382,9 +384,9 @@ test('an offset print on a side wall stays registered through a resize and stops
   assert.equal(s.shown.size+s.timers.size,0);
 });
 
-test('motion preferences, hidden views, overlays and jumps suppress automatic requests',()=>{
+test('gallery motion off, data saver, hidden views, overlays and jumps suppress automatic requests',()=>{
   for(const block of [
-    c=>c.motionEnabled=()=>false,c=>c.reducedMotion.matches=true,c=>c.navigator.connection.saveData=true,
+    c=>c.motionEnabled=()=>false,c=>c.navigator.connection.saveData=true,
     c=>c.document.hidden=true,c=>c.viewer.open=true,c=>c.index.open=true,c=>c.guide.open=true,
     c=>c.jumpStart=0,c=>c.visit.active=true,c=>c.inspector.current={},c=>c.render.ready=()=>false
   ]) {
@@ -439,9 +441,10 @@ test('blocked autoplay keeps the still and offers a direct wall retry until depa
   assert.equal(s.films.length,3);
 });
 
-test('motion and data preferences allow explicit play without automatic preloading',()=>{
-  for (const block of [c=>c.motionEnabled=()=>false,c=>c.reducedMotion.matches=true,c=>c.navigator.connection.saveData=true]) {
+test('gallery motion off and data saver still require explicit play with system Reduce Motion',()=>{
+  for (const block of [c=>c.motionEnabled=()=>false,c=>c.navigator.connection.saveData=true]) {
     const s=setup(390,844);
+    s.ctx.reducedMotion.matches=true;
     block(s.ctx);
     s.approach(meadow.slot);
     Object.assign(s.ctx,s.ctx.route.pop());
