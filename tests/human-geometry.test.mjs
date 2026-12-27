@@ -21,9 +21,11 @@ const gallery=runInNewContext([
   section('function viewingSpot(', 'function approach('),
   section('function mapRoom(', 'function roomStart('),
   section('function architecture()', 'function createProgram('),
+  section('function uploadGeometry(', 'function adaptivePrints('),
   'let galleryZoom,walkOverview,selectedPhoto,innerWidth,innerHeight; function stopInput(){} function schedule(){}',
   'const walls=window.createExhibitWalls({photos,visit:{url(){}}});',
   '({model:architecture(),furnishings,hangings,clear,clearSegment,pathTo,preparePrintView,',
+  '  uploadGeometry,look(X,Z,yaw=0,bottom=0,top=1){x=X;z=Z;innerWidth=1280;innerHeight=720;return camera(640,330,yaw,0,bottom,top)},',
   '  land(east,w,h){innerWidth=w;innerHeight=h;mapRoom(2,east);return {x,z}}})'
 ].join('\n'),{window,atob,navigator:{connection:{saveData:true}},document:{
   querySelector(){},getElementById(){return {append(){}}},createElement(){return {style:{},setAttribute(){}}}
@@ -119,4 +121,58 @@ test('retired light wells preserve baked tile addresses and the old vertex bake 
   const headings=faces.filter(q=>q.text?.location).length*6;
   const stream=faces.reduce((n,q)=>n+(q.tri?3:6),0);
   assert(baked>0 && stream!==baked && stream!==baked+headings,'review the vertex order before reusing furnitureShade');
+});
+
+test('room partitions preserve partial sightlines, reflected views and the gap above low walls',()=>{
+  const box={x:3100,y:330,z:8000,rx:35,ry:30,rz:20};
+  const solid=gallery.look(3100,10400);
+  assert(!solid.visible(box));
+  assert(!solid.visible(box,-1));
+  assert(solid.visible({...box,y:40},-1),'the reflected ray crosses the divider below floor level');
+  assert(solid.visible({...box,z:8880}),'do not clip a section straddling the wall itself');
+  for(const x of [1200,5100]){
+    const v=gallery.look(x,10400);
+    assert(v.visible({...box,x}));
+    assert(v.visible({...box,x:x+680}),'part of the section shows through the door');
+    assert(!v.visible({...box,x:x+800}));
+    const farther=gallery.look(x,10900);
+    assert(!farther.visible({...box,x,y:1150}),'behind the lintel');
+    assert(farther.visible({...box,x,y:1150},-1),'the reflection fits beneath the lintel');
+  }
+  const reverse=gallery.look(1200,6720,Math.PI);
+  assert(reverse.visible({...box,x:1200,z:9400}));
+  assert(!reverse.visible({...box,x:1200,z:9400,y:1100}),'the lintel also faces In Passing');
+  assert(reverse.visible({...box,x:1200,z:8670,y:1100}),'in front of the inset lintel');
+  const low=gallery.look(3100,5960);
+  assert(!low.visible({...box,z:3560}));
+  assert(low.visible({...box,z:3560,y:1150}),'the Land and Tide ceiling clears the low wall');
+  const side=gallery.look(4800,6440,Math.PI/2);
+  const chamber={...box,x:7200,z:6440};
+  assert(side.visible(chamber));
+  assert(!side.visible({...chamber,z:7800}));
+  assert(!side.visible({...chamber,y:1170}));
+});
+
+test('still strips meet at the horizon and retain sections crossing their shared edge',()=>{
+  const bottom=gallery.look(3100,11400,0,0,.5), top=gallery.look(3100,11400,0,.5,1);
+  const box={x:3100,y:330,z:10000,rx:32,ry:32,rz:32};
+  assert(bottom.visible(box) && top.visible(box));
+  const ceiling={...box,y:680}, floor={...box,y:40};
+  assert(top.visible(ceiling) && !bottom.visible(ceiling));
+  assert(bottom.visible(floor) && !top.visible(floor));
+});
+
+test('smooth world-space finishes share corners without flattening authored texture seams',()=>{
+  const buffers=[];
+  const gl=new Proxy({bufferData(target,data){buffers.push(data)}},{get:(o,k)=>o[k]??(()=>{})});
+  const triangle=faces.find(q=>q.vertexNormals && q.type===33);
+  const [a,b,c]=triangle.tri, [na,nb,nc]=triangle.vertexNormals;
+  const adjacent={...triangle,tri:[b,c,a],vertexNormals:[nb,nc,na]};
+  const textured={...triangle,uv:[[.25,.75],[.5,1],[1,.5]]};
+  gallery.uploadGeometry(gl,{faces:[triangle,adjacent,textured]});
+  const [indices,vertices]=buffers;
+  assert.deepEqual(Array.from(indices),[0,1,2,1,2,0,3,4,5]);
+  const corner=indices[6]*17;
+  assert.deepEqual(Array.from(vertices.slice(corner+9,corner+13)),[.25,.75,-1,-1]);
+  assert.deepEqual(Array.from(vertices.slice(corner+3,corner+6)),Array.from(na,Math.fround));
 });

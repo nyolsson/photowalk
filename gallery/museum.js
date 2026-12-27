@@ -7,7 +7,7 @@ const $ = (id)=>document.getElementById(id);
 // One coordinate system drives the floor, the shelves, the map and movement.
 const width = 9600, run = 4000, thick = 440, depth = 3 * run + 2 * thick, entry = depth + thick, end = entry + 2500;
 const partitionHeight = 795, eye = 330, door = 420, left = 1200, middleWidth = 6300, right = middleWidth - left;
-const canopyHangY = eye + 96;
+const hallHeight = 1400, lintelInset = 16, canopyHangY = eye + 96;
 const bands = [run, run * 2 + thick, depth];
 const finishKit = {
   paints:['#384c62','#554454','#adcbc8'], plaster:'#51505a', stone:'#766d66', walk:'#22495b', metal:'#c5a576', cove:'#ffd395'
@@ -1146,8 +1146,15 @@ function map() {
 
 function architecture() {
   const stone = finishKit.stone;
-  const H = 1400, faces = [];
-  const rgb = (h)=>typeof h === 'string' ? [1, 3, 5].map((k)=>parseInt(h.slice(k, k + 2), 16) / 255) : h;
+  const H = hallHeight, faces = [];
+  // Thousands of triangles share each finish. Tints stay immutable until
+  // they have been copied into the vertex buffer.
+  const palette = new Map();
+  function rgb(h) {
+    if (typeof h !== 'string') return h;
+    if (!palette.has(h)) palette.set(h, [1, 3, 5].map(k=>parseInt(h.slice(k, k + 2), 16) / 255));
+    return palette.get(h);
+  }
   const scale = (p, s)=>p.map((n)=>n * s);
   const add = (p, v, a = 1)=>p.map((n, i)=>n + v[i] * a);
   const vert = [0, 1, 0], south = [0, 0, 1], north = [0, 0, -1], east = [1, 0, 0], west = [-1, 0, 0];
@@ -1363,10 +1370,10 @@ function architecture() {
     }
     if(row===2){
       const y=(H+partitionHeight)/2;
-      face([width/2,y,B-16],north,width,H-partitionHeight,dark);
+      face([width/2,y,B-lintelInset],north,width,H-partitionHeight,dark);
       for(const x of [left,right]){
         face([x,y,B],south,door*2,H-partitionHeight,front,60,0,partitionHeight);
-        flat([x,partitionHeight,B-8],2*door,16,false,dark);
+        flat([x,partitionHeight,B-lintelInset/2],2*door,lintelInset,false,dark);
       }
       galleryWall(0,left-door,E,north,H);
       galleryWall(left+door,width,E,north,H);
@@ -2766,7 +2773,30 @@ function uploadGeometry(gl, model) {
   let at = 0;
   const clampUV = (value)=>Math.max(0, Math.min(1, value));
 
+  function vertex(q, p, dir, u, v, su, tv, w, h) {
+    // Stream straight into the buffer. The curved ceilings and shells
+    // alone have over 100,000 corners, each with 17 attributes.
+    vertices[at++]=p[0]; vertices[at++]=p[1]; vertices[at++]=p[2];
+    vertices[at++]=dir[0]; vertices[at++]=dir[1]; vertices[at++]=dir[2];
+    vertices[at++]=q.color[0]; vertices[at++]=q.color[1]; vertices[at++]=q.color[2];
+    vertices[at++]=u; vertices[at++]=v;
+    vertices[at++]=su; vertices[at++]=tv;
+    vertices[at++]=q.type; vertices[at++]=q.param;
+    vertices[at++]=w; vertices[at++]=h;
+  }
+
+  const worldSpace = new Set([22, 33, 37, 38, 39, 48]);
   function emit(q) {
+    if (q.vertexNormals && (q.uv || worldSpace.has(q.type)) && !q.w && !q.lightPanel && !q.spill) {
+      // Smooth triangles use unit axes and no baked tile. Their materials
+      // use either explicit coordinates or world space. Inventing UVs at
+      // each corner would prevent sharing the latter across triangles.
+      for (let i = 0; i < 3; i++) {
+        const uv = q.uv?.[i];
+        vertex(q, q.tri[i], q.vertexNormals[i], uv?.[0] ?? 0, uv?.[1] ?? 0, -1, -1, 1, 1);
+      }
+      return;
+    }
     const n = q.norm || normal(q.d, q.r);
     const w = Math.hypot(...q.r), h = Math.hypot(...q.d);
     const tile = q.type === 10 && previews.tiles[q.index];
@@ -2786,8 +2816,7 @@ function uploadGeometry(gl, model) {
       const dir = q.vertexNormals ? q.vertexNormals[corner] : q.smooth ? q.smooth[a] : n;
       const su = tile ? (tile[0] + .5 + (.5 + (a - .5) * du) * (tile[2] - 1)) / previews.width : s;
       const tv = tile ? (tile[1] + .5 + (.5 + (b - .5) * dv) * (tile[3] - 1)) / previews.height : t;
-      vertices.set([...p, ...dir, ...q.color, uv?.[0] ?? u, uv?.[1] ?? v, su, tv, q.type, q.param, w, h], at);
-      at += stride;
+      vertex(q, p, dir, uv?.[0] ?? u, uv?.[1] ?? v, su, tv, w, h);
     }
   }
 
@@ -2822,7 +2851,10 @@ function uploadGeometry(gl, model) {
     // Preserve the baked lighting order. Only skip whole runs whose bounds
     // miss the lens, independently for the floor reflection and the main eye.
     g.sections = [];
-    const run = 384 * 3;
+    // Group pairs of runs in the densest halls to limit draw calls
+    // when doorways split a long mesh into many small visible ranges.
+    const batchSize = 384 * 3;
+    const run = g.count > 48 * batchSize ? 2 * batchSize : batchSize;
     for (let first = g.first; first < g.first + g.count; first += run) {
       g.sections.push(bounds({ first, count: Math.min(run, g.first + g.count - first) }));
     }
@@ -2906,13 +2938,16 @@ function uploadGeometry(gl, model) {
 
 // A box is outside the lens only when one clip plane excludes every corner.
 // Match the vertex shader, including its 24-unit near plane and mirrored Y.
-function camera(F, height, yaw, pitch) {
+function camera(F, height, yaw, pitch, bottom = 0, top = 1) {
   const s = Math.sin(yaw), c = Math.cos(yaw), sp = Math.sin(pitch), cp = Math.cos(pitch);
   const planes = [[s * cp, sp, -c * cp, 24]];
   const w = innerWidth / (2 * F), h = innerHeight / (2 * F);
   for (const k of [-1, 1]) {
     planes.push([s * cp * w + k * c, sp * w, -c * cp * w + k * s, 0]);
-    planes.push([s * (cp * h - k * sp), sp * h + k * cp, -c * (cp * h - k * sp), 0]);
+    // The still pass resolves strips bottom to top. Clip at the two
+    // edges of this strip without moving the camera or its projection.
+    const extent = h * (k === 1 ? 1 - 2 * bottom : 2 * top - 1);
+    planes.push([s * (cp * extent - k * sp), sp * extent + k * cp, -c * (cp * extent - k * sp), 0]);
   }
   // Hundreds of section bounds use these same plane radii during a turn.
   for (const p of planes) p.push(Math.abs(p[0]), Math.abs(p[1]), Math.abs(p[2]));
@@ -2940,6 +2975,53 @@ function camera(F, height, yaw, pitch) {
       hi = Math.min(hi, (left + door - x) / distance);
     }
   }
+  // Land and Tide has a low divider. Human Geometry has a lintel
+  // over both doors, set back from the divider on the In Passing side.
+  const partitions = [];
+  for (const band of [bands[0], bands[1]]) {
+    const forward = z < band - margin;
+    if (!forward && z <= band + thick + margin) continue;
+    const face = forward ? band : band + thick;
+    const tall = band === bands[1];
+    const lintel = tall && forward ? band + thick - lintelInset : face;
+    const fromMiddle = face === bands[0] + thick || face === bands[1];
+    const span = fromMiddle ? middleWidth : width;
+    const open = centre=>inLens({x:centre, y:0, z:face, rx:door, ry:partitionHeight, rz:0}, 1);
+    partitions.push({
+      sign: forward ? 1 : -1, near: Math.abs(face - z), far: Math.abs(lintel - z),
+      start: 0, end: span, height: tall ? hallHeight : partitionHeight,
+      west: open(left), east: open(right)
+    });
+  }
+  // The entrance to Through the Frame is perpendicular to those doors.
+  const sideWall = x < middleWidth - margin && {
+    near: middleWidth - x, far: middleWidth - x, height: hallHeight,
+    start: bands[0] + thick / 2, end: bands[1] + thick / 2
+  };
+  function blocked(wall, box, eyeY, dx, dz) {
+    const side = wall === sideWall;
+    const distance = side ? dx : dz * wall.sign, radius = side ? box.rx : box.rz;
+    if (distance - radius <= wall.far) return false;
+    // Project the entire box onto the wall, including the inset lintel.
+    // With the virtual eye below the floor, rays can pass under the wall.
+    const near = wall.near / (distance + radius), far = wall.far / (distance - radius);
+    const low = box.y - eyeY - box.ry, high = box.y - eyeY + box.ry;
+    const bottom = eyeY + low * (low < 0 ? far : near);
+    const top = eyeY + high * (high > 0 ? far : near);
+    if (bottom < .1 || top > wall.height - .1) return false;
+    const origin = side ? z : x, offset = side ? dz : dx, half = side ? box.rz : box.rx;
+    const a = offset - half, b = offset + half;
+    const lo = origin + a * (a < 0 ? far : near), hi = origin + b * (b > 0 ? far : near);
+    if (lo < wall.start + .1 || hi > wall.end - .1) return false;
+    if (side) {
+      return bottom > interactive.top + .1 || hi < interactive.z0 - interactive.cut - .1 ||
+             lo > interactive.z0 + interactive.cut + .1;
+    }
+    if (bottom > partitionHeight + .1) return true;
+    if (wall.west && hi >= left - door - .1 && lo <= left + door + .1) return false;
+    if (wall.east && hi >= right - door - .1 && lo <= right + door + .1) return false;
+    return true;
+  }
   function visible(box, mirror = 1) {
     if (side && (side > 0 ? box.z + box.rz <= depth : box.z - box.rz >= foyer.front)) {
       const dx = box.x - x, distance = side * (z - box.z);
@@ -2947,7 +3029,12 @@ function camera(F, height, yaw, pitch) {
           dx + box.rx + Math.abs(lo) * box.rz < lo * distance - .1 ||
           dx - box.rx - Math.abs(hi) * box.rz > hi * distance + .1) return false;
     }
-    return inLens(box, mirror);
+    if (!inLens(box, mirror)) return false;
+    const dx = box.x - x, dz = box.z - z, eyeY = height * mirror;
+    for (const wall of partitions) {
+      if (blocked(wall, box, eyeY, dx, dz)) return false;
+    }
+    return !sideWall || !blocked(sideWall, box, eyeY, dx, dz);
   }
   return { x, z, yaw, pitch, height, F, innerWidth, innerHeight, s, c, sp, cp, visible, w, h };
 }
@@ -3660,6 +3747,9 @@ function makeInterior() {
     gl.uniform3f(u.wave, 0, 0, 0);
 
     function drawPass(reflected, w, h, row = 0, dest = null, strip = false) {
+      const rows = strip ? still.bandHeight(w, h) : h;
+      const lens = rows < h ? camera(v.F, v.height, v.yaw, v.pitch,
+        Math.max(0, row - 1) / h, Math.min(h, row + rows + 1) / h) : v;
       const mirror = reflected ? -1 : 1;
       gl.viewport(0, -row, w, h);
       gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
@@ -3669,7 +3759,8 @@ function makeInterior() {
       gl.uniform1f(u.blendDetail, 0);
       // Adjacent rooms and their previews share a draw. Cut a six-vertex
       // print out of the batch for cached detail or the crossing ripple.
-      const halls = reflected ? scene.halls.filter(g=>v.visible(g, -1)) : v.halls;
+      const halls = reflected ? scene.halls.filter(g=>v.visible(g, -1)) :
+        lens === v ? v.halls : v.halls.filter(g=>lens.visible(g));
       let start = 0, end = 0;
       for (const hall of halls) {
         if (hall.first !== end) {
@@ -3677,7 +3768,7 @@ function makeInterior() {
           start = hall.first;
         }
         for (const section of hall.sections) {
-          if (v.visible(section, mirror)) continue;
+          if (lens.visible(section, mirror)) continue;
           drawRange(start, section.first);
           start = section.first + section.count;
         }
@@ -3686,7 +3777,7 @@ function makeInterior() {
         for (const g of hall.prints) {
           const slot = prints.cache.get(g.p.id);
           const crossing = t > 0 && visit.print === g.p.id;
-          if ((!slot && !crossing) || !v.visible(g)) continue;
+          if ((!slot && !crossing) || !lens.visible(g)) continue;
           const [nx, , nz] = g.p.n;
           if ((x - g.x) * nx + (z - g.z) * nz <= 0) continue;
           drawRange(start, g.first);
@@ -3714,16 +3805,16 @@ function makeInterior() {
       }
       drawRange(start, end);
       gl.disable(gl.CULL_FACE);
-      const visible=v.gear.filter(g=>v.visible(g,mirror)).map(g=>g.display);
+      const visible=v.gear.filter(g=>lens.visible(g,mirror)).map(g=>g.display);
       if (visible.length) exhibits().draw(v,mirror,visible,false,finish);
       for (const portrait of v.portraits) {
-        if(!v.visible(portrait,mirror))continue;
+        if(!lens.visible(portrait,mirror))continue;
         const d=portrait.display, angle=d.side*v.dialTurn+(d.model==='r5'?-.16:.20);
         exhibits().draw(v,mirror,[d],false,finish,{...portrait,angle});
       }
       gl.enable(gl.CULL_FACE);
       if (!reflected) drawRange(scene.floor.first, scene.floor.first + scene.floor.count);
-      sails.draw(v,mirror,w,h,row,dest,strip);
+      sails.draw(lens,mirror,w,h,row,dest,strip);
       if (reflected) return;
       // Lettering is the last pass. Transparent texels blend without writing depth,
       // so the opaque walls and photographs can use early depth rejection.
