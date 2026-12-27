@@ -1877,7 +1877,6 @@ function architecture() {
   flat([left,0,(entry+end)/2],left*2,end-entry,true,stone,7);
   flat([left,0,depth+thick/2],2*door,thick,true,stone,7);
   const jambDepth = foyer.front-depth, {jambTop} = foyer;
-  roomSign(left,(foyer.height+jambTop)/2,foyer.front,south,2);
   flat([left,jambTop,depth+jambDepth/2],2*door,jambDepth,false,'#282326',18,0,jambTop);
   for (const s of [-1,1]) {
     face([left+s*door,jambTop/2,depth+jambDepth/2],scale(east,-s),jambDepth,jambTop,'#4a4140',17,0,jambTop);

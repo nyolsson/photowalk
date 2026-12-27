@@ -72,7 +72,7 @@ test('ceiling contact follows the full-height walls, returns and jambs, clear of
 });
 
 test('both openings on each side of a divider give directions on a clear stretch of wall',()=>{
-  const {model:{faces},left,right,door,run,thick,partitionHeight,foyer}=gallery();
+  const {model:{faces},left,right,door,run,thick,partitionHeight}=gallery();
   const signs=faces.filter(q=>q.text?.destination);
   const rooms=['Land and Tide','In Passing','Human Geometry'];
   for(const row of [0,1]) for(const normal of [-1,1]){
@@ -96,10 +96,8 @@ test('both openings on each side of a divider give directions on a clear stretch
       }
     }
   }
-  const exit=signs.find(q=>q.roomId===3);
-  assert.equal(exit.text.destination,'Human Geometry');
-  assert(exit.r[0]>0 && exit.c[2]>foyer.front);
-  assert(exit.c[1]+exit.d[1]/2>foyer.jambTop && exit.c[1]-exit.d[1]/2<foyer.height);
+  assert(!signs.some(q=>q.roomId===3 && q.text.destination==='Human Geometry'),
+    'keep the Study exit clear of the Human Geometry label');
 });
 
 test('the gear entrance surrounds the clear opening and keeps its plaque on the right',()=>{
