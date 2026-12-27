@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>The Keyhole · Wall paint</title>
+<link rel="stylesheet" href="/gallery/type.css">
+<style>
+:root { color-scheme:dark; --cream:#f8e9d7; --gold:#e8c493; --muted:#c1b6b3; --line:#493d40; }
+* { box-sizing:border-box }
+body { margin:0; background:#1c191b; color:var(--cream); font-size:16px; line-height:1.3;
+  display:grid; grid-template-columns:minmax(0,1fr) clamp(330px,28vw,400px); height:100dvh }
+button,input { font:inherit; color:inherit; border:1px solid var(--line); background:#282226; border-radius:7px }
+button,input[type=color],input[type=range] { cursor:pointer; touch-action:manipulation }
+button { padding:9px 14px; min-height:40px }
+button:disabled { cursor:default; opacity:.52 }
+button:not(:disabled):hover,button[aria-pressed=true] { border-color:var(--gold); color:var(--gold) }
+:focus-visible { outline:2px solid var(--cream); outline-offset:3px }
+figure { margin:0; min-width:0; position:relative; background:#151314; height:100% }
+iframe { display:block; width:100%; height:100%; border:0 }
+figcaption { position:absolute; bottom:16px; left:50%; transform:translateX(-50%); display:flex;
+  gap:4px; padding:4px; white-space:nowrap; border:1px solid #ffffff26; border-radius:12px;
+  background:#1b1719ee; box-shadow:0 5px 28px #0005 }
+figcaption button { background:none; border-color:transparent }
+main { overflow:auto; border-left:1px solid var(--line); padding:clamp(18px,3vh,36px) clamp(16px,2vw,28px) }
+header { border-bottom:1px solid var(--line); padding-bottom:16px }
+p,h1,h2 { margin:0 }
+header p { font-size:14px; letter-spacing:.09em; color:var(--gold) }
+h1 { font-size:clamp(28px,3vw,37px); font-weight:500; letter-spacing:.045em }
+h2 { font-size:18px; font-weight:500; letter-spacing:.06em }
+fieldset { padding:0; margin:0; border:0; min-width:0 }
+.row { display:flex; justify-content:space-between; align-items:center; gap:10px }
+.section { margin-top:clamp(15px,2.7vh,26px) }
+#palette { display:grid; gap:14px 10px; grid-template-columns:repeat(3,minmax(0,1fr)); margin-top:14px }
+#palette button { font-size:14px; padding:0; border:none; border-radius:6px; background:none; align-self:start }
+#palette button::before { content:""; display:grid; place-items:center; margin-bottom:5px; height:clamp(42px,6.4vh,76px);
+  background:var(--paint); border:1px solid #ffffff26; border-radius:6px }
+#palette button[aria-pressed=true]::before { content:"✓"; font-size:22px; color:white; outline:2px solid var(--gold); outline-offset:2px }
+#palette button:hover::before { border-color:var(--gold) }
+#picker { width:50px; height:40px; padding:2px }
+#hex { width:7ch; min-width:99px; height:40px; font-weight:500; text-align:center; letter-spacing:.05em }
+#hex:invalid { border-color:#f49696 }
+#strength { display:block; width:100%; margin:7px 0 0; accent-color:var(--gold) }
+label[for=strength] { font-size:15px; margin-top:12px; color:var(--muted) }
+.actions { border-top:1px solid var(--line); padding-top:16px }
+.actions button { flex:1; padding-inline:6px }
+#save { width:100%; margin-top:12px; padding:13px; border-color:var(--gold); color:#211919; background:var(--gold); font-weight:600 }
+#save:enabled:hover { background:var(--cream) }
+#saved { display:inline-block; width:14px; height:14px; margin-right:7px; border-radius:50%; border:1px solid #ffffff45; vertical-align:-1px }
+#message { margin-top:11px; color:var(--muted); font-size:15px; text-align:center }
+@media (max-width:760px) and (orientation:portrait), (max-width:630px) {
+  body { grid-template-columns:100%; grid-template-rows:44dvh 1fr }
+  main { border:none; padding:16px }
+  header { display:flex; justify-content:space-between; align-items:center; flex-direction:row-reverse; flex-wrap:wrap; padding-bottom:10px }
+  header p { font-size:13px; letter-spacing:.02em }
+  h1 { font-size:23px }
+  #palette { gap:8px 10px }
+  #palette button::before { height:39px; margin-bottom:4px }
+  figcaption { bottom:6px }
+  figcaption button { min-height:34px; padding:5px 11px }
+  .section { margin-top:14px }
+}
+</style>
+</head>
+<body>
+<figure>
+  <iframe title="Live museum preview of The Keyhole"></iframe>
+  <figcaption>
+    <button id="room" disabled>Room view</button>
+    <button id="print" disabled>At the print</button>
+  </figcaption>
+</figure>
+<main>
+  <header><p>Through the Frame · 66</p><h1>The Keyhole</h1></header>
+  <fieldset disabled>
+    <h2 class="section">Wall paint</h2>
+    <div id="palette" role="group" aria-label="Plums, pinks and earth tones"></div>
+    <div class="row section">
+      <h2>Fine tune</h2>
+      <div class="row">
+        <input type="color" id="picker" aria-label="Pick a color">
+        <input id="hex" aria-label="Hex color" pattern="#[0-9a-fA-F]{6}" maxlength="7" spellcheck="false" required>
+      </div>
+    </div>
+    <label class="row" for="strength">Brightness <output id="level" for="strength"></output></label>
+    <input id="strength" type="range" min="50" max="150" value="100">
+    <div class="actions section">
+      <div class="row">
+        <button id="compare" aria-pressed="false"><span id="saved"></span><span id="mode">Show saved</span></button>
+        <button id="reset">Reset</button>
+      </div>
+      <button id="save">Save to local museum</button>
+    </div>
+  </fieldset>
+  <p id="message" role="status">Opening the room…</p>
+</main>
+<script>
+const get = id => document.getElementById(id);
+const frame = document.querySelector('iframe');
+const panel = document.querySelector('fieldset');
+const colors = {
+  'Twilight plum':'#613e58', 'Black fig':'#45263d', 'Heather':'#5e4c67',
+  'Rosewood':'#6b323f', 'Dusty pink':'#8a535e', 'Coral dusk':'#914d4c',
+  'Umber':'#56392b', 'Terracotta':'#7f4434', 'Sandstone':'#806044'
+};
+for (const [name, color] of Object.entries(colors)) {
+  const button = document.createElement('button');
+  button.textContent = name;
+  button.style.setProperty('--paint', color);
+  button.dataset.color = color;
+  button.title = name + ' · ' + color;
+  button.onclick = () => select(color);
+  get('palette').append(button);
+}
+
+let saved, base, draft, comparing = false;
+function select(color) {
+  base = color.toLowerCase();
+  get('strength').value = 100;
+  update();
+}
+function update() {
+  const strength = Number(get('strength').value);
+  draft = '#' + [1,3,5].map(i => {
+    const channel = parseInt(base.slice(i,i+2),16);
+    return Math.min(255, Math.round(channel * strength / 100)).toString(16).padStart(2,'0');
+  }).join('');
+  get('level').value = strength + '%';
+  get('hex').value = get('picker').value = draft;
+  for (const button of get('palette').children) {
+    button.setAttribute('aria-pressed', button.dataset.color === draft);
+  }
+  get('saved').style.backgroundColor = saved;
+  get('compare').title = 'Saved paint · ' + saved;
+  get('compare').disabled = get('reset').disabled = draft === saved.toLowerCase();
+  show(false);
+}
+function show(compare) {
+  comparing = compare;
+  get('compare').setAttribute('aria-pressed', comparing);
+  get('mode').textContent = comparing ? 'Show draft' : 'Show saved';
+  get('save').disabled = comparing || get('compare').disabled;
+  get('message').textContent = comparing ? 'Showing saved paint · ' + saved :
+    get('save').disabled ? 'Saved locally · ' + saved : 'Preview only. Saving won’t publish.';
+  frame.contentWindow.keyhole.paint(comparing ? saved : draft);
+}
+
+get('picker').oninput = event => select(event.target.value);
+get('hex').oninput = event => {
+  const value = event.target.value.trim();
+  if (/^#?[0-9a-f]{6}$/i.test(value)) select('#' + value.replace('#', ''));
+  else {
+    get('save').disabled = get('compare').disabled = true;
+    get('reset').disabled = false;
+    get('message').textContent = 'Enter six hex digits, such as #613e58.';
+  }
+};
+get('strength').oninput = update;
+get('compare').onclick = () => show(!comparing);
+get('reset').onclick = () => select(saved);
+get('save').onclick = async () => {
+  panel.disabled = true;
+  try {
+    const response = await fetch('/paint', {
+      method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({saved,color:draft})
+    });
+    if (response.status === 409) {
+      get('message').textContent = 'The file changed. Copy your hex color and reload before saving.';
+      return;
+    }
+    if (!response.ok) throw Error();
+    saved = draft;
+    select(saved);
+  } catch {
+    get('message').textContent = 'Save failed. Check the local editor window and try again.';
+  } finally {
+    panel.disabled = false;
+  }
+};
+
+function reframe(close) {
+  if (!frame.contentWindow.keyhole?.reframe(close)) {
+    // A walk or dialog may own input. Start at a fresh bookmark in that case.
+    frame.src = '/index.html?reset=' + Date.now() + (close ? '#print=66' : '#through');
+  }
+}
+get('room').onclick = () => reframe(false);
+get('print').onclick = () => reframe(true);
+frame.onload = () => {
+  const preview = frame.contentWindow.keyhole;
+  if (!preview) {
+    get('message').textContent = 'Preview unavailable. Check WebGL and the local editor window.';
+    panel.disabled = true;
+    return;
+  }
+  const style = frame.contentDocument.createElement('style');
+  style.textContent = '#museum header,#museum footer,#edgeTip,#stick {display:none!important}';
+  frame.contentDocument.head.append(style);
+  panel.disabled = get('room').disabled = get('print').disabled = false;
+  if (!saved) {
+    saved = preview.saved;
+    select(saved);
+  } else show(comparing);
+};
+frame.src = '/index.html#through';
+</script>
+</body>
+</html>

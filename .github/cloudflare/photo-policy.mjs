@@ -9,7 +9,7 @@ const inline = /data:image\/(?:avif|webp|jpe?g|png|gif);base64,[a-z0-9+/]{32}/i;
 
 function containsPhoto(root, file) {
   if (graphics.has(file)) return false;
-  if (/\.(avif|webp|jpe?g|png|gif)$/i.test(file)) return true;
+  if (/\.(avif|webp|jpe?g|png|gif|mp4)$/i.test(file)) return true;
   return /\.(m?js|html|css|json|svg|xml|txt)$/i.test(file) && inline.test(readFileSync(join(root, file), 'utf8'));
 }
 

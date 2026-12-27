@@ -20,16 +20,16 @@ const gallery=runInNewContext([
   section('function clearSegment(', 'let route ='),
   section('function viewingSpot(', 'function approach('),
   section('function mapRoom(', 'function roomStart('),
+  section('function moveBy(', 'function frame('),
   section('function architecture()', 'function createProgram('),
   section('function sculptureGeometry(', 'function adaptivePrints('),
   'let galleryZoom,walkOverview,selectedPhoto,innerWidth,innerHeight; function stopInput(){} function schedule(){}',
-  'const walls=window.createExhibitWalls({photos,visit:{url(){}}});',
+  'const walls=window.createExhibitWalls({photos});',
   '({model:architecture(),furnishings,hangings,clear,clearSegment,pathTo,preparePrintView,',
+  '  displays,displayDepth,radius,step(X,Z,dx,dz){x=X;z=Z;moveBy(dx,dz);return {x,z}},',
   '  sculptureGeometry,uploadGeometry,look(X,Z,yaw=0,bottom=0,top=1){x=X;z=Z;innerWidth=1280;innerHeight=720;return camera(640,330,yaw,0,bottom,top)},',
   '  land(east,w,h){innerWidth=w;innerHeight=h;mapRoom(2,east);return {x,z}}})'
-].join('\n'),{window,atob,navigator:{connection:{saveData:true}},document:{
-  querySelector(){},getElementById(){return {append(){}}},createElement(){return {style:{},setAttribute(){}}}
-}});
+].join('\n'),{window,atob,navigator:{connection:{saveData:true}},document:{querySelector(){}}});
 const {model:{faces},clear,clearSegment}=gallery;
 const {roof,seats,rim,axis,leaves}=window.humanGeometry;
 
@@ -63,9 +63,74 @@ test('the two walnut seats block walking and gliding while the former plinth and
   }
 });
 
+test('the stagger reverses across the two halls and the city keeps its own diagonal',()=>{
+  const inRoom=row=>gallery.displays.filter(d=>d.row===row).sort((a,b)=>a.x-b.x);
+  for (const row of [1,2]) {
+    const pair=inRoom(row), direction=row===1?1:-1;
+    assert.equal(pair.length,2);
+    assert((pair[0].z-pair[1].z)*direction>600);
+    assert(pair.every(d=>d.ux*d.uz*direction>.4));
+    assert(Math.abs(pair[0].ux*pair[1].uz-pair[0].uz*pair[1].ux)<1e-5);
+  }
+  assert.equal(inRoom(5).length,1);
+});
+
+test('each island has a cap and folded corners clear of the prints and lettering',()=>{
+  for(const {x,z,row,ux,uz,length} of gallery.displays){
+    const near=(X,Z)=>Math.hypot(X-x,Z-z)<length/2+20;
+    const trim=faces.filter(q=>q.roomId===row && q.type===26 && near(q.c[0],q.c[2]));
+    assert(trim.some(q=>Math.hypot(...q.r)>length && Math.hypot(...q.d)>gallery.displayDepth),
+      'cap spans the wall and both returns');
+    const corners=trim.filter(q=>-q.d[1]>600);
+    assert.equal(corners.length,12,'two returns and a bevel at each corner');
+    const edge=Math.min(...corners.map(({c,r})=>
+      Math.abs((c[0]-x)*ux+(c[2]-z)*uz)-Math.abs(r[0]*ux+r[2]*uz)/2));
+    for(const p of gallery.hangings.filter(p=>p.row===row && near(p.x,p.z))){
+      const at=(p.x-x)*p.n[2]-(p.z-z)*p.n[0];
+      assert(Math.abs(at)+p.width/2<edge,p.title+' frame clears the trim');
+      assert(Math.abs(at+p.labelBox.x)+p.labelBox.w/2<edge,p.title+' caption clears the trim');
+    }
+  }
+});
+
+test('a shoulder glides along either face and both ends of all five diagonal walls',()=>{
+  const {displays,radius,displayDepth,step}=gallery;
+  assert.equal(displays.length,5);
+  for (const {x,z,ux,uz,length} of displays) {
+    for(const sign of [-1,1])for(const end of [false,true]){
+      const nx=sign*(end ? ux : -uz), nz=sign*(end ? uz : ux);
+      const offset=(end ? length : displayDepth)/2+radius+1;
+      const X=x+nx*offset, Z=z+nz*offset;
+      assert(clear(X,Z) && !clear(X-nx*5,Z-nz*5));
+      for(const along of [-20,20]){
+        const q=step(X,Z,along*nz-10*nx,-along*nx-10*nz);
+        assert(clear(q.x,q.z));
+        assert(Math.hypot(q.x-X-along*nz,q.z-Z+along*nx)<.001);
+      }
+    }
+  }
+});
+
+test('both city portals carry a view and a reflection in each direction',()=>{
+  for(const x of [5100,8500]){
+    assert(clearSegment({x,z:12400},{x,z:14100}));
+    for(const [eye,target,angle,offset] of [[11750,14100,Math.PI,1150],[14100,11750,0,1550]]) {
+      const view=gallery.look(x,eye,angle);
+      const frame={x,y:330,z:target,rx:36,ry:20,rz:12};
+      for(const mirror of [-1,1]) {
+        assert(view.visible(frame,mirror));
+        for(const side of [-1,1]) assert(!view.visible({...frame,x:x+side*offset},mirror));
+      }
+    }
+  }
+});
+
 test('all Human Geometry prints are approachable from both landings on desktop and portrait',()=>{
   const prints=gallery.hangings.filter(p=>p.row===2);
   assert.equal(prints.length,19);
+  assert(prints.some(p=>p.id+1===30),'Beyond the Parapet joins the Human Geometry routes');
+  const west=prints.filter(p=>p.x===0).sort((a,b)=>b.z-a.z);
+  assert.deepEqual(Array.from(west,p=>p.id+1),[1,3,20,19]);
   for(const east of [false,true])for(const [w,h] of [[1280,720],[390,844]]){
     const start=gallery.land(east,w,h);
     assert(clear(start.x,start.z));
@@ -80,6 +145,21 @@ test('all Human Geometry prints are approachable from both landings on desktop a
       }
     }
   }
+});
+
+test('four high sheets sit under the skylight and every cable meets a sheet',()=>{
+  const ends=new Map(faces.filter(q=>q.type===65 && q.tri && q.norm[1]<0).map(q=>[String(q.c),q.c]));
+  assert.equal(leaves.length,4);
+  for(const [i,{pins}] of leaves.entries()){
+    assert.equal(pins.length,3);
+    for(const [u,v] of pins){
+      const p=window.humanGeometry.point(i,u,v);
+      const end=Array.from(ends.values()).find(c=>c.every((x,j)=>Math.abs(x-p[j])<1e-6));
+      assert(end,'missing suspension wire at '+p);
+      ends.delete(String(end));
+    }
+  }
+  assert.equal(ends.size,0,'orphaned suspension wires');
 });
 
 test('glass stays overhead, uses two indexed passes and copies only a visible main view',()=>{
@@ -97,7 +177,8 @@ test('glass stays overhead, uses two indexed passes and copies only a visible ma
   assert(vertices.length/stride<65536 && vertices.every(Number.isFinite));
   assert(indices.every(i=>i<vertices.length/stride));
   for(let i=0;i<vertices.length;i+=stride){
-    assert(vertices[i+1]>490 && vertices[i+1]<roof.height);
+    assert(vertices[i+1]>900 && vertices[i+1]<roof.height);
+    assert(Math.abs(vertices[i+2]-axis(vertices[i]))<rim(vertices[i],1),'glass outside the skylight');
     assert(Math.abs(Math.hypot(vertices[i+3],vertices[i+4],vertices[i+5])-1)<1e-5);
   }
   let visible=0;

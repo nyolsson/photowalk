@@ -52,7 +52,7 @@ const unescapeHTML = value => value.replaceAll('&quot;','"').replaceAll('&#39;',
 
 // Inspect markup, not assignments such as image.src='thumbs/'+id+'.webp'.
 // Dynamic references are checked against the catalogue below.
-export function checkPage(page, html, paths) {
+export function checkPage(page, html, paths, catalog) {
   const references = [];
   const imports = new Set();
   function local(ref) {
@@ -79,6 +79,7 @@ export function checkPage(page, html, paths) {
   for (const [tag] of markup.matchAll(/<[a-z][^>]*>/gi)) {
     for (const [, ,ref] of tag.matchAll(/\s(?:src|href|poster|data-pack)\s*=\s*(["'])(.*?)\1/gi)) local(ref);
   }
+  if (page === 'index.html' && catalog) checkLivingPrints(markup, paths, references, catalog);
   if (page === '3d/pantheon/index.html') {
     assert(imports.has('3d/pantheon/spark-walk.js'), page+' — missing dynamic import of spark-walk.js');
   }
@@ -92,6 +93,32 @@ function ordered(refs, names, file) {
     assert(i > previous && refs.lastIndexOf(path) === i, file + ' — check presence and loading order of ' + path);
     previous = i;
   }
+}
+
+// The player reads an inert template at startup, even in an edition with
+// no films. Registrations follow permanent print numbers, not wall order.
+function checkLivingPrints(markup, paths, refs, catalog) {
+  const templates = [...markup.matchAll(/<template\b[^>]*\sid\s*=\s*["']livingPrints["'][^>]*>([\s\S]*?)<\/template\s*>/g)];
+  assert.equal(templates.length, 1, 'index.html — expected one #livingPrints template');
+  const ids = new Set(), films = new Set();
+  const rest = templates[0][1].replace(/<video\b([^>]*)>\s*<\/video\s*>/g, (_,attrs) => {
+    const number = attrs.match(/\sdata-print\s*=\s*["']([1-9]\d*)["']/)?.[1];
+    const src = attrs.match(/\ssrc\s*=\s*["']([^"']+)["']/)?.[1] ?? '';
+    const id = Number(number);
+    assert(catalog.prints[id-1]?.id === id, 'Unknown living print: '+(number ?? src));
+    assert(!ids.has(id), 'Duplicate living print: '+id);
+    assert(!catalog.walks.some(w => w.print === id), 'Living print '+id+' already has a walk');
+    const [,prefix,slug] = src.match(/^gallery\/motion\/(\d+)-([^/]+)\.mp4$/) ?? [];
+    assert(prefix === number.padStart(2,'0') && validSlug(slug), 'Invalid film path for print '+id+': '+src);
+    ids.add(id);
+    films.add(src);
+    return '';
+  });
+  assert(!rest.trim(), 'index.html — expected video entries in #livingPrints');
+  for (const path of paths) {
+    if (path.startsWith('gallery/motion/')) assert(films.has(path), 'Orphan film: '+path);
+  }
+  ordered(refs,[...films,'gallery/living-prints.js','gallery/museum.js'],'index.html');
 }
 
 export function webpSize(bytes) {
@@ -227,7 +254,7 @@ export function validate({load=read, binary=path=>readFileSync(join(root,path)),
   }
   const pages = new Map();
   for (const path of files) {
-    if (path.endsWith('.html')) pages.set(path,checkPage(path,load(path),files));
+    if (path.endsWith('.html')) pages.set(path,checkPage(path,load(path),files,catalog));
     if (path.endsWith('.js') && !/(^|\/)(vendor\/|prints\/|entry\.js|textures\.js|materials\.js|light-afterlight\.js)/.test(path)) {
       checkSource(path,load(path),files);
     }

@@ -64,6 +64,8 @@ test('both Rome help dialogs already show the capture details used on entry and 
     function checkHelp(stop) {
       const file = '3d/'+stop+'/index.html';
       const dialog = single(read(file), /<dialog id="info" aria-labelledby="aboutTitle">([\s\S]*?)<\/dialog>/g, file);
+      assert.match(dialog,/April 24, 2025/);
+      assert.equal(nodes.time.textContent,stop===arches?'5:55 am':'6:01 am');
       for (const field of ['aboutTitle','time','lens','settings']) {
         const initial = single(dialog, new RegExp('id="'+field+'">([^<]*)<','g'), file);
         assert.equal(initial, nodes[field].textContent, file+' — '+field);

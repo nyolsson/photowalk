@@ -4,17 +4,16 @@ import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import { walks } from '../.github/cloudflare/routes.mjs';
 
-function setup(motion=false, exhibits, href='https://museum.invalid/', blockers, walkPaths) {
-  const events={},nodes={},frames=[],links=[],timers=new Set();
+function setup(motion=false, exhibits, href='https://museum.invalid/', walkPaths) {
+  const events={},nodes={},frames=[],timers=new Set();
   const location=new URL(href), timeline=[];
   const history={backs:0,pushState(state){this.state=state;},back(){this.backs++;}};
-  const element=()=>({style:{},setAttribute(key,value){this[key]=value;},focus(){this.focused=true;},remove(){this.removed=true;},
+  const element=()=>({style:{},focus(){this.focused=true;},remove(){this.removed=true;},
     classList:{add(){},remove(name){if(name==='live') timeline.push('reveal');}},
     contentWindow:{postMessage(){},focus(){}}});
   const document={baseURI:location.href,querySelector:()=>true,createElement:element,
     getElementById:id=>nodes[id]??=element()};
   document.getElementById('destination').append=f=>frames.push(f);
-  document.getElementById('plaques').append=l=>links.push(l);
   document.getElementById('curtain').animate=()=>({cancel(){}});
   const window={walkPaths,addEventListener:(type,fn)=>events[type]=fn};
   const context={document,window,URL,URLSearchParams,location,performance,navigator:{},
@@ -24,17 +23,17 @@ function setup(motion=false, exhibits, href='https://museum.invalid/', blockers,
     runInNewContext(readFileSync(new URL('../'+file+'.js',import.meta.url),'utf8'),context);
   if (exhibits) window.exhibits=exhibits;
   const visit=window.createMuseumVisit({stop(){},redraw(){},motionEnabled:()=>motion,joystick:()=>false,walkPercent:()=>50,
-    land(p){timeline.push(p.title);links[p.id].hidden=false;}});
+    land(p){timeline.push(p.title);}});
   const photos=window.exhibits.map(({photo},id)=>({title:photo,id,
     x:id*5000,z:0,n:[0,0,1],width:500,height:400}));
-  const walls=window.createExhibitWalls({photos,visit,blockers,eye:330,visibleTo:()=>true,closeDistance:()=>900});
-  return {events,frames,links,nodes,timers,visit,walls,history,timeline,photos};
+  const walls=window.createExhibitWalls({photos,eye:330,visibleTo:()=>true,closeDistance:()=>900});
+  return {events,frames,nodes,timers,visit,walls,history,timeline,photos};
 }
 
 test('opening Pantheon from disk offers its photograph without starting a walk or timeout',()=>{
   const {visit,walls,frames,nodes,timers}=setup(true,undefined,'file:///museum/index.html');
   const wall=walls.bySlug('pantheon');
-  visit.start(wall,true);
+  visit.start(wall);
   assert.equal(frames.length,0);
   assert.equal(timers.size,0);
   assert.match(nodes.progress.textContent,/available online/);
@@ -45,69 +44,34 @@ test('opening Pantheon from disk offers its photograph without starting a walk o
   assert.equal(nodes.museum.inert,false);
 });
 
-test('foreground walls and narrow posts clip every walk sign in its own plane',()=>{
-  const blockers=[],{walls,links,photos}=setup(false,undefined,undefined,blockers);
-  const v={x:0,z:1005,height:330,s:0,c:1,sp:0,cp:1,F:700,visible:()=>true};
-  const cut=(lo,hi)=>({c:[(lo+hi)/4,400,505],r:[(hi-lo)/2,0,0],d:[0,-800,0]});
-  function update(...faces) {
-    blockers.splice(0,blockers.length,...faces);
-    walls.update(v,{requestsFull:()=>false},0);
-    return links[0].hidden ? null : links[0].style.clipPath;
+test('approaching a visible walk photograph requests detail without opening a walk',()=>{
+  const {walls,photos,frames,visit}=setup();
+  const look=(x,z,visible=true,full=false)=>[...walls.update(
+    {height:330,x,z,visible:()=>visible},{requestsFull:()=>full})];
+  for(const {id,x} of photos) {
+    assert.deepEqual(look(x,900),[id]);
+    assert.deepEqual(look(x,900,false),[]);
+    assert.deepEqual(look(x,-900),[]);
+    assert.deepEqual(look(x,1100),[]);
+    assert.deepEqual(look(x,1100,true,true),[id]);
+    assert.deepEqual(look(x,1800),[]);
   }
-  assert.equal(update(),'');
-  assert.equal(update({...cut(0,500),c:[300,400,-10]}),'');
-  assert.equal(update(cut(350,410)),'path("M-40 -40H320V368H-40Z")');
-  assert.equal(update(cut(310,330)).match(/M/g).length,2);
-  assert.equal(update(cut(320,390),cut(240,325)),null);
-  assert.equal(update(),'');
-  Object.assign(v,{x:1005,z:0,s:-1,c:0});
-  photos[0].n=[1,0,0];
-  assert.equal(update({c:[505,400,-190],r:[0,0,-30],d:[0,-800,0]}),'path("M-40 -40H320V368H-40Z")');
-});
-
-test('the walk button follows the centered print and opens the same walk as its placard',()=>{
-  const label='Step inside this photo in 3D';
-  const button=readFileSync(new URL('../index.html',import.meta.url),'utf8').match(/<button id="enterWalk"[^>]*>([\s\S]*?)<\/button>/)[1];
-  assert.equal(button.replace(/<[^>]+>/g,'').trim(),label);
-  const {walls,photos,links,frames,nodes,visit}=setup();
-  const {enterWalk,cancelWalk}=nodes;
-  const view={height:330,s:0,c:1,sp:0,cp:1,F:700,visible:()=>true};
-  const look=(x,z,id)=>walls.update({...view,x,z},{requestsFull:()=>false},id);
-  for(const {id,x,title} of photos) {
-    const close=look(x,900,id);
-    assert.deepEqual([...close],[id]);
-    assert.equal(links[id].hidden,false);
-    assert.equal(enterWalk.hidden,false);
-    assert.equal(enterWalk['aria-label'],label+' — '+title);
-    enterWalk.onclick({detail:1});
-    assert.equal(visit.print,id);
-    assert.equal(frames.at(-1).src,links[id].href+'#museum');
-    cancelWalk.onclick();
-  }
-  assert.equal(frames.length,photos.length);
-  // Lose focus, step behind the wall or back away while still facing it.
-  for(const [z,centered] of [[900,undefined],[-900,0],[1800,0]]) {
-    look(0,900,0);
-    assert.equal(enterWalk.hidden,false);
-    look(0,z,centered);
-    assert.equal(enterWalk.hidden,true);
-    enterWalk.onclick({detail:1});
-    assert.equal(visit.active,false,'Hidden button retained a previous walk');
-  }
-});
-
-test('all museum signs wait for activation and blocked frames never retry',()=>{
-  const {frames,links,nodes,timers,visit,photos}=setup();
-  assert.equal(links.length,photos.length);
-  for(const link of links) {
-    link.onpointerenter?.(); link.onfocus?.(); link.onpointerdown?.();
-  }
+  assert.equal(visit.active,false);
   assert.equal(frames.length,0);
-  for(const [i,link] of links.entries()) {
-    const click=()=>link.onclick({button:0,preventDefault(){},detail:1});
-    click();click();
+});
+
+test('each photograph starts its registered walk once and blocked frames never retry',()=>{
+  const {frames,walls,nodes,timers,visit,photos}=setup();
+  assert.equal(frames.length,0);
+  for(const [i,p] of photos.entries()) {
+    const wall=walls.byPrint(p.id);
+    assert.equal(wall.p,p);
+    visit.start(wall);
+    visit.start(wall);
+    assert.equal(visit.print,p.id);
     assert.equal(frames.length,i+1);
     const frame=frames[i];
+    assert.equal(frame.src,visit.url(wall.entry)+'#museum');
     frame.contentDocument={URL:frame.src,documentElement:{classList:{contains:()=>false}}};
     frame.onload();
     assert.equal(frame.removed,true);
@@ -120,8 +84,8 @@ test('all museum signs wait for activation and blocked frames never retry',()=>{
 
 test('a missing ready message or an unexpected navigation stops the walk',()=>{
   for(const navigate of [false,true]) {
-    const {frames,links,timers,nodes}=setup();
-    links[0].onclick({button:0,preventDefault(){},detail:1});
+    const {frames,walls,visit,timers,nodes}=setup();
+    visit.start(walls.byPrint(0));
     const frame=frames[0];
     const load=()=>{
       frame.contentDocument={URL:frame.src,documentElement:{classList:{contains:()=>true}}};
@@ -139,8 +103,9 @@ test('a missing ready message or an unexpected navigation stops the walk',()=>{
 });
 
 test('entry starts once and reveals even if all animation callbacks stall',()=>{
-  const {events,frames,links,nodes,timers,visit}=setup(true);
-  links[0].onclick({button:0,preventDefault(){},detail:1});
+  const {events,frames,walls,nodes,timers,visit}=setup(true);
+  const wall=walls.byPrint(0);
+  visit.start(wall);
   const frame=frames[0], sent=[];
   frame.contentWindow.postMessage=data=>sent.push(data.museumVisit);
   const send=event=>events.message({source:frame.contentWindow,origin:'https://museum.invalid',
@@ -152,7 +117,7 @@ test('entry starts once and reveals even if all animation callbacks stall',()=>{
   send('ready');
   assert.deepEqual(sent,['start']);
   fire(1500);
-  assert.equal(nodes.directWalk.href,links[0].href);
+  assert.equal(nodes.directWalk.href,visit.url(wall.entry));
   assert.equal(nodes.directWalk.hidden,false);
   send('live');
   fire(350);
@@ -168,7 +133,7 @@ const doors=[
 ];
 
 function openDoor(env, index) {
-  env.links[index].onclick({button:0,preventDefault(){},detail:0});
+  env.visit.start(env.walls.byPrint(index));
   const frame=env.frames.at(-1);
   const send=(museumVisit,id,override)=>env.events.message({
     source:frame.contentWindow,origin:'https://museum.invalid',data:{museumVisit,id},...override});
@@ -181,9 +146,9 @@ function openDoor(env, index) {
 test('either end can return through its partner, with one iframe and one history entry',()=>{
   for(const index of [0,1]) {
     const env=setup(false,doors);
-    const {events,frames,history,links,timeline,visit,walls}=env;
+    const {events,frames,history,nodes,timeline,visit,walls}=env;
     const other=doors[1-index];
-    assert.equal(walls.bySlug(other.id).button,links[1-index]);
+    assert.equal(walls.bySlug(other.id),walls.byPrint(1-index));
     assert.equal(walls.bySlug('../unknown'),undefined);
     assert.equal(frames.length,0);
     const send=openDoor(env,index);
@@ -201,7 +166,7 @@ test('either end can return through its partner, with one iframe and one history
     assert.deepEqual(timeline,[]);
     events.popstate({state:null});
     assert.deepEqual(timeline,[other.photo,'reveal']);
-    assert.equal(links[1-index].focused,true);
+    assert.equal(nodes.view.focused,true);
     assert.equal(frames[0].removed,true);
     assert.equal(visit.active,false);
   }
@@ -232,14 +197,15 @@ test('old and short Rome bookmarks open the same walk and return to the short pa
   for (const start of rome) {
     const end=rome.find(id=>id!==start);
     for (const slug of [start,walks[start]]) {
-      const env=setup(false,undefined,page+'#walk='+slug,undefined,walks);
+      const env=setup(false,undefined,page+'#walk='+slug,walks);
       const wall=env.walls.bySlug(slug);
       assert.equal(wall,env.walls.bySlug(start));
-      assert.equal(wall.button.href,'https://museum.invalid/3d/'+walks[start]+'/');
+      const url='https://museum.invalid/3d/'+walks[start]+'/';
+      assert.equal(env.visit.url(wall.entry),url);
       const edits=[];
       env.history.replaceState=(_,title,url)=>edits.push(url);
       const send=openDoor(env,wall.p.id);
-      assert.equal(env.frames[0].src,wall.button.href+'#museum');
+      assert.equal(env.frames[0].src,url+'#museum');
       send('arrive',end);
       env.events.popstate({state:null});
       assert.deepEqual(edits,[page+'#walk='+walks[end]]);

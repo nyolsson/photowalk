@@ -57,6 +57,15 @@ window.MuseumVisit = (() => {
     return WalkPace.metresPerSecond(WalkPace.percent(walkPercent, sprint));
   }
 
+  // Ease only the component heading into a scene edge. Sidestepping and
+  // stepping away stay immediate, and the last few centimetres are reachable.
+  function approachEdge(from, to, low, high, margin) {
+    const gap = to < from ? from - low : high - from;
+    const t = Math.max(0, Math.min(1, gap / margin));
+    const speed = .2 + .8 * t*t*(3-2*t);
+    return Math.max(low, Math.min(high, from + (to-from) * speed));
+  }
+
   // Match the museum's immediate start and stop. Subdivide long strides
   // so even a 200% sprint still checks narrow posts and wall edges.
   function walk(dt, keys, pad, yaw, navigate) {
@@ -125,7 +134,7 @@ window.MuseumVisit = (() => {
     if (printNumber) {
       const script = document.createElement('script');
       script.src = '../../gallery/prints/' + String(printNumber).padStart(2, '0') +
-        (printNumber === 66 ? '.js?v=2' : '.js');
+        ([2, 41, 66].includes(printNumber) ? '.js?v=2' : '.js');
       script.onload = () => MuseumArt.url(printNumber - 1).then(WalkMaps.showPrint);
       document.head.append(script);
     }
@@ -249,5 +258,5 @@ window.MuseumVisit = (() => {
       }
     });
   }
-  return { standby, afterEntry, addSplats, release, connect, arrive, leave, controls, walk, frameLens, embedded, get motionEnabled() { return motion; } };
+  return { standby, afterEntry, addSplats, release, connect, arrive, leave, controls, walk, approachEdge, frameLens, embedded, get motionEnabled() { return motion; } };
 })();

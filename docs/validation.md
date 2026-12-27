@@ -16,9 +16,9 @@ The first generator command is read-only. On a mismatch, review the affected fil
 
 | Check | What it catches |
 | --- | --- |
-| Catalogue and generated files | Wrong IDs, duplicate titles, missing or duplicate placements, invalid tiles, conflicting slots, stale layout, registry and counter mappings |
+| Catalogue and generated files | Wrong IDs, duplicate titles, missing or duplicate placements, invalid tiles, invalid mounts, stale layout, registry and counter mappings |
 | Public assets | Broken paths and filename case, missing thumbnail or texture pack, truncated print data, incompatible dimensions, symlinks and camera originals |
-| Gallery exercise | Actual geometry, plan drawing, numbered rows, Index clicks, featured shortcut, dynamic walk directory, placard URLs, print requests and forward/backward slideshow cycles |
+| Gallery exercise | Actual geometry, plan drawing, room arrivals, frame and caption visibility across seven screen sizes, numbered rows, Index clicks, featured shortcut, dynamic walk directory, walk URLs, print requests and forward/backward slideshow cycles |
 | Walk checks | Missing hooks, wrong script order, shared Three.js revision, broken fallback assets, missing registrations, invalid area bounds |
 | Human review | Scene fidelity, stable entry, lighting, control feel, device behavior and visual continuity |
 
@@ -36,10 +36,16 @@ The analytics tests exercise the client with a local clock and a mock receiver. 
 
 ## Preview
 
-For a local web preview run `python3 -m http.server 8000 --bind 127.0.0.1` from the site root. Use the Codex in-app browser at `http://127.0.0.1:8000/`. Stop the temporary server with Ctrl+C. Opening `index.html` directly from disk still supports the museum and eight walks. For Pantheon at Dawn it shows the photograph. Test its one 3D walk over HTTP or HTTPS.
+Run `node scripts/preview.mjs` from the site root or double-click **Preview Museum.command** on a Mac. Open [the museum](http://127.0.0.1:4350/) in the Codex in-app browser. The preview serves only the public paths, supports video seeking and keeps visits out of analytics. Keep the process running during the walkthrough and stop it with Control-C.
+
+To try wall colors for The Keyhole, double-click **Edit Keyhole.command** or run `node scripts/keyhole-editor.mjs`. Open the [local paint editor](http://127.0.0.1:4351/) in the Codex in-app browser. Use **Room view** and **At the print** to check a color, then **Show saved** to compare. **Save to local museum** writes only the wall color in `gallery/museum.js`. Reload the museum preview to see the saved choice.
+
+Opening `index.html` directly from disk still supports the museum and eight walks. For Pantheon at Dawn it shows the photograph. Test its one 3D walk over HTTP or HTTPS.
+
+For a room review, open [Half Dome](http://127.0.0.1:4350/#quiet), [In Passing](http://127.0.0.1:4350/#passing), [the R5](http://127.0.0.1:4350/#r5), [the Study](http://127.0.0.1:4350/#foyer), [The Moving City](http://127.0.0.1:4350/#city) or [Through the Frame](http://127.0.0.1:4350/#through) in a fresh tab. Use `#print=56` to check the widest print in both phone orientations.
 
 - Enter the gallery, inspect the changed wall and title, and navigate via the map. Check the full still, actual size and both slideshow directions.
-- Open a walk directly at `/3d/<slug>/` and through its placard. Museum visits already load on demand. Use `/?preload=off` for console timings of the second frame, blackout, 3D readiness and reveal. Confirm a stable reveal, return to the same viewpoint and a second entry.
+- Open a walk directly at `/3d/<slug>/` and by selecting its photograph again after approaching it. Museum visits already load on demand. Use `/?preload=off` for console timings of the second frame, blackout, 3D readiness and reveal. Confirm a stable reveal, return to the same viewpoint and a second entry.
 - Exercise keyboard and touch movement, drag, zoom, still view, help, joystick, walking speed, Escape and motion off. Check portrait and landscape. For a shared player change, repeat on each migrated walk and check the custom entries separately.
 - Compare with the approved print, inspect near surfaces, and look for clipping, blur or stuttering during movement. Record the device and any limitations. Avoid hiding failures by reducing image quality without review.
 

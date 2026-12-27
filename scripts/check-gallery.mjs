@@ -3,7 +3,7 @@
 // for third-party code. Surface changed entry points instead of skipping checks.
 import assert from 'node:assert/strict';
 import { createContext, runInContext } from 'node:vm';
-import { printPath, roomWalks } from './catalog-core.mjs';
+import { printPath } from './catalog-core.mjs';
 
 function section(source, start, end) {
   const a = source.indexOf(start), b = source.indexOf(end, a+1);
@@ -13,7 +13,8 @@ function section(source, start, end) {
 
 function element(tag) {
   return {
-    tag, dataset:{}, style:{}, children:[], classList:{ toggle() {}, contains:() => false },
+    tag, dataset:{}, style:{}, children:[], classList:{ toggle() {}, add() {}, remove() {}, contains:() => false },
+    replaceChildren(...items) { this.children = items; },
     append(...items) { this.children.push(...items); },
     prepend(...items) { this.children.unshift(...items); },
     get firstElementChild() { return this.children[0]; },
@@ -28,32 +29,31 @@ function element(tag) {
 
 // Exercise the links people actually follow, including the JavaScript-generated
 // thumbnail and entry URLs that a static markup scan cannot resolve.
-function checkLinks(catalog, read, photos) {
+function checkLinks(catalog, read, walls) {
   const listing = section(read('3d/index.html'),'<script>','</script>').slice('<script>'.length);
   for (const protocol of ['https:', 'file:']) {
-    const main = element('main'), head = element('head'), plaques = element('div');
+    const main = element('main'), head = element('head');
     const baseURI = protocol === 'file:' ? 'file:///site/index.html' : 'https://example.invalid/';
     const context = createContext({
       window:{addEventListener(){}}, location:new URL(baseURI), navigator:{}, URL, URLSearchParams,
       document:{ baseURI, head, createElement:element, querySelector:s=>s==='main'?main:element(s),
-        getElementById:id=>id==='plaques'?plaques:element(id) },
-      Image:class {}, photos
+        getElementById:element },
+      Image:class {}
     });
     const run = (code,filename) => runInContext(code,context,{filename,timeout:3000});
-    for (const name of ['3d/registry.js','3d/partners.js','portals/visit.js','portals/walls.js']) run(read(name),name);
+    for (const name of ['3d/registry.js','3d/partners.js','portals/visit.js']) run(read(name),name);
     run(listing,'3d/index.html');
-    run('window.createExhibitWalls({photos,visit:window.createMuseumVisit({})})','portals/walls.js');
+    const visit = run('window.createMuseumVisit({})','portals/visit.js');
     assert.equal(main.children.length,catalog.walks.length,'3d/index.html — walk count');
-    assert.equal(plaques.children.length,catalog.walks.length,'Missing walk placard');
     if (protocol==='https:') run("document.querySelector('main').children.forEach(link=>link.onfocus())",'3d/index.html');
     for (const [i,{id,print}] of catalog.walks.entries()) {
       const link = main.children[i], [image,caption] = link.firstElementChild.children;
       const destination = id + '/' + (protocol==='file:'?'index.html':'');
       assert.equal(link.href,destination,'Walk directory link for '+id);
-      const plaque = plaques.children[i];
-      assert.equal(plaque.href,new URL('3d/'+destination,baseURI).href,'Placard link for '+id);
-      assert.match(plaque.innerHTML,/>\s*Walk in 3D\s*</,'Placard text for '+id);
-      assert.equal(plaque['aria-label'],'Walk in 3D — '+catalog.prints[print-1].title,'Placard label for '+id);
+      const wall = walls.bySlug(id);
+      assert.equal(wall?.p.id,print-1,'Return photograph for '+id);
+      assert.equal(walls.byPrint(print-1),wall,'Walk registration for '+id);
+      assert.equal(visit.url(wall.entry),new URL('3d/'+destination,baseURI).href,'Museum walk URL for '+id);
       assert.equal(image.src.split('?')[0],'thumbs/'+id+'.webp','Walk thumbnail for '+id);
       assert.equal(caption.children[0],catalog.prints[print-1].title,'Walk caption for '+id);
       if (protocol==='https:') assert.equal(head.children[i]?.href.split('?')[0],id+'/assets/entry.js','Walk prefetch for '+id);
@@ -63,6 +63,7 @@ function checkLinks(catalog, read, photos) {
 
 export function checkGallery(catalog, read) {
   const nodes = new Map();
+  const entered = [];
   const get = id => {
     if (!nodes.has(id)) nodes.set(id, element(id));
     return nodes.get(id);
@@ -72,22 +73,23 @@ export function checkGallery(catalog, read) {
       createElementNS:(_,tag)=>element(tag), head:get('head')},
     guide:get('guide'), index:get('index'), schedule() {},
     sheet:{addEventListener() {}}, stage:get('stage'), viewer:get('viewer'), big:get('big'),
-    stopInput() {}, clearTimeout() {}, setTimeout() {}, loadPrint() {},
+    stopInput() {}, clearTimeout() {}, setTimeout() {}, loadPrint() {}, draw() {},
+    living:{has:()=>false, stop() {}},
     navigator:{connection:{saveData:true}}, innerWidth:1280, innerHeight:720,
-    walls:{warm() {},has:id=>catalog.walks.some(w=>w.print===id+1)}, motionEnabled:()=>false
+    visit:{start:item=>entered.push(item)}, motionEnabled:()=>false
   });
   const run = (code,filename='gallery/museum.js') => runInContext(code,context,{filename,timeout:3000});
-  for (const file of ['gallery/collection.js','3d/registry.js','3d/partners.js','gallery/frames.js','gallery/interactive.js','gallery/afterlight.js','gallery/art.js']) {
+  for (const file of ['gallery/collection.js','3d/registry.js','3d/partners.js','portals/walls.js','gallery/frames.js','gallery/interactive.js','gallery/afterlight.js','gallery/art.js']) {
     run(read(file),file);
   }
   const museum = read('gallery/museum.js');
-  run(section(museum, 'const { photoTitles,', 'const keys ='));
+  run(section(museum, 'const { photoTitles,', 'const keys =') + 'const walls = window.createExhibitWalls({photos});');
   // Run the production room buttons and position indicator in museum coordinates.
   const plan = get('#plan'), drawing = get('mapDrawing');
   plan.getBoundingClientRect = ()=>({left:20,width:43});
   get('openWalks').lastElementChild = element('span');
   run(section(museum,'const blockers =', '// One visitor preference') +
-      section(museum,'function travel(', 'function selectPhoto(') +
+      section(museum,'function travel(', 'function walkToFloor(') +
       section(museum,'const angleDelta =','\n') + '\n' +
       section(museum,'function mapRoom(', 'function returnToHall(') +
       section(museum,'function createPlan()', 'function createProgram(') +
@@ -114,40 +116,83 @@ export function checkGallery(catalog, read) {
       return screenX>0 && screenX<innerWidth && pickPhoto(rayAt(screenX,innerHeight/2))+1;
     })()`),featured.print,'Featured print visible through the doorway');
   }
-  const names = ['Land and Tide','In Passing','Human Geometry','The Photographer’s Study','Through the Frame'];
+  const names = ['Land and Tide','In Passing','Human Geometry','The Photographer’s Study','Through the Frame','The Moving City'];
   assert.equal(drawing.children.filter(node=>node.tag==='polygon').length, names.length);
   for (const node of drawing.children) {
     if (node.points) assert(node.points.split(/[ ,]/).every(v=>Number.isFinite(Number(v))), 'Invalid map coordinates');
   }
-  const border = run('[width,depth+thick/2]+" "+[left*2,depth+thick/2]');
-  assert(drawing.children.some(node=>node.tag==='polyline' && node.points.includes(border)),
-    'Human Geometry needs a continuous outside wall beside the foyer');
+  for (const [lo,hi] of run('lastSpans')) {
+    const border = [lo ? lo+80 : lo,13100]+' '+[hi===9600 ? hi : hi-80,13100];
+    assert(drawing.children.some(node=>node.tag==='polyline' && node.points===border),
+      'Map must show all three doorways at Human Geometry');
+  }
   assert.equal(plan.children.length,names.length);
+  // The map aims at a physical face. Studio can change which print hangs there.
+  const openingPrint = (room,mount,x,z) => {
+    const distance = w => Math.hypot((w.x+w.X)/2-x,(w.z+w.Z)/2-z);
+    const face = catalog.walls.filter(w=>w.row===room && w.mount===mount)
+      .sort((a,b)=>distance(a)-distance(b))[0];
+    assert(face,'Missing '+mount+' display in '+names[room]);
+    return face.ids.length===1 ? face.ids[0] : undefined;
+  };
   for (const button of plan.children) {
     const id = Number(button.dataset.room);
     assert.equal(button['aria-label'],'Go to '+names[id]);
     for (const east of [false,true]) {
-      button.onclick({detail:1, clientX:east?46:25});
+      const clientX=id===5?(east?58:43):(east?46:25);
+      button.onclick({detail:1,clientX});
       run('map()');
       assert.equal(get('mapLocation').textContent,names[id],'Map destination for '+names[id]);
       assert.equal(button['aria-current'],'location');
       assert.equal(plan.children.filter(b=>b['aria-current']).length,1);
-      assert.equal(run('x'),id===4?6380:east&&id!==3?5100:1200,'Map aisle');
-      assert.equal(run('z'),[3460,7900,12340,15350,6440][id],'Map position');
+      if(id===5){
+        const visible = (u) => run('pickPhoto(rayAt('+u+'*innerWidth,innerHeight/2))+1');
+        assert.equal(visible(.2),east?16:41,'City overview, left print');
+        assert.equal(visible(.6),east?2:18,'City overview, right print');
+        context.innerWidth=390;
+        context.innerHeight=844;
+        run('refitRoom()');
+        assert(run('clear(x,z)'),'Obstructed portrait landing');
+        assert.equal(visible(.5),east?2:18,'City portrait view');
+        context.innerWidth=1280;
+        context.innerHeight=720;
+        run('refitRoom()');
+        assert.equal(visible(.2),east?16:41,'Return to the wide city view');
+      } else {
+        const [X,Z,mount] = (east ?
+          [[4800,3660,'niche'],[5100,4640,'reverse'],[4840,11570],[1200,15350],[6380,6440]] :
+          [[1200,3460],[1200,8340,'turn'],[1880,9520,'camera'],[1200,15350],[6380,6440]])[id];
+        const focus = mount ? openingPrint(id,mount,X,Z) : id===4 ? 66 : undefined;
+        assert.equal(run('x'),X,'Map aisle');
+        assert.equal(run('z'),Z,'Map position');
+        if (focus) assert.equal(run('pickPhoto(rayAt(innerWidth/2,innerHeight/2))+1'),focus,
+          'Opening view at '+names[id]);
+      }
+      assert(run('clear(x,z)'),'Obstructed map landing at '+names[id]);
       for (const key of ['left','top']) {
         const pct=parseFloat(get('compass').style[key]);
         assert(pct>=0 && pct<=100,'Map heading outside plan');
       }
       run('galleryZoom=2');
-      button.onclick({detail:2,clientX:east?46:25});
+      button.onclick({detail:2,clientX});
       assert.equal(run('galleryZoom'),2,'A double click must only jump once');
     }
   }
   const land = plan.children.find(b=>Number(b.dataset.room)===0);
-  for (const [detail,clientX,aisle] of [[1,27,1200],[1,40,5100],[2,56,8400],[0,0,1200]]) {
+  for (const [detail,clientX,aisle] of [[1,27,1200],[1,40,4800],[2,56,8400],[0,0,4800]]) {
     land.onclick({detail,clientX});
     assert.equal(run('x'),aisle,'Land and Tide bay');
     assert(run('clear(x,z)'),'Walkable Land and Tide landing');
+    if(aisle===4800) {
+      context.innerWidth=407;
+      context.innerHeight=1158;
+      run('refitRoom()');
+      assert(run('z===3320 && clear(x,z)'),'Half Dome fits the narrow review panel');
+      context.innerWidth=1280;
+      context.innerHeight=720;
+      run('refitRoom()');
+      assert.equal(run('z'),3660,'Wide view includes both ridgelines');
+    }
     if (aisle===8400) assert(run('pickPhoto(rayAt(innerWidth/2,innerHeight/2))>=0'),
       'Right bay faces the display wall');
   }
@@ -155,15 +200,40 @@ export function checkGallery(catalog, read) {
   entryButton.onclick({detail:0});
   run('map()');
   assert.equal(get('mapLocation').textContent,'The Photographer’s Study','Keyboard map entry');
+  context.innerWidth=390;
+  context.innerHeight=844;
+  run('refitRoom()');
+  assert(run('z===end-118 && clear(x,z)'),'Study shows the full table in portrait');
+  context.innerWidth=1280;
+  context.innerHeight=720;
+  run('yaw+=.1;refitRoom()');
+  assert(run('yaw===.1 && z===end-118'),'Resizing preserves a manual view');
+  run('yaw=0; galleryZoom=1.1; refitRoom()');
+  assert(run('galleryZoom===1.1 && z===end-118'),'Resizing preserves a zoomed view');
+  run('galleryZoom=1;refitRoom()');
+  assert.equal(run('z'),15350,'Return to the wide Study view');
   const ids = catalog.prints.map(p => p.id);
-  checkLinks(catalog,read,run('photos'));
+  const walls = run('walls');
+  checkLinks(catalog,read,walls);
   run('photos.forEach(p=>window.MuseumArt.url(p.id))');
   assert.deepEqual(get('head').children.map(script=>script.src.split('?')[0]),ids.map(printPath),'Full print loader URLs');
-  const main = [...catalog.walls].sort((a,b) => b.row-a.row).flatMap(w => w.ids);
-  const room = roomWalks(catalog).map(w => w.print);
-  const route = [...main, ...room];
+  const main = [2,5,1,0].flatMap(row=>catalog.walls.filter(w=>w.row===row).flatMap(w=>w.ids));
+  const room = Array.from(centre);
+  assert.deepEqual(room,[66],'The chamber must contain only The Keyhole');
+  const route = main;
+  const overhead = [...room,...catalog.walls.filter(w=>w.mount==='clock').flatMap(w=>w.ids)];
   const faces = Array.from(run('model.faces.filter(f => f.hanging).map(f => f.index+1)'));
   assert.deepEqual(faces.sort((a,b) => a-b), ids, 'Expected exactly one 3D frame per print');
+  const labels = Array.from(run('model.faces.filter(f=>f.text?.label!=null).map(f=>f.text.label+1)'));
+  const captioned = catalog.walls.filter(w=>w.mount!=='niche').flatMap(w=>w.ids).filter(id=>!overhead.includes(id));
+  assert.deepEqual(labels.sort((a,b)=>a-b),captioned.sort((a,b)=>a-b),
+    'Side captions must match the wall layout outside the niche and overhead headings');
+  const inscriptions=Array.from(run('model.faces.filter(f=>f.text?.inscription).map(f=>f.text.inscription.id+1)'));
+  assert.deepEqual(inscriptions,catalog.walls.filter(w=>w.mount==='niche').flatMap(w=>w.ids),
+    'The recessed photograph needs one title on its outer face');
+  const prompts = Array.from(run('model.faces.filter(f=>f.text?.walkPrompt!=null).map(f=>f.text.walkPrompt+1)'));
+  assert.deepEqual(prompts.sort((a,b)=>a-b),catalog.walks.map(w=>w.print).sort((a,b)=>a-b),
+    'Only prints with a 3D walk should have a wall instruction');
   assert.deepEqual(Array.from(run('routeOrder.map(p=>p.id+1)')), route, 'Slideshow route differs from the wall order');
 
   run(section(museum,'let current = 0,','\n') + '\n' +
@@ -175,51 +245,199 @@ export function checkGallery(catalog, read) {
   assert.deepEqual(rows.map(row => Number(row.children[0].textContent)), main, 'Numbered Index rows');
   assert.deepEqual(rows.map(row => row.children[1].dataset.print), main, 'Index thumbnails');
   assert.deepEqual(rows.map(row => row.children[2].textContent), main.map(id=>catalog.prints[id-1].title), 'Index titles');
+  const captions=run('photos.map(printCaption)');
+  assert.deepEqual(rows.map(row=>row.children[2].children[0].textContent),
+    main.map(id=>captions[id-1]), 'Index places and years');
   assert.deepEqual(Array.from(run("$('list').children.filter(row=>row.tag==='button').map(row=>{row.onclick();return current+1})")),
     main, 'Each Index button must open the corresponding photograph');
-  const shortcuts = main.filter(id => catalog.walks.some(w => !w.featured && w.print === id));
-  const strip = [...room, ...shortcuts];
+  const strip = main.filter(id => catalog.walks.some(w => !w.featured && w.print === id));
   assert.deepEqual(get('walkStrip').children.map(row => row.children[0].dataset.print), strip, 'Index walk order');
   assert.deepEqual(get('walkStrip').children.map(row => row.children[1].textContent),
     strip.map(id=>catalog.prints[id-1].title), 'Index walk titles');
   assert.equal(get('allWalks').textContent, 'All '+catalog.walks.length+' walks →', 'Index walk count');
   assert.match(read('index.html'), /<a\b[^>]*id="allWalks"[^>]*href="3d\/index\.html"/, 'Index walk directory link');
   assert.equal(get('featuredWalk').firstElementChild?.dataset.print, featured?.print, 'Featured shortcut');
-  const tour = run('interactive.tour');
-  assert.deepEqual(Array.from(tour,p=>p.id+1),
-    [...room.slice(0,3),...centre,...room.slice(3)],'Arrow order around the arch');
+  assert.deepEqual(get('walkStrip').children.map(row=>row.children[2].textContent),
+    strip.map(id=>captions[id-1]),'Index walk locations');
   const headings = run('model.faces.filter(f=>f.text?.feature).map(f=>f.text)');
-  assert.equal(headings.length,tour.length,'Through the Frame heading count');
-  for (const p of tour) {
-    const matches = headings.filter(h=>h.feature===p);
-    assert.equal(matches.length,1,'Expected one wall heading for '+p.title);
-    // The centre print uses the wall name. Each side bay needs its own location.
-    if (room.includes(p.id+1)) assert(matches[0].location?.trim(),'Missing location for '+p.title);
+  assert.equal(headings.length,overhead.length,'Overhead heading count');
+  for (const id of overhead) {
+    const matches = headings.filter(h=>h.feature.id+1===id);
+    assert.equal(matches.length,1,'Expected one wall heading for '+id);
+    assert.equal(matches[0].location,captions[id-1],'Missing location for '+id);
   }
 
   // Exercise real Index approaches with the gallery's instant travel option.
   const links = get('walkStrip').children.map((button,i)=>[button,strip[i]]);
   if(featured)links.unshift([get('featuredWalk'),featured.print]);
   assert.equal(links.length, catalog.walks.length, 'Every walk needs an Index shortcut');
-  for(const [w,h] of [[1280,720],[390,844],[844,390]]){
+  get('viewer').close();
+  function checkApproach(id) {
+    assert(run('route.length>0'), 'No clear route to print '+id);
+    run('followPath(0)');
+    assert.equal(run('pitch'),0,'Level view at print '+id);
+    const slot = run('pickPhoto(rayAt(innerWidth/2,innerHeight/2))');
+    assert.equal(slot+1,id,'Approach to print '+id);
+    if (overhead.includes(id)) {
+      assert(run(`(() => {
+        const panel = model.faces.find(f=>f.text?.feature===hangings[${slot}]);
+        const [X,Y,Z] = panel.c;
+        const top = Y + Math.abs(panel.d[1])/2 - 10;
+        const distance=Math.hypot(X-x,Y-cameraHeight,Z-z);
+        const hit=pickPhoto({dx:(X-x)/distance,dy:(Y-cameraHeight)/distance,dz:(Z-z)/distance});
+        return hit===${slot} && (top-cameraHeight)*focalLength()/Math.hypot(X-x,Z-z) < innerHeight/2;
+      })()`),'Overhead title fits and selects print '+id);
+    }
+    assert.equal(run(`(() => {
+      const [X,Y,Z] = model.faces.find(f=>f.text?.walkPrompt===${slot}).c;
+      return pickPhoto({dx:X-x,dy:Y-cameraHeight,dz:Z-z});
+    })()`),slot,'Wall instruction selects print '+id);
+    assert.equal(entered.length,0,'Approach must wait for a second selection');
+    run('selectPhoto('+slot+')');
+    assert.equal(entered.length,1,'Open walk at print '+id);
+    assert.equal(entered.pop(),walls.byPrint(id-1),'Wrong walk at print '+id);
+    assert(!get('viewer').open,'Walk must leave the still viewer closed');
+
+    // Back away from the selected print and tilt up. A still print should
+    // bring us back to a level view, even with the previous selection.
+    run(`x+=90*hangings[${slot}].n[0]; z+=90*hangings[${slot}].n[2]; pitch=.3; selectPhoto(${slot})`);
+    assert.equal(entered.length,0,'No walk before returning to print '+id);
+    assert(run('route.length>0'),'Re-approach to print '+id);
+    run('followPath(0)');
+    assert.equal(run('pitch'),0,'Re-approach must level the view at print '+id);
+
+    // A visitor can walk up by hand, turn or zoom without selecting the print.
+    run(`selectedPhoto=-1; yaw+=.9; pitch=-.1; galleryZoom=1.3; ripplingPrints.add(${id-1})`);
+    const pose = run('[x,z,yaw,pitch,galleryZoom]');
+    run(`selectPhoto(${slot}); ripplingPrints.clear()`);
+    assert.equal(entered.pop(),walls.byPrint(id-1),'Direct entry from ripple at print '+id);
+    assert.equal(run('route.length'),0,'No automatic approach before walk '+id);
+    assert.deepEqual(run('[x,z,yaw,pitch,galleryZoom]'),pose,'Keep the visitor view at print '+id);
+  }
+  // Check projection as well as occlusion. A ray can hit a frame or caption
+  // that extends past the edge of a narrow screen.
+  run(`function visiblePrint(p) {
+    const [nx,,nz]=p.n;
+    function hit(u,v,d) {
+      const dx=p.x+d*nx+u*nz-x, dy=p.y+v-cameraHeight, dz=p.z+d*nz-u*nx-z;
+      const scale=focalLength()/(selectedSpot.distance-d);
+      if(Math.abs(u-selectedSpot.offset)*scale>innerWidth/2 || Math.abs(dy)*scale>innerHeight/2)return false;
+      const r=Math.hypot(dx,dy,dz);
+      return pickPhoto({dx:dx/r,dy:dy/r,dz:dz/r})===p.slot;
+    }
+    for(const u of [-1,0,1])for(const v of [-1,0,1]){
+      if(!hit(u*(p.width/2-1),v*(p.height/2-1),20))return false;
+    }
+    const readable=box=>[-.49,0,.49].every(u=>[-.49,0,.49].every(v=>
+      hit(box.x+u*box.w,box.y+v*box.h,box.depth)));
+    if(selectedSpot.stacked) {
+      const top=captionTop(p,selectedSpot.distance);
+      const {height,gap}=captionSpace(p);
+      const scale=focalLength()/(selectedSpot.distance-20);
+      const mid=innerHeight/2+(cameraHeight-p.y)*scale,half=p.height/2*scale;
+      const above=top+height<=mid-half-gap+.51;
+      return selectedSpot.offset===0 && top!=null && above && top>=68 && (hasCaption(p) || p.walk);
+    }
+    if(innerHeight>innerWidth && innerHeight>=460 && (hasCaption(p) || p.walk))return false;
+    if(selectedSpot.sideX) {
+      const {sideX,sideWidth,distance,offset}=selectedSpot;
+      const edge=innerWidth/2+(p.width/2-offset)*focalLength()/(distance-20);
+      if(sideX<edge+5 || sideWidth<86 || sideX+sideWidth>innerWidth-14) return false;
+      const wallEnd=innerWidth/2+(p.panelEnd-offset)*focalLength()/distance;
+      if(!(sideX+sideWidth<=wallEnd-5)) return false;
+      // Independently project the next frame. Even a title with multiple
+      // lines must stay inside the strip of clear wall between the works.
+      for(const q of photos) {
+        if(q===p || q.row!==p.row || q.n[0]!==nx || q.n[2]!==nz) continue;
+        const dx=q.x-x,dz=q.z-z,depth=-dx*nx-dz*nz;
+        if(Math.abs(depth-distance)>1)continue;
+        const left=innerWidth/2+(dx*nz-dz*nx-q.width/2)*focalLength()/(depth-20);
+        if(left>edge && left<sideX+sideWidth+5)return false;
+      }
+    }
+    return readable(p.labelBox) && (!p.walk || readable(walkLettering(p)));
+  }`);
+  for(const [w,h] of [[1280,720],[390,844],[844,390],[568,320],[320,520],[440,460],[768,1024]]){
     context.innerWidth=w;
     context.innerHeight=h;
+    run('visitGallery()');
+    assert(run('atDoor() && clear(x,z) && pickPhoto(rayAt(innerWidth/2,innerHeight/2))===65'),
+      'Through the Frame must face The Keyhole');
+    run('visitRome()');
+    assert(run('currentRoom()===5 && clear(x,z) && pickPhoto(rayAt(innerWidth/2,innerHeight/2))===1'),
+      'Rome bookmark must face the first Colosseum print');
+    for (const id of main) {
+      run('landAtPrint(photos['+(id-1)+'])');
+      assert(run('clear(x,z)'), 'Obstructed landing at print '+id+' on '+w+'×'+h);
+      assert.equal(run('pickPhoto(rayAt(innerWidth/2,innerHeight/2))')+1,id,
+        'Centre of print '+id+' must be visible on '+w+'×'+h);
+      assert(run('visiblePrint(photos['+(id-1)+'])'), 'Blocked edge or lettering at print '+id+' on '+w+'×'+h);
+    }
     for(const [button,id] of links){
       button.onclick();
-      assert(run('route.length>0'), 'No clear route to print '+id);
-      run('followPath(0)');
-      assert.equal(run('pickPhoto(rayAt(innerWidth/2,innerHeight/2))+1'),id,'Approach to print '+id);
+      checkApproach(id);
     }
+  }
+
+  // Pairing uses permanent print numbers even when Studio moves a print.
+  // Viewing either still must not start its walk.
+  run(read('gallery/pairs.js'),'gallery/pairs.js');
+  run(section(museum,'const pairs = window.createPairShow(', "$('slideshow').onclick"));
+  const exhibition = get('pairPlaces').children;
+  const pairPrints = [[2,41],[22,30],[53,67],[17,16]];
+  assert.equal(exhibition.length,pairPrints.length);
+  for (const [i,button] of exhibition.entries()) {
+    for (const [j,number] of pairPrints[i].entries()) {
+      get('pairIndex').onclick();
+      button.onclick();
+      assert.equal(button['aria-pressed'],'true');
+      assert.equal(entered.length,0);
+      const [photo,caption,action] = get('pairPrints').children[j].children;
+      assert.equal(photo.firstElementChild.dataset.print,number);
+      assert.equal(caption.firstElementChild.textContent,catalog.prints[number-1].title);
+      photo.onclick();
+      assert.equal(run('current+1'),number);
+      get('viewer').close();
+      assert.equal(entered.length,0);
+      action.onclick();
+      assert(!get('index').open);
+      get('index').onclose();
+      assert.equal(run('hangings[selectedPhoto].id+1'),number);
+      assert.equal(entered.pop(),walls.byPrint(number-1));
+    }
+  }
+  const index = get('index');
+  index.showModal();
+  index.scrollTop = 100;
+  get('pairIndex').onclick();
+  get('exitPairs').onclick();
+  assert(index.open && index.scrollTop===100 && get('pairs').hidden,'Return to Index from paired prints');
+  index.close();
+
+  // Regular photographs still approach on the first selection and open on the second.
+  const still = run('mainSequence.find(p=>!walls.has(p.id))');
+  if (still) {
+    run('mapRoom('+still.row+'); selectPhoto('+still.slot+'); followPath(0)');
+    assert(!get('viewer').open,'First selection should only approach the photograph');
+    run('selectPhoto('+still.slot+')');
+    assert(get('viewer').open && run('current')===still.id,'Second selection should open the still photograph');
+    assert.equal(entered.length,0,'A regular photograph must not start a walk');
   }
 
   // Play starts at print 01, even when an editor moves it to another wall.
   run("$('slideshow').onclick()");
+  run('showNotes(true)');
+  assert.equal(run('playing'),false,'Reading a print note must pause the slideshow');
+  assert.equal(get('notesButton')['aria-expanded'],'true');
+  run('showNotes(false)');
   const first = route.indexOf(1);
   for (const direction of [1,-1]) {
     for (let i=0; i<route.length; i++) {
       const expected = route[(first + direction*i + route.length) % route.length];
       assert.equal(run('current+1'), expected, 'Unexpected slide at step ' + i);
       assert.equal(get('caption').textContent, catalog.prints[expected-1].title);
+      assert.equal(Number(get('res').textContent.split('/')[0]), route.indexOf(expected)+1, 'Slideshow position');
+      assert.equal(get('noteNumber').textContent,'Print '+String(expected).padStart(2,'0'), 'Notes retain permanent print number');
       assert.equal(Number(get('res').textContent.split('/')[1]), ids.length, 'Slideshow total');
       run('stepPhoto('+direction+',true)');
     }

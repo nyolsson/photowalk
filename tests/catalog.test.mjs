@@ -2,10 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { runInNewContext } from 'node:vm';
 import { catalogPath, checkCatalog, collectionFor, formatCatalog, generatedFiles, printPath,
-  roomWalks, studioEdition, verifyStudioBase } from '../scripts/catalog-core.mjs';
+  studioEdition, verifyStudioBase } from '../scripts/catalog-core.mjs';
 import { changes, read, root } from '../scripts/catalog.mjs';
 import { checkGallery } from '../scripts/check-gallery.mjs';
 import { checkPage, checkPrint, inventory, validate } from '../scripts/validate.mjs';
+import frames from '../gallery/frames.js';
 
 const base = JSON.parse(read(catalogPath));
 const draft = () => structuredClone(base);
@@ -39,6 +40,35 @@ test('catalogue round trip and clean generated sections', () => {
   }
 });
 
+test('adjacent hanging groups leave room for frames, captions and shadows', () => {
+  const sizes = base.prints.map(p=>p.size), runs = new Map();
+  for (const wall of base.walls) {
+    const {row,x,z,X,Z,w,h,scale,s,ids} = wall;
+    const length = s ? 1500 : Math.hypot(X-x,Z-z);
+    // Studio offers the same wall as several groups when print sizes vary.
+    // Check their actual intervals even if the current artwork is small.
+    if (!s) {
+      const horizontal = Z===z, key = [row,horizontal,horizontal?z:x].join('/');
+      const low = horizontal ? Math.min(x,X) : Math.min(z,Z);
+      const others = runs.get(key) ?? [];
+      assert(others.every(([a,b])=>low>=b || low+length<=a), 'Overlapping group at '+wall.name);
+      others.push([low,low+length]);
+      runs.set(key,others);
+    }
+    assert(ids.length*420<=length, 'Studio hanging capacity at '+wall.name);
+    let right = 0;
+    for (const {number,centre,width,height} of frames.arrange(ids,sizes,length,w*scale,h*scale)) {
+      assert(centre-width/2>=right, 'Frame crosses previous caption at print '+number);
+      right = centre+width/2+136;
+      assert(right<=length,'Caption outside group at print '+number);
+      if (row===1 && x>6300) continue; // The arch has its own lighting and higher centre.
+      const shadow = (dx,dy)=>frames.shadow(dx,dy,width,height);
+      assert(Math.max(shadow(centre,0),shadow(length-centre,0),shadow(0,-330),
+        shadow(0,(s?690:795)-330))<=.01,'Clipped shadow at print '+number);
+    }
+  }
+});
+
 test('Studio splash choices round trip by print number and can be cleared without changing the walls', () => {
   const config = collectionFor(base);
   const ids = base.splashExcluded?.includes(1) ? [2] : [1];
@@ -65,7 +95,7 @@ test('the welcome image and captions follow the eligible print, even if the wall
     let load;
     runInNewContext(source + '\nprepareGuidePhoto()', {
       window:{museumCollection:config}, ...config, photos, Math:{floor:Math.floor, random:()=>draw},
-      $:key=>nodes[key]??={}, guide:{classList:{toggle(){}}}, roomName:p=>'Room '+p.id,
+      $:key=>nodes[key]??={}, guide:{classList:{toggle(){}}}, printCaption:p=>'Place '+p.id,
       navigator:{}, sheet,
       MuseumArt:{url:id=>Promise.resolve('photo-'+id)},
       document:{createElement:()=>({getContext:()=>({drawImage(){}}),toDataURL:()=>'preview'})}
@@ -76,7 +106,7 @@ test('the welcome image and captions follow the eligible print, even if the wall
     assert.equal(nodes.guidePrint.src,'photo-'+expected);
     assert.equal(nodes.guidePrint.alt,photos[expected].title);
     assert.equal(nodes.plateName.textContent,photos[expected].title);
-    assert.equal(nodes.plateRoom.textContent,'Room '+expected);
+    assert.equal(nodes.plateRoom.textContent,'Place '+expected);
     nodes.guidePrint.onerror();
     assert.equal(nodes.guidePrint.src,'preview');
   }
@@ -115,12 +145,12 @@ test('a new main-wall walk keeps its one placement and resolves escaped titles',
   assert.equal(checkGallery(c,load).frames,c.prints.length);
 });
 
-test('swapping room slots changes the Index and route together', () => {
-  const c = draft(), [a,b] = roomWalks(c);
-  [a.slot,b.slot] = [b.slot,a.slot];
+test('exchanging diagonal faces changes the Index and route while preserving the chamber', () => {
+  const c = draft(), [a,b] = c.walls.filter(w=>w.row===1 && ['turn','reverse'].includes(w.mount));
+  [a.ids,b.ids] = [b.ids,a.ids];
   const load = project(c);
-  assert.notEqual(load('gallery/interactive.js'),read('gallery/interactive.js'));
-  assert.equal(checkGallery(c,load).room,roomWalks(c).length);
+  assert.notEqual(load('gallery/museum.js'),read('gallery/museum.js'));
+  assert.equal(checkGallery(c,load).room,1);
 });
 
 for (const [name, damage, error] of [
@@ -128,10 +158,14 @@ for (const [name, damage, error] of [
   ['wrong print asset', c=>c.prints[0].asset=printPath(2), /gallery loader/],
   ['duplicate title', c=>c.prints[1].title=c.prints[0].title, /duplicate.*title/],
   ['missing placement', c=>c.walls[0].ids.pop(), /not hung/],
-  ['double placement', c=>c.walls[0].ids.push(roomWalks(c)[0].print), /twice/],
+  ['double placement', c=>c.walls[0].ids.push(c.walks[0].print), /twice/],
   ['outside atlas', c=>c.prints[0].tile[0]=c.atlas.width, /outside/],
   ['overlapping tiles', c=>c.prints[0].tile=c.prints[1].tile, /Overlapping/],
-  ['wrong room capacity', c=>roomWalks(c)[0].slot=2, /geometry/],
+  ['displaced reverse', c=>c.walls.find(w=>w.mount==='reverse').x++, /Unpaired reverse/],
+  ['vacant niche', c=>c.walls.find(w=>w.mount==='niche').ids.pop(), /one print for the niche/],
+  ['crowded clock', c=>c.walls.find(w=>w.mount==='clock').ids.push(c.walls[0].ids.pop()), /one print for the clock/],
+  ['old room slot', c=>c.walks[0].slot=2, /room slot/],
+  ['a second work in the Keyhole chamber', c=>c.walls.find(w=>w.ids.includes(66)).ids.push(c.walls[0].ids.pop()), /only The Keyhole/],
   ['duplicate slug', c=>c.walks[0].id=c.walks[1].id, /walk ID/],
   ['bad walk link', c=>c.walks[0].print=99999, /walk print/],
   ['duplicate area', c=>c.walks[0].area=c.walks[1].area, /areas/],
@@ -157,7 +191,8 @@ test('detects wrong payloads, missing images and case-sensitive links', () => {
 test('distribution validates every walk including dynamically selected thumbnails', () => {
   const result = validate();
   assert.equal(result.walks,base.walks.length);
-  assert.equal(result.main+result.room,base.prints.length);
+  assert.equal(result.main,base.prints.length);
+  assert.equal(result.room,1);
   assert.equal(result.tracked,base.walks.length);
   const files = inventory(root), id = base.walks[0].id;
   files.delete('3d/thumbs/'+id+'.webp');

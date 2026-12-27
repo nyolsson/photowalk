@@ -13,10 +13,6 @@ window.drawFoyerBlueprint = function(c, lettering) {
   }
   line('The Photographer’s Study',1552,1544,74,550,910);
 
-  // The two pairs of prints are hung in reading order from either wall.
-  line('Dusk to night',512,1120,64,500,950);
-  line('Curve and arch',1536,1120,64,500,950);
-
   // The small graphite panel beside the entrance.
   line('At the worktable',536,1542,84,550,935);
   line('Select the camera or a lens',536,1660,61,420,935);

@@ -6,7 +6,7 @@ Start with the finished photo and the visitor’s intended path. Codex can deriv
 
 Find its `id`, title, aspect ratio and current wall in [the catalogue](../content/catalog.json). If the photograph is new, [import it first](adding-photos.md). Search the walks for its print number before creating anything. If a walk already exists, work inside that folder and preserve its URL.
 
-Choose an unused lowercase slug with single hyphens and a matching WebP thumbnail of the approved final crop. The [short public URLs](../.github/cloudflare/routes.mjs), `thumbs` and `constructor` are reserved even when their folders are absent locally. Keep the thumbnail source outside the repository. A new walk starts at its existing main-wall print so the six room slots stay intact.
+Choose an unused lowercase slug with single hyphens and a matching WebP thumbnail of the approved final crop. The [short public URLs](../.github/cloudflare/routes.mjs), `thumbs` and `constructor` are reserved even when their folders are absent locally. Keep the thumbnail source outside the repository. A new walk starts at its existing numbered print. Its Index card follows the room of that print.
 
 ## 2. Generate the starting files
 
@@ -50,4 +50,4 @@ node .github/walk-previews.cjs double-helix
 
 Omitting IDs rebuilds every registered walk. The builder rejects unknown IDs before writing and leaves identical files untouched. Both Rome entrances use their paired WebP thumbnails directly. If either thumbnail changes, rebuild both with `node .github/walk-previews.cjs arches-after-dark colosseum-at-blue-hour`. Review the diff and update affected script revisions and the [directory prefetch](../3d/index.html) together.
 
-Check the new direct URL and the museum placard, both from disk and over HTTP. Try a second visit, motion disabled, portrait and landscape, movement, original frame, help and return. Compare the opening frame to the finished photograph. Use the [layout workflow](rearranging.md) for a room swap or feature. Finish with [validation and release](validation.md).
+Check the new direct URL and the second selection of the photograph in the museum, both from disk and over HTTP. Try a second visit, motion disabled, portrait and landscape, movement, original frame, help and return. Compare the opening frame to the finished photograph. Use the [layout workflow](rearranging.md) for a room swap or feature. Finish with [validation and release](validation.md).

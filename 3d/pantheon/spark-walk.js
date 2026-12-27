@@ -776,14 +776,19 @@ function home(){
   draw()
  }
 }
+// Keep the cafe and the side streets at middle distance. Open out around
+// both sides of the fountain and narrow again toward the portico columns.
+function paving(x,d,from){
+ d=MuseumVisit.approachEdge(from?.d??d,d,-4.8,41.25,2.5)
+ const left=-5.65+.7*sm(4.8,9.7,d)+1.85*sm(29,41,d)
+ const right=10.2+5.7*sm(1,12,d)-3.1*sm(24.7,29.1,d)-4.95*sm(29.1,41,d)
+ return [MuseumVisit.approachEdge(from?.x??x,x,left,right,1.55),d]
+}
 function navigate(dx,dz){
- let x=clamp(state.x+dx,-7.5,16.2),z=clamp(state.d+dz,-8.5,42.4)
- x=max(x,-7.5+2.38*sm(4.8,9.7,z)*(1-sm(23.4,27.4,z)))
+ let [x,z]=paving(state.x+dx,state.d+dz,state)
  let a=x-FX,b=z-D,r=hypot(a,b)
  let minDist=max(8.66, min(9.96,7.16*r/max(.001,abs(a),abs(b))))
  if(r<minDist){x=FX+a*minDist/r;z=D+b*minDist/r}
- x=clamp(x,-7.5,16.2);z=clamp(z,-8.5,42.4)
- x=min(x,16.2-3.2*sm(25.6,29.1,z)*(1-sm(35.6,40,z)))
  let delta=hypot(state.x-x,state.d-z)
  state.x=x;state.d=z;dirty=2
  return delta
@@ -858,7 +863,7 @@ function target(x,y){
  let angle=dir.y-slope*dir.z
  if(angle>-.035){message('Choose a spot on the paving.',1900);return}
  let u=min(35,-eye/angle)
- interrupt();go=[camera.position.x+dir.x*u,-camera.position.z-dir.z*u]
+ interrupt();go=paving(camera.position.x+dir.x*u,-camera.position.z-dir.z*u)
 }
 const navigation=MuseumVisit.controls(can,{
  active:()=>walking&&!info.open,

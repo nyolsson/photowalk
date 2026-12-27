@@ -11,26 +11,23 @@
 <link rel="icon" type="image/png" sizes="512x512" href="gallery/no-512.png?v=8">
 <link rel="icon" type="image/svg+xml" sizes="any" href="gallery/no-icon.svg?v=8">
 <link rel="apple-touch-icon" sizes="180x180" href="gallery/no-touch.png?v=7">
-<link rel="stylesheet" href="gallery/museum.css?v=32">
-<link rel="stylesheet" href="portals/portals.css?v=13">
+<link rel="stylesheet" href="gallery/museum.css?v=58">
+<link rel="stylesheet" href="portals/portals.css?v=25">
 <link rel="stylesheet" href="portals/navigation.css?v=4">
 <link rel="stylesheet" href="gallery/type.css?v=5">
-<link rel="stylesheet" href="gallery/foyer-inspect.css?v=5">
+<link rel="stylesheet" href="gallery/foyer-inspect.css?v=6">
 </head>
 <body>
 <main id="museum">
 <h1 id="museumTitle">Nathan Olsson’s Interactive Photography Portfolio</h1>
 <canvas id="view" tabindex="-1" aria-label="An Interactive Photography Portfolio. Walk with WASD or the left joystick. Drag to look around."></canvas>
-<div id="plaques">
-  <button id="enterWalk" hidden>
-    <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true">
-      <path id="walkCube" d="m12 2 9 5v10l-9 5-9-5V7zm-9 5 9 5 9-5m-9 5v10" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round"/>
-    </svg>
-    Step inside this photo in 3D
-    <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.9" aria-hidden="true"><path d="M2 10h15m-6-6 6 6-6 6"/></svg>
-  </button>
-  <div id="walkHint" hidden>Choose a photo to explore in 3D</div>
-</div>
+<div id="cursorLabel" aria-hidden="true" hidden></div>
+<button id="landingCaption" type="button" hidden>
+  <span><strong id="landingTitle"></strong><span id="landingDetail" hidden></span><span id="landingPlace"></span></span>
+  <svg width="21" height="21" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M3 12h17m-7-7 7 7-7 7"/>
+  </svg>
+</button>
 <aside id="edgeTip" role="status" hidden>
   <svg width="20" height="30" viewBox="0 0 20 30" aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7">
     <path d="M10 20V3M4 9l6-6 6 6"/><circle cx="10" cy="25" r="2.5" fill="currentColor"/>
@@ -39,9 +36,9 @@
 </aside>
 <header>
   <div class="row">
-      <button class="pill" id="openWalks" aria-label="Visit Through the Frame, seven photo walks">
-        <svg width="20" height="18" viewBox="0 0 24 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true">
-          <path d="M1 5q3-3 5.5 0t5.5 0t5.5 0T23 5M1 10q3-3 5.5 0t5.5 0t5.5 0T23 10M1 15q3-3 5.5 0t5.5 0t5.5 0T23 15"/>
+      <button class="pill" id="openWalks" aria-label="Visit The Keyhole in Through the Frame">
+        <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
+          <path id="walkCube" d="m12 2 9 5v10l-9 5-9-5V7zm-9 5 9 5 9-5m-9 5v10" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round"/>
         </svg><span>Through the Frame</span>
       </button>
       <button class="pill" id="openIndex" aria-haspopup="dialog" aria-controls="index">
@@ -123,25 +120,49 @@
   </div>
   <section id="walkSection" aria-labelledby="roomName">
     <button id="featuredWalk" hidden><span><small></small><strong></strong></span><span>Visit print →</span></button>
+    <button id="pairIndex">Between Two Exposures <span>View pairs →</span></button>
     <div id="indexWalks">
-      <button id="roomName">Through the Frame</button>
+      <h2 id="roomName">Photo walks</h2>
       <a id="allWalks" href="3d/index.html">All walks →</a>
     </div>
     <div id="walkStrip"></div>
   </section>
   <div id="list"></div>
+  <section id="pairs" aria-labelledby="pairsTitle" hidden>
+    <div class="row">
+      <h2 id="pairsTitle">Between Two Exposures</h2>
+      <button id="exitPairs" class="round" aria-label="Close exhibition">×</button>
+    </div>
+    <nav id="pairPlaces" aria-label="Photograph pairs"></nav>
+    <div id="pairPrints"></div>
+    <p id="pairStory" aria-live="polite"></p>
+  </section>
 </dialog>
 <dialog id="viewer" aria-labelledby="caption">
-  <div class="row">
+  <div class="row top">
     <button class="round" id="back" aria-label="Close photograph">×</button>
     <span id="caption" aria-live="polite"></span>
     <button class="pill" id="zoom">Actual size</button>
   </div>
   <div id="stage"><img id="big" draggable="false" alt=""></div>
+  <aside id="printNotes" aria-label="Print notes" tabindex="0" hidden>
+    <small id="noteNumber"></small>
+    <h2>Nathan Olsson</h2>
+    <p id="notePlace"></p>
+    <p id="noteStory"></p>
+    <p id="noteCapture"></p>
+  </aside>
   <div class="row bottom">
+    <button class="pill" id="bringToLife" aria-controls="stage" hidden>
+      <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linejoin="round">
+        <path d="M4 2.5 13 8 4 13.5Z"/>
+      </svg>
+      <span id="filmLabel" aria-live="polite">Bring to life</span>
+    </button>
     <button class="round" id="left" aria-label="Previous photograph">←</button>
     <button class="pill" id="play">Play</button>
     <button class="round" id="right" aria-label="Next photograph">→</button>
+    <button class="pill" id="notesButton" aria-expanded="false" aria-controls="printNotes">Print notes</button>
     <small id="res"></small>
   </div>
 </dialog>
@@ -210,17 +231,23 @@
             </select>
             <output id="resolution" for="quality"></output>
           </div>
-          <label class="motionSetting">
-            Motion effects
-            <input type="checkbox" id="motionEffects" role="switch" checked autocomplete="off">
-          </label>
+          <div class="guideSwitches">
+            <label>
+              Motion effects
+              <input type="checkbox" id="motionEffects" role="switch" checked autocomplete="off">
+            </label>
+            <label>
+              Simulated visitors
+              <input type="checkbox" id="simulatedVisitors" role="switch" autocomplete="off">
+            </label>
+          </div>
           <details id="moreGuide">
             <summary>More controls</summary>
             <p id="shortcuts">Click or double-click a room on the map to go there. Use ← and → to walk between prints, Enter to open one, and Esc to return.</p>
             <button id="screenMode" class="pill" hidden>Enter full screen</button>
             <p id="toolbarHint" hidden>If browser bars are in the way, try swiping up on the <b>Walk speed</b> label in the gallery.</p>
             <p id="touchTips" hidden>Tap a room on the map to go there. Swipe between photos in the slideshow.</p>
-            <p>Look for a gold <b>Walk in 3D</b> button beside a photo. Select it to step inside and look around.</p>
+            <p>Find all nine walks in the <b>Index</b>. Select a photograph to approach it, then select it again to step inside. A rippling photograph is ready to enter.</p>
           </details>
         </div>
         <div class="guideActions">
@@ -228,8 +255,8 @@
             <svg width="20" height="16" viewBox="0 0 20 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M1 8h17m-7-7 7 7-7 7"/></svg>
           </button>
           <button id="guideWalks">
-            <svg width="20" height="18" viewBox="0 0 24 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true">
-              <path d="M1 5q3-3 5.5 0t5.5 0t5.5 0T23 5M1 10q3-3 5.5 0t5.5 0t5.5 0T23 10M1 15q3-3 5.5 0t5.5 0t5.5 0T23 15"/>
+            <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
+              <use href="#walkCube"/>
             </svg>Through the Frame
           </button>
           <button id="guideIndex" aria-haspopup="dialog" aria-controls="index">
@@ -263,33 +290,39 @@
 <script src="3d/registry.js?v=14"></script>
 <script src="3d/partners.js?v=1"></script>
 <script src="portals/shimmer.js?v=2"></script>
-<script src="portals/walls.js?v=19"></script>
-<script src="portals/visit.js?v=34"></script>
-<script src="gallery/collection.js?v=3dc7295d-70c6-4666-84bf-7ae4afd25e0b"></script>
-<script src="gallery/materials.js?v=3dc7295d-70c6-4666-84bf-7ae4afd25e0b&amp;rev=1"></script>
-<script src="gallery/art.js?v=2"></script>
-<script src="gallery/afterlight.js?v=31"></script>
-<script src="gallery/sails.js?v=2"></script>
-<script src="gallery/light-afterlight.js?v=11"></script>
+<script src="portals/walls.js?v=28"></script>
+<script src="portals/visit.js?v=35"></script>
+<script src="gallery/collection.js?v=ce4f06dd-015a-43b1-b82a-4eb3d4a16b45&amp;rev=2"></script>
+<script src="gallery/materials.js?v=ce4f06dd-015a-43b1-b82a-4eb3d4a16b45&amp;rev=4"></script>
+<script src="gallery/art.js?v=4"></script>
 <script src="gallery/foyer-art.js?v=3"></script>
-<template id="foyerAlbum"><script src="gallery/foyer-photos.js?v=3dc7295d-70c6-4666-84bf-7ae4afd25e0b"></script></template>
+<script src="gallery/afterlight.js?v=40"></script>
+<script src="gallery/sails.js?v=3"></script>
+<script src="gallery/light-afterlight.js?v=11"></script>
+<template id="foyerAlbum"><script src="gallery/foyer-photos.js?v=ce4f06dd-015a-43b1-b82a-4eb3d4a16b45"></script></template>
 <script src="gallery/foyer-models.js?v=9"></script>
 <script src="gallery/foyer-rf.js?v=4"></script>
 <script src="gallery/foyer-ef.js?v=2"></script>
 <script src="gallery/foyer-r5.js?v=22"></script>
 <script src="gallery/foyer-gl.js?v=20"></script>
-<script src="gallery/foyer-inspect.js?v=5"></script>
-<script src="gallery/frames.js?v=1"></script>
+<script src="gallery/foyer-inspect.js?v=7"></script>
+<script src="gallery/frames.js?v=2"></script>
 <script src="gallery/afterlight-bloom.js?v=9"></script>
 <script src="gallery/foyer-blueprint-body.js?v=2"></script>
 <script src="gallery/foyer-blueprint-lens.js?v=2"></script>
 <script src="gallery/foyer-optics.js?v=4"></script>
-<script src="gallery/foyer-blueprint.js?v=5"></script>
-<script src="gallery/stencils.js?v=8"></script>
-<script src="gallery/interactive.js?type=4&amp;v=17"></script>
+<script src="gallery/foyer-blueprint.js?v=6"></script>
+<script src="gallery/stencils.js?v=9"></script>
+<script src="gallery/interactive.js?type=4&amp;v=32"></script>
 <script src="portals/activity.js?v=4.9"></script>
 <script src="portals/print-view.js?v=2"></script>
 <script src="portals/navigation.js?v=5"></script>
-<script src="gallery/museum.js?type=5&amp;v=3dc7295d-70c6-4666-84bf-7ae4afd25e0b&amp;rev=104"></script>
+<script src="gallery/pairs.js?v=2"></script>
+<template id="livingPrints">
+  <video data-print="50" src="gallery/motion/50-meadow.mp4"></video>
+  <video data-print="67" src="gallery/motion/67-headlights-under-stars.mp4"></video>
+</template>
+<script src="gallery/living-prints.js?v=1"></script>
+<script src="gallery/museum.js?type=5&amp;v=ce4f06dd-015a-43b1-b82a-4eb3d4a16b45&amp;rev=143"></script>
 </body>
 </html>

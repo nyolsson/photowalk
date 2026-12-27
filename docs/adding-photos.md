@@ -13,6 +13,23 @@
 
 Studio assigns the next ID, encodes its AVIF, appends the preview tile, updates atlas dimensions and placement, and writes the catalogue and browser files together. Expect a new `gallery/prints/NN.js`, updated `content/catalog.json`, `gallery/collection.js`, `gallery/materials.js`, `gallery/museum.js` and edition references in `index.html`. The first unused ID follows the last catalogue record, regardless of wall order. Keep the old preview rectangles and numbered files intact.
 
+Record the short caption in `printCaptions` in [gallery/museum.js](../gallery/museum.js) under the permanent print number. Use the place and capture year, with a space between them. Prefer a recognizable location such as Big Sur, McWay Falls or Yosemite. Otherwise use the US state or the city abroad. Keep full dates and camera settings in `printNotes`.
+
+## Bring a print to life
+
+1. Review a standalone film beside the finished print. Match the framing, colour and brightness at the start and end so the still can fade into the film and back. Keep the RAW sequence, master and alternate cuts outside the site.
+2. Find the permanent print number in [the catalogue](../content/catalog.json). The slideshow counter changes with the route. Choose a print without a photo walk.
+3. Put the approved silent web export in `gallery/motion/`. Use H.264 MP4 with square pixels, `yuv420p`, fast start and the photograph’s aspect ratio. Keep it below 25 MiB. Use the number padded to at least two digits, a hyphen and a lowercase slug. Give a revised cut a fresh filename and keep only the current cut in this folder.
+4. Add one line to `<template id="livingPrints">` in [index.html](../index.html). Use the unpadded number for `data-print`. Both views read this entry. No changes to the player, Studio or generated files are needed.
+
+```html
+<video data-print="50" src="gallery/motion/50-meadow.mp4"></video>
+```
+
+Run `node scripts/validate.mjs --strict` to check the pairing, paths and unregistered files. Follow [the validation guide](validation.md) and preview locally. Load the gallery with `#print=50` or `#print=67` in a fresh page, substituting the new number. Also approach by clicking the print from across the room. After 1.4 seconds at rest, the film should play once inside the mat and dissolve back. Move away mid-film to check that it stops. Reduced motion, disabled gallery motion and data saver suppress automatic playback.
+
+Click the framed photograph again to open the viewer. Try **Bring to life** and **Back to still**. Start the slideshow and play the film again. The slideshow should wait for the return to the still before resuming. An interrupted film leaves it paused. Check the next unpaired print has no film button.
+
 ## Editing a title from the repository
 
 Change only the print’s `title` in [the catalogue](../content/catalog.json). For a linked walk, Studio protects the name. A deliberate linked rename also requires the walk page title, heading, alt text, description and any help copy that names it. Keep the slug and print ID. Run the commands below and inspect changes before preview.

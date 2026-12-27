@@ -99,10 +99,17 @@ function home(){
  $('dist').textContent='Camera position'
  if(player.ready)draw()
 }
+// Keep a full circuit of the Barcaccia, with room behind both prows.
+// Pull the corners back from the cafe, bollards and first bank of azaleas.
+function paving(x,d,from){
+ x=MuseumVisit.approachEdge(from?.x??x,x,-13.65,11.8,1.35)
+ const apron=18.25-2.6*sm(4.8,10,-x)-1.6*sm(6,12,x)
+ return [x,MuseumVisit.approachEdge(from?.d??d,d,-5.25,apron,1.45)]
+}
 // The raised rim is longer and wider on the staircase side. Resolve contact
 // along the outward normal so walking diagonally slides along the stone.
 function navigate(dx,dz){
- let x=clamp(state.x+dx,-15,14.8),z=clamp(state.d+dz,-8.55,19.85)
+ let [x,z]=paving(state.x+dx,state.d+dz,state)
  const {cx,cz,c,s}=world.pool
  let a=(x-cx)*c+(z-cz)*s,b=(z-cz)*c-(x-cx)*s
  const A=9.27,B=b>0?5.83:4.22
@@ -112,8 +119,6 @@ function navigate(dx,dz){
    a+=nx*m;b+=nz*m
    x=cx+a*c-b*s;z=cz+b*c+a*s
  }
- z=min(z,19.85-3.3*sm(5.4,10,-x))
- x=max(x,-15+2.1*sm(10,17,z))
  let delta=hypot(state.x-x,state.d-z)
  state.x=x;state.d=z;dirty=2
  return delta
@@ -129,8 +134,7 @@ function pathTo(x,d){
  const dist=(a,b)=>hypot(a[0]-b[0],a[1]-b[1])
  const radial=([a,b])=>hypot(a/9.27,b/(b>0?5.83:4.22))
  const start=local(state.x,state.d)
- x=clamp(x,-15,14.8);d=clamp(d,-8.55,19.85-3.3*sm(5.4,10,-x))
- x=max(x,-15+2.1*sm(10,17,d))
+ ;[x,d]=paving(x,d)
  let end=local(x,d)
  function clear(a,b){
   let n=Math.ceil(dist(a,b)*4)

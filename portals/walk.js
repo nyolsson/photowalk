@@ -13,6 +13,7 @@
       this.canvas = $('view');
       this.info = $('info');
       this.coarse = matchMedia('(pointer: coarse)').matches;
+      this.reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
       this.keys = new Set();
       this.keycaps = Array.from($('instructions').querySelectorAll('kbd'));
       this.ready = this.want = this.failed = this.clean = false;
@@ -31,6 +32,28 @@
       this.clean = value;
       document.body.classList.toggle('clean',value);
       this.message('');
+    }
+
+    // Two figure studies. The embedded route skips the standalone still,
+    // so hold the same full composition over the calibrated camera briefly.
+    // Any departure can interrupt it. Input is never delayed.
+    moment(phase) {
+      clearTimeout(this.exposureTimer);
+      clearTimeout(this.captionTimer);
+      const body = document.body.classList, caption = $('moment').classList;
+      body.toggle('exposure',phase === 'arrival');
+      body.toggle('departed',phase === 'away');
+      caption.remove('quiet');
+      if (phase === 'arrival') {
+        this.exposureTimer = setTimeout(() => body.remove('exposure'),2200);
+      }
+      if (phase !== 'print') {
+        this.captionTimer = setTimeout(() => caption.add('quiet'),phase === 'away' ? 3800 : 6200);
+      }
+    }
+
+    get motionEnabled() {
+      return MuseumVisit.motionEnabled && !this.reducedMotion.matches;
     }
 
     showKeys() {
@@ -59,6 +82,8 @@
         this.ready = false;
         cancelAnimationFrame(this.frame);
         clearTimeout(this.hintTimer);
+        clearTimeout(this.exposureTimer);
+        clearTimeout(this.captionTimer);
         hooks.dispose?.();
         MuseumVisit.release(hooks.scene,hooks.tex,this.renderer);
       });
@@ -161,7 +186,11 @@
         else info.showModal();
       };
       $('enter').onclick = () => enter();
-      $('home').onclick = home;
+      const original = $('home');
+      original.onclick = original.ariaKeyShortcuts === 'O' ? () => {
+        home();
+        $('enter').focus({preventScroll:true});
+      } : home;
       $('fs').onclick = full;
       $('help').onclick = $('close').onclick = help;
       $('clean').onclick = () => this.toggleClean();
@@ -188,6 +217,7 @@
           return;
         }
         if (e.repeat) return;
+        if (name === 'KeyO' && hooks.walking && original.ariaKeyShortcuts === 'O') original.click();
         if (name === 'KeyH') this.toggleClean();
         if (name === 'KeyR' && hooks.walking) {
           clearMotion();

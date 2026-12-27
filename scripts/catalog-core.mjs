@@ -4,7 +4,6 @@ export const catalogPath = 'content/catalog.json';
 export const printPath = id => 'gallery/prints/' + String(id).padStart(2, '0') + '.js';
 export const validSlug = id => typeof id === 'string' && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(id)
   && !/^\d+$/.test(id) && id !== 'thumbs';
-export const roomWalks = catalog => catalog.walks.filter(w => w.slot != null).sort((a,b) => a.slot - b.slot);
 export const trackedWalks = catalog => [...catalog.walks].sort((a,b) => a.area - b.area);
 
 function check(condition, message) {
@@ -34,7 +33,7 @@ export function checkCatalog(catalog) {
     placements.set(id, where);
   }
   for (const [i, p] of prints.entries()) {
-    check(p.id === i + 1, 'Expected permanent print ' + (i + 1) + '. Move prints using walls or slots.');
+    check(p.id === i + 1, 'Expected permanent print ' + (i + 1) + '. Move prints using walls.');
     check(p.asset === printPath(p.id), 'Print ' + p.id + ' must use ' + printPath(p.id) + ' for the gallery loader.');
     check(label(p.title) && p.title.length <= 100 && !titles.has(p.title.trim()), 'Missing, duplicate or invalid title for print ' + p.id);
     titles.add(p.title.trim());
@@ -48,11 +47,19 @@ export function checkCatalog(catalog) {
       check(x >= a+c || y >= b+d || a >= x+w || b >= y+h, 'Overlapping tiles for prints ' + (j+1) + ' and ' + p.id);
     }
   }
-  const panels = new Set();
+  const panels = new Set(), islands = [];
   for (const wall of walls) {
     const { row, name, ids, x, z, X, Z, w, h, scale, s } = wall;
-    check([0,1,2].includes(row) && label(name) && Array.isArray(ids) && [x,z,w,h,scale].every(Number.isFinite) &&
+    check([0,1,2,5].includes(row) && label(name) && Array.isArray(ids) && [x,z,w,h,scale].every(Number.isFinite) &&
       w > 0 && h > 0 && scale > 0, 'Invalid wall ' + name);
+    if (wall.mount != null) {
+      check(s == null && ['turn','reverse','camera','cutaway','niche','verso','clock'].includes(wall.mount), 'Invalid mount on ' + name);
+      if (wall.mount === 'clock' || wall.mount === 'niche') {
+        check(ids.length === 1, 'Expected one print for the ' + wall.mount + ' on ' + name);
+      } else if (wall.mount === 'verso') {
+        check(row===0 && x>X && z===Z, 'The reverse of the niche faces north');
+      } else islands.push(wall);
+    }
     if (s != null) {
       const key = [row,x,z,s].join('/');
       check((s === -1 || s === 1) && !panels.has(key), 'Invalid panel face on ' + name);
@@ -64,6 +71,15 @@ export function checkCatalog(catalog) {
     const [row,x,z,s] = key.split('/');
     check(panels.has([row,x,z,-s].join('/')), 'Missing second face of panel ' + key);
   }
+  // Opposite hanging planes run in reverse order, one wall depth apart.
+  // Catch a displaced reverse before the renderer builds a second island.
+  for (const back of islands.filter(w=>w.mount === 'reverse')) {
+    const span = Math.hypot(back.X-back.x,back.Z-back.z);
+    const dx = 120*(back.Z-back.z)/span, dz = 120*(back.x-back.X)/span;
+    const matches = islands.filter(w=>w.mount === 'turn' && w.row === back.row &&
+      Math.hypot(back.x+dx-w.X,back.z+dz-w.Z,back.X+dx-w.x,back.Z+dz-w.z)<.01);
+    check(matches.length === 1, 'Unpaired reverse face on ' + back.name);
+  }
   for (const { id, print, slot, area, featured, partner } of walks) {
     check(validSlug(id) && !slugs.has(id), 'Invalid or duplicate walk ID ' + id);
     check(positive(print) && print <= prints.length && !linked.has(print), 'Invalid or duplicate walk print ' + print + ' for ' + id);
@@ -73,17 +89,14 @@ export function checkCatalog(catalog) {
       check(partner !== id && walks.some(w => w.id === partner && w.partner === id),
         'Walk partners must be reciprocal and distinct for ' + id);
     }
-    if (slot != null) {
-      check(!featured && positive(slot), 'A room slot cannot be featured on a main wall (' + id + ').');
-      place(print, 'Through the Frame slot ' + slot);
-    }
+    check(slot === undefined, 'Hang walk '+id+' on a wall instead of a room slot.');
     slugs.add(id);
     linked.add(print);
   }
   check(walks.filter(w => w.featured).length <= 1, 'The Index supports one featured walk.');
-  const room = roomWalks(catalog);
-  check(room.length === 6 && room.every((w,i) => w.slot === i+1),
-    'The current room geometry needs exactly one walk per slot from 1 to 6.');
+  const chamber = walls.filter(w => w.row === 1 && w.x > 6300);
+  check(chamber.length === 1 && chamber[0].ids.length === 1 && chamber[0].ids[0] === 66,
+    'Through the Frame holds only The Keyhole (print 66).');
   check(trackedWalks(catalog).every((w,i) => w.area === i+7), 'Walk areas must be unique and consecutive from 7.');
   for (const { id } of prints) check(placements.has(id), 'Print ' + id + ' is not hung.');
 }
@@ -113,7 +126,9 @@ function replaceOnce(source, expression, output, key) {
 
 export function renderWalls(museum, walls) {
   let block = '// Studio ' + JSON.stringify(walls) + '\n';
-  for (let { row,name,ids,x,z,X,Z,s,w,h,scale } of [...walls].sort((a,b) => b.row-a.row)) {
+  // Enter The Moving City from Human Geometry, then continue north.
+  const order = [2,5,1,0];
+  for (let { row,name,ids,x,z,X,Z,s,w,h,scale,mount } of [...walls].sort((a,b) => order.indexOf(a.row)-order.indexOf(b.row))) {
     if (s) {
       if (s === -1) block += 'panels.push({row:'+row+',x:'+x+',z:'+z+',length:panelLength});\n';
       x += s*70;
@@ -121,7 +136,9 @@ export function renderWalls(museum, walls) {
       Z = z-s*750;
       z += s*750;
     }
-    if (ids.length) block += 'hang(' + JSON.stringify([row,name,ids,x,z,X,Z,w*scale,h*scale]).slice(1,-1) + ');\n';
+    const args = [row,name,ids,x,z,X,Z,w*scale,h*scale];
+    if (mount) args.push(mount);
+    if (ids.length || mount) block += 'hang(' + JSON.stringify(args).slice(1,-1) + ');\n';
   }
   return replaceOnce(museum, /^\/\/ Studio .*\n(?:(?:hang\(|panels\.push\().*\n)*(?=const mainSequence=)/gm, block, 'Studio wall layout');
 }
@@ -147,8 +164,6 @@ function renderPartners({walks}) {
 // Preserve the existing classic scripts and the hand-written code around data sections.
 export function generatedFiles(catalog, read) {
   checkCatalog(catalog);
-  const ids = roomWalks(catalog).map(w => quote(w.id));
-  const sequence = '  const sequence = [' + ids.slice(0,3).join(',') + ',\n    ' + ids.slice(3).join(',') + '];';
   const tracked = trackedWalks(catalog);
   const counters = tracked.map(({id,print}) => (id.includes('-') || /^\d/.test(id) ? quote(id) : id) + ': ' + print);
   const mapping = '  const walks = { ' + counters.map((s,i) => (i && i%3 === 0 ? '\n    ' : i ? ' ' : '') + s).join(',') + ' };';
@@ -157,7 +172,6 @@ export function generatedFiles(catalog, read) {
   return {
     'gallery/collection.js': collectionScript(collectionFor(catalog)),
     'gallery/museum.js': renderWalls(read('gallery/museum.js'), catalog.walls),
-    'gallery/interactive.js': replaceOnce(read('gallery/interactive.js'), /^  const sequence = \[[^\]]*\];/gm, sequence, 'room sequence'),
     '3d/registry.js': renderRegistry(catalog),
     '3d/partners.js': renderPartners(catalog),
     'portals/activity.js': replaceOnce(read('portals/activity.js'), /^  const walks = \{[^}]*\};/gm, mapping, 'walk counters'),

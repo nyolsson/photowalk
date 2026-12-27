@@ -27,7 +27,7 @@ window.createMuseumVisit = function ({ stop, redraw, land, motionEnabled, joysti
   let fade, settleFrame, blackAt, drawnAt;
   // Retain the existing timing diagnostic for on-demand visits.
   const onDemand = new URLSearchParams(location.search).get('preload') === 'off';
-  let restoreButton = false, destination = null;
+  let destination = null;
 
   function clearTimers() {
     clearTimeout(timer);
@@ -186,14 +186,13 @@ window.createMuseumVisit = function ({ stop, redraw, land, motionEnabled, joysti
     return true;
   }
 
-  function start(next, keyboard) {
+  function start(next) {
     if (mode !== 'gallery') return;
     clickedAt = performance.now();
     firstPaint = blackAt = null;
     stop();
     item = next;
     destination = next;
-    restoreButton = keyboard;
     mode = 'entering';
     museum.inert = true;
     stage.hidden = false;
@@ -269,8 +268,7 @@ window.createMuseumVisit = function ({ stop, redraw, land, motionEnabled, joysti
       mode = 'gallery';
       stage.hidden = true;
       museum.inert = false;
-      const focus = restoreButton && !item.button.hidden ? item.button : document.getElementById('view');
-      focus.focus({ preventScroll: true });
+      document.getElementById('view').focus({ preventScroll: true });
       item = destination = null;
       redraw();
     };

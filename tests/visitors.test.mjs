@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createContext, runInContext } from 'node:vm';
 
-function museum() {
+function museum(saved={'photowalk.visitors':'on'}) {
   const read=name=>readFileSync(new URL('../gallery/'+name+'.js',import.meta.url),'utf8');
   const src=read('museum');
   function part(start,end) {
@@ -12,21 +12,26 @@ function museum() {
     return src.slice(a,b);
   }
   const sprites=[], timers=new Set();
+  const checkbox=checked=>({checked,addEventListener(type,listener){this[type]=listener;}});
+  const switches={motionEffects:checkbox(true),simulatedVisitors:checkbox(false)};
   const brush=new Proxy({strokes:0,stroke(){this.strokes++;}}, {get:(obj,key)=>obj[key] ?? (()=>{})});
   const env=createContext({
     window:{}, document:{
-      querySelector:()=>({after:el=>sprites.push(el)}),getElementById:()=>({}),
+      querySelector:()=>({after:el=>sprites.push(el)}),getElementById:id=>switches[id]??{},
+      documentElement:{classList:{toggle(){}}},
       createElement:()=>({style:{},setAttribute(key,value){this[key]=value;},getContext:()=>brush})
     },
+    localStorage:{getItem:key=>saved[key],setItem(key,value){saved[key]=value;}},
+    matchMedia:()=>({matches:false}), schedule(){},
     render:{ready:()=>true}, innerWidth:1280,innerHeight:720,
     walls:{has:()=>true}, navigator:{connection:{saveData:true}},
-    visit:{active:false},guide:{},viewer:{},index:{},motionEnabled:()=>true,
+    visit:{active:false},guide:{},viewer:{},index:{},
     setTimeout(fn){timers.add(fn);return fn;},clearTimeout:fn=>timers.delete(fn)
   });
   const run=code=>runInContext(code,env);
   for(const file of ['collection','../3d/registry','frames','interactive','afterlight'])run(read(file));
   run(part('const { photoTitles,','const keys =')+
-    part('const blockers =','// One visitor preference')+
+    part('const blockers =','const angleDelta =')+
     part('function viewingSpot(', 'function approach(')+
     part('function roomStart()', 'function atDoor()')+
     part('function museumGuests()', 'function frame(now)').replace('return {update,stop}', 'return {update,stop,byRoom}'));
@@ -37,8 +42,46 @@ function museum() {
   }
   run(part('function architecture()', 'function createProgram(')+'const model=architecture();'+
     part('  blockers.length = 0;', '  uploadSigns(gl, texture, model);'));
-  return {env,run,visible,timers,brush,part,read};
+  return {env,run,visible,timers,brush,part,sprites,...switches};
 }
+
+test('visitors and their shadows require opt-in and stop immediately on opt-out',()=>{
+  const saved={};
+  const {simulatedVisitors,visible,timers,sprites}=museum(saved);
+  assert.equal(simulatedVisitors.checked,false);
+  assert.equal(visible().length,0);
+  assert.equal(sprites.length,0);
+  assert.equal(timers.size,0);
+  simulatedVisitors.checked=true;
+  simulatedVisitors.change();
+  const party=visible();
+  assert.equal(party.length,3);
+  assert.equal(timers.size,1);
+  assert.equal(museum(saved).visible().length,3);
+  simulatedVisitors.checked=false;
+  simulatedVisitors.change();
+  assert(party.every(sprite=>sprite.hidden));
+  assert.equal(timers.size,0);
+  assert.equal(visible().length,0);
+  assert.equal(museum(saved).visible().length,0);
+});
+
+test('visitors work without storage and respect the Motion effects switch',()=>{
+  const {motionEffects,simulatedVisitors,visible,timers}=museum(null);
+  assert.equal(visible().length,0);
+  simulatedVisitors.checked=true;
+  simulatedVisitors.change();
+  assert.equal(visible().length,3);
+  motionEffects.checked=false;
+  motionEffects.change();
+  assert(simulatedVisitors.disabled && simulatedVisitors.checked);
+  assert.equal(visible().length,0);
+  assert.equal(timers.size,0);
+  motionEffects.checked=true;
+  motionEffects.change();
+  assert(!simulatedVisitors.disabled);
+  assert.equal(visible().length,3);
+});
 
 test('museum parties stay visible in front of a focused photograph and allow passing through',()=>{
   const {run,visible}=museum();
@@ -65,8 +108,8 @@ test('looking down a side wall through the doorway keeps distant visitors in vie
   visible();
   const pair=run('guests.byRoom[1].find(g=>g.from.id===28).people');
   const before=pair.map(p=>p.canvas.style.opacity);
-  run('yaw+=.35');
-  assert.equal(run('pickPhoto(rayAt(innerWidth/2,innerHeight/2))'),24);
+  run('yaw+=.39');
+  assert.equal(run('pickPhoto(rayAt(innerWidth/2,innerHeight/2))'),26);
   for (const offset of [-220,0,110,220]) {
     run('z=run+thick/2+'+offset);
     visible();
@@ -85,61 +128,28 @@ test('guest clock is independent of rendering and stops outside active museum vi
     assert.equal(timers.size,0);
     target[key]=false;
   }
-  env.motionEnabled=()=>false;
+  run('motionEffects.checked=false');
   assert.equal(visible().length,0);
   assert.equal(timers.size,0);
-  env.motionEnabled=()=>true;
+  run('motionEffects.checked=true');
   run('x=left;z=end-470; yaw=Math.PI');
   assert.equal(visible().length,0);
   assert.equal(timers.size,0);
 });
 
-test('Through the Frame has one moving trio left of the centre print that clears on approach and stays visible through the doorway',()=>{
-  const {env,run,visible,timers}=museum();
-  run('x=roomStart(); z=interactive.z0; yaw=Math.PI/2; pitch=.102; walkOverview=true');
-  const trio=visible();
-  assert.equal(trio.length,3);
-  assert.equal(timers.size,1);
-  const first=trio.map(el=>el.style.transform);
-  visible(12200);
-  assert(trio.every((el,i)=>el.style.transform!==first[i]));
+test('the entrance, centre aisle and Keyhole approach remain quiet with simulated visitors on',()=>{
+  const {env,run,visible}=museum();
+  assert(!run('guests.byRoom[4]'));
   for (const [w,h] of [[1280,720],[375,812]]) {
     env.innerWidth=w;
     env.innerHeight=h;
-    for (const time of [5900,9600,12200]) {
-      const figures=visible(time);
-      assert.equal(figures.length,3);
-      for (const el of figures) {
-        const [,left,scale]=el.style.transform.match(/translate3d\(([^p]+)px,.*scale\(([^)]+)\)/);
-        const centre=Number(left)+el.width*Number(scale)/2;
-        assert(centre>0 && centre<w*.4,'stay in view and left of the centre print');
-        assert.match(el.style.cssText,/pointer-events:none/);
-      }
+    for (const from of ['middleWidth-1750','roomStart()','interactive.lensX']) {
+      run('x='+from+'; z=interactive.z0; yaw=Math.PI/2; pitch=.102; walkOverview=true');
+      for (const time of [5900,9600,12200]) assert.equal(visible(time).length,0);
     }
-  }
-  env.motionEnabled=()=>false;
-  assert.equal(visible().length,0);
-  assert.equal(timers.size,0);
-  env.motionEnabled=()=>true;
-  assert.equal(visible().length,3);
-  const opacity=trio.map(el=>Number(el.style.opacity));
-  run('x=middleWidth-thick/2; walkOverview=false; pitch=0');
-  visible();
-  for (const [i,el] of trio.entries()) {
-    assert(!el.hidden && el.style.opacity>0 && Number(el.style.opacity)===opacity[i]);
-  }
-  run('x=middleWidth-1750; pitch=.08');
-  visible();
-  assert(trio.some(el=>!el.hidden));
-  for (const [w,h] of [[1280,720],[375,812]]) {
-    env.innerWidth=w;
-    env.innerHeight=h;
-    for (const p of run('interactive.tour')) {
-      env.print=p;
-      run('({x,z,yaw}=preparePrintView(print))');
-      assert.equal(run('pickPhoto(rayAt(innerWidth/2,innerHeight/2))'),p.slot);
-      for (const time of [5900,9600,12200]) assert.equal(visible(time).length,0,p.title);
-    }
+    run('walkOverview=false; pitch=0; ({x,z,yaw}=preparePrintView(photos[65]))');
+    assert.equal(run('pickPhoto(rayAt(innerWidth/2,innerHeight/2))'),65);
+    for (const time of [5900,9600,12200]) assert.equal(visible(time).length,0);
   }
 });
 
@@ -165,12 +175,13 @@ test('after a single camera frame the guest timer animates poses and walking by 
   assert(family.every(el=>el.hidden));
 });
 
-test('four parties per main hall and one in Through the Frame have unobstructed routes',()=>{
+test('parties stay clear of furniture in the four public halls and leave the chamber empty',()=>{
   const {run}=museum();
   const clear=run('clear'), halls=run('guests.byRoom');
-  assert.deepEqual(Object.values(halls).map(h=>h.reduce((n,g)=>n+g.people.length,0)),[6,8,10,3]);
+  assert.deepEqual(Object.keys(halls),['0','1','2','5']);
+  assert.deepEqual(Object.values(halls).map(h=>h.reduce((n,g)=>n+g.people.length,0)),[6,8,11,2]);
   for (const [row,hall] of Object.entries(halls)) {
-    assert.equal(hall.length,row==='4'?1:4);
+    assert.equal(hall.length,row==='5'?1:4);
     const prior=[];
     for (const group of hall) {
       const {from,people}=group;
@@ -216,40 +227,27 @@ test('each connecting doorway shows the same guest across the threshold and bloc
   }
 });
 
-test('the folded foyer clips the family and the Split Decision link at the same sloped edge',()=>{
-  const {env,run,visible,part,read}=museum();
-  const links=[];
-  env.document.getElementById=()=>({append:el=>links.push(el)});
-  env.visit.url=()=>'';
-  run(read('../portals/walls'));
-  run('const createExhibitWalls=window.createExhibitWalls;'+part('const walls = createExhibitWalls(', 'function travel('));
-  const link=links.find(el=>el['aria-label'].endsWith('Split Decision'));
+test('the sloped edge of the folded foyer clips the family as the sightline changes',()=>{
+  const {env,run,visible}=museum();
   const family=run('guests.byRoom[2].find(g=>g.id===10).people');
-  function look(X,time=14500) {
+  function look(X,time=23000) {
     env.X=X;
-    run(`x=X; z=foyer.fold.lip+100; yaw=-.51; pitch=-.04;
-      walls.update({x,z,height:eye,s:Math.sin(yaw),c:Math.cos(yaw),
-        sp:Math.sin(pitch),cp:Math.cos(pitch),F:focalLength(),visible:()=>true},
-        {requestsFull:()=>false},-1)`);
+    run('x=X; z=foyer.fold.lip+100; yaw=-.51; pitch=-.04');
     assert(run('clear(x,z)'));
     visible(time);
   }
-  look(1538);
-  assert(!link.hidden && !link.style.clipPath);
+  look(1610);
   assert(family.every(p=>!p.canvas.hidden && !p.canvas.style.clipPath));
-  look(1661);
-  assert(!link.hidden);
-  assert.match(link.style.clipPath,/^path\(/);
+  look(1700);
   assert.match(family[0].canvas.style.clipPath,/^path\(/);
-  look(1670);
-  assert(link.hidden);
-  assert(!run('visibleTo({dx:5-x,dy:-143.5,dz:10708-z},1,.0001)'));
+  look(1740);
+  env.familyAnchor=family[0];
+  assert(!run('visibleTo({dx:familyAnchor.x-x,dy:familyAnchor.height/2-cameraHeight,dz:familyAnchor.z-z},1,.0001)'));
   assert(family[1].canvas.hidden && family[2].canvas.hidden);
   assert(!family[0].canvas.hidden && family[0].canvas.style.clipPath);
-  look(1670,11000);
+  look(1740,11000);
   assert(family.every(p=>p.canvas.hidden));
-  look(1538);
-  assert(!link.hidden && !link.style.clipPath);
+  look(1610);
   assert(family.every(p=>!p.canvas.hidden && !p.canvas.style.clipPath));
 });
 
@@ -268,7 +266,7 @@ test('a straight jamb masks part of a visitor before the centre crosses it',()=>
 
 test('a visitor can enter at the edge of a stationary sideways view from the foyer',()=>{
   const {run,visible,timers,env}=museum();
-  run('x=left+300; z=depth+70; yaw=-1.6; pitch=-.04');
+  run('x=left+300; z=depth+70; yaw=-1.31; pitch=-.04');
   assert(run('clear(x,z)'));
   assert.equal(visible(10000).length,0);
   assert.equal(timers.size,1);
@@ -286,7 +284,7 @@ test('a family across the foyer cannot paint over the foreground telephoto lens'
   // At 23 s the adult is back at the start of the route. Look through
   // the centre of the telephoto lens at that spot from the rear wall.
   run(`const lens=foyer.displays.find(d=>d.model==='rf70');
-    const guest=guests.byRoom[2].find(g=>g.id===10).people[0];
+    const guest=guests.byRoom[2].find(g=>g.id===10).people[1];
     z=end-150; x=lens.x+(lens.x-guest.x)*(z-lens.z)/(lens.z-guest.z);
     yaw=Math.atan2(lens.x-x,z-lens.z); pitch=-.04;`);
   assert(run('clear(x,z)'));
@@ -308,8 +306,8 @@ test('a family across the foyer cannot paint over the foreground telephoto lens'
       });
     });
   }
-  assert(exposed(638,336),'head visible');
-  assert(exposed(638,360),'leg visible just above the lens');
+  assert(exposed(638,341),'head visible');
+  assert(exposed(638,363),'leg visible just above the lens');
   for(const y of [368,371,374,377]) {
     assert.equal(run('pickGear(rayAt(638,'+y+'))?.model'),'rf70');
     assert(!exposed(638,y),'guest hidden by display at y='+y);

@@ -10,12 +10,16 @@ const noop = () => {};
 
 // Run the actual buttons and scene cameras. Replace asset loading and GPU
 // drawing, taking the calibrated rays from the same inputs as the geometry.
-function setup(id,innerWidth,innerHeight,motion=true) {
-  let walk,grid,target,departure;
+function setup(id,innerWidth,innerHeight,motion=true,{embedded=false,reduced=false}={}) {
+  let walk,grid,target,departure,focused;
   let submitted=0;
-  const nodes = {};
-  const el = key => nodes[key] ??= {hidden:true,style:{},focus:noop,addEventListener:noop,
-    classList:{add:noop,remove:noop,toggle:noop},querySelector:el,querySelectorAll:()=>[]};
+  const nodes = {},events = {},timers = new Map();
+  const el = key => nodes[key] ??= {hidden:true,style:{},focus(){focused=key},click(){this.onclick()},
+    addEventListener:noop,querySelector:el,querySelectorAll:()=>[],
+    classList:{items:new Set(),add(name){this.items.add(name)},
+      remove(...names){for (const name of names) this.items.delete(name)},
+      toggle(name,on){on?this.add(name):this.remove(name)}}};
+  el('home').ariaKeyShortcuts=read('3d/'+id+'/index.html').match(/aria-keyshortcuts="(O)"/)?.[1];
   const build = params => {
     grid=params;
     return {update:(_,weight)=>{departure=weight},streetHeight:()=>0,
@@ -23,10 +27,13 @@ function setup(id,innerWidth,innerHeight,motion=true) {
   };
   const ctx = {THREE,innerWidth,innerHeight,performance,devicePixelRatio:1,location:{hash:''},
     document:{currentScript:{dataset:{}},getElementById:el,body:el('body'),documentElement:el('html'),addEventListener:noop},
-    setTimeout:noop,clearTimeout:noop,addEventListener:noop,matchMedia:()=>({matches:false}),
+    setTimeout(fn,ms){timers.set(ms,fn);return ms},clearTimeout(ms){timers.delete(ms)},
+    addEventListener(type,fn){events[type]=fn},matchMedia:q=>({matches:reduced&&q.includes('reduced-motion')}),
     requestAnimationFrame:noop,createNavigation:()=>({reset:noop,step:noop}),piazzaReflection:()=>({reflect:noop}),
     makePiazza:build,makePark:build,makeTerrace:build,makeCourt:build};
-  ctx.window=ctx.parent=ctx;
+  ctx.window=ctx;
+  ctx.parent=embedded?{}:ctx;
+  if (embedded) ctx.location.hash='#museum';
   for (const source of scripts) runInNewContext(source,ctx);
   if (!motion) Object.defineProperty(ctx.MuseumVisit,'motionEnabled',{value:false});
   if (id==='split-decision') {
@@ -46,14 +53,55 @@ function setup(id,innerWidth,innerHeight,motion=true) {
     this.ready=true;
   };
   runInNewContext(read('3d/'+id+'/walk.js'),ctx);
-  nodes.enter.onclick();
-  Object.assign(walk.state,{x:2,d:5,yaw:.3,pitch:-.15,zoom:1.4});
-  walk.draw();
-  nodes.home.onclick();
-  assert(!walk.walking);
-  nodes.enter.onclick();
+  if (embedded) walk.enter(true);
+  else {
+    nodes.enter.onclick();
+    Object.assign(walk.state,{x:2,d:5,yaw:.3,pitch:-.15,zoom:1.4});
+    walk.draw();
+    nodes.home.onclick();
+    assert(!walk.walking);
+    nodes.enter.onclick();
+  }
   assert(walk.walking);
-  return {walk,grid,target,get departure(){return departure},get submitted(){return submitted}};
+  return {walk,grid,target,nodes,events,timers,get focused(){return focused},
+    get departure(){return departure},get submitted(){return submitted}};
+}
+
+for (const id of ['the-golden-path','beyond-the-parapet']) {
+  test(id+' holds the print, releases on movement and returns on O', () => {
+    for (const [motion,reduced] of [[true,false],[false,false],[true,true]]) {
+      const fixture=setup(id,390,844,motion,{embedded:true,reduced});
+      const {walk,nodes,events,timers}=fixture;
+      const flags=nodes.body.classList.items;
+      assert(flags.has('exposure'));
+      assert(!flags.has('departed'));
+      assert.equal(walk.camera.position.length(),0);
+      if (motion&&!reduced) {
+        timers.get(2200)();
+        assert(!flags.has('exposure'));
+        assert.equal(fixture.departure,0);
+      }
+      walk.state.d=.15;
+      walk.refresh();
+      walk.animate(performance.now()+40);
+      assert(flags.has('departed'));
+      assert(!flags.has('exposure'));
+      if (motion&&!reduced) assert(fixture.departure>0&&fixture.departure<1);
+      else {
+        assert.equal(fixture.departure,1);
+        assert.equal(fixture.grid.time.value,0);
+      }
+      events.keydown({code:'KeyO'});
+      assert(!walk.walking);
+      assert.equal(fixture.focused,'enter');
+      assert(!flags.has('departed'));
+      assert(!timers.has(3800));
+      nodes.enter.onclick();
+      assert(walk.walking);
+      assert(!flags.has('exposure'));
+      assert.equal(fixture.departure,0);
+    }
+  });
 }
 
 test('Spanish Steps restores the photo after walking back to the camera', () => {

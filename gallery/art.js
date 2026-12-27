@@ -5,7 +5,7 @@ window.MuseumArt = (() => {
   'use strict';
   const cache = new Map();
   const loading = new Map();
-  const revisions = { 66: 2 };
+  const revisions = { 2: 2, 41: 2, 66: 2, 69: 2, 70: 2 };
 
   function store(number, data) {
     cache.set(number - 1, data);

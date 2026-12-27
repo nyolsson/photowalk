@@ -10,7 +10,7 @@ You can ask Codex for the result in everyday language. The [project instructions
 
 > Make a walk for Colosseum at Blue Hour. Keep the original framing and let me approach the arches.
 
-> Move The Keyhole to the other side of the panel and show me the change.
+> Show me the route from The Keyhole to The Moving City.
 
 | Task | Starting point |
 | --- | --- |

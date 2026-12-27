@@ -47,7 +47,7 @@ test('permanent walk areas survive directory and room reordering', () => {
   assert.deepEqual(walkAreas,walks.map(({area,print})=>({area,print})));
   const next=structuredClone(catalog);
   next.walks.reverse();
-  for(const walk of next.walks)if(walk.slot)walk.slot=7-walk.slot;
+  next.walls.reverse();
   const generated=generatedFiles(next,read);
   for(const file of ['portals/activity.js','.github/cloudflare/counts.mjs'])assert.equal(generated[file],read(file));
 });

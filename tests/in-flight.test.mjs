@@ -14,13 +14,16 @@ function section(start,end) {
 const gallery = runInNewContext([
   ...['gallery/collection.js','3d/registry.js','gallery/frames.js','gallery/interactive.js','gallery/afterlight.js'].map(read),
   section('const { photoTitles,','const keys ='),
+  section('function normalLens()', 'let walkOverview'),
+  section('function viewingSpot(', 'function printPosition('),
   section('function clearSegment(','let route ='),
   section('function roomStart()', 'function schedule()'),
   section('function architecture()', 'function createProgram('),
   section('function gallerySun(', 'function makeInterior('),
   'let galleryZoom,walkOverview,selectedPhoto; function stopInput(){} function schedule(){}',
   'const {faces}=architecture(); visitGallery(); const entrance={x,z}; returnToHall();',
-  '({faces,hallStart,entrance,back:{x,z},interactive,hangings,bands,left,right,thick,clear,clearSegment,gallerySun,',
+  '({faces,hallStart,entrance,back:{x,z},interactive,city,hangings,bands,left,right,door,thick,eye,clear,clearSegment,gallerySun,',
+  '  landing(p,w,h){innerWidth=w;innerHeight=h;return {...viewingSpot(p),lens:normalLens()};},',
   '  route(start,end){({x,z}=start);return pathTo(end)}})'
 ].join('\n'),{window:{},guide:{},index:{},document:{querySelector(){return {focus(){}}},getElementById(){return {textContent:''}}}});
 
@@ -93,7 +96,7 @@ test('suspension cables reach plaster or bronze and never terminate in the sky',
     forks++;
   }
   assert.equal(forks,3);
-  assert.equal(glass,35);
+  assert.equal(glass,12,'three suspension points for each of four glass sheets');
 });
 
 test('curved reveals and porcelain have smooth unit normals and no collapsed triangles',()=>{
@@ -129,6 +132,106 @@ test('walking and gliding respect each oak bench along the straight run and both
   }
 });
 
+test('Around the Bend and the paired portraits face the open approaches under the central skylight',()=>{
+  const {hangings,bands,left,right,clearSegment}=gallery;
+  const south=bands[1], north=bands[0]+gallery.thick;
+  for(const [number,x,z] of [[22,left,south],[69,right,north],[70,right,north]]){
+    const p=hangings.find(p=>p.id+1===number);
+    const dx=x-p.x, dz=z-p.z;
+    assert((dx*p.n[0]+dz*p.n[2])/Math.hypot(dx,dz)>.85,'see the face of '+p.title);
+    if(number===22) assert(p.width>720 && p.height>490,'retain the full-size street scene');
+  }
+  const [a,b]=[69,70].map(number=>hangings.find(p=>p.id+1===number));
+  assert.equal(a.mount,'reverse');
+  assert.deepEqual(a.n,b.n);
+  assert.equal(a.y,b.y);
+  assert.equal(a.width,b.width);
+  assert.equal(a.height,b.height);
+  const panel=JSON.parse(read('content/catalog.json')).walls.find(w=>w.ids.includes(69));
+  assert.equal(panel.scale,.85);
+  assert(Math.abs(a.height-(panel.h*panel.scale+42))<.01,'portrait height includes the frame and mat');
+  const end=p=>p.labelBox.x+p.labelBox.w/2;
+  const space=[
+    Math.hypot(a.x-panel.x,a.z-panel.z)-a.width/2,
+    Math.hypot(a.x-b.x,a.z-b.z)-end(a)-b.width/2,
+    Math.hypot(b.x-panel.X,b.z-panel.Z)-end(b)
+  ];
+  assert(Math.min(...space)>60 && Math.max(...space)-Math.min(...space)<.01,'balanced margins around both captions');
+  // Visitors can turn either way before reaching the island and pass behind it.
+  for(const x of [left,right]){
+    assert(clearSegment({x,z:south},{x:3150,z:south-660}),'open diagonal from '+x);
+  }
+  assert(clearSegment({x:left,z:south-660},{x:right,z:south-660}));
+});
+
+for (const number of [39,70,71]) test(`the landscape caption for print ${number} stays on the panel`,()=>{
+  const p=gallery.hangings.find(p=>p.id+1===number);
+  const panel=JSON.parse(read('content/catalog.json')).walls.find(w=>w.ids.includes(number));
+  const end=Math.hypot(panel.X-p.x,panel.Z-p.z);
+  for(const [w,h] of [[568,320],[844,390],[932,430]]){
+    const {sideX,sideWidth,offset,distance,lens}=gallery.landing(p,w,h);
+    if(h===320 && number!==71) assert.equal(sideX,undefined,'keep the painted caption when space is tight');
+    else assert(sideX+sideWidth < w/2+(end-offset)*lens/distance,'leave space before the edge');
+  }
+});
+
+test('landscape labels in every room clear the print and stop before the end of its wall',()=>{
+  const walls=JSON.parse(read('content/catalog.json')).walls;
+  for(const p of gallery.hangings){
+    const number=p.id+1;
+    const wall=walls.find(w=>w.ids.includes(number));
+    const end=Math.hypot(wall.X-p.x,wall.Z-p.z);
+    for(const [w,h] of [[568,240],[568,280],[480,300],[568,320],[667,375],[844,390],[932,430],
+        [1024,512],[605,541],[720,720],[1024,600]]){
+      const {sideX,sideWidth,offset,distance,lens}=gallery.landing(p,w,h);
+      const scale=lens/(distance-20);
+      const top=h/2-(p.y-gallery.eye+p.height/2)*scale;
+      const bottom=top+p.height*scale;
+      const menu=h<280 ? 56 : w>760 ? 69 : 63;
+      const controls=h<280 ? 54 : h<=340 ? 67 : 77;
+      assert(top>=menu && bottom<=h-controls,`frame ${number} at ${w}×${h}`);
+      const [nx,,nz]=p.n;
+      assert(gallery.clear(p.x+distance*nx+offset*nz,p.z+distance*nz-offset*nx),`landing ${number} at ${w}×${h}`);
+      if(h>540 && w<=760 && !p.overhead){
+        const right=p.labelBox.x+p.labelBox.w/2;
+        const mapGap=w/2-(right-offset)*lens/(distance-p.labelBox.depth);
+        assert(mapGap>=77,`painted caption ${number} at ${w}×${h} clears the map`);
+      }
+      if(sideX==null) continue; // The original wall lettering remains visible.
+      const edge=w/2+(p.width/2-offset)*scale;
+      const limit=w/2+(end-offset)*lens/distance;
+      assert(sideX>=edge+5 && sideX+sideWidth<=limit-5,`print ${number} at ${w}×${h}`);
+    }
+  }
+});
+
+test('the three Street and Circumstance frames leave equal clear wall between their edges',()=>{
+  const frames=gallery.hangings.filter(p=>p.wall==='Street and Circumstance').sort((a,b)=>a.x-b.x);
+  assert.deepEqual(Array.from(frames,p=>p.id+1),[13,15,14]);
+  const gaps=frames.slice(1).map((p,i)=>p.x-frames[i].x-(frames[i].width+p.width)/2);
+  assert(Math.abs(gaps[0]-gaps[1])<.01);
+  const [left,right]=gallery.city.doors;
+  for (const [i,p] of frames.entries()) {
+    assert.equal(p.z,gallery.city.front);
+    assert.equal(p.y,frames[0].y);
+    assert.equal(p.height,frames[0].height);
+    const next=frames[i+1];
+    const end=next ? next.x-next.width/2 : right-gallery.door;
+    assert(p.x-p.width/2>left+gallery.door && p.x+p.labelBox.x+p.labelBox.w/2<end);
+  }
+});
+
+test('Beyond the Parapet fills the middle bay between the two Moving City doors',()=>{
+  const {hangings,bands,city,clearSegment}=gallery;
+  const p=hangings.find(p=>p.id+1===30);
+  assert.equal(p.row,2);
+  assert.equal(p.z,bands[2]);
+  assert.equal(p.x,(city.doors[0]+city.doors[1])/2);
+  assert.equal(p.n[2],-1);
+  assert(p.width>785 && p.y-p.height/2>50);
+  assert(clearSegment({x:p.x,z:p.z-1190},{x:p.x,z:p.z-280}),'unobstructed approach from the gallery');
+});
+
 test('the former pedestal, Through the Frame and both pairs of hall doors remain reachable',()=>{
   const {hallStart,entrance,back,interactive,bands,left,right,thick,clear,clearSegment,route}=gallery;
   function check(start,end) {
@@ -146,6 +249,10 @@ test('the former pedestal, Through the Frame and both pairs of hall doors remain
   check(hallStart,entrance);
   check(entrance,interactive.arrival);
   check(interactive.arrival,back);
+  for (const door of [left,right]) for (const dx of [-300,0,300]) {
+    const x=door+dx;
+    assert(clearSegment({x,z:bands[0]-thick},{x,z:bands[1]+2*thick}),'clear aisle at '+x);
+  }
   for (const x of [left,right]) for (const z of [bands[0]-thick,bands[1]+2*thick]) {
     check(hallStart,{x,z});
     check({x,z},back);

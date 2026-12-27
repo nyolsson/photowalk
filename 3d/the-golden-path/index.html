@@ -16,6 +16,7 @@
 <link rel="stylesheet" href="../../gallery/type.css?v=5">
 <script type="importmap">{"imports":{"three":"../../vendor/three-bridge.mjs","three/addons/postprocessing/Pass.js":"../../vendor/Pass.js","@sparkjsdev/spark":"../../vendor/spark.js"}}</script>
 <link rel="stylesheet" href="../info.css?v=8">
+<link rel="stylesheet" href="../../portals/moment.css?v=2">
 </head>
 <body class="opening">
 <main id="stage">
@@ -31,7 +32,11 @@
   <span role="status">Rotate to landscape for the best experience.</span>
   <button id="dismiss" aria-label="Dismiss orientation tip"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></svg></button>
 </aside>
-<header id="title"><small>Madrid <span></span> El Retiro</small><h1>The Golden Path</h1></header>
+<header id="title">
+  <small>Madrid <span></span> El Retiro</small>
+  <h1>The Golden Path</h1>
+  <p id="moment" role="status"><span>The moment belongs to the photograph.</span> <span>The place remains.</span></p>
+</header>
 <div id="hint" role="status"></div>
 <div class="thumbpad" id="stick" hidden aria-hidden="true"><span></span></div>
 <nav id="dock" aria-label="Walk controls">
@@ -54,7 +59,7 @@
       </span>
     </div>
   <div class="actions">
-  <button id="home" title="Original frame" aria-label="Return to the original photograph"><svg viewBox="0 0 24 24"><path d="M3 8h4l2-3h6l2 3h4v12H3z"/><circle cx="12" cy="13.5" r="3.6"/></svg><span>Original frame</span></button>
+  <button id="home" title="Return to the original photograph (O)" aria-label="Return to the original photograph" aria-keyshortcuts="O"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h4l2-3h6l2 3h4v12H3z"/><circle cx="12" cy="13.5" r="3.6"/></svg><span>Original frame</span></button>
   <button id="enter" title="Explore on foot (Enter)" aria-label="Explore on foot"><svg viewBox="0 0 24 24"><path d="M3 12h17m-7-7 7 7-7 7"/></svg><span id="enterText">Explore</span></button>
   <span class="divide" aria-hidden="true"></span>
   <button id="clean" aria-label="Hide controls" title="Hide controls (H). Tap to restore."><svg viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button>
@@ -80,6 +85,7 @@
     <p>Tap the eye to hide the controls. Tap the scene to bring them back.</p>
   </div>
   <div id="desktopHelp" class="walkLegend" aria-label="How to move"></div>
+  <p>Press O or select Original frame to see the photograph again. Choose Explore to walk from the same spot.</p>
   </details>
   <p id="spark-credit" hidden></p>
   <div class="meta" id="dist">Camera position</div>
@@ -99,7 +105,7 @@
 <script src="assets/entry.js?v=1"></script>
 <script src="../../portals/maps.js?v=5" data-pack="textures.js"></script>
 <script src="park.js?v=dawn1"></script>
-<script src="../../portals/walk.js?v=5"></script>
-<script src="walk.js?v=frame3"></script>
+<script src="../../portals/walk.js?v=6"></script>
+<script src="walk.js?v=frame4"></script>
 </body>
 </html>

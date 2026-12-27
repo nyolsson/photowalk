@@ -22,7 +22,7 @@ const training = ['GPTBot', 'Google-Extended', 'Applebot-Extended', 'ClaudeBot',
   'Bytespider', 'meta-externalagent', 'cohere-training-data-crawler', 'AI2Bot', 'AI2Bot-Dolma'];
 const trainer = new RegExp('\\b(' + training.join('|') + ')\\b', 'i');
 const automated = /bot|crawler|spider|slurp|facebookexternalhit|preview|scraper|headlesschrome|python-requests|curl\/|wget\//i;
-const photos = ['/gallery/prints/', ...galleryPhotoPacks,
+const photos = ['/gallery/prints/', '/gallery/motion/', ...galleryPhotoPacks,
   '/3d/thumbs/', '/3d/*/textures.js', '/3d/*/assets/'];
 const photoPaths = photos.map(path => new RegExp('^' + path.replaceAll('.', '\\.').replace('*', '[^/]+'), 'i'));
 const robots = [
@@ -67,7 +67,7 @@ export default {
     }
     if (pathname === '/counts') return collect(request, env, ctx);
     // The viewer requests a single file per print. Keep the burst limit off
-    // the gallery, previews and walks, even when the visitor has hit it.
+    // the gallery, previews, film range requests and walks.
     if (request.method === 'GET' && pathname.startsWith('/gallery/prints/')) {
       const address = request.headers.get('CF-Connecting-IP');
       if (address) {

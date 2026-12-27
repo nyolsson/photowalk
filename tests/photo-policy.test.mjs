@@ -29,6 +29,14 @@ test('checks direct and embedded photos, including wildcard routes, but skips gr
   assert.equal(await checkPhotoPolicy(root, routes, worker), 3);
 });
 
+test('display films require a protected Worker route', async t => {
+  const root = fixture(t);
+  mkdirSync(join(root, 'gallery/motion'));
+  writeFileSync(join(root, 'gallery/motion/01.mp4'), '');
+  await assert.rejects(checkPhotoPolicy(root, routes, worker), /01\.mp4 missing from runWorkerFirst/);
+  assert.equal(await checkPhotoPolicy(root, [...routes, '/gallery/motion/*'], worker), 2);
+});
+
 test('a new pack needs both a Worker route and a universal robots exclusion', async t => {
   const root = fixture(t);
   const file = '/gallery/future.mjs';

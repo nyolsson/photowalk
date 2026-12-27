@@ -12,47 +12,32 @@ let world
 const player=new PhotoWalk()
 const {coarse,keys,info}=player
 const originalPose=()=>({x:0,d:0,yaw:0,pitch:0,zoom:1})
-let departure=0,state=originalPose(),walking=false,entrance=null,go=null
+let departure=0,state=originalPose(),walking=false,go=null
 let vel=[0,0],dtAvg=0,prevDraw=0,walkStart=0,clock=0,quality=1,dirty=1,mp=0
 let vw=innerWidth,vh=innerHeight,density=1
 const tip=$('orientation')
-let portrait=false,dismissed=false,tipTimer,hideTimer
+let portrait,dismissed=false,tipTimer,hideTimer
 function hideTip(){
  clearTimeout(tipTimer);tip.classList.add('closing')
  hideTimer=setTimeout(()=>{tip.hidden=true},360)
 }
 function checkOrientation(){
  const next=vh>vw
- if(!player.ready||entrance||next===portrait)return
+ if(!player.ready||!walking||next===portrait)return
  portrait=next
  clearTimeout(tipTimer);clearTimeout(hideTimer)
- if(!portrait||dismissed){tip.hidden=true;return}
+ if((!coarse&&!portrait)||dismissed){tip.hidden=true;return}
+ if(coarse)tip.querySelector('span').textContent=portrait?'Double-tap the path to walk. Rotate for a wider view.':'Double-tap the path to walk.'
  tip.classList.remove('closing');tip.hidden=false
  tipTimer=setTimeout(hideTip,8500)
 }
 $('dismiss').onclick=()=>{dismissed=true;hideTip()}
 
-// Keep the shared 1.65 second arrival. Approach along the gravel path.
-function finishEntrance(){
- entrance=null
- body.classList.remove('arriving')
- dirty=3
- checkOrientation()
-}
-function stepEntrance(now){
- if(!entrance)return
- entrance.start??=now
- const t=clamp((now-entrance.start)/1650)
- if(t>=1){finishEntrance();return}
- entrance.remaining=t<.9?1-t*t/.9:10*(1-t)**2
- dirty=2
-}
 function lens(){
  return {scale:vh/FH*mix(.306,.472,sm(.55,1.7,vw/vh)),center:774}
 }
-function cameraSetup(remaining=0){
- let {x,d,yaw,pitch,zoom}=state
- d-=3.78*remaining
+function cameraSetup(){
+ const {x,d,yaw,pitch,zoom}=state
  camera.position.set(x,streetHeight(x,d),-d);camera.rotation.set(pitch,-yaw,0,'YXZ')
  const walk=lens()
  const {scale,center}=MuseumVisit.frameLens(vw,vh,FW,FH,walk.scale,walk.center,hypot(state.x,state.d))
@@ -70,17 +55,17 @@ function size(){
  let maxpix=coarse?2120000:4160000
  density=min(devicePixelRatio,coarse?1.85:2,sqrt(maxpix/(vw*vh)))*quality
  player.renderer?.setSize(Math.round(vw*density),Math.round(vh*density),false)
- dirty=3;cameraSetup(entrance?.remaining)
+ dirty=3;cameraSetup()
 }
 function clearMotion(){keys.clear();player.showKeys();vel=[0,0];player.navigation.reset();go=null;dirty=2}
-function interrupt(){if(go)vel=[0,0];go=null;player.message('');dirty=2}
+function interrupt(){body.classList.remove('exposure');if(go)vel=[0,0];go=null;player.message('');dirty=2}
 function enter(initial=false){
  if(player.failed){player.showError();return}
  if(!player.ready){player.want='walk';return}
  if(walking)return
  clearMotion();player.toggleClean(false);walking=true;state=originalPose();departure=0
- entrance=initial&&!MuseumVisit.embedded&&MuseumVisit.motionEnabled?{start:null,remaining:1}:null
- body.classList.toggle('arriving',!!entrance)
+ // Let the visitor make the first step from the actual photographed pose.
+ player.moment(initial&&MuseumVisit.embedded?'arrival':'ready')
  body.classList.add('walk')
  size();draw();walkStart=performance.now();prevDraw=0
  can.focus({preventScroll:true})
@@ -89,7 +74,8 @@ function home(){
  if(info.open)info.close()
  player.want=false;walking=false;clearMotion();player.toggleClean(false);state=originalPose();departure=0
  body.classList.remove('walk','opening')
- finishEntrance()
+ player.moment('print')
+ if(!tip.hidden)hideTip()
  $('dist').textContent='Camera position'
  if(player.ready)draw()
 }
@@ -174,7 +160,7 @@ function step(dt){
  if(turn||up){state.yaw+=turn*dt*1.16;state.pitch=clamp(state.pitch+up*dt,-1.54,1.03);dirty=2}
 }
 function draw(){
- cameraSetup(entrance?.remaining)
+ cameraSetup()
  player.renderer.render(scene,camera);dirty--
  const distance=hypot(state.x,state.d)
  let text=distance<.06?'Camera position':distance.toFixed(1)+' m from camera'
@@ -184,16 +170,17 @@ function animate(t){
  player.frame=requestAnimationFrame(animate)
  let dt=clamp((t-clock)*.001,0,.06);clock=t
  if(!player.ready||!walking||info.open||document.hidden)return
- stepEntrance(t);player.navigation.step(dt,t);step(dt)
- if(MuseumVisit.motionEnabled)time.value+=dt
+ player.navigation.step(dt,t);step(dt)
+ if(player.motionEnabled)time.value+=dt
  // Finish the handoff even after a short tap. Stopping mid-pace should
  // never leave the print half visible over the model.
  if(departure<1&&(departure>0||hypot(state.x,state.d)>.01)){
-  departure=MuseumVisit.motionEnabled?min(1,departure+dt/.54):1
+  if(!departure)player.moment('away')
+  departure=player.motionEnabled?min(1,departure+dt/.54):1
   dirty=2
  }
  let moving=dirty>0
- if(!moving&&(!MuseumVisit.motionEnabled||t-prevDraw<33))return
+ if(!moving&&(!player.motionEnabled||t-prevDraw<33))return
  if(moving&&t>walkStart+1800&&dt>0){
  dtAvg=mix(dtAvg||dt,dt,.045)
  if(dtAvg>.027&&quality>.68&&t-mp>3500){mp=t;quality*=.88;size();dtAvg=.018}}
@@ -201,7 +188,7 @@ function animate(t){
 }
 function target(x,y){
  if(!walking)return
- cameraSetup(entrance?.remaining)
+ cameraSetup()
  let dir=new T.Vector3(x/vw*2-1,1-y/vh*2,.3).unproject(camera).sub(camera.position).normalize()
  let angle=dir.y
  if(angle>-.035){player.message('Choose a spot on the path.',1900);return}
@@ -219,7 +206,6 @@ player.mount({
   interrupt,target,clearMotion,
   get state(){return state},
   get walking(){return walking},
-  stopArrival(){if(entrance)finishEntrance()},
   refresh(frames=3){dirty=frames},
   build(){
     world=window.makePark({T,scene,tex,time,eye,F,CX,CY,FW,FH,coarse})

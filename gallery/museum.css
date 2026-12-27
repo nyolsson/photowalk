@@ -51,12 +51,110 @@ button:focus-visible,summary:focus-visible {
   width: 100%;
   height: 100%;
   touch-action: none;
-  cursor: grab;
+  cursor: url("cursor-arrow.svg?v=2") 3 1, default;
+}
+#view:is([data-cursor="photo"],[data-cursor="inspect"]) {
+  cursor: url("cursor-view.svg?v=2") 6 6, zoom-in;
+}
+#view[data-cursor="walk"] {
+  cursor: url("cursor-walk.svg?v=2") 13 3, pointer;
+}
+#view[data-cursor="drag"] { cursor: grabbing; }
+#landingCaption {
+  position: fixed;
+  z-index: 2;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  width: max-content;
+  max-width: calc(100% - 32px);
+  min-height: 44px;
+  padding: 11px 16px 9px;
+  text-align: left;
+  color: #dad4c9;
+}
+#landingCaption strong { display: block; font: 600 19px/1.22 var(--museum-type); }
+#landingPlace, #landingDetail { display: block; font: 500 15px/1.3 var(--museum-type); color: #d3bd9d; }
+#landingCaption:not(.side) #landingDetail { color: inherit; }
+#landingCaption.side #landingBaseline { display: inline-block; width: 0; height: 0; }
+#landingCaption svg { flex: none; color: #d3bd9d; }
+#landingCaption[data-ink="dark"] { color: #171f24; }
+#landingCaption[data-ink="dark"] :is(#landingPlace,svg),
+#landingCaption.side[data-ink="dark"] #landingDetail { color: #502907; }
+#landingCaption.side #landingDetail:not([hidden]) + #landingPlace { color: inherit; }
+/* The invitation can follow a date or stand alone beside an overhead title. */
+#landingCaption.side #landingDetail:not([hidden]) + #landingPlace,
+#landingCaption.side:has(#landingPlace[hidden]) strong { white-space: nowrap; }
+#landingCaption:not(.side) { padding: 4px 0; text-align: center; }
+#landingCaption:not(.side) svg { display: none; }
+#landingCaption.side {
+  right: max(14px,env(safe-area-inset-right));
+  width: fit-content;
+  transform: none;
+  padding-inline: 12px;
+  /* Keep the 44px target while leaving the space under the date for the map. */
+  padding-bottom: 0;
+  gap: 6px;
+  text-wrap: balance;
+}
+#landingCaption.side > span { min-width: min-content; }
+#landingCaption.side strong { font-size: 17px; }
+#landingCaption.side :is(#landingPlace,#landingDetail) { font-size: 14px; }
+#landingCaption.side.compact { padding-inline: 2px; }
+#landingCaption.side.compact strong { font-size: 15px; }
+#landingCaption.side.compact :is(#landingPlace,#landingDetail) { font-size: 13px; }
+#landingCaption.side.compact svg { display: none; }
+#landingCaption.side.tight { padding-inline: 0; }
+#landingCaption.side.tight strong { font-size: 13px; }
+#landingCaption.side.tight :is(#landingPlace,#landingDetail) { font-size: 12px; }
+@media (orientation: landscape) and (max-height: 300px) {
+  /* The date stays on the frame edge even with the browser bars open. */
+  #landingCaption.side #landingDetail:not([hidden]) + #landingPlace { font-size: 12px; line-height: 1.05; }
+}
+/* Match the short portrait label allowance in captionSpace(). */
+@media (max-width: 360px), (max-height: 650px) {
+  #landingCaption:not(.side) strong { font-size: 17px; line-height: 1.2; }
+  #landingCaption:not(.side) :is(#landingPlace,#landingDetail) { font-size: 14px; line-height: 1.25; }
+}
+@media (max-width: 760px) {
+  #landingCaption.side svg { display: none; }
+}
+#museum[inert] #landingCaption, body:has(dialog[open]) #landingCaption { display: none; }
+#cursorLabel {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 3;
+  pointer-events: none;
+  user-select: none;
+  white-space: nowrap;
+  padding: 3px 6px;
+  font: 590 10px/1.2 var(--museum-type);
+  letter-spacing: .028em;
+  color: #fcfbf5;
+  background: linear-gradient(150deg,rgba(44,48,51,.98),rgba(21,23,25,.96));
+  border: 1px solid #ffffff50;
+  border-radius: 6px;
+  box-shadow: 0 1px 5px #0004, inset 0 1px #ffffff0c;
+}
+@keyframes cursorLabelIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  html:not(.motion-off) #cursorLabel { animation: cursorLabelIn 110ms ease-out; }
+}
+.livingPrint {
+  position: fixed;
+  pointer-events: none;
+  object-fit: fill;
+  opacity: 0;
+  transition: opacity 1.35s ease-in-out;
 }
 #view:focus { outline: none; }
-#view:active {
-  cursor: grabbing;
-}
 header,footer {
   position: fixed;
   left: max(20px,env(safe-area-inset-left));
@@ -300,10 +398,10 @@ footer #speed {
   display: block;
   width: 100%;
   overflow: visible;
-  opacity: .64;
+  opacity: .81;
   filter: drop-shadow(0 1px 1px #0b0e12cc) drop-shadow(0 0 3px #10141866);
 }
-#mapDrawing polygon { fill: #151616; fill-opacity: .34; }
+#mapDrawing polygon { fill: #111619; fill-opacity: .48; }
 #mapDrawing .here { fill: var(--location); fill-opacity: .29; }
 #mapDrawing .pointed { fill: currentColor; fill-opacity: .32; }
 #mapDrawing .here.pointed { fill: var(--location); fill-opacity: .48; }
@@ -311,7 +409,7 @@ footer #speed {
 #mapDrawing polyline {
   fill: none;
   stroke: currentColor;
-  stroke-width: calc(1px * var(--plan-scale));
+  stroke-width: max(.9px, calc(1.2px * var(--plan-scale)));
   vector-effect: non-scaling-stroke;
   stroke-opacity: .88;
   stroke-linecap: square;
@@ -359,6 +457,8 @@ footer #speed {
 }
 #mapLocation { opacity: 0; }
 #mapLocation.arrival { opacity: 1; }
+/* The brief room name can cover either a side button or painted lettering. */
+#landingCaption[data-short-stop="true"] ~ footer #mapLocation { opacity: 0; }
 #plan:has(#mapHint:not([hidden])) #mapLocation { visibility: hidden; }
 #plan:focus-within, #plan:has(:focus-visible) #mapDrawing { opacity: 1; }
 @media (hover: hover) {
@@ -378,7 +478,7 @@ footer #speed {
     width: auto;
   }
   #mapDrawing { height: 100%; width: auto; }
-  @media (max-height: 480px) {
+  @media (max-height: 540px) {
     #plan { --plan-scale: .65; }
   }
 }
@@ -389,6 +489,10 @@ footer #speed {
   #plan [data-room="2"]::after { inset: 0 -12px 0 -14px; }
   #plan [data-room="3"]::after { inset: 0 -20px -14px -14px; }
   #plan [data-room="4"]::after { inset: 0 -13px 0 -5px; }
+}
+/* Keep the map below the neighbouring frames and dates on short stops. */
+@media (orientation: landscape) and (max-height: 540px) {
+  #landingCaption[data-short-stop="true"] ~ footer #plan { --plan-width: clamp(41px, 15vh, 60px); }
 }
 dialog {
   margin: auto;
@@ -485,12 +589,15 @@ dialog::backdrop {
 #viewer .row {
   padding: 14px 24px;
 }
+/* Keep Close first for keyboard focus and at the top right in both layouts. */
+#viewer .top { flex-direction: row-reverse; }
 #caption {
   min-width: 0;
   text-align: center;
   overflow-wrap: anywhere;
 }
 #stage {
+  position: relative;
   overflow: auto;
   display: flex;
   overscroll-behavior: contain;
@@ -504,12 +611,49 @@ dialog::backdrop {
   cursor: zoom-in;
   touch-action: pan-y pinch-zoom;
 }
+#stage .livingPrint {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+@media (prefers-reduced-motion: reduce) {
+  .livingPrint { transition: none; }
+}
 #stage.zoom #big {
   width: auto;
   height: auto;
   flex: none;
   cursor: zoom-out;
   touch-action: auto;
+}
+#bringToLife {
+  gap: 7px;
+  min-width: 146px;
+  background: #e3ebe9;
+  color: #151717;
+}
+#bringToLife:hover { background: #fff; }
+#bringToLife.running { background: #24282b; color: #e3ebe9; }
+#bringToLife.running svg { display: none; }
+@media (min-width: 761px) and (min-height: 541px) {
+  #bringToLife { position: absolute; left: 24px; }
+}
+@media (max-width: 530px) and (orientation: portrait) {
+  #viewer .bottom:has(#bringToLife:not([hidden])) {
+    display: grid;
+    grid-template-columns: repeat(5,auto);
+  }
+  #viewer .bottom #bringToLife {
+    grid-column: 1 / -1;
+    justify-self: center;
+    min-width: 146px;
+  }
+}
+@media (orientation: landscape) and (max-height: 540px) {
+  #bringToLife { white-space: normal; line-height: 1.2; }
+  #bringToLife svg { display: none; }
 }
 #play {
   min-width: 92px;
@@ -600,7 +744,8 @@ dialog::backdrop {
     min-height: 0;
     overflow: auto;
   }
-  #viewer .bottom { justify-content: safe center; }
+  #viewer .top { order: 1; }
+  #viewer .bottom { order: -1; justify-content: safe center; }
   #viewer button { flex: none; }
   #viewer .pill {
     width: 100%;
@@ -616,7 +761,63 @@ dialog::backdrop {
   }
   #res { position: static; margin-top: 6px; }
 }
-@media(max-height:480px){#hint .walk,#hint .bindings {
+#printNotes {
+  color-scheme: dark;
+  scrollbar-width: thin;
+  min-height: 0;
+  align-self: center;
+  max-height: 100%;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 24px clamp(20px, 3vw, 48px);
+  text-align: left;
+  border-left: 1px solid #ffffff32;
+  color: #eeeae2;
+  font-size: 17px;
+  line-height: 1.55;
+}
+#printNotes h2 { margin: 18px 0 0; font-size: 21px; font-weight: 500; }
+#printNotes p { margin: 0; }
+#printNotes p:empty { display: none; }
+#noteNumber { letter-spacing: .09em; color: #bcc9c8; }
+#notePlace, #noteCapture { color: #c9c8c5; font-size: 16px; }
+#printNotes #noteStory, #printNotes #noteCapture { margin-top: 18px; }
+#notesButton[aria-expanded=true] { color: #151717; background: #e3ebe9; }
+#viewer.reading[open] { grid-template-columns: minmax(0,1fr) clamp(290px, 30vw, 424px); }
+#viewer.reading .row { grid-column: 1 / -1; }
+@media (max-width: 760px) {
+  #viewer.reading[open] {
+    grid-template-columns: minmax(0,1fr);
+    grid-template-rows: auto minmax(0,1fr) auto auto;
+  }
+  #printNotes {
+    padding: 12px 20px;
+    max-height: 34vh;
+    border: none;
+    border-top: 1px solid #ffffff32;
+    font-size: 16px;
+  }
+  #printNotes h2 { margin-top: 4px; font-size: 18px; }
+  #printNotes #noteStory, #printNotes #noteCapture { margin-top: 8px; }
+  #viewer .bottom { gap: 7px; }
+  #viewer .bottom .pill { min-width: 60px; padding: 0 10px; }
+  #notesButton { font-size: 14px; }
+}
+@media (orientation: landscape) and (max-height: 540px) {
+  #viewer.reading[open] {
+    grid-template-columns: var(--rail) minmax(0,1fr) clamp(180px, 34vw, 320px) var(--rail);
+    grid-template-rows: minmax(0,1fr);
+  }
+  #viewer.reading .row { grid-column: auto; }
+  #viewer .bottom .pill { padding: 0; }
+  #printNotes {
+    max-height: 100%;
+    border: none;
+    padding: 12px;
+    font-size: 15px;
+  }
+}
+@media(max-height:540px){#hint .walk,#hint .bindings {
   display: none;
 }#hint {
   padding-top: 5px;
@@ -630,6 +831,17 @@ dialog::backdrop {
   height: 31px;
 }}
 #touchHint { display: none; }
+/* The speed slider remains reachable by Tab and in the guide. Let the
+   photograph receive pointer input through the dismissed panel. */
+@media (pointer: fine), (pointer: none) {
+  #walkControls.walked:not(:focus-within) { opacity: 0; }
+  #walkControls.walked:not(:focus-within) #pace { pointer-events: none; }
+}
+@media (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  html:not(.motion-off) #walkControls.walked:not(:focus-within) {
+    transition: opacity .45s ease-out;
+  }
+}
 @media (pointer: coarse) {
   #hint { display: none; }
   footer { justify-content: space-between; }
@@ -668,6 +880,26 @@ dialog::backdrop {
 }
 @media (pointer: coarse) and (max-width: 760px) {
   #walkControls { max-width: calc((100% - 96px) / .757); }
+}
+@media (pointer: coarse) and (orientation: landscape) and (max-height: 340px) {
+  #touchHint { padding-block: 4px; }
+}
+/* Above phone height, use the compact guide only while a frame is low
+   enough to meet the full keyboard panel. Keep the speed control available. */
+@media (min-height: 541px) {
+  #landingCaption[data-short-stop="true"] ~ footer {
+    bottom: max(10px,env(safe-area-inset-bottom));
+  }
+  #landingCaption[data-short-stop="true"] ~ footer #hint :is(.walk,.bindings) { display: none; }
+  #landingCaption[data-short-stop="true"] ~ footer #hint .mouse { grid-column: 1 / -1; }
+  #landingCaption[data-short-stop="true"] ~ footer #hint { padding-top: 5px; }
+  #landingCaption[data-short-stop="true"] ~ footer #hint::after { margin-top: 5px; }
+  #landingCaption[data-short-stop="true"] ~ footer #touchHint { padding-block: 4px; }
+}
+/* Browser bars can leave less than 280px of height on a landscape phone. */
+@media (orientation: landscape) and (max-height: 279px) {
+  header { top: max(6px,env(safe-area-inset-top)); }
+  #landingCaption[data-short-stop="true"] ~ footer :is(#touchHint,#hint) { display: none; }
 }
 @media (pointer: coarse) and (max-width: 359px) {
   #touchHint div { gap: 4px; }
@@ -868,8 +1100,13 @@ dialog::backdrop {
     #guide #moreGuide p {
       margin: 0 0 10px;
     }
-    #guide .motionSetting {
-      float: right;
+    #guide .guideSwitches {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      column-gap: 12px;
+    }
+    #guide .guideSwitches label {
       display: flex;
       align-items: center;
       gap: 8px;
@@ -878,7 +1115,7 @@ dialog::backdrop {
       font-size: 14px;
       cursor: pointer;
     }
-    #guide #motionEffects {
+    #guide .guideSwitches input {
       -webkit-appearance: none;
       appearance: none;
       margin: 0;
@@ -890,7 +1127,7 @@ dialog::backdrop {
       background: #626262;
       cursor: pointer;
     }
-    #guide #motionEffects::before {
+    #guide .guideSwitches input::before {
       content: "";
       display: block;
       width: 16px;
@@ -898,11 +1135,13 @@ dialog::backdrop {
       border-radius: 50%;
       background: var(--ink);
     }
-    #guide #motionEffects:checked { background: var(--ink); }
-    #guide #motionEffects:checked::before {
+    #guide .guideSwitches input:checked { background: var(--ink); }
+    #guide .guideSwitches input:checked::before {
       transform: translateX(16px);
       background: #171717;
     }
+    #guide .guideSwitches label:has(:disabled) { color: var(--subtle); cursor: default; }
+    #guide .guideSwitches input:disabled { opacity: .5; cursor: default; }
     #guide #stickSetting {
       font: 500 13px var(--guide-font);
       padding: 7px 9px;
@@ -1233,7 +1472,7 @@ dialog::backdrop {
       #guide .guideReminder { margin-top: 6px; }
     }
 
-/* The same brass wave marks the entrance and the walkable prints. */
+/* Shared Through the Frame icon. */
 #openWalks svg,#guideWalks svg { color:var(--ui-accent); flex:none; }
 #openWalks { background:rgba(26,30,36,.86); border-color:#b5c1cb55; }
 #walkSection { max-width:920px; margin:12px auto 0; padding:0 18px; }
@@ -1250,13 +1489,14 @@ dialog::backdrop {
   display:flex; align-items:center; justify-content:space-between; width:100%;
   min-height:48px; gap:10px; text-align:left;
 }
-#roomName { min-height:44px; text-align:left; font:600 clamp(16px,4.6vw,22px)/1.25 Arial; letter-spacing:.055em; text-transform:uppercase; }
+#roomName { margin:0; text-align:left; font:600 clamp(16px,4.6vw,22px)/1.25 Arial; letter-spacing:.055em; text-transform:uppercase; }
 #allWalks { font-size:14px; line-height:44px; color:var(--ui-accent); white-space:nowrap; text-decoration:none; }
 #allWalks:hover,#allWalks:focus-visible { text-decoration:underline; }
 #walkStrip { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:16px 12px; }
 #walkStrip button { display:grid; grid-template-columns:minmax(0,1fr); align-content:start; gap:8px; font-size:13px; line-height:1.32; text-align:left; }
 #walkStrip .thumb { width:100%; height:auto; aspect-ratio:3/2; object-fit:contain; background:#1a1a1e; border-radius:4px; }
-#walkStrip button:hover,#roomName:hover { color:var(--ui-accent); }
+#walkStrip small { margin-top:-5px; color:#cbb796; font-size:.92em; letter-spacing:.035em; }
+#walkStrip button:hover { color:var(--ui-accent); }
 #guide .guideActions #guideWalks { flex:1.45; background:#373d43; border-color:#758293; color:var(--ink); }
 #guide .guideActions #guideWalks:hover { background:#454c53; }
 @media(max-width:630px){
@@ -1575,4 +1815,58 @@ html:has(body.scrollRoom)::-webkit-scrollbar { display: none; }
 }
 @media (max-width:360px) and (pointer:fine) {
   #walkControls { transform:scale(.64); max-width:calc((100% - 96px) / .64); }
+}
+
+/* Between Two Exposures uses the Index's pause, focus trap and scroll area. */
+#pairIndex {
+  display:flex; align-items:center; justify-content:space-between; text-align:left;
+  gap:12px; width:100%; min-height:56px; border-bottom:1px solid #b5c1cb38;
+  font-size:clamp(17px,3vw,22px);
+}
+#pairIndex span { color:var(--ui-accent); white-space:nowrap; font-size:15px; }
+#pairIndex:hover span { text-decoration:underline; }
+#index.paired { background:#17191c; }
+#index.paired > :not(#pairs) { display:none; }
+#pairs {
+  width:min(100%,1740px); margin:auto; min-height:100%;
+  padding:max(16px,env(safe-area-inset-top)) max(4vw,env(safe-area-inset-right)) max(20px,env(safe-area-inset-bottom)) max(4vw,env(safe-area-inset-left));
+  display:flex; flex-direction:column; align-items:stretch;
+}
+#pairs .row { justify-content:space-between; }
+#pairsTitle { margin:0; color:#eceae5; font-size:clamp(20px,3vw,36px); letter-spacing:.025em; font-weight:500; }
+#pairPlaces {
+  display:flex; gap:clamp(18px,4vw,64px); border-bottom:1px solid #ffffff28;
+  margin:14px 0 clamp(20px,4vh,54px);
+}
+#pairPlaces button { min-height:44px; font-size:clamp(16px,1.4vw,20px); color:var(--ui-muted); border-bottom:2px solid transparent; }
+#pairPlaces [aria-pressed=true] { color:#fff; border-bottom-color:currentColor; }
+#pairPrints {
+  display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:clamp(18px,3vw,60px);
+  margin:auto 0;
+}
+#pairPrints figure { min-width:0; margin:0; text-align:center; }
+#pairPrints figure > button:first-child { display:block; width:100%; height:clamp(160px,min(32vw,100dvh - 346px),680px); cursor:zoom-in; }
+#pairPrints canvas { display:block; width:100%; height:100%; object-fit:contain; }
+#pairPrints figcaption { margin-top:16px; font-size:clamp(16px,1.6vw,24px); color:#eceae5; }
+#pairPrints strong { font-weight:500; }
+#pairPrints span { font-size:.85em; color:var(--ui-muted); white-space:nowrap; margin-left:12px; }
+#pairPrints figure > button:last-child { min-height:44px; font-size:17px; padding:0 12px; color:#b7d0df; }
+#pairPrints button:last-child:hover,#pairPlaces button:hover { color:white; text-decoration:underline; }
+#pairStory { margin:clamp(16px,4vh,52px) auto 0; max-width:68ch; text-align:center; text-wrap:balance; line-height:1.5; font-size:clamp(16px,1.3vw,20px); }
+@media(max-width:660px) and (orientation:portrait) {
+  #pairs { padding-block:12px; }
+  #pairPlaces { display:grid; grid-template-columns:auto auto; gap:0 10px; margin:8px 0 16px; }
+  #pairPrints { grid-template-columns:auto; gap:14px; }
+  #pairPrints figure > button:first-child { height:clamp(150px,min(62vw,50dvh - 214px),330px); }
+  #pairPrints figcaption { margin-top:6px; }
+  #pairStory { margin-top:8px; }
+}
+@media(max-height:560px) and (orientation:landscape) {
+  #pairs { padding-block:4px 8px; }
+  #pairsTitle { font-size:20px; }
+  #pairPlaces { margin:0 0 8px; justify-content:space-between; gap:4px; }
+  #pairPlaces button { min-height:36px; font-size:15px; }
+  #pairPrints figure > button:first-child { height:max(116px,100dvh - 232px); }
+  #pairPrints figcaption { margin-top:4px; font-size:16px; }
+  #pairStory { margin-top:0; line-height:1.3; font-size:15px; }
 }

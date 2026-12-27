@@ -36,7 +36,7 @@ function hideTip(){
  setTimeout(()=>{tip.hidden=true},360)
 }
 function checkOrientation(){
- if(location.hash||!player.ready||!walking||dismissed||!tip.hidden)return
+ if((location.hash&&!MuseumVisit.embedded)||!player.ready||!walking||dismissed||!tip.hidden)return
  tip.querySelector('span').textContent=(coarse?'Double-tap':'Double-click')+' the wall to walk to the overlook.'
  tip.hidden=false
  tipTimer=setTimeout(hideTip,5600)
@@ -53,8 +53,11 @@ function cameraSetup(){
  const travel=max(hypot(x,d),turn*5,max(0,-Math.log(zoom))*4)
  // Finish the print fade even after a short step.
  const now=performance.now()
- if(travel>.04&&!state.departure)state.departure=now
- const fade=state.departure?sm(0,560,now-state.departure):0
+ if(travel>.04&&!state.departure){
+  state.departure=now
+  if(walking&&!Object.hasOwn(stations,location.hash.slice(1)))player.moment('away')
+ }
+ const fade=!state.departure?0:player.motionEnabled?sm(0,560,now-state.departure):1
  if(state.departure&&fade<1)dirty=max(dirty,2)
  const walk=max(vh*.52,min(vw*.78,vh*1.095))
  const {scale,free}=MuseumVisit.frameLens(vw,vh,FW,FH,walk/F,CX,hypot(x,d))
@@ -77,12 +80,13 @@ function size(){
  dirty=3;cameraSetup()
 }
 function clearMotion(){keys.clear();player.showKeys();vel=[0,0];player.navigation.reset();go=null;dirty=2}
-function interrupt(){hideTip();if(go)vel=[0,0];go=null;player.message('');dirty=2}
-function enter(){
+function interrupt(){body.classList.remove('exposure');hideTip();if(go)vel=[0,0];go=null;player.message('');dirty=2}
+function enter(initial=false){
  if(player.failed){player.showError();return}
  if(!player.ready){player.want='walk';return}
  if(walking)return
  clearMotion();player.toggleClean(false);walking=true;state=originalPose()
+ if(!Object.hasOwn(stations,location.hash.slice(1)))player.moment(initial&&MuseumVisit.embedded?'arrival':'ready')
  body.classList.add('walk')
  size();draw();walkStart=performance.now();prevDraw=0
  can.focus({preventScroll:true})
@@ -92,11 +96,12 @@ window.addEventListener('hashchange',()=>{
  clearMotion();state=originalPose();checkOrientation()
 })
 function home(){
- if(location.hash)history.replaceState(null,'',location.pathname)
+ if(location.hash&&!MuseumVisit.embedded)history.replaceState(null,'',location.pathname)
 
  hideTip()
  if(info.open)info.close()
  player.want=false;walking=false;clearMotion();player.toggleClean(false);state=originalPose()
+ player.moment('print')
  body.classList.remove('walk','opening')
  checkOrientation()
  $('dist').textContent='Camera position'
@@ -220,9 +225,9 @@ function animate(t){
  let dt=clamp((t-clock)*.001,0,.06);clock=t
  if(!player.ready||!walking||info.open||document.hidden)return
  player.navigation.step(dt,t);step(dt)
- if(MuseumVisit.motionEnabled)time.value+=dt
+ if(player.motionEnabled)time.value+=dt
  let moving=dirty>0
- if(!moving&&(!MuseumVisit.motionEnabled||t-prevDraw<44))return
+ if(!moving&&(!player.motionEnabled||t-prevDraw<44))return
  if(moving&&t>walkStart+1800&&dt>0){
  dtAvg=mix(dtAvg||dt,dt,.045)
  if(dtAvg>.027&&quality>.68&&t-mp>3500){mp=t;quality*=.88;size();dtAvg=.018}}

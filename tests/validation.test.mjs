@@ -29,14 +29,13 @@ test('the opening camera must face the doorway from In Passing', () => {
   assert.throws(()=>checkGallery(catalog,load), /Opening sightline/);
 });
 
-test('a side-bay shortcut must glide to its own print', () => {
-  const load = replaceIn('gallery/museum.js','if (inGallery()) approach(p.slot, true)',
-    'if (inGallery()) approach(interactive.prints[0].slot, true)');
+test('each distributed walk shortcut must glide to its own print', () => {
+  const load = replaceIn('gallery/museum.js','approach(p.slot, true);','approach(65, true);');
   assert.throws(()=>checkGallery(catalog,load), /Approach to print/);
 });
 
-test('the Index keeps the main-wall walk shortcuts after the six side bays in wall order', () => {
-  const load = replaceIn('gallery/museum.js', '...interactive.prints, ...mainWalks', '...interactive.prints');
+test('the Index keeps the walk shortcuts in wall order', () => {
+  const load = replaceIn('gallery/museum.js', 'for (const p of mainWalks)', 'for (const p of mainWalks.reverse())');
   assert.throws(()=>checkGallery(catalog,load), /Index walk order/);
 });
 
@@ -61,6 +60,33 @@ test('Pantheon requires the renderer import even with its module preloaded', () 
   assert.throws(()=>checkPage(page,missing(page),paths),/missing\.js/);
   const preloadOnly = replaceIn(page, "import('./spark-walk.js", "Promise.resolve('./spark-walk.js");
   assert.throws(()=>checkPage(page,preloadOnly(page),paths),/missing dynamic import/);
+});
+
+test('living prints use existing, unique print numbers and canonical film paths outside walks', () => {
+  const collection = {prints:[{id:1},{id:2},{id:3}],walks:[{print:2}]};
+  const film = 'gallery/motion/01-first-light.mp4', other = 'gallery/motion/03-fog.mp4';
+  const player = 'gallery/living-prints.js', museum = 'gallery/museum.js';
+  const script = path => '<script src="'+path+'?v=1"></script>';
+  const scripts = script(player)+script(museum);
+  const video = (id,src) => '<video data-print="'+id+'" src="'+src+'"></video>';
+  const template = entries => '<template id="livingPrints">'+entries+'</template>';
+  const check = (html,assets) => checkPage('index.html',html,new Set([player,museum,...assets]),collection);
+  const entry = video(1,film);
+  check(template('')+scripts,[]);
+  check(template(entry+video(3,other))+scripts,[film,other]);
+  assert.throws(()=>check(scripts,[]),/one #livingPrints template/);
+  assert.throws(()=>check(template('')+template('')+scripts,[]),/one #livingPrints template/);
+  assert.throws(()=>check(template(entry+entry)+scripts,[film]),/Duplicate living print/);
+  assert.throws(()=>check(template(video(4,film))+scripts,[film]),/Unknown living print/);
+  assert.throws(()=>check(template(video(2,film))+scripts,[film]),/already has a walk/);
+  for (const path of [other,'/'+film,'./'+film,film+'?v=2','gallery/motion/01-bad--slug.mp4']) {
+    assert.throws(()=>check(template(video(1,path))+scripts,[path.split('?')[0],film]),/Invalid film path/);
+  }
+  assert.throws(()=>check(template(entry)+scripts,[]),/missing or incorrect capitalization/);
+  assert.throws(()=>check(template('<!--'+entry+'-->')+scripts,[film]),/Orphan film/);
+  assert.throws(()=>check(scripts+template(entry),[film]),/loading order/);
+  assert.throws(()=>check(template(entry)+script(museum)+script(player),[film]),/loading order/);
+  assert.throws(()=>check(template(entry)+script(museum),[film]),/living-prints\.js/);
 });
 
 test('Pantheon disk branch requests print 42 and offers the online walk without starting a renderer', async () => {

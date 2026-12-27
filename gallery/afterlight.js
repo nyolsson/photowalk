@@ -3,7 +3,7 @@
 window.humanGeometry = (() => {
   const roof={x:5200,z:11268,span:2850,width:482,drift:568,taper:.58,
     height:1400,rise:134,inset:307,splay:134};
-  const seats={centres:[[2770,10770],[6940,11300]],rx:628,rz:92,top:94,slab:27,
+  const seats={centres:[[2510,11480],[7320,10280]],rx:628,rz:92,top:94,slab:27,
     inset:128,footX:40,footZ:58};
   const {sin,cos,sqrt}=Math;
   const axis=x=>roof.z+roof.drift*(x-roof.x)/roof.span;
@@ -12,36 +12,26 @@ window.humanGeometry = (() => {
     return (roof.width-h*roof.splay)*(1-roof.taper*t)*sqrt(Math.max(0,1-t*t));
   }
 
-  // Start, reach, radius, half-angle, roll and skew. Each leaf occupies
-  // its own radius about the spine, leaving air between overlapping curls.
+  // Keep a short run of glass high inside the opening. Mounting points
+  // belong to their sheet so the rig always follows the same curve.
+  const glassHeight=1090;
   const leaves=[
-    [2110,2040,409,1.18,.052,-.19], [2340,1990,379,1.19,-.205,.13],
-    [2580,1870,368,1.51,-.335,-.06], [2920,1710,365,1.04,-.71,.17],
-    [3260,1590,331,1.02,-.33,-.07], [3610,1480,311,1.25,-.72,.28],
-    [3990,1410,349,1.36,.91,-.15], [4530,1320,312,1.28,-.21,.07],
-    [5070,1170,288,1.27,.49,-.18], [5660,1070,278,1.24,1.28,.32],
-    [6330,931,228,1.22,.08,-.20], [7010,801,199,1.21,-.26,.25],
-    [7870,618,174,1.05,-.88,-.14], [8700,395,132,.93,-.72,.12]
+    {x:3480,length:1250,radius:184,roll:.03, pins:[[.05,.38,-1],[.03,.75,1],[.56,.84,-1]]},
+    {x:4290,length:1190,radius:166,roll:-.2, pins:[[.03,.16,-1],[.05,.91,1],[.56,.84,1]]},
+    {x:5110,length:1080,radius:153,roll:.18, pins:[[.03,.12,-1],[.05,.85,1],[.56,.17,-1]],amber:.65},
+    {x:5880,length:920,radius:132,roll:.12, pins:[[.03,.12,1],[.05,.86,-1],[.56,.14,1]]}
   ];
   function point(i,u,v) {
-    const [start,length,radius,arc,roll,skew]=leaves[i];
-    const x=start+length*u, d=x-2110;
+    const {x:start,length,radius,roll}=leaves[i];
+    const x=start+length*u, d=x-leaves[0].x;
     const flare=(1-u)*(1-Math.exp(-7.2*u));
-    const a=d*(.00076+.000000058*d)+roll+(v-.5)*2*arc+u*(.42+skew)+
-            flare*(1.12-1.46*v+skew)*(i<6?1:.47);
-    const r=radius*(.018+.982*(1-u)*(1-u*.29));
-    const bend=(d-570)/488, dip=119*Math.exp(-bend*bend);
-    const y=948+34*sin(d*.00251)+22*sin(d*.00154)-54*sin(d*.0004)-.014*d-dip;
-    const z=axis(x)-180+.000019*d*d-.058*d-55*sin(.00155*d);
-    // Draw the lower lip back toward the visitor while keeping all
-    // overlapping surfaces in the same cross-section.
-    const height=y+r*sin(a);
-    const lip=Math.max(0,884-height);
-    return [x,height,z-r*cos(a)+.00163*lip*lip];
+    const a=d*.001+roll+(v-.5)*2+.42*u+flare*(.84-1.1*v);
+    const r=radius*(.045+.955*(1-u)*(1-u*.29));
+    const y=glassHeight+34*sin(d*.00251)+22*sin(d*.00154);
+    return [x,y+r*sin(a),axis(x)-r*cos(a)];
   }
-  return {roof,seats,axis,rim,leaves,point};
+  return {roof,seats,axis,rim,leaves,point,glassHeight};
 })();
-
 
 window.buildAfterlight = function (api) {
   const {room,obstacle,block,rod,triangle,vert,scale,add} = api;
@@ -58,32 +48,22 @@ window.buildAfterlight = function (api) {
   }
   function foyer() {
     room(3);
-    const {left:x,end,foyer:{front:z,height:H,fold,table,displays},salon,displaySizes,
+    const {left:x,end,foyer:{front:z,height:H,fold,table,displays},salon,
       face,flat,east,south,north,lamp}=api;
     const depth=end-z, mid=(end+z)/2, w=2*x;
     const coal='#242122', iron='#211e20', paper='#fff8e7';
 
     // A mounted silver print leaves the plaster visible on all four sides.
-    face([x,H/2,end],north,w,H,'#635b52',3).occludes=true;
+    face([x,H/2,end],north,w,H,'#415455',3).occludes=true;
     block([x,425,end-10],1360,628,20,iron,25);
     face([x,425,end-20.5],north,1334,602,paper);
     face([x,425,end-21],north,1220,500,paper,14);
-    face([x,(H+740)/2,z],south,840,H-740,'#392f2b',3).occludes=true;
+    face([x,(H+740)/2,z],south,840,H-740,'#303d3e',3).occludes=true;
     flat([x,H,mid],w,depth,false,'#837970',3);
     for (const s of [-1,1]) {
       const side=x+s*x;
       const n=scale(east,-s);
-      face([side,H/2,mid],n,depth,H,'#645c53',3,0,s).occludes=true;
-      // Two pairs of working prints, each under one mat. Reuse the preview
-      // atlas and its original aspect ratios without adding catalogue stops.
-      block([side-s*8,390,mid],842,362,16,iron,25,0,n);
-      face([side-s*16.5,390,mid],n,818,338,paper);
-      const pair=s<0?[53,67]:[41,2];
-      pair.forEach((number,i)=>{
-        const [pw,ph]=displaySizes[number-1], k=Math.min(360/pw,250/ph);
-        const print=face([side-s*17,390,mid+s*(i-.5)*388],n,pw*k,ph*k,paper,16);
-        print.index=number-1;
-      });
+      face([side,H/2,mid],n,depth,H,'#40595b',3).occludes=true;
       block([side-s*4,8,mid],8,16,depth,black);
       block([side-s*4,17,mid],8,2,depth,bronze,27);
       block([x+s*810,8,z+4],780,16,8,iron);
@@ -169,7 +149,7 @@ window.buildAfterlight = function (api) {
 
   function geometry() {
     room(2);
-    const {roof:r,seats,point,axis,rim}=window.humanGeometry;
+    const {roof:r,seats,leaves,point,axis,rim}=window.humanGeometry;
     const {flat}=api;
     const {height:H,rise}=r;
     const ceiling='#272423', lower=r.x-r.span, upper=r.x+r.span;
@@ -249,26 +229,7 @@ window.buildAfterlight = function (api) {
       rod(add(p,normal,-7),add(p,normal,7),11.4,bronze,64,12);
       rod(add(p,normal,-8),add(p,normal,8),5.2,gunmetal,64,8);
     }
-    // Each row follows one rolled sheet. Place the clamps in its (u,v)
-    // coordinates and select a side of the bronze where the nearest side
-    // would route the wire through a neighbouring curl.
-    const hangers=[
-      [[.012,.975], [.38,.95,1]],
-      [[.012,.975], [.44,.94,1]],
-      [[.012,.975], [.62,.70,1]],
-      [[.012,.975], [.46,.93,1]],
-      [[.012,.975,1],[.012,.55,-1],[.32,.93,1]],
-      [[.012,.905,1],[.012,.515,-1],[.62,.205,-1]],
-      [[.012,.135,-1],[.012,.525,1],[.68,.06,-1]],
-      [[.012,.31,-1],[.012,.70,1],[.62,.07,-1]],
-      [[.012,.03,-1],[.012,.42,1],[.62,.07,-1]],
-      [[.012,.975,-1],[.012,.585,1],[.62,.91,-1]],
-      [[.012,.03,1],[.012,.42,-1],[.62,.91,-1]],
-      [[.012,.975],[.62,.90]],
-      [[.022,.95],[.62,.84]],
-      [[.04,.93],[.62,.66]]
-    ];
-    hangers.forEach((pins,i)=>{
+    leaves.forEach(({pins},i)=>{
       for(const [u,v,side] of pins)pin(i,u,v,side);
     });
   }
@@ -299,9 +260,13 @@ window.foldedGold = (() => {
     [7610,8000,7380,[-37,-64,-117,-145,-152,-110,-46,-25,1,39,88,127,111,93,58,25]],
     [9320,9320,9320,[0,0]]
   ];
+  // A solid freestanding niche. The mat is behind the lip and the entire
+  // fixture is walkable on all four sides, including the quiet north aisle.
+  const fixture={x:4800,z:1910,rx:1390,rz:265,half:542,sill:20,head:709,height:859,recess:80};
+  const pause={x:fixture.x,z:3660,yaw:0,pitch:.065};
   const benches = [
-    {x:1690,z:2230,half:489,r:92},
-    {x:7910,z:1730,half:465,r:92}
+    {x:2040,z:2000,half:489,r:92},
+    {x:7560,z:2000,half:489,r:92}
   ];
   const top=96, foot=16, footInset=.74, footWidth=1.65, footDepth=108, steps=128;
   // Interpolate the silhouettes across the hall. Preserve the apex of the
@@ -323,8 +288,34 @@ window.foldedGold = (() => {
     depth+=2.1*sin(83*t+row*2)+1.4*sin(153*t+row)+.9*sin(206*t-row*5);
     return [end+(x-end-.82*depth+drift)*fade,1400+depth*shoulder*shoulder*(3-2*shoulder),260+3480*t];
   }
-  function build({room,flat,triangle,obstacle,block}) {
+  function build({room,flat,triangle,obstacle,block,face,south,east,scale,displayTrim}) {
     room(0);
+    const {x,z,rx,rz,half,sill,head,height,recess}=fixture;
+    const shell='#444555', bronze='#aa8557', front=z+rz, back=front-recess;
+    function plane(c,n,w,h,color,finish=0) {
+      face(c,n,w,h,color,24,0,finish).occludes=true;
+    }
+    obstacle(x,z,rx,rz);
+    // The Bixby pair uses the same light and mat shadows as the diagonal walls.
+    const north=scale(south,-1);
+    face([x,height/2,z-rz],north,2*rx,height,'#776970',53).occludes=true;
+    plane([x,(height+head)/2,front],south,2*rx,height-head,shell);
+    plane([x,sill/2,front],south,2*rx,sill,shell);
+    plane([x,(head+sill)/2,back],south,2*half,head-sill,'#242430',2);
+    for(const s of [-1,1]){
+      plane([x+s*rx,height/2,z],scale(east,s),2*rz,height,shell);
+      plane([x+s*(rx+half)/2,(head+sill)/2,front],south,rx-half,head-sill,shell);
+      plane([x+s*half,(head+sill)/2,front-recess/2],scale(east,-s),recess,head-sill,'#978271',1);
+      // A fine mitred lip catches the light as the visitor rounds either end.
+      face([x+s*(half+2),(head+sill)/2,front+.3],south,4,head-sill,bronze,27);
+    }
+    for(const y of [sill-2,head+2])face([x,y,front+.3],south,2*half+8,4,bronze,27);
+    displayTrim({x,z,n:south,width:2*rx,depth:2*rz,height,base:14,edge:24,cap:16,
+      finish:'#4d4143',bevel:'#957653',joint:'#25212c'});
+    block([x,7,z],2*rx+8,14,2*rz+8,'#28252e',26);
+    flat([x,head,front-recess/2],2*half,recess,false,bronze,27);
+    flat([x,sill,front-recess/2],2*half,recess,true,bronze,27);
+    flat([x,head-.4,front-12],2*half-12,5,false,'#edbc86',5);
     const lime='#a06175';
     // The tracks sit in a level reveal. At the south parapet it continues
     // over the partition to meet the next hall at the original ceiling height.
@@ -380,12 +371,14 @@ window.foldedGold = (() => {
         if(i)strip(row,prev,21,lime,j+1);
       });
     }
-    function carve({x,z,half,r}) {
+    function carve({x,z,half,r,across=false}) {
       // A shallow saddle along the length, easing into two river-worn ends.
       // Sweep the perimeter through the bevel and across the seat.
-      obstacle(x,z,r,half);
+      obstacle(x,z,across?half:r,across?r:half);
       for(const sign of [-1,1]){
-        block([x,foot/2,z+sign*half*footInset],r*footWidth,foot,footDepth,'#49362d',23);
+        const d=sign*half*footInset;
+        if(across) block([x+d,foot/2,z],footDepth,foot,r*footWidth,'#49362d',23);
+        else block([x,foot/2,z+d],r*footWidth,foot,footDepth,'#49362d',23);
       }
       const stone='#d0c5b4';
       function loop(y,inset,angle) {
@@ -397,8 +390,9 @@ window.foldedGold = (() => {
           const dy=sin(angle),dz=nz*cos(angle)-dy*(20*t-5)/half;
           const length=Math.hypot(nx*cos(angle),dy,dz);
           for(const side of [-1,1]){
-            const pos=[x+side*u*radius,h,z+v];
-            const n=[side*nx*cos(angle)/length,dy/length,dz/length];
+            const dx=side*u*radius, normalX=side*nx*cos(angle)/length;
+            const pos=across ? [x+v,h,z-dx] : [x+dx,h,z+v];
+            const n=across ? [dz/length,dy/length,-normalX] : [normalX,dy/length,dz/length];
             (side===1?east:west).push({pos,n});
           }
         }
@@ -457,7 +451,7 @@ window.foldedGold = (() => {
   function shader(){
     return `
 uniform vec2 goldOrigin;
-const vec4 goldSeats[2]=vec4[2](${benches.map(s=>'vec4('+[s.x,s.z,s.r,s.half].join(',')+')').join(',')});
+const vec4 goldSeats[2]=vec4[2](${benches.map(s=>'vec4('+[s.x,s.z,s.across?s.half:s.r,s.across?s.r:s.half].join(',')+')').join(',')});
 vec2 goldSlope(){
  return mix(vec2(.12,.08),vec2(.62*sunAngle.x,.10-.38*sunAngle.y),smoothstep(0.,.25,sunAngle.z));
 }
@@ -478,22 +472,38 @@ vec3 goldLight(){
  return apricot*bounce*.345+
     (vec3(.185,.179,.192)+mix(vec3(.42,.225,.16),vec3(.36,.31,.27),day)*sky)*day;
 }
-vec3 goldFloor(vec3 stone,vec3 reflected,float gloss,float seam){
+vec3 goldFloor(vec3 stone,vec3 reflected,float gloss){
  float ao=1.;
+ vec2 local=P.xz-vec2(${fixture.x}.,${fixture.z}.);
+ if(abs(local.x)<${fixture.rx+800}. && abs(local.y)<${fixture.rz+760}.){
+   vec2 span=vec2(${fixture.rx}.,${fixture.rz}.);
+   float base=boxDistance(local,span);
+   float shade=boxDistance(local-goldSlope()*${fixture.height}.,span);
+   ao*=contact(base)*(.70+.30*smoothstep(-30.,485.,base));
+   ao*=1.-(.22+.06*sunAngle.z)*(1.-smoothstep(-80.,126.,shade));
+   ao*=1.-.24*exp(-max(0.,base)/52.);
+ }
  vec2 offset=goldSlope()*${top}.;
  for(int i=0;i<2;i++){
    vec4 seat=goldSeats[i];
    vec2 p=P.xz-seat.xy;
    float gap=boxDistance(p,seat.zw-44.)-44.;
    float castGap=boxDistance(p-offset,seat.zw-44.)-44.;
-   float foot=boxDistance(abs(p)-vec2(0.,${footInset}*seat.w),vec2(${footWidth/2}*seat.z,${footDepth/2}.));
+   vec2 local=seat.z>seat.w?p.yx:p;
+   float foot=boxDistance(abs(local)-vec2(0.,${footInset}*max(seat.z,seat.w)),vec2(${footWidth/2}*min(seat.z,seat.w),${footDepth/2}.));
    ao*=1.-.425*exp(-max(gap,0.)/39.)-.15*exp(-max(gap,0.)/145.);
    ao*=1.-.55*exp(-max(foot,0.)/14.);
    ao*=1.-.33*sunAngle.z*(1.-smoothstep(-10.,28.,castGap));
  }
- vec3 fill=vec3(.487,.447,.497)+goldLight();
- vec3 col=mix(stone*fill,reflected,gloss*1.16);
- col+=pow(reflected,vec3(3.))*.19*(1.-seam);
+ // Short pools at either end of the stone, a soft glow below Half Dome
+ // and two overlapping pools along the north side beneath the bridge pair.
+ vec2 crossing=abs(local)-vec2(${fixture.rx}.,${fixture.rz}.);
+ float lens=poolAt((crossing-vec2(130.,-92.))/vec2(416.,498.));
+ float slip=poolAt((vec2(abs(local.x),local.y)-vec2(622.,-${fixture.rz+195}.))/vec2(841.,377.));
+ float frame=poolAt((local-vec2(0.,${fixture.rz+190}.))/vec2(790.,398.));
+ vec3 fill=vec3(.391,.368,.415)+goldLight();
+ fill+=vec3(1.,.492,.174)*(.45*lens+.19*slip+.21*frame);
+ vec3 col=mix(stone*fill,reflected,gloss*(1.28+.49*lens));
  return col*ao*mix(1.,contact(1.7*hallFloorGap()),.81);
 }
 // Broken edges of overlapping trowel passes, lit from the cove side.
@@ -547,11 +557,46 @@ vec3 goldFinish(int type) {
      tone*=.97+.048*facing+.04*pool-.053*exp(-back/25.)*strength;
    }
    tone*=.934+.066*day+.043*side+limeRelief(P);
-   return tone*mix(.82,1.,wash)*contact(border);
+   // Dim only the folded plaster, retaining the warm edge of each ridge.
+   return .60*tone*mix(.82,1.,wash)*contact(border);
  }
  vec3 n=normalize(N);
  vec3 v=normalize(vec3(eyePos.x,eyePos.y*mirror,eyePos.z)-P);
  vec3 light=goldLight();
+ if(type==24){
+   vec2 arch=abs(P.xz-vec2(${fixture.x}.,${fixture.z}.));
+   float grit=texture(carving,P/94.).g-.5;
+   float mineral=texture(carving,P/586.).r-.5;
+   float tone=.68+.19*n.y+.065*n.z-.07*n.x+.18*grit+.10*mineral;
+   if(M.y>0.){
+     float cover=${fixture.head}.-P.y;
+     float side=${fixture.half}.-arch.x;
+     tone*=.74+.26*smoothstep(${fixture.rz-fixture.recess-1}.,${fixture.rz}.,arch.y);
+     light+=vec3(.95,.56,.28)*exp(-cover/92.)+vec3(.22,.15,.12)*exp(-side/68.);
+     if(M.y>1.)tone*=.6+.4*smoothstep(0.,49.,min(side,min(cover,P.y-20.)));
+   }else if(n.z>.9 && arch.x>${fixture.half}.){
+     // Two overlapping ridges in low relief. A narrow brass edge picks up
+     // the cove light and fades out at the ends of the fluted stone.
+     float run=(arch.x-${fixture.half}.)/${fixture.rx-fixture.half}.;
+     float side=sign(P.x-${fixture.x}.);
+     float crest=530.-294.*run+48.*sin(run*8.+side*1.5)+29.*sin(run*17.);
+     crest-=abs(16.*sin(21.*run+side)+6.*sin(run*61.));
+     float front=183.+96.*run+38.*sin(run*11.+side)+18.*sin(run*24.);
+     float aa=max(.65,.58*fwidth(P.y-crest));
+     float nearAA=max(.65,.58*fwidth(P.y-front));
+     float rise=smoothstep(-aa,aa,crest-P.y);
+     float low=smoothstep(-nearAA,nearAA,front-P.y);
+     float rib=cos(arch.x*.170)*(1.-smoothstep(9.,29.,fwidth(P.x)));
+     float edge=smoothstep(.015,.12,run)*(1.-smoothstep(.89,.99,run))*smoothstep(22.,83.,P.y);
+     float farLine=stroke(P.y-crest,1.75,aa)*min(1.,2.5/aa)*(1.-low);
+     float nearLine=stroke(P.y-front,1.2,nearAA)*min(1.,2./nearAA);
+     tone+=edge*(rise*(.067+.078*rib)*(1.-low)-.057*low);
+     light+=vec3(.67,.36,.16)*edge*(.23*rise+.55*exp(-abs(P.y-crest)/24.))*(1.-low);
+     light+=vec3(2.1,1.24,.53)*edge*(farLine+.48*nearLine);
+   }
+   float foot=.52+.48*smoothstep(11.,15.,P.y);
+   return C*(tone+.55*light)*foot*contact(P.y);
+ }
  if(type==23)return C*(.69+.19*n.x+.55*light);
  vec3 cloud=texture(carving,P/1340.).rgb-.5;
  vec3 grain=texture(carving,P/vec3(540.,119.,908.)+cloud*.12).rgb-.5;
@@ -568,7 +613,7 @@ vec3 goldFinish(int type) {
 }
 `;
   }
-  return {build,shader,field};
+  return {build,shader,field,pause,fixture,benches};
 })();
 
 // In Passing · In Flight. Units are the same as the museum plan (200 per metre).
@@ -583,8 +628,8 @@ window.inFlight = (() => {
     {x:1110,z:5990,rx:523,rz:328,bank:302,bow:42,flare:.51}
   ];
   const seats = [
-    {x:3650,z:7060,half:374,r:111},
-    {x:1770,z:5860,half:341,r:105}
+    {x:2190,z:5660,half:341,r:105},
+    {x:4110,z:7220,half:341,r:105}
   ];
   // Control sections from tip to tip: Z, X, elevation, half chord, rise of
   // the leading edge and camber. The two edges turn independently, so one
@@ -845,7 +890,7 @@ vec3 flightStone(vec3 stone,vec3 reflected,float gloss,float seam){
  vec3 fill=mix(vec3(.44,.412,.423),vec3(.89,.775,.691),sunAngle.z);
  fill+=vec3(.113,.086,.071)*wash;
  float beam=flightBeam(P)*shadow;
- vec3 col=mix(stone*fill,reflected,gloss*1.14)+.067*reflected*reflected;
+ vec3 col=mix(stone*fill,reflected,gloss*1.14);
  col+=stone*sunColour()*beam*(.763-.196*seam);
  return col*ambient*mix(1.,contact(1.7*hallFloorGap()),.74);
 }

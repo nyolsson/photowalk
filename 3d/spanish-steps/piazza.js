@@ -656,20 +656,24 @@ function scalinata(){
    return v(x+rad*sin(a),y,d+rad*cos(a),s,t,[.79*l,.395*l,.285*l])
   })
   const [u,cy,rx,ry]=flowers[k],w=cy+239,tilt=rand()*.58-.29,phase=rand()*6.28,tint=rand()*.24,fall=rand()*.18
+  // Alternate spreading and upright crowns. The flower trusses follow
+  // the same lean as the foliage, leaving the pots seated on each tread.
+  const span=r*(.93+.16*cos(phase)),rise=r*(.95-.17*cos(phase)),lean=r*.72*tilt
+  const crown=(sx,sy,sz,tx,ty,light)=>v(x+span*sx+lean*(sy+.45),b+h+r*.23+rise*sy,d+r*sz,tx,ty,light)
   grid('leaf',16,8,(s,t)=>{
    let a=s*TAU+tilt,e=t*PI
    let m=.958+.046*sin(5*a+phase+2*e)+.045*cos(9*a+5*e+phase)+.041*sin(e*11+3*a)
    const sx=sin(e)*sin(a),y=cos(e),z=-cos(a)*sin(e)
    const l=.88+.39*y-.02*z+.061*sin(a*6+e*3)
-   return v(x+sx*r*m,b+h+r*(.23+.69*y*m),d+z*r*.91*m,u+rx*(sx+.3*z),w-ry*(y+.14*z),[l,l*(.83+tint),l*(.87+fall)])
+   return crown(sx*m,.69*y*m,z*.91*m,u+rx*(sx+.3*z),w-ry*(y+.14*z),[l,l*(.83+tint),l*(.87+fall)])
   })
   // Irregular protruding flower trusses, shaded underneath the leaves.
   for(let i=0;i<32;i++){
-    let a=i*2.39996+phase,e=.27+1.72*rand(),r1=r*(.112+.19*rand())
+    let a=i*2.39996+phase,e=.27+1.72*rand(),r1=.112+.19*rand()
     const sx=cos(a)*sin(e),sy=cos(e),sz=sin(a)*sin(e)
-    const px=x+r*sx*.9,py=b+h+r*(.23+sy*.669),pd=d+r*sz*.839
+    const px=sx*.9,py=sy*.669,pd=sz*.839
     let l=.97+sy*.32-rand()*.14,ax=u+(rand()-.5)*rx*.51,ay=w+(rand()-.5)*ry*.51
-    let point=(c,y,z)=>v(px+c*r1,py+y*r1*.79,pd+z*r1,ax+rx*.58*(c+.24*z),ay-ry*.62*(y+.31*z),[l*(1+.24*y),l*(.87+tint+.2*y),l*(.93+.2*y)])
+    let point=(c,y,z)=>crown(px+c*r1,py+y*r1*.79,pd+z*r1,ax+rx*.58*(c+.24*z),ay-ry*.62*(y+.31*z),[l*(1+.24*y),l*(.87+tint+.2*y),l*(.93+.2*y)])
     const face=point(0,.21,-.82),back=point(0,-.13,.85)
     for(let j=0;j<5;j++){
      let f=j*TAU/5+a,g=f+TAU/5

@@ -7,10 +7,12 @@ const press = {code:'KeyR',key:'r',target:{}};
 const noop = () => {};
 test('R levels the museum camera in place and cancels a pending glide', () => {
   const src = read('gallery/museum.js');
-  const ctx = {window:{}, visit:{}, shortcuts:()=>false, showPressedKey:noop,
+  let cleared = false;
+  const ctx = {window:{}, visit:{}, shortcuts:()=>false, showPressedKey:noop, clearHover(){ cleared = true; },
     navigation:{reset:noop}, schedule:noop, x:4300,z:6200,yaw:1.12,pitch:.3,galleryZoom:2,route:[{}]};
   runInNewContext(src.slice(src.indexOf('window.onkeydown ='),src.indexOf('window.onkeyup =')),ctx);
   ctx.window.onkeydown(press);
+  assert(cleared,'resetting the camera must clear the old hover target');
   assert.deepEqual([ctx.x,ctx.z,ctx.yaw,ctx.pitch,ctx.galleryZoom,ctx.route.length],[4300,6200,1.12,0,1,0]);
 });
 

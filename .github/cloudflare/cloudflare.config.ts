@@ -24,7 +24,7 @@ export default defineConfig({
     // Let the CDN serve styles, libraries and navigation without a Worker call.
     assets: {
       runWorkerFirst: [
-        "/", "/index.html", "/robots.txt", "/counts", "/gallery/prints/*",
+        "/", "/index.html", "/robots.txt", "/counts", "/gallery/prints/*", "/gallery/motion/*",
         ...galleryPhotoPacks, "/gallery/collection.js", "/films/*"
       ]
     },

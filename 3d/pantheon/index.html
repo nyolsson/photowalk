@@ -17,7 +17,7 @@
 <style>#loading{position:fixed;inset:45% 0 auto;text-align:center}.loaded #loading,body:has(#notice[style*="block"]) #loading{display:none}</style>
 <script type="importmap">{"imports":{"three":"../../vendor/three-bridge.mjs","three/addons/postprocessing/Pass.js":"../../vendor/Pass.js","@sparkjsdev/spark":"../../vendor/spark.js"}}</script>
 <link rel="preload" href="../../vendor/three.min.js?v=188" as="script">
-<link rel="modulepreload" href="spark-walk.js?v=frame5">
+<link rel="modulepreload" href="spark-walk.js?v=frame6">
 <link rel="preload" href="camera/calibration.json" as="fetch" crossorigin>
 <link rel="preload" href="assets/maps.json" as="fetch" crossorigin>
 <link rel="preload" href="blender/columns.bin" as="fetch" crossorigin>
@@ -100,7 +100,7 @@
 <script src="../../portals/print-view.js?v=2"></script>
 <script src="../../portals/navigation.js?v=5"></script>
 <script src="../../gallery/art.js?v=2"></script>
-<script src="../../portals/inside.js?v=14" data-print="42"></script>
+<script src="../../portals/inside.js?v=15" data-print="42"></script>
 <script src="../../vendor/three.min.js?v=188"></script>
 <script src="../../portals/geometry.js?v=1"></script>
 <script src="../../portals/piazza.js?v=dawn1"></script>
@@ -122,7 +122,7 @@
     print.onload = () => MuseumArt.url(number - 1).then(WalkMaps.showPrint)
     document.head.append(print)
   } else {
-    import('./spark-walk.js?v=frame5').catch(error => {
+    import('./spark-walk.js?v=frame6').catch(error => {
       console.error(error)
       document.getElementById('loading').textContent = 'The piazza could not load. Refresh to try again.'
       if (MuseumVisit.embedded) parent.postMessage({museumVisit:'failed'}, location.origin)

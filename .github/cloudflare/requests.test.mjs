@@ -37,15 +37,15 @@ test('visitors, normal search, and link previews reach static assets', async () 
   }
 });
 
-test('search and social bots cannot fetch image packs, but visitors can', async () => {
+test('search and social bots cannot fetch photos or films, but visitors can', async () => {
   const env = { ASSETS: { fetch: req => req } };
   const policy = await (await worker.fetch(request('/robots.txt', 'Googlebot'))).text();
   for (const path of ['/gallery/materials.js', '/gallery/light-afterlight.js', '/gallery/foyer-photos.js',
-    '/gallery/foyer-art.js', '/3d/pantheon/assets/cars.webp',
+    '/gallery/foyer-art.js', '/gallery/motion/01.mp4', '/3d/pantheon/assets/cars.webp',
     '/gallery/prints/01.js', '/3d/parapet/textures.js', '/3d/keyhole/assets/entry.js', '/3d/thumbs/a.webp']) {
     assert.ok(policy.split('\n').some(line => line.startsWith('Disallow: /') && line.length > 11 &&
       new RegExp('^' + line.slice(10).replace('*', '[^/]+')).test(path)));
-    for (const agent of ['Googlebot-Image', 'Bingbot', 'facebookexternalhit', 'ChatGPT-User', 'ExampleSpider']) {
+    for (const agent of ['Googlebot-Image', 'Googlebot-Video', 'Bingbot', 'facebookexternalhit', 'ChatGPT-User', 'ExampleSpider']) {
       assert.equal((await worker.fetch(request(path + '?v=1', agent), env)).status, 403);
     }
     const req = request(path, 'Mozilla/5.0');
@@ -55,7 +55,7 @@ test('search and social bots cannot fetch image packs, but visitors can', async 
 
 test('Studio service reads work while anonymous edge requests are denied', async () => {
   const env = { ASSETS: { fetch: req => req } };
-  for (const path of ['/gallery/materials.js', '/gallery/prints/01.js', '/gallery/foyer-photos.js', '/gallery/foyer-art.js']) {
+  for (const path of ['/gallery/materials.js', '/gallery/prints/01.js', '/gallery/motion/01.mp4', '/gallery/foyer-photos.js', '/gallery/foyer-art.js']) {
     const req = new Request('https://nathanolsson.com' + path);
     assert.equal(await worker.fetch(req, env), req);
     const edge = new Request(req, {headers: {'CF-Connecting-IP': '192.0.2.1'}});
@@ -63,7 +63,16 @@ test('Studio service reads work while anonymous edge requests are denied', async
   }
 });
 
-test('a burst of print requests leaves navigation and previews available', async () => {
+test('film seeking forwards byte ranges without spending the print allowance', async () => {
+  const req = request('/gallery/motion/01.mp4?v=2', 'Mozilla/5.0 (iPhone)');
+  req.headers.set('CF-Connecting-IP', '192.0.2.10');
+  req.headers.set('Range', 'bytes=1024-');
+  const env = { ASSETS: { fetch: req => req } };
+  assert.equal(await worker.fetch(req, env), req);
+  assert.equal(req.headers.get('Range'), 'bytes=1024-');
+});
+
+test('a burst of print requests leaves navigation, previews and films available', async () => {
   const counts = new Map();
   const env = {
     ASSETS: { fetch: () => new Response('ok') },
@@ -84,6 +93,7 @@ test('a burst of print requests leaves navigation and previews available', async
   assert.equal((await open('/gallery/prints/02.js', '192.0.2.11')).status, 200);
   assert.equal((await open('/')).status, 200);
   assert.equal((await open('/gallery/collection.js')).status, 200);
+  assert.equal((await open('/gallery/motion/01.mp4')).status, 200);
   assert.equal((await open('/gallery/foyer-photos.js?v=4')).status, 200);
   assert.equal((await open('/gallery/foyer-art.js?v=2')).status, 200);
   assert.equal((await open('/3d/pantheon/assets/print.jpg')).status, 200);

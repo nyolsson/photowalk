@@ -11,6 +11,22 @@ function section(start,end) {
 }
 const plan = section('const width =','const rooms =');
 
+test('the study links equipment only to photographs with matching capture records',()=>{
+  const displays=runInNewContext(plan+'foyer.displays');
+  const {walks}=JSON.parse(read('content/catalog.json'));
+  const equipment={r5:'Canon EOS R5',ef:'EF 16–35mm f/4L',rf24:'RF 24–70mm F2.8'};
+  for (const {model,print} of displays) {
+    if (!equipment[model]) {
+      assert.equal(print,undefined,'verify a capture record before adding a reference');
+      continue;
+    }
+    const walk=walks.find(w=>w.print===print);
+    assert.ok(walk,'missing print for '+model);
+    const info=read('3d/'+walk.id+'/index.html').match(/<dl class="capture">([\s\S]*?)<\/dl>/)[1];
+    assert.ok(info.includes(equipment[model]),'capture record for '+walk.id);
+  }
+});
+
 // Exercise the exploded RF24 independently of the current entrance artwork.
 const study = {
   x:1200,y:1148,z:12880-17,rx:1010,ry:194,rz:17,
@@ -367,31 +383,34 @@ test('R5 shoulder rolls smoothly above the grip and the receiver sits just below
 });
 
 test('the wall plaque stays readable without a pointer, tap or Enter shortcut',()=>{
-  const view={style:{}};
+  const view={dataset:{}}, label={hidden:true};
   const unexpected=()=>assert.fail('the entrance plaque must not navigate or open a viewer');
   const {navigation,shortcuts}=runInNewContext([
     plan,section('const blockers =','function clearSegment('),
     section('function pickGear(', 'function inspectGear('),
-    section('const navigation = createNavigation(', 'function stopInput('),
+    section('const cursorLabel =', 'function stopInput('),
     section('function shortcuts(', '// Room order follows'),
     '({navigation,shortcuts})'
   ].join('\n'),{
     view,createNavigation:(_,handlers)=>handlers,overClosePrint:()=>false,
+    $:()=>label,visit:{},inspector:{},clearTimeout,
     x:440,z:12060,yaw:Math.PI+.09,pitch:.21,innerWidth:390,innerHeight:694,
     hangings:[],viewer:{},index:{},guide:{},speed:{},
     mapRoom:unexpected,inspectGear:unexpected,selectPhoto:unexpected
   });
   navigation.hover({clientX:195,clientY:347});
-  assert.equal(view.style.cursor,'grab');
+  assert.equal(view.dataset.cursor,undefined);
+  assert.equal(label.hidden,true);
   assert.equal(navigation.tap(195,347),-1);
   shortcuts({key:'Enter',target:view,preventDefault:unexpected});
 });
 
-test('Through the Frame pairs the R5 and lens at one scale above the study lettering in the atlas',()=>{
-  const stack=[],marks=[],lines=[];
+test('the engravings, two wall sketches and Study lettering have separate atlas regions',()=>{
+  const stack=[],marks=[],lines=[],drawings=new Set();
   let x=0,y=0,sx=1,sy=1;
   let chip;
   class Path2D {
+    constructor(path){this.path=path;}
     ellipse(){} arc(){} moveTo(){} quadraticCurveTo(){}
     rect(u,v,w,h){this.bounds=[u,v,w,h];}
   }
@@ -401,7 +420,20 @@ test('Through the Frame pairs the R5 and lens at one scale above the study lette
     translate(dx,dy){x+=dx*sx;y+=dy*sy;},
     scale(a,b){sx*=a;sy*=b;},
     beginPath(){},moveTo(){},lineTo(){},setLineDash(){},
-    clip(){},rotate(){},stroke(){},measureText(){return {width:1};},
+    clip(){},rotate(){},measureText(){return {width:1};},
+    fillRect(u,v,w,h){
+      assert.deepEqual([x+u*sx,y+v*sy,w*sx,h*sy],[112,864,1824,512]);
+    },
+    stroke(path){
+      if(y!==864 || !path?.path)return;
+      assert.equal(this.globalCompositeOperation,'lighter');
+      drawings.add(this.strokeStyle);
+      const coords=path.path.match(/[\d.]+/g).map(Number);
+      for(let i=0;i<coords.length;i+=2){
+        assert(coords[i]*sx>2 && coords[i]*sx<1822);
+        assert(coords[i+1]*sy>2 && coords[i+1]*sy<510);
+      }
+    },
     getTransform(){return {a:sx,d:sy,e:x,f:y};},
     createLinearGradient(){return {addColorStop(){}};},
     fill(path){
@@ -443,9 +475,9 @@ test('Through the Frame pairs the R5 and lens at one scale above the study lette
   const left=inPanel('body',0,0,sheet.width/2,820);
   const right=inPanel('lens',sheet.width/2,0,sheet.width,820);
   assert.deepEqual([left.sx,left.sy],[right.sx,right.sy],'camera and lens should share a scale');
-  assert.equal(marks.length,2,'only Through the Frame uses the camera and lens drawings');
-  assert.match(copy(0,864,1024,1376),/Dusk to night/);
-  assert.match(copy(1024,864,sheet.width,1376),/Curve and arch/);
+  assert.equal(marks.length,2,'the Split Decision and Pantheon displays share the two original drawings');
+  assert.deepEqual([...drawings],['#f00','#0f0'],'independent Half Dome and Bixby masks');
+  assert.equal(copy(0,864,sheet.width,1376),'','no side diptych titles in the Study');
   assert.match(copy(1064,1464,2040,1624),/Photographer’s Study/);
 });
 
@@ -516,7 +548,7 @@ test('both sides of the worktable open the right object and the side walls do no
 
 test('the foyer passage clips both ways and preserves partial views and floor reflections',()=>{
   const context=createContext({innerWidth:1280,innerHeight:720,x:1200,z:15350});
-  const camera=runInContext(plan+section('function camera(F,','function adaptivePrints(')+'camera',context);
+  const camera=runInContext(plan+section('const city =','const furnishings =')+section('function camera(F,','function adaptivePrints(')+'camera',context);
   const box={x:1200,y:330,z:12350,rx:25,ry:30,rz:5};
   const v=camera(700,330,0,0);
   assert(v.visible(box));
@@ -535,6 +567,19 @@ test('the foyer passage clips both ways and preserves partial views and floor re
   assert(camera(700,330,0,0).visible({...box,x:1600}),'inside passage');
 });
 
+test('the R5 mural loads before the museum starts and the Study album waits for a visible print',()=>{
+  const active=read('index.html').replace(/<template[^>]*>[\s\S]*?<\/template>/g,'');
+  assert.doesNotMatch(active,/foyer-photos\.js/);
+  const scripts=Array.from(active.matchAll(/<script\b[^>]*\bsrc=["']([^"'?]+)/g),m=>m[1]);
+  const materials=scripts.indexOf('gallery/materials.js'), mural=scripts.indexOf('gallery/foyer-art.js');
+  assert(materials>=0 && materials<mural && mural<scripts.indexOf('gallery/museum.js'));
+  const galleryMaterials={};
+  runInNewContext(read(scripts[mural]),{window:{galleryMaterials}});
+  for(const id of ['darkroom','bath']) {
+    assert(galleryMaterials[id]?.startsWith('data:image/webp;base64,'),'missing mural layer '+id);
+  }
+});
+
 test('foyer studies follow a changing view during decode and reuse uploaded photos',async()=>{
   const requests=[], pending=[], uploads=[], frames=[0,1,2].map(slot=>({slot,z:13400}));
   let redraws=0;
@@ -547,13 +592,16 @@ test('foyer studies follow a changing view during decode and reuse uploaded phot
     naturalHeight=3;
     decode(){return new Promise(resolve=>pending.push({id:this.src,resolve}));}
   }
+  const arrays=[];
   const gl=new Proxy({
+    R8:0x8229, RED:0x1903,
+    texImage3D:(target,level,format,w,h,layers,border,channel)=>arrays.push([format,layers,channel]),
     isContextLost:()=>false, getExtension:()=>null,
     texSubImage3D:(target,level,x,y,slot)=>uploads.push(slot)
   },{get:(obj,key)=>obj[key]??(()=>{})});
   const window={};
   const $=()=>({content:{querySelector:()=>({getAttribute:()=> 'album.js'})}});
-  const create=runInNewContext(section('function foyerStudies(', 'function makeInterior(')+'foyerStudies',
+  const create=runInNewContext(section('function foyerStudies(', 'function foyerPreparation(')+'foyerStudies',
     {window,document,Image,$,performance});
   const studies=create(gl,{},()=>redraws++);
   const tick=()=>new Promise(resolve=>setImmediate(resolve));
@@ -575,6 +623,7 @@ test('foyer studies follow a changing view during decode and reuse uploaded phot
   pending.shift().resolve();
   await tick();
   assert.deepEqual(uploads,[2],'skip the stale decode and upload a reflection-only view');
+  assert.deepEqual(arrays.at(-1),[gl.R8,15,gl.RED],'one monochrome layer per Study photograph');
   assert.equal(redraws,1);
   studies.update(turn,frames,true);
   assert.equal(pending.length,0);

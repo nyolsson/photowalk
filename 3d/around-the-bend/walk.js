@@ -99,16 +99,17 @@ function home(){
  $('dist').textContent='Camera position'
  if(player.ready)draw()
 }
-// The retaining wall draws in toward the far end. Reserve space for
-// the row of pots on its foot and the two doorstep projections opposite.
-function bounds(x,d){
- d=clamp(d,-3.08,14.92)
- const left=-4.19+.115*d+.52*sm(8.75,10,d)+.18*sm(12.8,14,d)
- const right=4.43-.097*d-.58*sm(8.3,9.22,d)*(1-sm(11.54,12.56,d))
- return [clamp(x,left,right),d]
+// Follow the inside of the kerb, then narrow past the doorstep and the
+// retaining-wall pots. Leave room to circle the solitary pot before the
+// projected door and planters at the back of the court.
+function bounds(x,d,from){
+ d=MuseumVisit.approachEdge(from?.d??d,d,-1.85,13.1,1.05)
+ const left=-3.59+.084*d+.58*sm(6.2,9.1,d)
+ const right=3.53-.119*d-.25*sm(7.7,9,d)*(1-sm(10,11.8,d))
+ return [MuseumVisit.approachEdge(from?.x??x,x,left,right,.65),d]
 }
-function constrain(x,d){
- ;[x,d]=bounds(x,d)
+function constrain(x,d,from){
+ ;[x,d]=bounds(x,d,from)
  for(const [u,w,r] of world.obstacles){
   let a=x-u,b=d-w,m=hypot(a,b)
   if(m<r){if(m<1e-5){a=1;b=0;m=1}x=u+a*r/m;d=w+b*r/m}
@@ -116,7 +117,7 @@ function constrain(x,d){
  return bounds(x,d)
 }
 function navigate(dx,dz){
- let [x,d]=constrain(state.x+dx,state.d+dz)
+ let [x,d]=constrain(state.x+dx,state.d+dz,state)
  const delta=hypot(x-state.x,d-state.d)
  state.x=x;state.d=d;dirty=2
  return delta

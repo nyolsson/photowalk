@@ -6,10 +6,10 @@ window.romePassage = function romePassage(player, {id, step}) {
   const street = new T.Group(), tex = {};
   const bearing = .154, c = Math.cos(bearing), s = Math.sin(bearing);
   const stops = [
-    { id:'arches-after-dark', title:'Arches After Dark', time:'7:55 pm',
+    { id:'arches-after-dark', title:'Arches After Dark', time:'5:55 am',
       lens:'RF 24–70mm F2.8 L IS USM', settings:'46 mm · f/8 · 3.2 s · ISO 100',
       x:0, d:0, y:2.5465, yaw:0, pitch:.0253, roll:.0125, f:1556.6764, cy:712.1643, ratio:4300/2868 },
-    { id:'colosseum-at-blue-hour', title:'Colosseum at Blue Hour', time:'8:01 pm',
+    { id:'colosseum-at-blue-hour', title:'Colosseum at Blue Hour', time:'6:01 am',
       lens:'EF 16–35mm f/4L IS USM', settings:'23 mm · f/8 · 2 s · ISO 100',
       x:39.409*c+66.7967*s, d:66.7967*c-39.409*s, y:1.4983, yaw:bearing-.2285,
       pitch:.122, roll:-.0051, f:750.6817, cy:829.157, ratio:4300/2867 }

@@ -1,8 +1,10 @@
 'use strict';
 // Human Geometry uses the museum's existing stone, light textures and mirrored
 // camera. Both passes get the same sun vector, aperture and specular sources.
-window.sailFinishes = function({roof:r,seats:b}) {
+window.sailFinishes = function({roof:r,seats:b,glassHeight,leaves}) {
   const v=values=>values.map(n=>n.toFixed(4)).join(',');
+  const first=leaves[0], last=leaves[leaves.length-1];
+  const span=last.x+last.length-first.x;
   return `
 const vec2 centre=vec2(${v([r.x,r.z])});
 const float soffit=${r.height}., rise=${r.rise}.;
@@ -37,11 +39,13 @@ vec3 skyLight(vec3 dir) {
  return mix(sky+.085*cloud,day,smoothstep(0.,.56,sunAngle.z));
 }
 
-// Light concentrated along the folds of the suspended sheets. Project the
-// envelope from glass height, clip it at the aperture and filter fine lines.
+// Project only the short run of glass. The exposed ends of the skylight
+// still cast their own broad, neutral pool on the stone.
 vec3 caustic(vec3 p){
- vec2 q=p.xz-centre-sunSlope()*(900.-p.y);
+ vec2 q=p.xz-centre-sunSlope()*(${glassHeight}.-p.y);
  q.y-=q.x*(${r.drift}./${r.span}.);
+ q.x-=(${(first.x+span/2-r.x).toFixed(2)});
+ float reach=length(q/vec2(${v([span/2,first.radius*2])}));
  vec2 t=q/vec2(372.,303.);
  t+=vec2(.35*sin(t.y*1.6+t.x),.55*sin(1.65*t.x+.58*t.y));
  float ray=sin(1.85*t.y+.68*cos(t.x))+.61*cos(2.25*t.x+1.14*t.y)+.34*sin(t.x-t.y*1.3);
@@ -52,7 +56,7 @@ vec3 caustic(vec3 p){
  vec3 tint=mix(vec3(1.,.69,.41),vec3(.68,.90,1.),smoothstep(.066,.24,ray));
  float crossLight=exp(-abs(other)*10.)*(1.-smoothstep(.32,1.3,fwidth(other)));
  glint+=crossLight*(.82+.54*glint);
- return .294*focus*glint*tint*(1.-smoothstep(.38,1.,aa))*(1.-smoothstep(160.,1180.,aperture(p.xz-sunSlope()*(soffit-p.y),0.)));
+ return .055*focus*glint*tint*(1.-smoothstep(.38,1.,aa))*(1.-smoothstep(.46,1.,reach));
 }
 vec3 sailStone(vec3 stone,vec3 baked,float seam){
  float day=sunAngle.z, transmission=1., ambient=1.;
@@ -217,7 +221,8 @@ vec4 sailGlass(){
  light+=edge*polish*(.20+.13*flicker);
  light=mix(light,rim+env*.16+glints+edge*flicker*.32,bevel*.87);
  opacity=mix(opacity,.91,bevel);
- return vec4(film(light),sat(opacity));
+ // The museum blends premultiplied glass over the room in both passes.
+ return .60*vec4(film(light),sat(opacity));
 }
 `;
 };
@@ -233,10 +238,9 @@ window.createSails = function(gl,program,bind,bandHeight) {
     const n=[b*f-c*e,c*d-a*f,a*e-b*d], length=Math.hypot(...n);
     return n.map(v=>v/length);
   }
-  function sheet([x,length,radius],i){
+  function sheet({x,length,radius,amber=0},i){
     const first=indices.length, base=vertices.length/stride;
-    const nu=length>900?44:28, nv=radius>240?30:20;
-    const amber=i===2 || i===9 || i===13 ? .91 : 0;
+    const nu=44, nv=20;
     const index=(s,t)=>base+s*(nv+1)+t;
     const lo=[Infinity,Infinity,Infinity], hi=lo.map(v=>-v);
     for(let s=0;s<=nu;s++)for(let t=0;t<=nv;t++){

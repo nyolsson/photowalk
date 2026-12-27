@@ -11,25 +11,34 @@ function section(start,end='\n') {
 }
 
 // Drive the gallery frame loop and the shared pointer handlers on a clear floor.
-function setup() {
-  const noop=()=>{}, view={style:{},setPointerCapture:noop};
+function setup({glide=true,touch=false}={}) {
+  const noop=()=>{}, view={style:{},dataset:{},matches:()=>false,setPointerCapture:noop};
+  const label={hidden:true,style:{},offsetWidth:104,offsetHeight:20};
   const pad={style:{},firstElementChild:{style:{}}};
-  const ctx={view,innerWidth:1000,performance,document:{getElementById:()=>pad},$:()=>pad,
+  const controls=new Set(), timers=new Set();
+  const panel={classList:{
+    add:name=>controls.add(name),contains:name=>controls.has(name),
+    toggle:(name,on)=>on?controls.add(name):controls.delete(name)
+  }};
+  const ctx={view,innerWidth:1000,innerHeight:720,performance,document:{getElementById:()=>pad},
+    $:id=>id==='walkControls'?panel:id==='cursorLabel'?label:pad,matchMedia:()=>({matches:touch}),
+    setTimeout(fn){timers.add(fn);return fn;},clearTimeout:fn=>timers.delete(fn),
     mouseHint:{classList:{add:noop,remove:noop}},keyHints:new Map(),keys:new Set(),
-    showPressedKey:noop,shortcuts:()=>false,updatePace:noop,updateWalkControls:noop,
+    showPressedKey:noop,shortcuts:()=>false,updatePace:noop,
     x:0,z:0,yaw:0,pitch:0,eye:330,then:0,walkSpeed:500,jumpOffset:()=>0,
-    turned:false,raf:0,jumpStart:null,cameraHeight:330,
+    raf:0,jumpStart:null,cameraHeight:330,
     visit:{},guests:{update:noop},edgePhone:false,entrance:null,draw:noop,schedule:noop,
     createFoyerInspector:()=>({current:null}),
     motionEnabled:()=>true,reducedMotion:{matches:false},
-    pathTo:p=>[p],clear:()=>true,rayAt:noop,pickPhoto:()=>-1};
+    displays:[],hangings:[],pathTo:p=>[p],clear:()=>true,rayAt:()=>({}),pickPhoto:()=>-1};
   ctx.window=ctx;
   runInNewContext(read('portals/navigation.js'),ctx);
   const guiding=runInNewContext([
     "'use strict';",section('const width =','const rooms ='),
     section('let route = []'),section('const angleDelta ='),
     section('function travel(', 'function viewingSpot('),
-    section('function frame(now)', 'window.onblur = stopInput;'),
+    section('const walkControls =', '// Small transparent sprites'),
+    section('function moveBy(', 'window.onblur = stopInput;'),
     '()=>route.length>0'
   ].join('\n'),ctx);
   let time=0;
@@ -44,11 +53,134 @@ function setup() {
     view.onpointermove(e);
     return ()=>view.onpointerup({...e,type:'pointerup'});
   }
-  ctx.travel({x:0,z:-3000},1);
-  advance(8);
-  assert(guiding() && ctx.z<0 && ctx.yaw>0);
-  return {ctx,guiding,advance,drag};
+  if (glide) {
+    ctx.travel({x:0,z:-3000},1);
+    advance(8);
+    assert(guiding() && ctx.z<0 && ctx.yaw>0);
+  }
+  return {ctx,guiding,advance,drag,controls,timers,label};
 }
+
+test('gallery mouse labels wait once per exhibit, track the pointer and avoid screen edges',()=>{
+  const {ctx,timers,label}=setup({glide:false});
+  const {view}=ctx;
+  ctx.hangings=[{id:51},{id:65,walk:'the-keyhole'}];
+  let slot=0;
+  ctx.pickPhoto=()=>slot;
+  const move=(clientX,clientY)=>view.onpointermove({pointerType:'mouse',clientX,clientY});
+  function reveal(){
+    assert.equal(timers.size,1);
+    const [show]=timers;
+    timers.delete(show);
+    show();
+    assert.equal(label.hidden,false);
+  }
+  move(440,310);
+  const [first]=timers;
+  assert.equal(view.dataset.cursor,'photo');
+  assert(label.hidden);
+  move(460,320);
+  assert(timers.has(first));
+  reveal();
+  assert.equal(label.textContent,'View photograph');
+  assert.equal(label.style.transform,'translate(473px,310px)');
+  move(990,718);
+  assert.equal(label.style.transform,'translate(873px,692px)');
+  slot=1;
+  move(550,5);
+  assert.equal(view.dataset.cursor,'walk');
+  assert(label.hidden);
+  reveal();
+  assert.equal(label.textContent,'Step inside');
+  assert.equal(label.style.transform,'translate(563px,8px)');
+  const gear={model:'r5'};
+  ctx.pickGear=()=>gear;
+  move(570,450);
+  assert.equal(view.dataset.cursor,'inspect');
+  reveal();
+  assert.equal(label.textContent,'Inspect');
+  view.onpointerleave();
+  assert.equal(view.dataset.cursor,undefined);
+  assert(label.hidden);
+  move(570,450);
+  view.onpointerleave();
+  assert.equal(timers.size,0);
+});
+
+test('dragging, walking and touch never leave a stale gallery action behind',()=>{
+  const {ctx,timers,label,drag,advance}=setup({glide:false});
+  const {view}=ctx;
+  ctx.hangings=[{id:51}];
+  ctx.pickPhoto=()=>0;
+  const mouse={pointerType:'mouse',clientX:450,clientY:320};
+  view.onpointermove(mouse);
+  const release=drag('mouse',450);
+  assert.equal(timers.size,0);
+  assert.equal(view.dataset.cursor,'drag');
+  assert(label.hidden);
+  release();
+  assert.equal(view.dataset.cursor,undefined);
+  view.onpointermove(mouse);
+  ctx.onkeydown({key:'w'});
+  advance(1);
+  assert.equal(view.dataset.cursor,undefined);
+  assert.equal(timers.size,0);
+  ctx.onkeyup({key:'w'});
+  advance(1);
+  assert.equal(view.dataset.cursor,'photo');
+  ctx.stopInput();
+  view.onpointermove({...mouse,pointerType:'touch'});
+  assert.equal(view.dataset.cursor,undefined);
+  assert.equal(timers.size,0);
+});
+
+test('desktop instructions stay through arrival, turning and blocked input, then dismiss once',()=>{
+  const {ctx,advance,drag,controls,timers}=setup({glide:false});
+  ctx.entrance={};
+  ctx.stepEntrance=()=>{ctx.x+=90;ctx.entrance=null;};
+  advance(1);
+  drag('mouse',300)();
+  advance(2);
+  ctx.clear=()=>false;
+  ctx.onkeydown({key:'w'});
+  advance(2);
+  assert.equal(controls.size,0);
+  ctx.clear=()=>true;
+  advance(1);
+  assert(controls.has('walked'));
+  ctx.onkeyup({key:'w'});
+  ctx.stopInput();
+  advance(100);
+  assert(controls.has('walked'));
+  assert.equal(timers.size,0);
+});
+
+test('a successful floor glide dismisses instructions even with motion off',()=>{
+  const {ctx,advance,controls}=setup({glide:false});
+  ctx.motionEnabled=()=>false;
+  ctx.travel({x:80,z:0},0,true);
+  advance(1);
+  assert.equal(ctx.x,80);
+  assert(controls.has('walked'));
+});
+
+test('touch controls still hide while moving and return at rest',()=>{
+  const {ctx,advance,controls,timers}=setup({glide:false,touch:true});
+  function settle(){
+    assert.equal(timers.size,1);
+    const [wake]=timers;
+    timers.delete(wake);
+    wake();
+  }
+  ctx.onkeydown({key:'w'});
+  advance(4);
+  settle();
+  assert(controls.has('moving'));
+  ctx.onkeyup({key:'w'});
+  advance(1);
+  settle();
+  assert(!controls.has('moving'));
+});
 
 function towardGear(){
   const walk=setup();

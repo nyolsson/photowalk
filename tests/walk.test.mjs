@@ -10,7 +10,9 @@ import { planWalk } from '../scripts/new-walk.mjs';
 import { inventory, validate } from '../scripts/validate.mjs';
 
 const base = JSON.parse(read(catalogPath));
-const photo = base.prints.find(p => !base.walks.some(w => w.print === p.id));
+// Live Photos already have a video action and cannot host a second experience.
+const films = new Set([...read('index.html').matchAll(/<video\b[^>]*\bdata-print\s*=\s*["'](\d+)["']/g)].map(m => Number(m[1])));
+const photo = base.prints.find(p => !films.has(p.id) && !base.walks.some(w => w.print === p.id));
 const thumb = readFileSync(join(root,'3d/thumbs/'+base.walks[0].id+'.webp'));
 const input = {print:photo.id,id:'fixture-new-walk',thumb};
 

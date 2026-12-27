@@ -67,7 +67,10 @@ window.museumCollection = {
     "Folded Gold",
     "The Keyhole",
     "Headlights Under Stars",
-    "Stay"
+    "Stay",
+    "At Ease",
+    "All Attention",
+    "Trevi at Blue Hour"
   ],
   "displaySizes": [
     [
@@ -341,12 +344,24 @@ window.museumCollection = {
     [
       2000,
       3000
+    ],
+    [
+      2868,
+      4300
+    ],
+    [
+      2868,
+      4300
+    ],
+    [
+      4300,
+      2868
     ]
   ],
   "previews": {
     "width": 3528,
     "height": 3984,
-    "studioSlots": 1,
+    "studioSlots": 4,
     "tiles": [
       [
         12,
@@ -755,6 +770,24 @@ window.museumCollection = {
         3492,
         320,
         480
+      ],
+      [
+        516,
+        3492,
+        320,
+        480
+      ],
+      [
+        1020,
+        3492,
+        320,
+        480
+      ],
+      [
+        1524,
+        3492,
+        480,
+        320
       ]
     ]
   }

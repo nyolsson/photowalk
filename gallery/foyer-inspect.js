@@ -1,7 +1,7 @@
 'use strict';
 // The model stays on the museum canvas. The transparent dialog takes over
 // input and lets the browser restore focus to the gallery on return.
-window.createFoyerInspector = function (onChange) {
+window.createFoyerInspector = function (onChange, setupPrint) {
   const dialog = document.createElement('dialog');
   dialog.id = 'foyerInspect';
   dialog.setAttribute('aria-labelledby', 'gearName');
@@ -18,6 +18,7 @@ window.createFoyerInspector = function (onChange) {
       <button class="round" type="button" autofocus aria-label="Return to museum" title="Return to museum">×</button>
     </div>
     <section id="gearPlate" hidden tabindex="0" aria-label="Specifications"></section>
+    <button id="gearPrint" type="button" aria-haspopup="dialog" hidden></button>
     <p>Drag to rotate · <span>Scroll</span><span>Pinch</span> to zoom</p>
     <span id="gearKeys" hidden>Use the arrow keys to rotate, plus and minus to zoom, R to reset and Escape to return.</span>`;
   document.body.append(dialog);
@@ -93,9 +94,10 @@ window.createFoyerInspector = function (onChange) {
     title.textContent = display.name;
     toggle.hidden = !details;
     plate.innerHTML = details?.html || '';
+    setupPrint?.(dialog.querySelector('#gearPrint'),display);
     details?.draw?.(plate.querySelector('canvas'));
     if (!dialog.open) dialog.showModal();
-    showDetails(!!details && innerWidth >= 760 && innerHeight >= 580);
+    showDetails(false);
     reset(display);
   }
   function close() {
