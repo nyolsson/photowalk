@@ -50,11 +50,7 @@ const rooms = ['Land and Tide','In Passing','Human Geometry'].map((name,row)=>({
 }));
 const photos = photoTitles.map((title,id)=>({title,id,slot:id}));
 const panels = [], panelWidth = 140, panelHeight = 690, panelLength = 1500;
-const sculpture = { x:width/2, z:depth-run/2, r:460, base:68 };
-const smallWorks = [
-  { x: middleWidth/2, z: run*1.5+thick, r:146, angle:-.52 },
-  { x: width/2, z:run/2, r:146, angle:-.38 }
-];
+const tideDisc = { x:width/2, z:run/2, r:146, angle:-.38 };
 const furnishings = [];
 function spans(z){
   return z === depth ? [[0,left-door],[left+door,2400]] :
@@ -116,141 +112,7 @@ const roomName=p=>p.row===4 ? interactive.name : rooms[p.row].name;
 hangings.sort((p,q)=>p.slot-q.slot);
 
 
-function smallSculptures(write, startWork) {
-  const { sin, cos, PI, hypot } = Math;
-
-  function forWork(work, isDisc) {
-    startWork();
-    const c = cos(work.angle), s = sin(work.angle);
-
-    function vertex(x, y, z, nx, ny, nz, u, v) {
-      return [
-        work.x + c * x + s * z,
-        y,
-        work.z + c * z - s * x,
-        c * nx + s * nz,
-        ny,
-        c * nz - s * nx,
-        u,
-        v
-      ];
-    }
-
-    function sweep(segments, steps, at, material) {
-      let prev = Array.from({
-        length: steps + 1
-      }, (_, j)=>at(0, j));
-      for(let i = 1; i <= segments; i++){
-        const next = Array.from({
-          length: steps + 1
-        }, (_, j)=>at(i / segments, j));
-        for(let j = 1; j <= steps; j++)write(prev[j - 1], next[j - 1], next[j], prev[j], material);
-        prev = next;
-      }
-    }
-
-    function lathe(profile, material, segments, vertical = false, offset = 0) {
-      const last = profile.length - 1;
-      const points = profile.map(([radius, height], j)=>{
-        const [r0, h0] = profile[Math.max(0, j - 1)];
-        const [r1, h1] = profile[Math.min(j + 1, last)];
-        const length = hypot(h1 - h0, r1 - r0);
-        return [radius, height, (h1 - h0) / length, (r0 - r1) / length];
-      });
-      sweep(segments, last, (u, j)=>{
-        const a = 2 * PI * u, dx = cos(a), dy = sin(a);
-        const [r, h, n, t] = points[j];
-        if (vertical) return vertex(r * dx, 264 + r * dy, h, n * dx, n * dy, t, u, r);
-        return vertex(offset + r * dx, h, r * dy, n * dx, t, n * dy, u, h);
-      }, material);
-    }
-    const base = [
-      [134, 0],
-      [134, 9],
-      [145, 10],
-      [146, 12],
-      [146, 115],
-      [143, 119],
-      [141, 120],
-      [0, 120]
-    ];
-    lathe(base, 23, 64);
-    if (isDisc) {
-      // Pierced stone on two short pins, with a bevel inside and outside.
-      for (const x of [-54, 54])lathe([
-        [8, 119],
-        [8, 127],
-        [5, 128],
-        [5, 167],
-        [0, 167]
-      ], 24, 12, false, x);
-      const stone = [
-        [35, -12],
-        [39, -16],
-        [110, -15],
-        [121, -11],
-        [125, -6],
-        [125, 5],
-        [121, 11],
-        [110, 15],
-        [39, 16],
-        [35, 12],
-        [34, 7],
-        [34, -7],
-        [35, -12]
-      ];
-      lathe(stone, 22, 96, true);
-    } else {
-      // Turned foot, belly, shoulder, rolled lip and a hollow neck.
-      const urn = [
-        [45, 120],
-        [47, 123],
-        [47, 129],
-        [38, 133],
-        [31, 142],
-        [32, 153],
-        [43, 167],
-        [67, 193],
-        [82, 216],
-        [91, 241],
-        [94, 262],
-        [92, 278],
-        [86, 291],
-        [76, 302],
-        [54, 313],
-        [37, 322],
-        [34, 330],
-        [35, 360],
-        [39, 372],
-        [49, 378],
-        [50, 385],
-        [47, 389],
-        [40, 389],
-        [39, 383],
-        [31, 372],
-        [28, 362],
-        [28, 326],
-        [44, 307],
-        [0, 288]
-      ];
-      lathe(urn, 21, 72);
-      for (const side of [-1, 1]){
-        sweep(28, 10, (t, j)=>{
-          const a = t * PI / 2, b = j * PI / 5;
-          const r = 29 + 93 * sin(a) - 40 * t * t * t;
-          const y = 354 + 29 * sin(2 * a) - 88 * t * t;
-          const dr = 93 * cos(a) * PI / 2 - 120 * t * t, dy = 29 * PI * cos(2 * a) - 176 * t;
-          const len = hypot(dr, dy), nx = -dy / len * cos(b), ny = dr / len * cos(b);
-          return vertex(side * (r + 9 * nx), y + 9 * ny, 9 * sin(b), side * nx, ny, sin(b), t, -1);
-        }, 21);
-      }
-    }
-  }
-  forWork(smallWorks[0], false);
-  forWork(smallWorks[1], true);
-}
-
-const obstacles = [sculpture, ...smallWorks];
+const obstacles = [tideDisc];
 
 // Start in In Passing. Keep the featured print shortcut beneath the canopy.
 const hallStart = {x:interactive.x0-1600, z:interactive.z0+500};
@@ -423,7 +285,7 @@ function pickPhoto(ray, includeLabel = true) {
   return id >= 0 && visibleTo(ray, nearest) ? id : -1;
 }
 
-// Swept collision against masonry, round sculpture bases and bench ends.
+// Swept collision against masonry, furniture and bench ends.
 // Checking entire line segments also protects the inside corners of doorways.
 function clearSegment(a,b) {
   const dx=b.x-a.x,dz=b.z-a.z,r=100, length2=dx*dx+dz*dz;
@@ -682,7 +544,7 @@ function walkToFloor(ray) {
   const dx = ray.dx * d, dz = ray.dz * d;
   const length = Math.hypot(dx, dz);
   if (length < 10) return;
-  // Follow the clicked direction until the first solid wall or plinth.
+  // Follow the clicked direction until the first solid wall or obstacle.
   let X = x, Z = z;
   for(let step = 10; step < length + 10; step += 10){
     const t = Math.min(1, step / length);
@@ -711,6 +573,11 @@ function mapRoom(room, east) {
                  : room * (run + thick) + run - 540;
   yaw = 0;
   pitch = 0;
+  // Look through the open curl from the west or across the sweep from the east.
+  if (room === 2) {
+    if (!east) yaw = normalLens() > innerWidth*.8 ? .82 : 1.05;
+    pitch = east ? .205 : .072;
+  }
   schedule();
 }
 
@@ -1306,7 +1173,10 @@ function architecture() {
   let roomId, paintColor;
   // Types 0 matte, 1 plaster, 2 stone, 3 foyer finish, 4 folded portal, 5 luminous,
   // 6 roof diffuser, 7 paving, 8 contact study, 9 display case, 10 print, 11 lettering, 12 steel,
-  // 13 floor inlay, 14 darkroom mural, 15 fixture lens, 16 woven runner, 17 passage plaster, 18 soffit, 19 metalwork, 20 plinth.
+  // 13 floor inlay, 14 darkroom mural, 15 fixture lens, 16 woven runner, 17 passage plaster, 18 soffit.
+  // 60–66 Human Geometry (plaster, reveal, sky, walnut, bronze, wire and optical glass).
+  // 22–24 Land and Tide (pierced stone, base and pins).
+  // 32–39 In Flight (sky, plaster, porcelain, edge, suspension, bronze, oak and upholstery).
   // 50 gear room plaque, 51 mitred entrance trim.
 
   function quad(c, r, d, color, type = 0, bake = 0, param = 0) {
@@ -1363,9 +1233,6 @@ function architecture() {
   function letters(c, n, w, h, content) {
     face(c, n, w, h, '#ffffff', 11).text = content;
   }
-  // A continuous floor, recessed skylights and metal glazing bars.
-  // Each gallery has one continuous ceiling. Its openings follow the exhibits.
-
   function roof(X, Z, length, T) {
     const plaster = finishKit.plaster, trim = finishKit.metal;
 
@@ -1382,26 +1249,12 @@ function architecture() {
       flat([x, T + rise, Z], w, d, false, '#fbfcff', 6, -1).emission=[gain,gain*.978,gain*.95];
       return edges;
     }
-    if (roomId === 2 || roomId === 0) {
-      // Both end halls share this oculus and the two side wells.
-      const edges = well(X, 3200, 2350, 2350, 218, 3.12);
-      oculus(X, Z, T, 1175, edges);
-      for (const s of [-1, 1]){
-        const x = X + s * 3200;
-        well(x, 3200, 675, 1930, 164, 3.55);
-        for (const dz of [-450, 450])block([x, T + 128, Z + dz], 675, 66, 21, trim);
-      }
-    } else {
-      // Broad splayed reveals straddle the two rows of photographs.
-      for (const s of [-1, 1]){
-        const x = X + s * middleWidth / 4;
-        well(x, middleWidth / 2, 1740, 2240, 234, 3.15);
-        for (const k of [-1, 1]){
-          quad([x + k * 736, T + 88, Z], [268, -176 * k, 0], [0, 0, -2240], plaster, 18);
-          block([x + k * 870, T - 6, Z], 15, 12, 2240, trim);
-        }
-        for (const dz of [-800, 0, 800])block([x, T + 104, Z + dz], 1720, 190, 38, plaster, 18);
-      }
+    const edges = well(X, 3200, 2350, 2350, 218, 3.12);
+    oculus(X, Z, T, 1175, edges);
+    for (const s of [-1, 1]){
+      const x = X + s * 3200;
+      well(x, 3200, 675, 1930, 164, 3.55);
+      for (const dz of [-450, 450])block([x, T + 128, Z + dz], 675, 66, 21, trim);
     }
   }
 
@@ -1559,7 +1412,7 @@ function architecture() {
     paintColor=front;
     const B=row*(run+thick), E=B+run, Z=B+run/2;
     const far=B-(row>0?thick/2:0), near=E+(row<2?thick/2:0);
-    roof(span/2,(far+near)/2,near-far,H);
+    if(row===0)roof(span/2,(far+near)/2,near-far,H);
     wall([0,H/2,(near+far)/2],east,near-far,H);
     if(row!==1) wall([width,H/2,(near+far)/2],west,near-far,H);
     else {
@@ -1577,8 +1430,22 @@ function architecture() {
       flat([span+thick/2,top+224,Z],thick,2*cut,false,finishKit.stone,18,-1);
     }
     if(row===0)galleryWall(0,width,B,south,H);
-    else for (const [lo,hi] of spans(B-thick))galleryWall(lo,Math.min(hi,span),B,south);
+    else for (const [lo,hi] of spans(B-thick)){
+      const lower=galleryWall(lo,Math.min(hi,span),B,south);
+      if(row===2){
+        // Continue the existing pools of light above the prints. The new
+        // plaster borrows the last row of the wall tile below it.
+        face([(lo+hi)/2,(H+partitionHeight)/2,B],south,hi-lo,H-partitionHeight,
+             front,60,0,partitionHeight).spill=lower;
+      }
+    }
     if(row===2){
+      const y=(H+partitionHeight)/2;
+      face([width/2,y,B-16],north,width,H-partitionHeight,dark);
+      for(const x of [left,right]){
+        face([x,y,B],south,door*2,H-partitionHeight,front,60,0,partitionHeight);
+        flat([x,partitionHeight,B-8],2*door,16,false,dark);
+      }
       galleryWall(0,left-door,E,north,H);
       galleryWall(left+door,width,E,north,H);
       wall([left,(jambTop+H)/2,E],north,2*door,H-jambTop);
@@ -1624,17 +1491,19 @@ function architecture() {
         line((lo+hi)/2,edge+210*sign,hi-lo,5);
       }
     }
-    // Keep the spotlights on the plaster, clear of the rim of the skylight.
+    // Keep the slimmer In Passing rail clear of the suspended porcelain.
+    const insetX=row===1?228:457, insetZ=row===1?154:378;
+    const rail=row===1?9:14, drop=row===1?14:23;
     const dividerOffset = 255;
     for(const p of photos){
       if(p.row!==row)continue;
       const divider=p.n[0]&&p.x!==0&&p.x!==span;
-      lamp([p.x,eye,p.z],p.n,divider?dividerOffset:p.n[0]?457:378);
+      lamp([p.x,eye,p.z],p.n,divider?dividerOffset:p.n[0]?insetX:insetZ);
       picture(p,p.id);
     }
     for(const s of [-1,1]){
-      block([span/2+s*(span/2-457),H-12,Z],14,23,run-740,dark,12);
-      block([span/2,H-12,Z+s*(run/2-378)],span-900,23,14,dark,12);
+      block([span/2+s*(span/2-insetX),H-drop/2-.5,Z],rail,drop,run-2*insetZ+rail+2,dark,12);
+      block([span/2,H-drop/2-.5,Z+s*(run/2-insetZ)],span-2*insetX+rail,drop,rail,dark,12);
       for(const p of panels)if(p.row===row)block([p.x+s*(panelWidth/2+dividerOffset),H-12,Z],14,23,1620,dark,12);
     }
   }
@@ -1662,7 +1531,8 @@ function architecture() {
   furnishings.length=0;
   furnishings.push({...interactive.projection,room:4});
   const mark=faces.length;
-  window.buildAfterlight({foyer,salon,left,end,lamp,room,obstacle,add,rt,scale,neg,vert,east,west,north,south,face,block,quad,flat,triangle,rod,tube});
+  window.buildAfterlight({width,ceilingEdges:[bands[1]+thick/2,depth],
+    foyer,salon,left,end,lamp,room,obstacle,add,rt,scale,neg,vert,east,west,north,south,face,block,quad,flat,triangle,rod,tube});
   for(let i=mark;i<faces.length;i++)faces[i].decoration=true;
   return packLighting(faces);
 }
@@ -1683,10 +1553,21 @@ function packLighting(faces) {
   const retired = [
     [301,314], [31,140,2], [75,19,2], [125,16,2], [89,16,2],
     [260,197], [270,197,2], [19,166,24], [19,19,12], [92,118],
-    [95,50], [85,51], [51,75,2]
+    [95,50], [85,51], [51,75,2],
+    // In Passing's former two rectangular wells. Preserve the atlas slots
+    // for their horizontal and vertical faces without emitting any geometry.
+    [41,248,4], [98,63,4], [151,17,4], [117,17,4]
   ];
   for (const [w,h,count=1] of retired) {
     for (let i=0;i<count;i++) baked.unshift({w,h});
+  }
+  // Human Geometry followed Land and Tide in the original bake. Keep its
+  // retired wells after the matching tiles still used by Land and Tide.
+  const oldWells = [
+    [25,236,2], [132,53,2], [158,16,4], [72,236,4], [39,65,4], [130,12,4], [46,12,4]
+  ];
+  for (const [w,h,count] of oldWells) {
+    for (let i=0;i<count;i++) baked.push({w,h});
   }
   baked.sort((a, b)=>b.h - a.h || b.w - a.w);
   for (const q of baked){
@@ -1907,8 +1788,6 @@ vec3 film(vec3 x){
  vec3 y=max(vec3(0),x-.815);
  return min(x,vec3(.815))+.186*(1.-exp(-y*5.37));
 }
-uniform vec4 plinth;
-uniform vec4 feet;
 uniform highp sampler3D carving;
 
 float stroke(float d,float width,float aa){
@@ -1919,6 +1798,8 @@ uniform float dialTurn;
 uniform highp sampler2DArray bixby;
 uniform float glassMotion;
 uniform vec3 sunAngle;
+// The new halls share the local sun. Keep the other finishes on their
+// original evening palette and preserve the prints’ independent bloom mask.
 const bool afterDark = true;
 vec3 material(int type){
  vec3 n=normalize(N);
@@ -1958,67 +1839,7 @@ vec3 material(int type){
 }
 
 
-vec3 relic(){
- // World-space carving stays fixed as the viewer circles the object.
- vec4 cloud=texture(carving,P/2600.)-.5;
- vec4 hammer=texture(carving,P/558.)-.5;
- vec4 fine=texture(carving,P/103.)-.5;
- vec4 dust=texture(carving,P/29.)-.5;
- float pit=smoothstep(.22,.40,fine.a+.32*hammer.g+.21*dust.b);
- float polish=smoothstep(-.22,.32,cloud.g+.45*hammer.a+.14*fine.b);
- float occlusion=clamp(length(N),.16,1.);
- vec3 v=normalize(vec3(eyePos.x,eyePos.y*mirror,eyePos.z)-P);
- vec3 n=normalize(normalize(N)+.06*cloud.xyz+.10*hammer.xyz+
-         (.15-.082*polish+.45*pit)*fine.xyz+.10*dust.xyz);
- if(dot(n,v)<0.)n=-n;
- vec3 r=reflect(-v,n);
- float rim=pow(1.-clamp(dot(n,v),0.,1.),3.);
- float key=max(0.,dot(n,normalize(vec3(-.68,1.,.54))));
- float high=max(0.,r.y);
- float boxA=exp(-22.*r.x*r.x-9.*pow(abs(r.y-.69),2.));
- float boxB=exp(-48.*r.z*r.z-6.*pow(abs(r.y-.28),2.));
- float shine=.16*high+.23*rim+.37*boxA+.26*boxB;
- float diffuse=.118+.056*n.y+.059*key+.063*cloud.a+
-        .087*hammer.r+.106*fine.g+.087*dust.r;
- vec3 metal=mix(vec3(.8,.92,.98),vec3(1.06,1.04,1.),polish)*diffuse;
- metal+=vec3(.91,.94,.99)*shine*(.62+.58*polish);
- metal*=1.-.55*pit;
-
- // Three worn chasing bands, with silver remaining in parts of the cut.
- float u=UV.x,vv=UV.y;
- float band=(fract((u-.078)*3.+.5)-.5)*1080.;
- float across=abs(fract(vv*12.+.5)-.5)*24.;
- float aa=clamp(1500.*fwidth(u)+130.*fwidth(vv),.32,6.);
- float cut=min(abs(abs(band)-17.),abs(abs(band)-13.));
- cut=min(cut,abs(abs(band)+across-9.));
- float wear=smoothstep(-.22,.31,.84*cloud.r+hammer.g+.46*fine.g);
- vec3 silver=vec3(.98,.98,.95)*(.44+.16*key+.55*shine+.10*fine.a);
- float fade=1.-smoothstep(2.,6.,aa);
- metal*=1.-.77*stroke(cut,1.9,aa)*fade;
- metal=mix(metal,silver,stroke(cut,.92,aa)*fade*(.14+.73*wear));
-
- // An irregular fracture, filled with metal and darkened along the edges.
- float seam=(u-.372)*3200.+36.*cloud.r+8.*hammer.b+2.4*fine.a;
- float repair=stroke(seam,1.9+.7*hammer.r,aa);
- metal*=1.-.86*stroke(seam,3.5,aa);
- metal=mix(metal,silver*(.87+.25*polish),repair);
- return metal*occlusion*mix(.58,1.,smoothstep(plinth.w,plinth.w+90.,P.y));
-}
-void sculpture(int material){
- if(material==3){
-  outputColor=vec4(relic(),1.);
- }else if(material==4){
-  vec3 n=normalize(N);
-  float top=max(0.,n.y);
-  float stone=.68+.16*top-.085*n.x+.055*n.z;
-  stone+=.07*(texture(carving,P/263.).r-.5)+.05*(texture(carving,P/66.).g-.5);
-  float d=min(length(P.xz-feet.xy),length(P.xz-feet.zw));
-  stone-=top*(.14*(1.-smoothstep(.36,1.,length(P.xz-plinth.xy)/plinth.z))+
-        .43*exp(-d*d/4300.)+.18*exp(-d*d/25000.));
-  outputColor=vec4(vec3(1.,.985,.95)*stone,1.);
- }
-}
-uniform vec4 works;
+uniform vec2 discCentre;
 
 vec3 objectFinish(int type) {
  vec4 vein=texture(carving,P/610.)-.5;
@@ -2032,7 +1853,7 @@ vec3 objectFinish(int type) {
  vec3 r=reflect(-v,n);
  float gloss=exp(-27.*r.x*r.x-11.*pow(abs(r.y-.76),2.));
  float weather=vein.x*.07+patina.b*.1+grit.r*.08;
- float radius=min(length(P.xz-works.xy),length(P.xz-works.zw));
+ float radius=length(P.xz-discCentre);
  if(type==23) {
   float shade=1.-.25*(1.-smoothstep(0.,24.,P.y));
   if(P.y>119.5)shade*=.72+.28*smoothstep(28.,90.,radius);
@@ -2045,30 +1866,15 @@ vec3 objectFinish(int type) {
  float worn=smoothstep(-.32,.29,.53*vein.z+patina.x+.45*grit.y);
  vec3 base;
  float line=0.;
- if(type==21){
-  base=vec3(.105,.115,.127)+weather;
-  if(d>=0.){
-   float bend=abs(fract(u*20.)-.5)*26.;
-   float band=abs(d-256.);
-   line=max(stroke(band-19.,1.5,aa),stroke(band-15.,.75,aa));
-   line=max(line,stroke(d-249.5-bend,1.4,aa));
-   line=max(line,stroke(abs(d-351.)-11.,1.35,aa));
-   line=max(line,stroke(d-383.,1.65,aa));
-   float ribs=smoothstep(173.,194.,d)*(1.-smoothstep(223.,236.,d));
-   base+=.053*ribs*cos(u*201.062);
-   base*=smoothstep(117.,161.,d)*.65+.35;
-  }
- }else{
-  float swirl=sin(P.y*.13+vein.r*4.+P.x*.038+patina.y*.6);
-  base=vec3(.11,.223,.212)+weather+vec3(.082,.105,.093)*vein.g;
-  base+=.09*smoothstep(.87,1.,swirl);
-  float rings=abs(d-77.);
-  line=max(stroke(rings-27.,1.1,aa),stroke(rings-32.,.73,aa));
-  float ray=abs(fract(u*32.)-.5)*38.;
-  float engraving=stroke(rings+ray-20.,1.22,aa);
-  base*=1.-.55*engraving;
-  line=max(line,stroke(rings+ray-17.5,.71,aa));
- }
+ float swirl=sin(P.y*.13+vein.r*4.+P.x*.038+patina.y*.6);
+ base=vec3(.11,.223,.212)+weather+vec3(.082,.105,.093)*vein.g;
+ base+=.09*smoothstep(.87,1.,swirl);
+ float rings=abs(d-77.);
+ line=max(stroke(rings-27.,1.1,aa),stroke(rings-32.,.73,aa));
+ float ray=abs(fract(u*32.)-.5)*38.;
+ float engraving=stroke(rings+ray-20.,1.22,aa);
+ base*=1.-.55*engraving;
+ line=max(line,stroke(rings+ray-17.5,.71,aa));
  vec3 inlay=vec3(.94,.79,.52)*(.82+.26*light);
  base=mix(base,inlay,line*(.4+.6*worn)*(1.-smoothstep(1.,4.,aa)));
  return base*light + vec3(.74,.85,.92)*(.26*rim+.25*gloss+.08*max(r.y,0.));
@@ -2320,28 +2126,29 @@ vec3 foyerStone(vec3 base,float theta,float relief,float seam){
  float gloss=(.142+.29*fresnel)*(1.-.76*seam-relief);
  return (mix(col,reflected,gloss)+pow(reflected,vec3(3.))*.087)*occlusion*mix(1.,contact(3.*(edge-6.)),.38);
 }
+${window.inFlight.shader()}
+${window.sailFinishes(window.humanGeometry)}
 vec3 floorFinish(vec3 illumination,float theta){
  float relief,seam;
  vec3 stone=paving(P.xz,relief,seam);
  if(P.z>=thresholds.z)return foyerStone(stone,theta,relief,seam);
- stone*=illumination;
+ vec3 surface=stone;
+ float human=smoothstep(0.,220.,P.z-thresholds.y);
+ if(human>0.)stone=mix(stone*illumination,sailStone(stone,illumination,seam),human);
+ else stone*=illumination;
  if(P.z>thresholds.z-800.&&P.x<2300.){
    vec2 offset=P.xz-thresholds.wz;
    float spill=poolAt(offset/vec2(442.,302.));
    stone+=vec3(.36,.326,.29)*spill*(1.-smoothstep(365.,530.,abs(offset.x)))*(1.-.45*seam);
  }
- if(P.z<12880.){
-   vec2 center=vec2(4800.,P.z<4220.?2000.:10880.);
-   bool middle=P.z>4220.&&P.z<8660.;
-   if(middle)center=vec2(P.x<3150.?1575.:4725.,6440.);
-   vec2 delta=P.xz-center;
+ if(P.z<thresholds.x){
+   vec2 delta=P.xz-discCentre;
    vec2 offset=vec2(705.*sunAngle.x,300.-430.*sunAngle.y);
    vec2 p=(delta-offset)*vec2(1.,.89);
    float dist=length(p);
    float disc=1.-smoothstep(865.,1245.,dist);
-   if(middle)disc=1.-smoothstep(725.,1060.,max(abs(p.x),abs(p.y)));
    float well=1.-smoothstep(183.,315.,abs(abs(delta.x)-3200.));
-   if(!middle)well*=1.-smoothstep(680.,1050.,abs(p.y));
+   well*=1.-smoothstep(680.,1050.,abs(p.y));
    if(afterDark){
      float arc=exp(-abs(dist-925.)/106.);
      stone+=vec3(.087,.06,.043)*arc+vec3(.074,.061,.086)*disc;
@@ -2349,18 +2156,20 @@ vec3 floorFinish(vec3 illumination,float theta){
      vec3 hue=mix(vec3(1.,.8,.64),vec3(1.,.976,.936),sunAngle.z);
      stone*=(vec3(.89,.90,.927)+.236*disc*hue+well*.12*hue);
    }
+   stone*=.62+.38*smoothstep(122.,225.,length(delta));
  }
- float radius=length(P.xz-plinth.xy);
- stone*=.65+.35*smoothstep(plinth.z-25.,plinth.z+95.,radius);
- float base=min(length(P.xz-works.xy),length(P.xz-works.zw));
- stone*=.62+.38*smoothstep(122.,225.,base);
+ bool middle=P.z>thresholds.x&&P.z<thresholds.y;
  float fresnel=pow(1.-theta,3.);
  vec2 uv=clamp((gl_FragCoord.xy+vec2(0.,pixel.z))*pixel.xy+vec2(relief)*.018,.002,.998);
  float lod=3.42+reflectionBias+relief*4.-fresnel;
  vec3 reflected=textureLod(pool,uv,lod).rgb;
  float gloss=(.083+.34*fresnel)*(1.-.86*seam-relief);
  vec3 finish=mix(stone,reflected,gloss)+pow(reflected,vec3(4.))*.076*(1.-seam);
- return finish*mix(1.,contact(1.7*hallFloorGap()),.74);
+ finish*=mix(1.,contact(1.7*hallFloorGap()),.74)*mix(vec3(.73,.75,.82),vec3(1.),human);
+ if(!middle)return finish;
+ // Fade back to the shared sill within each short passage.
+ float blend=smoothstep(0.,220.,edge(abs(P.z-thresholds.xy)));
+ return mix(finish,flightStone(surface,reflected,gloss,seam),blend);
 }
 
 const vec2 inkSize=vec2(2048.,1888.);
@@ -2538,9 +2347,11 @@ void main(){
    tint+=vec3(.28,.15,.052)*lip;
    outputColor=vec4(film(tint),1.);return;
  }
+ if(type==66){outputColor=sailGlass();return;}
+ if(type>=60&&type<=65){outputColor=vec4(sailRoom(type),1.);return;}
+ if(type>=32&&type<=39){outputColor=vec4(film(max(flightFinish(type),vec3(0.))),1.);return;}
  if(type>=25){outputColor=vec4(material(type),1.);return;}
  if(type>=21){outputColor=vec4(objectFinish(type),1.);return;}
- if(type==19||type==20){sculpture(type-16);return;}
  if(type==14){
   outputColor=vec4(darkroomMural(),0.);
   return;
@@ -2681,6 +2492,16 @@ void main(){
   col+=vec3(.009,.007,.004)*(1.-theta);
   if(M.y>0.)col*=contact(M.y-P.y);
   if(abs(normal.y)<.01&&M.y>=0.&&P.z<${depth+1}.){
+   // Reflected light on plaster only. The prints have their own pass.
+   if(P.x<=6300. && P.z>thresholds.x && P.z<thresholds.y){
+     float bounce=smoothstep(0.,220.,edge(abs(P.z-thresholds.xy)));
+     float high=smoothstep(100.,1170.,P.y);
+     col+=C*(vec3(.58,.42,.318)+high*vec3(.19,.14,.089))*sunAngle.z*bounce;
+   }
+   if(P.z>thresholds.y){
+     float bounce=smoothstep(0.,220.,P.z-thresholds.y)*sunAngle.z;
+     col+=C*vec3(.14,.122,.089)*bounce*(.45+.55*smoothstep(320.,940.,P.y));
+   }
    col*=mix(1.,contact(1.6*min(P.y-16.,hallCorner())),.58);
    if(abs(P.z-thresholds.z)<.5&&normal.z<-.99&&P.x<2400.) {
      col=mix(col,entranceWall(col,light,grit+.45*fine),1.-smoothstep(2050.,2400.,P.x));
@@ -2774,7 +2595,7 @@ void main(){
    float poolLight=.11*exp(-abs(radius-545.)/136.);
    col=mix(tint*brightness+poolLight*vec3(.9,.81,.62),ref,(.16+.38*fresnel)*(1.-.76*seam));
    col*=mix(1.,contact(2.*edgeDist),.75);
-  }else {col=floorFinish(light,theta); if(afterDark&&P.z<thresholds.z)col*=vec3(.73,.75,.82);}
+  }else col=floorFinish(light,theta);
  }else if(type==13){
   col=C*.91;
  }
@@ -2845,7 +2666,7 @@ function loadMaterials(gl, wallLights) {
     }
     return tex;
   }
-  // Units 10 and 11 are reserved for bloom.
+  // Bloom borrows 10 (glass backdrop) and 11 and restores both after the pass.
   const {sheet:ink,sensor} = window.drawCameraStencils(museumLettering());
   gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,true);
   texture(12,ink);
@@ -3024,14 +2845,12 @@ function uploadSigns(gl, texture, model) {
   atlas.width = atlas.height = 1;
 }
 
-function sculptureGeometry(gl, program) {
+function sculptureGeometry(gl, program, bind, bandHeight) {
   const uniform = (name)=>gl.getUniformLocation(program, name);
-  gl.uniform4f(uniform('plinth'), sculpture.x, sculpture.z, sculpture.r, sculpture.base);
-  const [urn, disc] = smallWorks;
-  gl.uniform4f(uniform('works'), urn.x, urn.z, disc.x, disc.z);
+  gl.uniform2f(uniform('discCentre'),tideDisc.x,tideDisc.z);
   gl.uniform1i(uniform('carving'), 7);
   gl.activeTexture(gl.TEXTURE0 + 7);
-  // A small repeatable noise volume gives all surfaces of the knot the same grain.
+  // A small repeatable noise volume supplies the grain for stone, wood and metal.
 
   function surfaceGrain() {
     const size = 48, bytes = new Uint8Array(size ** 3 * 4);
@@ -3048,135 +2867,104 @@ function sculptureGeometry(gl, program) {
     gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
   }
   surfaceGrain();
-  // Sweep a flattened, twisting section around a closed trefoil. The entire
-  // sculpture, stone base and gallery share the same static vertex buffer.
-  const { x, z, r, base } = sculpture;
-  const along = 192, around = 32, rotation = .98;
-  const sides = 96;
-  const profile = [
-    [r - 30, 0],
-    [r - 30, 10],
-    [r, 10],
-    [r, base - 5],
-    [r - 5, base],
-    [0, base]
-  ];
-  const decorativeCapacity = 4800;
-  const quads = along * around + sides * (profile.length - 1) + decorativeCapacity;
-  const meshData = new Float32Array(quads * 6 * 17);
-  let offset = 0;
-  const { sin, cos, PI } = Math, turn = 2 * PI;
-  const unit = (a)=>{
-    const length = Math.hypot(...a);
-    return a.map((v)=>v / length);
-  };
-  const sub = (a, b)=>a.map((v, i)=>v - b[i]);
-  const cross = ([a, b, c], [d, e, f])=>[b * f - c * e, c * d - a * f, a * e - b * d];
+  const divider = [bands[1] + thick];
+  return window.createSails(gl, program, bind, bandHeight,
+    box=>z >= divider[0] - 48 || throughDoors(box,divider));
+}
 
-  function surface(a, b, c, d, kind) {
+// Keep the small pierced stone in Land and Tide in its own unculled range.
+function discGeometry(work) {
+  const { sin, cos, PI, hypot } = Math;
+  const data = [];
+  function write(a, b, c, d, material) {
     for (const v of [a, b, c, a, c, d]){
       const [X, Y, Z, nx, ny, nz, u = 0, vv = 0] = v;
-      const material = kind < 16 && kind > 0 ? kind + 16 : kind;
-      meshData.set([X, Y, Z, nx, ny, nz, nx, ny, nz, u, vv, -1, -1, material, 0, 0, 0], offset);
-      offset += 17;
+      data.push(X, Y, Z, nx, ny, nz, nx, ny, nz, u, vv, -1, -1, material, 0, 0, 0);
     }
   }
-  // Recessed foot, stone drum, bevel and flat top.
-  for(let i = 1; i < profile.length; i++){
-    const [lo, y0] = profile[i - 1], [hi, y1] = profile[i];
+  const c = cos(work.angle), s = sin(work.angle);
 
-    function ring(t, rad, y) {
-      const n = unit([cos(t) * (y1 - y0), lo - hi, sin(t) * (y1 - y0)]);
-      return [
-        x + cos(t) * rad,
-        y,
-        z + sin(t) * rad,
-        ...i < 3 ? [.21, .21, .22] : n
-      ];
-    }
-    for(let j = 0; j < sides; j++){
-      const a = turn * j / sides, b = turn * (j + 1) / sides;
-      surface(ring(a, lo, y0), ring(b, lo, y0), ring(b, hi, y1), ring(a, hi, y1), i < 3 ? 0 : 4);
-    }
-  }
-  let bottom = Infinity;
-  const centers = [];
-  const feet = [
-    [0, Infinity, 0],
-    [0, Infinity, 0]
-  ];
-  const mesh = Array.from({
-    length: along
-  }, (_, i)=>{
-    const t = turn * i / along;
-    const mid = [sin(t) + 2 * sin(2 * t), 2 * cos(2 * t) - cos(t), 1.12 * sin(3 * t)];
-    const rotate = ([X, Y, Z])=>[
-        x + X * cos(rotation) - Z * sin(rotation),
-        Y,
-        z + X * sin(rotation) + Z * cos(rotation)
-      ];
-    centers.push(rotate(mid.map((v)=>115 * v)));
-    const T = unit([cos(t) + 4 * cos(2 * t), sin(t) - 4 * sin(2 * t), 3.36 * cos(3 * t)]);
-    const U = unit([
-      T[1],
-      -T[0],
-      0
-    ]), V = cross(T, U), twist = .82 * sin(3 * t);
-    return Array.from({
-      length: around
-    }, (_, j)=>{
-      const a = turn * j / around;
-      const variation = 1 + .022 * sin(7 * t + 2 * a) + .013 * cos(11 * t - 3 * a) + .009 * sin(23 * t + 5 * a);
-      const b = .62 * cos(a) * variation, c = .36 * sin(a) * variation;
-      const u = b * cos(twist) - c * sin(twist), v = b * sin(twist) + c * cos(twist);
-      const pos = rotate(mid.map((p, k)=>115 * (p + u * U[k] + v * V[k])));
-      bottom = Math.min(bottom, pos[1]);
-      const half = i < along / 2 ? 0 : 1;
-      if (pos[1] < feet[half][1]) feet[half] = pos;
-      return pos;
-    });
-  });
-  gl.uniform4f(uniform('feet'), feet[0][0], feet[0][2], feet[1][0], feet[1][2]);
-  // Estimate occlusion from the other loops just once. Carry it in the
-  // length of each normal so the fragment shader needs no shadow pass.
-
-  function exposure(p, n) {
-    let blocked = 0;
-    for(let i = 0; i < along; i += 4){
-      const q = centers[i], dx = q[0] - p[0], dy = q[1] - p[1], dz = q[2] - p[2];
-      const facing = dx * n[0] + dy * n[1] + dz * n[2];
-      if (facing <= 0) continue;
-      const dist2 = dx * dx + dy * dy + dz * dz;
-      blocked += facing / (dist2 * Math.sqrt(dist2));
-    }
-    return 1 / (1 + blocked * 3100);
-  }
-  const at = (i, j)=>mesh[(i + along) % along][(j + around) % around];
-  const smooth = mesh.map((row, i)=>row.map(([X, Y, Z], j)=>{
-      const du = sub(at(i + 1, j), at(i - 1, j)), dv = sub(at(i, j + 1), at(i, j - 1));
-      const n = unit(cross(dv, du)), light = exposure(row[j], n);
-      return [X, Y - bottom + base - 3, Z, ...n.map((c)=>c * light)];
-    }));
-
-  function vertex(i, j) {
+  function vertex(x, y, z, nx, ny, nz, u, v) {
     return [
-      ...smooth[i % along][j % around],
-      i / along,
-      j / around
+      work.x + c * x + s * z,
+      y,
+      work.z + c * z - s * x,
+      c * nx + s * nz,
+      ny,
+      c * nz - s * nx,
+      u,
+      v
     ];
   }
-  for(let i = 0; i < along; i++){
-    for(let j = 0; j < around; j++){
-      surface(vertex(i, j), vertex(i, j + 1), vertex(i + 1, j + 1), vertex(i + 1, j), 3);
+
+  function sweep(segments, steps, at, material) {
+    let prev = Array.from({
+      length: steps + 1
+    }, (_, j)=>at(0, j));
+    for(let i = 1; i <= segments; i++){
+      const next = Array.from({
+        length: steps + 1
+      }, (_, j)=>at(i / segments, j));
+      for(let j = 1; j <= steps; j++)write(prev[j - 1], next[j - 1], next[j], prev[j], material);
+      prev = next;
     }
   }
-  const starts = [0];
-  smallSculptures(surface, ()=>starts.push(offset / 17));
-  return { data: meshData.subarray(0, offset), starts };
+
+  function lathe(profile, material, segments, vertical = false, offset = 0) {
+    const last = profile.length - 1;
+    const points = profile.map(([radius, height], j)=>{
+      const [r0, h0] = profile[Math.max(0, j - 1)];
+      const [r1, h1] = profile[Math.min(j + 1, last)];
+      const length = hypot(h1 - h0, r1 - r0);
+      return [radius, height, (h1 - h0) / length, (r0 - r1) / length];
+    });
+    sweep(segments, last, (u, j)=>{
+      const a = 2 * PI * u, dx = cos(a), dy = sin(a);
+      const [r, h, n, t] = points[j];
+      if (vertical) return vertex(r * dx, 264 + r * dy, h, n * dx, n * dy, t, u, r);
+      return vertex(offset + r * dx, h, r * dy, n * dx, t, n * dy, u, h);
+    }, material);
+  }
+  const base = [
+    [134, 0],
+    [134, 9],
+    [145, 10],
+    [146, 12],
+    [146, 115],
+    [143, 119],
+    [141, 120],
+    [0, 120]
+  ];
+  lathe(base, 23, 64);
+  // Pierced stone on two short pins, with a bevel inside and outside.
+  for (const x of [-54, 54])lathe([
+    [8, 119],
+    [8, 127],
+    [5, 128],
+    [5, 167],
+    [0, 167]
+  ], 24, 12, false, x);
+  const stone = [
+    [35, -12],
+    [39, -16],
+    [110, -15],
+    [121, -11],
+    [125, -6],
+    [125, 5],
+    [121, 11],
+    [110, 15],
+    [39, 16],
+    [35, 12],
+    [34, 7],
+    [34, -7],
+    [35, -12]
+  ];
+  lathe(stone, 22, 96, true);
+  return new Float32Array(data);
 }
 
 // The floor spans three rooms. Keep it independent of all other room batches.
-function uploadGeometry(gl, model, sculptureMesh) {
+function uploadGeometry(gl, model) {
   const norm = (v)=>{
     const length = Math.hypot(...v);
     return v.map((x)=>x / length);
@@ -3198,7 +2986,8 @@ function uploadGeometry(gl, model, sculptureMesh) {
   }
   const stride = 17;
   const count = model.faces.reduce((total, q)=>total + (q.tri ? 3 : 6), 0);
-  const vertices = new Float32Array(count * stride + sculptureMesh.data.length);
+  const disc = discGeometry(tideDisc);
+  const vertices = new Float32Array(count * stride + disc.length);
   let at = 0;
   const clampUV = (value)=>Math.max(0, Math.min(1, value));
 
@@ -3210,18 +2999,19 @@ function uploadGeometry(gl, model, sculptureMesh) {
     for (const corner of q.tri ? [0, 1, 2] : [0, 2, 1, 1, 2, 3]){
       const a = corner % 2, b = corner >> 1;
       const p = q.tri ? q.tri[corner] : q.c.map((v, k)=>v + q.r[k] * (a - .5) + q.d[k] * (b - .5));
+      const uv = q.uv?.[corner];
       const u = q.letter ? (q.letter[0] + a * q.letter[2]) / atlasWidth : a;
       const v = q.letter ? (q.letter[1] + b * q.letter[3]) / atlasHeight : b;
-      const light = q.ceilingEdge || q.lightPanel || q;
+      const light = q.ceilingEdge || q.lightPanel || q.spill || q;
       const uAxis = q.lightPanel ? 2 : 0, vAxis = q.lightPanel ? 1 : 2;
-      const lu = light === q ? a : clampUV((p[uAxis] - light.c[uAxis]) / light.r[uAxis] + .5);
-      const lv = light === q ? b : clampUV((p[vAxis] - light.c[vAxis]) / light.d[vAxis] + .5);
+      const lu = q.ceilingEdge || q.lightPanel ? clampUV((p[uAxis] - light.c[uAxis]) / light.r[uAxis] + .5) : a;
+      const lv = q.ceilingEdge || q.lightPanel ? clampUV((p[vAxis] - light.c[vAxis]) / light.d[vAxis] + .5) : q.spill ? 0 : b;
       const s = light.w ? (light.x + .5 + lu * (light.w - 1)) / model.width : -1;
       const t = light.w ? (light.y + .5 + lv * (light.h - 1)) / model.height : -1;
       const dir = q.vertexNormals ? q.vertexNormals[corner] : q.smooth ? q.smooth[a] : n;
       const su = tile ? (tile[0] + .5 + (.5 + (a - .5) * du) * (tile[2] - 1)) / previews.width : s;
       const tv = tile ? (tile[1] + .5 + (.5 + (b - .5) * dv) * (tile[3] - 1)) / previews.height : t;
-      vertices.set([...p, ...dir, ...q.color, u, v, su, tv, q.type, q.param, w, h], at);
+      vertices.set([...p, ...dir, ...q.color, uv?.[0] ?? u, uv?.[1] ?? v, su, tv, q.type, q.param, w, h], at);
       at += stride;
     }
   }
@@ -3285,18 +3075,17 @@ function uploadGeometry(gl, model, sculptureMesh) {
   }
   floor.count=at/stride-floor.first;
   for (const hall of halls) hall.text = batch(text.filter(q=>q.roomId === hall.id));
-  vertices.set(sculptureMesh.data, at);
-  const works = sculptureMesh.starts.map((start, i)=>bounds({
-    first: at / stride + start,
-    count: (sculptureMesh.starts[i + 1] ?? sculptureMesh.data.length / stride) - start
-  }));
+  vertices.set(disc, at);
+  const stone = bounds({first:at/stride, count:disc.length/stride});
   // Keep the actual mat bounds and album slot, including Studio replacements.
   const studies = walls.filter(q=>q.type===8).map(q=>({
     x:q.c[0], y:q.c[1], z:q.c[2], rx:Math.abs(q.r[0])/2, ry:-q.d[1]/2, rz:0, slot:q.param-1
   }));
-  const scene = { halls, floor, works, studies };
+  const scene = { halls, floor, stone, studies };
   // All shaded surfaces precede the lettering. The original bake includes
   // the old labels but predates the six new side headings, each one quad.
+  // The legacy furniture bake predates the new halls. Keep its exact size
+  // guard and keep the separate glass buffers out of this vertex sequence.
   const shade=atob(window.galleryMaterials?.furnitureShade || '');
   const headings = text.filter(q=>q.text?.location).length * 6;
   const shadedEnd = (floor.first + floor.count) * stride;
@@ -3390,11 +3179,11 @@ function camera(F, height, yaw, pitch) {
   return { x, z, yaw, pitch, height, F, innerWidth, innerHeight, s, c, sp, cp, visible, w, h };
 }
 
-// Cull a sculpture only when its entire footprint misses both doorways.
+// Cull an exhibit only when its entire footprint misses both doorways.
 // The low walls never hide an adjacent ceiling, so keep those tests separate.
-function throughDoors(box) {
+function throughDoors(box, planes = bands) {
   const dz = box.z - z;
-  for (const band of bands) {
+  for (const band of planes) {
     const plane = dz > 0 ? band : band + thick;
     const dist = (plane - z) * Math.sign(dz);
     if (dist <= 0 || dist >= Math.abs(dz) - box.rz) continue;
@@ -3648,11 +3437,15 @@ function stillRenderer(gl, mobile) {
     gl.framebufferRenderbuffer(gl.FRAMEBUFFER, point, gl.RENDERBUFFER, buffer);
   }
 
-  function paint(draw, w, h, target=null) {
-    if (!samples || !frame || !color || !depth || !resolved || !strip) return false;
+  function bandHeight(w,h) {
     const parts = Math.ceil(w * h / limit);
     // Even offsets keep derivative quads, texture LOD and stipple aligned.
-    const band = Math.ceil(h / (2 * parts)) * 2;
+    return Math.ceil(h / (2 * parts)) * 2;
+  }
+
+  function paint(draw, w, h, target=null) {
+    if (!samples || !frame || !color || !depth || !resolved || !strip) return false;
+    const band = bandHeight(w,h);
     if (width !== w || rows !== band) {
       width = w;
       rows = band;
@@ -3671,7 +3464,7 @@ function stillRenderer(gl, mobile) {
       for (let y = 0; y < h; y += rows) {
         const n = Math.min(rows, h - y);
         gl.bindFramebuffer(gl.FRAMEBUFFER, frame);
-        draw(false, w, h, y);
+        draw(false, w, h, y, frame, true);
         // A multisample resolve requires identical formats and coordinates.
         // Resolve locally first, then position the result on the opaque canvas.
         gl.invalidateFramebuffer(gl.FRAMEBUFFER, [gl.DEPTH_ATTACHMENT]);
@@ -3695,7 +3488,7 @@ function stillRenderer(gl, mobile) {
     gl.deleteRenderbuffer(color);
     gl.deleteRenderbuffer(depth);
   }
-  return { paint, dispose };
+  return { paint, dispose, bandHeight };
 }
 
 // The template keeps this small album off the main visit's network path.
@@ -3869,6 +3662,13 @@ function bixbyPrint(gl,program,redraw) {
   return {load,dispose(){disposed=true;gl.deleteTexture(prints);}};
 }
 
+// The local solar angle advances in the original direction. Keep daylight
+// separate from the angle so other galleries can share the same clock.
+function gallerySun(hour) {
+  const angle=(hour-12)*Math.PI/12, altitude=Math.cos(angle);
+  return [Math.sin(angle),altitude,hour>6 && hour<18 ? altitude : 0];
+}
+
 function makeInterior() {
   const canvas = view;
   const gl = canvas.getContext('webgl2', {
@@ -3903,9 +3703,10 @@ function makeInterior() {
     }
   }
   uploadSigns(gl, texture, model);
-  const scene = uploadGeometry(gl, model, sculptureGeometry(gl, program));
+  const scene = uploadGeometry(gl, model);
   const prints = adaptivePrints(gl, texture, mobileGPU);
   const still = stillRenderer(gl, mobileGPU);
+  const sails=sculptureGeometry(gl,program,bind,still.bandHeight);
   const glow=!mobileGPU && window.bloomPass ? window.bloomPass(gl) : null;
   // Build detailed meshes only on the first sightline into the foyer.
   let gear;
@@ -3915,10 +3716,15 @@ function makeInterior() {
     const [rx,rz]=d.model==='r5'?[51,32]:d.model==='rf70'?[30,30]:[38,38];
     return {display:d,x:d.x,z:d.z,y:d.top+d.height*d.scale/2,rx,rz,ry:d.height*d.scale/2+1};
   });
-  let polished = false, waveTimer = 0;
-  const onMotionChange = () => { lastView = null; schedule(); };
-  reducedMotion.addEventListener('change', onMotionChange);
-  motionEffects.addEventListener('change', onMotionChange);
+  let polished = false, waveTimer = 0, hourTimer = 0;
+  function nextHour(now) {
+    clearTimeout(hourTimer);
+    const elapsed=(now.getMinutes()*60+now.getSeconds())*1000+now.getMilliseconds();
+    hourTimer=setTimeout(()=>{hourTimer=0; schedule();},3600000-elapsed);
+  }
+  const invalidateView = () => { lastView = null; schedule(); };
+  reducedMotion.addEventListener('change', invalidateView);
+  motionEffects.addEventListener('change', invalidateView);
   model.faces.length = 0;
   gl.enable(gl.DEPTH_TEST);
   gl.depthFunc(gl.LEQUAL);
@@ -4021,11 +3827,17 @@ function makeInterior() {
       F *= Math.pow(end / F, push);
     }
     const old = lastView;
-    const changed = !old || x !== old.x || z !== old.z || eyeHeight !== old.height ||
+    // A single wake-up at the boundary. A tab returning from sleep also
+    // samples the real local clock before it can reuse a cached reflection.
+    const local=new Date(), hour=local.getHours();
+    const lightingChanged=!old || hour!==old.hour;
+    if(!hourTimer || lightingChanged)nextHour(local);
+    const changed = lightingChanged || x !== old.x || z !== old.z || eyeHeight !== old.height ||
       tilt !== old.pitch || heading !== old.yaw || F !== old.F ||
       innerWidth !== old.innerWidth || innerHeight !== old.innerHeight;
     if (changed) {
       const v = lastView = camera(F, eyeHeight, heading, tilt);
+      v.hour=hour;
       v.pixels = F * canvas.width / innerWidth;
       v.halls = scene.halls.filter(g=>v.visible(g));
       v.reflect = scene.floor.slabs.some(g=>v.visible(g));
@@ -4034,9 +3846,9 @@ function makeInterior() {
       // Turning on the spot only changes the frustum. Passage sightlines
       // stay fixed until the visitor moves.
       const turning = old && x===old.x && z===old.z;
-      v.works = turning ? old.works : scene.works.filter(throughDoors);
-      v.gear = turning ? old.gear : gearBounds.filter(throughDoors);
-      v.portraits = turning ? old.portraits : foyer.portraits.filter(throughDoors);
+      v.stone = turning ? old.stone : throughDoors(scene.stone);
+      v.gear = turning ? old.gear : gearBounds.filter(g=>throughDoors(g));
+      v.portraits = turning ? old.portraits : foyer.portraits.filter(g=>throughDoors(g));
       if (t > 0) v.closePrints = [];
       else {
         const centered = hangings[pickPhoto({dx:v.s*v.cp, dy:v.sp, dz:-v.c*v.cp}, false)];
@@ -4044,10 +3856,7 @@ function makeInterior() {
         $('walkHint').hidden = !atDoor();
       }
       gl.uniform3f(u.eyePos,x,eyeHeight,z);
-      // Each visit takes its light from the local hour. Lighting never touches a print.
-      const hour=new Date().getHours();
-      const position=(hour-12)*Math.PI/12;
-      gl.uniform3f(u.sunAngle,Math.sin(position),Math.cos(position),.5+.5*Math.cos(position));
+      gl.uniform3f(u.sunAngle,...gallerySun(hour));
       gl.uniform1f(u.lightPhase,motionEnabled()?(x+z)*.0009:0);
       const motion=motionEnabled()&&!reducedMotion.matches;
       v.dialTurn=motion ? .63*Math.tanh((z-(foyer.front+end)/2)/980) : 0;
@@ -4076,7 +3885,7 @@ function makeInterior() {
     if (!animate && !repaint && !changed && (!finish || polished)) return;
     gl.uniform3f(u.wave, 0, 0, 0);
 
-    function drawPass(reflected, w, h, row = 0) {
+    function drawPass(reflected, w, h, row = 0, dest = null, strip = false) {
       const mirror = reflected ? -1 : 1;
       gl.viewport(0, -row, w, h);
       gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
@@ -4131,9 +3940,7 @@ function makeInterior() {
       }
       drawRange(start, end);
       gl.disable(gl.CULL_FACE);
-      for (const work of v.works) {
-        if (v.visible(work, mirror)) drawRange(work.first, work.first + work.count);
-      }
+      if (v.stone && v.visible(scene.stone,mirror)) drawRange(scene.stone.first,scene.stone.first+scene.stone.count);
       const visible=v.gear.filter(g=>v.visible(g,mirror)).map(g=>g.display);
       if (visible.length) exhibits().draw(v,mirror,visible,false,finish);
       for (const portrait of v.portraits) {
@@ -4142,8 +3949,9 @@ function makeInterior() {
         exhibits().draw(v,mirror,[d],false,finish,{...portrait,angle});
       }
       gl.enable(gl.CULL_FACE);
+      if (!reflected) drawRange(scene.floor.first, scene.floor.first + scene.floor.count);
+      sails.draw(v,mirror,w,h,row,dest,strip);
       if (reflected) return;
-      drawRange(scene.floor.first, scene.floor.first + scene.floor.count);
       // Lettering is the last pass. Transparent texels blend without writing depth,
       // so the opaque walls and photographs can use early depth rejection.
       gl.depthMask(false);
@@ -4153,7 +3961,7 @@ function makeInterior() {
       gl.depthMask(true);
     }
 
-    // Only camera or buffer changes invalidate the preview-only reflection.
+    // Refresh the mirror and main pass with the same camera and local hour.
     if (changed && v.reflect) {
       bind(6, neutral);
       gl.bindFramebuffer(gl.FRAMEBUFFER, water);
@@ -4168,20 +3976,23 @@ function makeInterior() {
     polished = finish;
     const dest=quality.value!=='light'&&canvas.width*canvas.height<=5800000?glow?.begin(canvas.width,canvas.height):null;
     const resolved=finish&&still.paint(drawPass,canvas.width,canvas.height,dest||null);
-    if(!resolved){gl.bindFramebuffer(gl.FRAMEBUFFER,dest||null); drawPass(false,canvas.width,canvas.height);}
+    if(!resolved){gl.bindFramebuffer(gl.FRAMEBUFFER,dest||null); drawPass(false,canvas.width,canvas.height,0,dest||null);}
     if(dest)glow.end(program);
     gl.invalidateFramebuffer(gl.FRAMEBUFFER, [gl.DEPTH]);
-    if (repaint && prints.settled) schedule();
+    if ((repaint || lightingChanged) && prints.settled) schedule();
   }
   render.ready = ready;
+  render.resume = invalidateView;
   render.dispose = ()=>{
+    clearTimeout(hourTimer);
     clearTimeout(waveTimer);
-    motionEffects.removeEventListener('change', onMotionChange);
-    reducedMotion.removeEventListener('change', onMotionChange);
+    motionEffects.removeEventListener('change', invalidateView);
+    reducedMotion.removeEventListener('change', invalidateView);
     gear?.dispose();
     studies.dispose();
     glass.dispose();
     glow?.dispose();
+    sails.dispose();
     still.dispose();
     prints.dispose();
     dispose();
@@ -4214,7 +4025,7 @@ window.onresize = ()=>{
 };
 document.onvisibilitychange = ()=>{
   if (document.hidden) stopInput();
-  else schedule();
+  else (render.resume ?? schedule)();
 };
 // The welcome screen and the help button share one dialog and one speed slider.
 const guide = $('guide'), index = $('index'), viewer = $('viewer');
