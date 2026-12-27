@@ -2404,6 +2404,7 @@ uniform float lightPhase;
 uniform highp sampler2DArray bixby;
 uniform vec4 bixbyTile;
 uniform float glassMotion;
+uniform float sensorMotion;
 uniform vec3 sunAngle;
 // The new halls share the local sun. Keep the other finishes on their
 // original evening palette and preserve the prints’ independent bloom mask.
@@ -2797,7 +2798,7 @@ vec3 engraving(vec3 col,bool camera,float tooth){
    vec2 mask=smoothstep(vec2(.29),.29+max(fwidth(p),vec2(.08)),inset);
    vec3 v=normalize(vec3(eyePos.x,eyePos.y*mirror,eyePos.z)-P);
    float theta=sat(dot(normalize(N),v));
-   vec3 glass=sensorCoating(p,glassMotion*(1.-theta));
+   vec3 glass=sensorCoating(p,sensorMotion*(1.-theta));
    col=mix(col,.42*col+1.24*glass,mask.x*mask.y);
  }
  return col;
@@ -3324,7 +3325,7 @@ void main(){
   if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(program));
   gl.useProgram(program);
   const u = {};
-  const names = ['lightPhase','glassMotion','sunAngle','eyePos', 'turn', 'focal', 'mirror', 'pixel', 'reflectionBias', 'blendDetail', 'wave', 'tileSpan'];
+  const names = ['lightPhase','glassMotion','sensorMotion','sunAngle','eyePos', 'turn', 'focal', 'mirror', 'pixel', 'reflectionBias', 'blendDetail', 'wave', 'tileSpan'];
   for (const name of names)u[name] = gl.getUniformLocation(program, name);
   const units = ['lightmap', 'detailArt', 'plaster', 'limestone', 'art', 'lettering', 'pool'];
   units.forEach((name, i)=>{
@@ -4776,9 +4777,11 @@ function makeInterior() {
       }
       gl.uniform3f(u.eyePos,x,eyeHeight,z);
       gl.uniform3f(u.sunAngle,...gallerySun(hour));
-      gl.uniform1f(u.lightPhase,motionEnabled()?(x+z)*.0009:0);
-      const motion=motionEnabled()&&!reducedMotion.matches;
-      gl.uniform1f(u.glassMotion,motion?1:0);
+      const motion=motionEnabled();
+      gl.uniform1f(u.lightPhase,motion?(x+z)*.0009:0);
+      // The R5 coating follows the viewing angle even with system Reduce Motion.
+      gl.uniform1f(u.sensorMotion,motion?1:0);
+      gl.uniform1f(u.glassMotion,motion&&!reducedMotion.matches?1:0);
       gl.uniform4f(u.turn, v.s, v.c, v.sp, v.cp);
       gl.uniform2f(u.focal, 1 / v.w, 1 / v.h);
     }

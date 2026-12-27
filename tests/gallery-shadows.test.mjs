@@ -154,6 +154,23 @@ test('Bixby changes with the viewpoint even when motion effects are off',()=>{
   assert.match(section('float seam=min(UV.x','if(type==50){'),/\bglassMotion\b/);
 });
 
+test('the engraved R5 sensor keeps its angle shift under Reduce Motion while the Bixby glint stays still',()=>{
+  const update=section('gl.uniform3f(u.sunAngle','gl.uniform4f(u.turn');
+  for (const enabled of [true,false]) for (const reduced of [true,false]) {
+    const values={};
+    runInNewContext(update,{
+      motionEnabled:()=>enabled,reducedMotion:{matches:reduced},hour:12,gallerySun:()=>[0,1,0],x:0,z:0,
+      u:{lightPhase:'lightPhase',glassMotion:'glassMotion',sensorMotion:'sensorMotion'},
+      gl:{uniform3f(){},uniform1f(name,value){values[name]=value;}}
+    });
+    assert.equal(values.sensorMotion,Number(enabled));
+    assert.equal(values.glassMotion,Number(enabled && !reduced));
+  }
+  const engraving=section('vec3 engraving(', 'vec3 sunsetGlass(');
+  assert.match(engraving,/sensorCoating\(p,sensorMotion\*\(1\.-theta\)\)/);
+  assert.doesNotMatch(engraving,/\bglassMotion\b/);
+});
+
 test('The Keyhole has open approaches on both sides and no path behind the centre wall',()=>{
   const {interactive,clear,clearSegment}=gallery();
   const {x0,z0,start,far,halfSpan,wall}=interactive;
