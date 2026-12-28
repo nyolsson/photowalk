@@ -2648,10 +2648,15 @@ vec3 darkroomMural(){
  lit*=exp2(1.12*dodge*(1.-smoothstep(.28,.68,lit.r)));
  return film(lit*darkroomExposure(UV,lit.r));
 }
-// Honed paving scatters the image of the room. Keep the small variation
-// from the grain, but let the stone carry most of the colour.
-vec3 stoneReflection(vec2 uv,float lod){
- vec3 rgb=textureLod(pool,uv,lod+reflectionBias+.24).rgb;
+// At shallow angles the stone spreads reflected light more along the
+// viewing direction. Scale the filter in texels of the chosen mirror mip.
+vec3 stoneReflection(vec2 grain,float lod,float theta){
+ vec2 uv=(gl_FragCoord.xy+vec2(0.,pixel.z))*pixel.xy+grain;
+ float level=lod+reflectionBias+.64;
+ vec2 spread=vec2(0.,(.96-.54*theta)*exp2(level)/float(textureSize(pool,0).y));
+ vec3 rgb=.5*textureLod(pool,uv,level).rgb
+         +.25*textureLod(pool,uv-spread,level).rgb
+         +.25*textureLod(pool,uv+spread,level).rgb;
  return mix(vec3(dot(rgb,vec3(.27,.62,.11))),rgb,.72);
 }
 vec3 foyerStone(vec3 base,float theta,float relief,float seam){
@@ -2669,8 +2674,7 @@ vec3 foyerStone(vec3 base,float theta,float relief,float seam){
  float feet=boxDistance(vec2(abs(local.x)-${foyer.table.leg}.,local.y),vec2(22.,87.));
  float occlusion=(.62+.38*smoothstep(-40.,125.,under))*(.26+.74*smoothstep(0.,48.,feet));
  float fresnel=pow(1.-theta,3.);
- vec2 uv=clamp((gl_FragCoord.xy+vec2(0.,pixel.z))*pixel.xy+relief*vec2(.024,.048),.002,.998);
- vec3 reflected=stoneReflection(uv,3.53+relief*6.-.65*fresnel);
+ vec3 reflected=stoneReflection(relief*vec2(.018,.036),3.33+relief*6.-.65*fresnel,theta);
  float gloss=(.04+.075*fresnel)*max(0.,1.-.76*seam-relief);
  return mix(col,reflected,gloss)*occlusion*mix(1.,contact(3.*(edge-6.)),.38);
 }
@@ -2725,9 +2729,8 @@ vec3 cityFloor(vec3 base,float theta,float relief,float seam){
  float intoRoom=P.z-thresholds.z;
  col+=vec3(.155,.118,.087)*poolAt(vec2(gateway/430.,intoRoom/241.))*(1.-.33*seam);
  float fresnel=pow(1.-theta,3.);
- vec2 uv=clamp((gl_FragCoord.xy+vec2(0.,pixel.z))*pixel.xy+vec2(relief)*.018,.002,.998);
- vec3 reflected=stoneReflection(uv,2.08+.82*relief-fresnel*.59);
- float gloss=(.145+.25*fresnel)*(1.-seam*.79);
+ vec3 reflected=stoneReflection(vec2(relief)*.012,2.37+.82*relief-fresnel*.59,theta);
+ float gloss=(.125+.23*fresnel)*(1.-seam*.79);
  vec3 finish=mix(col,reflected,gloss);
  // A flush brass divider protects the cut edges of both kinds of stone.
  float aa=max(.35,.55*fwidth(P.z));
@@ -2754,8 +2757,7 @@ vec3 floorFinish(vec3 illumination,float theta){
  }
  bool middle=P.z>thresholds.x&&P.z<thresholds.y;
  float fresnel=pow(1.-theta,3.);
- vec2 uv=clamp((gl_FragCoord.xy+vec2(0.,pixel.z))*pixel.xy+vec2(relief)*.018,.002,.998);
- vec3 reflected=stoneReflection(uv,2.72+relief*3.-.8*fresnel);
+ vec3 reflected=stoneReflection(vec2(relief)*.014,2.72+relief*3.-.8*fresnel,theta);
  float gloss=(.070+.158*fresnel)*max(0.,1.-.86*seam-relief);
  vec3 finish=mix(stone,reflected,gloss);
  finish*=mix(1.,contact(1.7*hallFloorGap()),.74)*mix(vec3(.73,.75,.82),vec3(1.),human);
@@ -3294,11 +3296,10 @@ void main(){
    float brightness=.64+.30*a+.036*(hash(floor(tile))-.5)+vein-.14*seam;
    brightness*=.76+.24*smoothstep(0.,230.,edgeDist);
    float fresnel=pow(1.-theta,3.);
-   vec2 screen=clamp((gl_FragCoord.xy+vec2(0.,pixel.z))*pixel.xy+vec2(vein)*.014,.002,.998);
-   vec3 ref=stoneReflection(screen,2.35+vein*2.-.62*fresnel);
+   vec3 ref=stoneReflection(vec2(vein)*.011,2.54+vein*2.-.62*fresnel,theta);
    vec3 tint=afterDark?vec3(.20,.21,.23):vec3(.54,.46,.37);
    float poolLight=.072*a;
-   col=mix(tint*brightness+poolLight*vec3(.98,.75,.48),ref,(.141+.24*fresnel)*(1.-.76*seam));
+   col=mix(tint*brightness+poolLight*vec3(.98,.75,.48),ref,(.125+.22*fresnel)*(1.-.76*seam));
    vec2 toLight=keyholeEdges()-vec2(0.,150.);
    col+=vec3(.17,.079,.045)*poolAt(toLight/vec2(960.,325.))*(1.+vein-.24*seam);
    col*=mix(1.,contact(2.*edgeDist),.75);
