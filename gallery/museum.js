@@ -303,8 +303,6 @@ masonry.push([2400-radius,city.west+radius,depth-radius,end],
 for (const s of [-1,1]) {
   const a=interactive.z0+s*(interactive.cut-radius-12), b=interactive.z0+s*(run/2+radius);
   masonry.push([middleWidth-radius-16,interactive.start+radius+16,Math.min(a,b),Math.max(a,b)]);
-  const side=interactive.z0+s*(interactive.halfSpan-radius);
-  masonry.push([interactive.start,interactive.far+radius,Math.min(side,b),Math.max(side,b)]);
 }
 function clear(X, Z) {
   const r=radius;
@@ -394,7 +392,7 @@ function darkroomDistance() {
 let walkOverview = false, galleryZoom = 1;
 function focalLength() {
   let lens = normalLens();
-  // Open the portrait lens just enough to see the whole print at
+  // Open the portrait lens just enough to see the two side aisles at
   // the gold threshold, then ease back into the ordinary walking lens.
   if (walkOverview) {
     const d = Math.hypot(x - roomStart(), z - interactive.z0) / 715;
@@ -1595,16 +1593,14 @@ function createPlan() {
   }
   const [upper, lower, lobby] = bands.map(edge=>edge + thick / 2);
   const split = middleWidth + thick / 2, foyerWidth = left * 2;
-  const {outline, z0, cut} = interactive;
-  // Keep the narrow room easy to tap in the space between the two halls.
-  const bayTarget=run/2-300;
+  const {outline, z0, cut, halfSpan} = interactive;
   const bay = outline.map(([u,v],i)=>[i === 0 || i === outline.length-1 ? split : u, v]);
   const destinations = [
     [rooms[0].name, 0, 0, width, upper],
     [rooms[1].name, 0, upper, split, lower],
     [rooms[2].name, 0, lower, width, lobby],
     ['The Photographer’s Study', 0, lobby, foyerWidth, end],
-    [interactive.name, split, z0-bayTarget, interactive.far, z0+bayTarget],
+    [interactive.name, split, z0-halfSpan, interactive.far, z0+halfSpan],
     [city.name, city.west, lobby, city.east, city.back]
   ];
   const floors = destinations.map(([,a,b,c,d],i)=>{
@@ -1632,7 +1628,7 @@ function createPlan() {
   walls.push([[cx-rx,cz-rz],[cx+rx,cz-rz],[cx+rx,cz+rz],[cx-rx,cz+rz],[cx-rx,cz-rz]]);
   for (const line of walls) shape('polyline', {points:line.join(' ')});
   shape('path', {
-    transform:'translate(' + interactive.lensX + ' ' + z0 + ') scale(31) translate(-12 -12)',
+    transform:'translate(' + interactive.lensX + ' ' + z0 + ') scale(41) translate(-12 -12)',
     d:'M1 7q2.75-3 5.5 0t5.5 0t5.5 0t5.5 0M1 12q2.75-3 5.5 0t5.5 0t5.5 0t5.5 0M1 17q2.75-3 5.5 0t5.5 0t5.5 0t5.5 0'
   });
 
@@ -2555,12 +2551,10 @@ float hallCorner(){
  vec2 cap=max(vec2(abs(bay)-${thick/2}.,P.y-${partitionHeight}.),0.);
  return min(corner,length(vec3(endWall,cap)));
 }
-// Distances from the rear and side walls and the recessed glass.
+// Distances from the rear and side walls. The rear lights and their
+// reflections use the same coordinates as the plaster and floor shadows.
 vec2 keyholeEdges(){
  return vec2(${interactive.far}.-P.x,${interactive.halfSpan}.-abs(P.z-${interactive.z0}.));
-}
-vec2 keyholeLight(){
- return vec2(${interactive.lightX}.-P.x,${interactive.lightOffset}.-abs(P.z-${interactive.z0}.));
 }
 float keyholeGap(bool floorLevel){
  float atDoor=P.x-${interactive.start}.;
@@ -3282,11 +3276,11 @@ void main(){
    vec2 edges=keyholeEdges();
    float lip=exp(-abs(P.y-(front ? ${interactive.wall.height-4}. : ${interactive.ceiling-33}.))/116.);
    float base=exp(-abs(P.y-39.)/54.);
-   float rake=poolAt(vec2(length(keyholeLight())/470.,(P.y-450.)/960.));
+   float rake=poolAt(vec2(length(edges-vec2(0.,150.))/640.,(P.y-450.)/960.));
    float rim=front ? exp(-abs(edges.y-${interactive.halfSpan-interactive.wall.rz}.)/92.) : 0.;
    float glow=front ? .17*lip : .42*lip;
    vec3 wash=vec3((front?.76:.55)+.14*smoothstep(0.,235.,P.y))+vec3(1.,.92,.81)*(1.21*spot+glow);
-   vec3 bounce=vec3(1.,.55,.32)*(.23*rake+.085*rim+.035*base+.10*glow);
+   vec3 bounce=vec3(1.,.55,.32)*(.46*rake+.085*rim+.035*base+.10*glow);
    col=(C*wash+bounce)*shadow*(.99+.75*grit+.42*fine);
    if(afterDark)col*=.82;
   }
@@ -3332,7 +3326,8 @@ void main(){
    vec3 tint=afterDark?vec3(.20,.21,.23):vec3(.54,.46,.37);
    float poolLight=.072*a;
    col=mix(tint*brightness+poolLight*vec3(.98,.75,.48),ref,(.125+.22*fresnel)*(1.-.76*seam));
-   col+=vec3(.12,.056,.032)*poolAt(keyholeLight()/vec2(720.,180.))*(1.+vein-.24*seam);
+   vec2 toLight=keyholeEdges()-vec2(0.,150.);
+   col+=vec3(.17,.079,.045)*poolAt(toLight/vec2(960.,325.))*(1.+vein-.24*seam);
    col*=mix(1.,contact(2.*edgeDist),.75);
   }else col=floorFinish(light,theta);
  }else if(type==13){

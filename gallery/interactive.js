@@ -3,20 +3,20 @@
 // the print in the doorway with a light well on either side.
 window.createInteractiveGallery = function({photos, kit, x0, z0, thick, run}) {
   const name='Through the Frame', cut=600, top=790, ceiling=1400;
-  const start=x0+thick, halfSpan=cut+32;
+  const start=x0+thick, halfSpan=run/2-300;
   const tour=photos.filter(p=>p.row===4);
   const front=tour[0].x, skin=front+12, lensX=(start+skin)/2;
-  const wall={x:skin+274,z:z0,rx:274,rz:halfSpan-60,height:1080};
-  const far=wall.x+wall.rx, lightX=skin+24, lightOffset=(halfSpan+wall.rz)/2;
+  const wall={x:skin+274,z:z0,rx:274,rz:790,height:1080};
+  const far=wall.x+wall.rx;
   const arrival={x:Math.max(x0+80,front-1340),z:z0,yaw:Math.PI/2};
-  const outline=[[start,-cut],[start,-halfSpan],[lightX,-halfSpan],
-    [lightX,-wall.rz],[skin,-wall.rz],[skin,wall.rz],[lightX,wall.rz],
-    [lightX,halfSpan],[start,halfSpan],[start,cut]].map(([x,u])=>[x,z0+u]);
+  const outline=[[start,-cut],[start,-halfSpan],[far,-halfSpan],
+    [far,-wall.rz],[skin,-wall.rz],[skin,wall.rz],[far,wall.rz],
+    [far,halfSpan],[start,halfSpan],[start,cut]].map(([x,u])=>[x,z0+u]);
   function clear(x,z,r) {
     const u=Math.abs(z-z0);
     if (u>=run/2+r || x<x0-r-16) return true;
     if (x<=start+r+16) return u<=cut-r-12;
-    return u<=halfSpan-r && x<=skin-r;
+    return u<=halfSpan-r && x<=far-r;
   }
   function build({face,flat,block,picture,letters,add,rt,east,west,vert,displayTrim}){
     const accent=kit.metal, inside=kit.walk;
@@ -68,12 +68,12 @@ window.createInteractiveGallery = function({photos, kit, x0, z0, thick, run}) {
       plaster([start,0,z0+s*(cut+halfSpan)/2],east,halfSpan-cut);
       plaster([mid,0,side],inward,depth);
       plaster([x,0,z0+s*rz],[0,0,s],2*rx,height);
-      // Slim reeded glass in the returns, between the brass base and cap.
-      const u=z0+s*lightOffset;
-      plaster([lightX+2,0,u],west,halfSpan-rz,height);
-      face([lightX,height/2,u],west,40,height-84,'#fff5ec',43);
+      // Recessed vertical lights at the far corners come into view one
+      // at a time from the hall. The reeded glass diffuses the sunset tones.
+      const u=z0+s*(halfSpan-150);
+      face([far-2,ceiling/2,u],west,184,ceiling-80,'#fff5ec',43);
       for (const edge of [-1,1])
-        block([lightX-3,height/2,u+edge*22],4,height-84,10,accent,27,0,west);
+        block([far-5,ceiling/2,u+edge*94],4,ceiling-80,10,accent,27,0,west);
     }
 
     const p=tour[0], rim=add([p.x,p.y,p.z],west,20.35);
@@ -83,7 +83,7 @@ window.createInteractiveGallery = function({photos, kit, x0, z0, thick, run}) {
       face(add(rim,rt(west),s*(p.width/2-1.6)),west,2.6,p.height,accent,27);
     }
   }
-  return {name,x0,z0,cut,top,ceiling,lensX,start,far,halfSpan,wall,lightX,lightOffset,front,tour,arrival,clear,outline,build};
+  return {name,x0,z0,cut,top,ceiling,lensX,start,far,halfSpan,wall,front,tour,arrival,clear,outline,build};
 };
 
 // These stones use the same planes as the catalogue. A paired display

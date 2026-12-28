@@ -172,24 +172,26 @@ test('the engraved R5 sensor keeps its angle shift under Reduce Motion while the
   assert.doesNotMatch(engraving,/\bglassMotion\b/);
 });
 
-test('The Keyhole has a clear central approach with solid side walls and enclosed lights',()=>{
+test('The Keyhole has open approaches on both sides and no path behind the centre wall',()=>{
   const {interactive,clear,clearSegment}=gallery();
   const {x0,z0,start,far,halfSpan,wall}=interactive;
   const front={x:(start+wall.x-wall.rx)/2,z:z0};
   const rear={x:far,z:z0};
   assert.equal(wall.x+wall.rx,far);
+  const aisle=(wall.rz+halfSpan)/2;
   assert(clearSegment({x:x0+80,z:z0},front),'walk in from Through the Frame');
   assert(!clear(wall.x,wall.z),'the wall is solid');
   assert(!clearSegment(front,rear),'no straight route through the photograph');
+  assert(!clearSegment({x:wall.x,z:z0-aisle},{x:wall.x,z:z0+aisle}),'no shortcut between aisles');
   for(const side of [-1,1]){
     assert(!clear(wall.x+side*wall.rx,z0),'both faces stop the visitor');
     assert(!clear(wall.x,z0+side*wall.rz),'both ends stop the visitor');
-    const edge={x:front.x,z:z0+side*(halfSpan-100)};
-    const outside={x:front.x,z:edge.z+side};
-    assert(clear(edge.x,edge.z) && clearSegment(front,edge),'walk up to either wall');
-    assert(!clear(outside.x,outside.z) && !clearSegment(front,outside),'stop at the plaster');
-    const z=z0+side*interactive.lightOffset;
-    assert(!clear(wall.x,z) && !clearSegment(front,{x:wall.x,z}),'no path through the light slot');
+    const z=z0+side*aisle;
+    const path=[front,{x:front.x,z},{x:wall.x,z},{x:far-120,z}];
+    assert(!clear(far,z) && !clear(far+200,z),'light well stops at the back wall');
+    for(const p of path)assert(clear(p.x,p.z),'clear walking space at '+p.x+','+p.z);
+    for(let i=1;i<path.length;i++)assert(clearSegment(path[i-1],path[i]),'open side aisle '+side);
+    assert(!clear(wall.x,z0+side*halfSpan),'the perimeter stops the visitor');
   }
 });
 
@@ -818,19 +820,14 @@ test('The Keyhole hangs alone on a projecting wall under one uninterrupted ceili
   assert.equal(interactive.front-start,798);
   assert.equal(far-start,1358); // 35% shorter than 2090, with an integral light centre
   assert(interactive.arrival.x>=interactive.x0);
-  assert.deepEqual([wall.rx,wall.rz,wall.height],[274,572,1080]);
-  assert.equal(halfSpan-interactive.tour[0].width/2,130);
-  assert.equal(halfSpan-wall.rz,60);
+  assert.deepEqual([wall.rx,wall.rz,wall.height],[274,790,1080]);
+  assert.equal(halfSpan,1700);
   assert.equal(Math.min(...outline.map(([x])=>x)),start);
-  assert.equal(Math.max(...outline.map(([x])=>x)),interactive.lightX);
+  assert.equal(Math.max(...outline.map(([x])=>x)),far);
   const surfaces=interior.filter(q=>q.type===1 && q.param===-2 && -q.d[1]===wall.height);
   assert(surfaces.some(q=>q.c[0]===wall.x-wall.rx && q.c[2]===z0 && Math.abs(q.r[2])===2*wall.rz));
   assert(interior.some(q=>q.type===1 && q.c[0]===far && Math.abs(q.r[2])===2*halfSpan));
-  const slots=interior.filter(q=>q.type===43);
-  assert.equal(slots.length,2);
   for(const side of [-1,1]){
-    assert(slots.some(q=>q.c[0]===interactive.lightX && q.c[2]===z0+side*(wall.rz+halfSpan)/2 &&
-      Math.abs(q.r[2])===40),'reeded glass centered in each recess');
     assert.equal(Math.max(...outline.map(([,z])=>side*(z-z0))),halfSpan);
     assert(outline.some(([x,z])=>x===wall.x-wall.rx && z===z0+side*wall.rz),'map follows the projecting wall');
     assert(surfaces.some(q=>q.c[2]===z0+side*wall.rz && q.c[0]===wall.x &&
