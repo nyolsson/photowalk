@@ -17,7 +17,8 @@ const stars = {id:66,slot:5,n:[1,0,0],x:6470,y:330,z:2000,width:620,height:496,l
 function setup(width=1280,height=720) {
   const timers = new Map(), films = [], shown = new Set();
   const wallFilm={hidden:true,style:{}};
-  const caption={hidden:true,style:{},setAttribute(k,v){this[k]=v;}}, title={}, place={}, detail={}, choices=[];
+  const caption={hidden:true,style:{setProperty(k,v){this[k]=v;}},setAttribute(k,v){this[k]=v;}};
+  const title={}, place={}, detail={}, choices=[];
   const marker={offset:50,getBoundingClientRect(){return {top:parseFloat(caption.style.top)+this.offset};}};
   for (const line of [title,detail,place]) line.append=node=>{node.parentElement=line;};
   const plan={top:height-74,left:width-60,getBoundingClientRect(){return this;}};
@@ -42,7 +43,7 @@ function setup(width=1280,height=720) {
     setTimeout(fn,ms){timers.set(fn,ms);return fn;},clearTimeout:fn=>timers.delete(fn),
     innerWidth:width,innerHeight:height,eye:330,x:0,z:0,yaw:0,pitch:0,end:15820,left:1200,clear:()=>true,
     route:[],travel(point,yaw){ctx.route=[{...point,yaw}];},photos:{[meadow.slot]:meadow,[stars.slot]:stars},
-    navigation:{},jumpStart:null,render:{ready:()=>true},selectedPhoto:-1,
+    interactive:{wall:{height:1080}},navigation:{},jumpStart:null,render:{ready:()=>true},selectedPhoto:-1,
     entrance:null, inspector:{}, visit:{}, guide:{}, index:{}, viewer:{},
     navigator:{connection:{}},MuseumArt:{url:async()=>{}},motionEnabled:()=>true,reducedMotion:{}
   };
@@ -95,6 +96,53 @@ test('portrait phones centre a moving print, use one caption and restore the wal
   s.ctx.visit.active=true;
   s.updateCaption(walk);
   assert(s.caption.hidden);
+});
+
+test('low panels keep the title and date on plaster without covering the photograph',()=>{
+  const p={...meadow,slot:21,id:21,width:755,height:518,y:370,panelTop:732,panelEnd:653,
+    walk:{},title:'Around the Bend',location:'Monte Sant’Angelo 2025'};
+  for (const [w,h] of [[320,460],[390,844]]) {
+    const s=setup(w,h);
+    const {distance:d,stacked}=s.land(p);
+    s.updateCaption(p);
+    assert(stacked && !s.caption.hidden);
+    assert.equal(s.caption.className,'split');
+    const title=parseFloat(s.caption.style.top);
+    const info=title+parseFloat(s.caption.style['--info-offset']);
+    const lens=w*.92;
+    const cap=h/2-(p.panelTop-330)*lens/d;
+    const frame=h/2-(p.y+p.height/2-330)*lens/(d-20);
+    const bottom=h/2+(330-p.y+p.height/2)*lens/(d-20);
+    const base=h/2+(330-22)*lens/d;
+    assert(title-7>cap && title+7<frame);
+    assert(info-6>bottom && info+6<base);
+    assert.equal(s.detail.textContent,p.location);
+    assert.equal(s.place.textContent,'Explore in 3D');
+    s.caption.onclick();
+    assert.deepEqual(s.choices,[p.slot]);
+    Object.assign(s.ctx,{innerWidth:844,innerHeight:390});
+    s.refitPrint(p);
+    s.updateCaption(p);
+    assert(s.caption.className.startsWith('side') && !s.caption.hidden);
+    Object.assign(s.ctx,{innerWidth:w,innerHeight:h});
+    s.land(stars);
+    s.updateCaption(stars);
+    assert(!s.caption.className && !s.caption.hidden);
+  }
+});
+
+test('dark lettering waits for a visible wall and measures it only once per landing',()=>{
+  const s=setup(390,844), p={...meadow,darkInk:true,title:'Beyond the Parapet',location:'Rome 2025'};
+  let calls=0;
+  s.caption.getBoundingClientRect=()=>({left:75,top:218,width:calls++ ? 240 : 0,height:46});
+  s.land(p);
+  s.updateCaption(p);
+  assert(s.caption.hidden);
+  s.updateCaption(p);
+  assert(!s.caption.hidden);
+  assert.equal(s.caption['data-ink'],'dark');
+  s.updateCaption(p);
+  assert.equal(calls,2);
 });
 
 test('short portrait labels clear the menu and frame, and a blocked step back keeps the safe approach',()=>{

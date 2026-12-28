@@ -60,67 +60,122 @@ button:focus-visible,summary:focus-visible {
   cursor: url("cursor-walk.svg?v=2") 13 3, pointer;
 }
 #view[data-cursor="drag"] { cursor: grabbing; }
+/* A closer view uses the lettering proportions from uploadSigns(). */
 #landingCaption {
+  --title: #e7e3dd;
+  --detail: #e4ccaa;
+  --prompt: #ebe1d0;
+  --brass: #dab47aa6;
+  --paint: #000b;
   position: fixed;
   z-index: 2;
   left: 50%;
   transform: translateX(-50%);
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
+  display: block;
   width: max-content;
   max-width: calc(100% - 32px);
   min-height: 44px;
-  padding: 11px 16px 9px;
-  text-align: left;
-  color: #dad4c9;
+  padding: 2px 0 0;
+  text-align: center;
+  color: var(--title);
 }
-#landingCaption strong { display: block; font: 600 19px/1.22 var(--museum-type); }
-#landingPlace, #landingDetail { display: block; font: 500 15px/1.3 var(--museum-type); color: #d3bd9d; }
-#landingCaption:not(.side) #landingDetail { color: inherit; }
-#landingCaption.side #landingBaseline { display: inline-block; width: 0; height: 0; }
-#landingCaption svg { flex: none; color: #d3bd9d; }
-#landingCaption[data-ink="dark"] { color: #171f24; }
-#landingCaption[data-ink="dark"] :is(#landingPlace,svg),
-#landingCaption.side[data-ink="dark"] #landingDetail { color: #502907; }
-#landingCaption.side #landingDetail:not([hidden]) + #landingPlace { color: inherit; }
-/* The invitation can follow a date or stand alone beside an overhead title. */
-#landingCaption.side #landingDetail:not([hidden]) + #landingPlace,
-#landingCaption.side:has(#landingPlace[hidden]) strong { white-space: nowrap; }
-#landingCaption:not(.side) { padding: 4px 0; text-align: center; }
-#landingCaption:not(.side) svg { display: none; }
+#landingCaption[data-ink="dark"] {
+  --title: #0c1417;
+  --detail: #311703;
+  --prompt: #080e11;
+  --brass: #583418ba;
+  --paint: #000e;
+}
+#landingTitle {
+  display: block;
+  font: 630 19px/1.14 var(--museum-type);
+  letter-spacing: .026em;
+}
+#landingInfo { display: block; margin-top: 3px; }
+#landingPlace, #landingDetail {
+  display: block;
+  font: 500 15px/1.24 var(--museum-type);
+  letter-spacing: .022em;
+  color: var(--detail);
+}
+/* The date keeps its brass ink even when the print has a 3D invitation. */
+#landingDetail:not([hidden]) + #landingPlace {
+  width: fit-content;
+  margin: 4px auto 0;
+  border-top: 1px solid var(--brass);
+  padding-top: 3px;
+  color: var(--prompt);
+  font-weight: 540;
+  white-space: nowrap;
+}
+/* Keep the strokes solid enough to read. The second layer lets the real
+   plaster grain vary their density without blurring the letter edges. */
+@supports (mask-mode: luminance) {
+  #landingTitle, #landingInfo {
+    mask-image: linear-gradient(var(--paint),var(--paint)),var(--plaster,none);
+    mask-mode: alpha,luminance;
+    mask-size: 100% 100%, 240px 240px;
+  }
+}
+#landingCaption.split {
+  transform: translate(-50%,-50%);
+  padding: 0;
+}
+#landingCaption.split #landingInfo {
+  position: absolute;
+  margin: 0;
+  left: 50%;
+  top: calc(50% + var(--info-offset));
+  transform: translate(-50%,-50%);
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  width: max-content;
+  max-width: calc(100vw - 22px);
+}
+#landingCaption.split #landingDetail:not([hidden]) + #landingPlace {
+  margin: 0 0 0 10px;
+  padding: 0 0 0 10px;
+  border: 0;
+  border-left: 1px solid var(--brass);
+}
+#landingCaption.split:focus-visible #landingInfo { outline: inherit; }
 #landingCaption.side {
   right: max(14px,env(safe-area-inset-right));
   width: fit-content;
   transform: none;
-  padding-inline: 12px;
-  /* Keep the 44px target while leaving the space under the date for the map. */
-  padding-bottom: 0;
-  gap: 6px;
+  padding: 11px 9px 0;
+  text-align: left;
   text-wrap: balance;
 }
-#landingCaption.side > span { min-width: min-content; }
-#landingCaption.side strong { font-size: 17px; }
+#landingCaption.side #landingBaseline { display: inline-block; width: 0; height: 0; }
+#landingCaption.side #landingTitle { font-size: 17px; }
 #landingCaption.side :is(#landingPlace,#landingDetail) { font-size: 14px; }
+#landingCaption.side #landingDetail:not([hidden]) + #landingPlace { margin-left: 0; margin-top: 3px; padding-top: 2px; }
+#landingCaption.side:has(#landingPlace[hidden]) #landingTitle { white-space: nowrap; }
 #landingCaption.side.compact { padding-inline: 2px; }
-#landingCaption.side.compact strong { font-size: 15px; }
+#landingCaption.side.compact #landingTitle { font-size: 15px; }
 #landingCaption.side.compact :is(#landingPlace,#landingDetail) { font-size: 13px; }
-#landingCaption.side.compact svg { display: none; }
 #landingCaption.side.tight { padding-inline: 0; }
-#landingCaption.side.tight strong { font-size: 13px; }
+#landingCaption.side.tight #landingTitle { font-size: 13px; }
 #landingCaption.side.tight :is(#landingPlace,#landingDetail) { font-size: 12px; }
 @media (orientation: landscape) and (max-height: 300px) {
-  /* The date stays on the frame edge even with the browser bars open. */
-  #landingCaption.side #landingDetail:not([hidden]) + #landingPlace { font-size: 12px; line-height: 1.05; }
+  #landingCaption.side #landingDetail:not([hidden]) + #landingPlace {
+    font-size: 12px;
+    line-height: 1.05;
+    margin-top: 1px;
+    padding-top: 0;
+  }
 }
 /* Match the short portrait label allowance in captionSpace(). */
 @media (max-width: 360px), (max-height: 650px) {
-  #landingCaption:not(.side) strong { font-size: 17px; line-height: 1.2; }
-  #landingCaption:not(.side) :is(#landingPlace,#landingDetail) { font-size: 14px; line-height: 1.25; }
+  #landingCaption:not(.side) #landingTitle { font-size: 17px; }
+  #landingCaption:not(.side) :is(#landingPlace,#landingDetail) { font-size: 14px; }
+  #landingCaption:not(.side) { padding: 0; }
+  #landingCaption.split :is(#landingPlace,#landingDetail) { font-size: 13px; }
 }
-@media (max-width: 760px) {
-  #landingCaption.side svg { display: none; }
+@media (forced-colors: active), (prefers-contrast: more) {
+  #landingTitle, #landingInfo { mask-image: none; }
 }
 #museum[inert] #landingCaption, body:has(dialog[open]) #landingCaption { display: none; }
 #cursorLabel {

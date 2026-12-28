@@ -114,6 +114,8 @@ function hang(row, wall, numbers, x0,z0, x1,z1, maxSize=535, maxHeight=368, moun
   for (const frame of frames) {
     const p=placeFrame(frame,row,wall,x0+frame.centre*ux,z0+frame.centre*uz,n);
     p.mount=mount;
+    // The island's 14-unit cap and 4-unit shadow joint cover the top of its skin.
+    if (island) p.panelTop=(row===5 ? 783 : 750)-18;
     // Stop the phone label at the end of this wall, including single prints
     // beside an opening or on the front of a freestanding panel.
     p.panelEnd=L-frame.centre;
@@ -2378,6 +2380,7 @@ in vec2 UV,LM;
 flat in vec4 M;
 uniform vec3 eyePos;
 uniform vec3 pixel; // inverse frame size and vertical offset of the current strip
+uniform vec4 captionWash;
 uniform float mirror;
 uniform float blendDetail;
 uniform sampler2D wallInk,previousArt,detailArt,lightmap,plaster,limestone,art,lettering,pool,darkroom,bath;
@@ -2403,6 +2406,16 @@ float groove(vec2 coord,vec2 size,float w){
 vec3 film(vec3 x){
  vec3 y=max(vec3(0),x-.815);
  return min(x,vec3(.815))+.186*(1.-exp(-y*5.37));
+}
+// The pale plaster falls into deep shade beside and below the frames.
+// Bring up the diffuse light there for dark ink, leaving the print alone.
+vec3 readingLight(vec3 wall) {
+ if(captionWash.z==0. || mirror<0.)return wall;
+ vec2 uv=(gl_FragCoord.xy+vec2(0.,pixel.z))*pixel.xy;
+ vec2 d=(uv-captionWash.xy)*captionWash.zw;
+ // Keep the colour of the plaster and the contact shadow of the frame.
+ float amount=1.-smoothstep(.02,1.,dot(d,d));
+ return wall*(1.+amount*.72*(1.-smoothstep(.26,.72,wall.g)));
 }
 uniform highp sampler3D carving;
 
@@ -3076,7 +3089,11 @@ void main(){
    outputColor=vec4(mix(C,sunsetGlass(height),.67),1.);return;
  }
  if(type==27&&M.y>.5){outputColor=vec4(film(cityTrim()),1.);return;}
- if(type>=53&&type<=57){outputColor=vec4(film(exhibition(type)),1.);return;}
+ if(type>=53&&type<=57){
+  vec3 finish=exhibition(type);
+  outputColor=vec4(film(type==53 ? readingLight(finish) : finish),1.);
+  return;
+ }
  if(type==66){outputColor=sailGlass();return;}
  if(type>=60&&type<=65){outputColor=vec4(sailRoom(type),1.);return;}
  if(type>=32&&type<=39){outputColor=vec4(film(max(flightFinish(type),vec3(0.))),1.);return;}
@@ -3287,6 +3304,7 @@ void main(){
    col=(C*wash+bounce)*shadow*(.99+.75*grit+.42*fine);
    if(afterDark)col*=.82;
   }
+  if(abs(normal.y)<.01)col=readingLight(col);
  }else if(type==2){
   vec2 st=plan/vec2(464.,315.);
   float gap=groove(st,vec2(464.,315.),1.9);
@@ -3355,7 +3373,7 @@ void main(){
   if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(program));
   gl.useProgram(program);
   const u = {};
-  const names = ['lightPhase','glassMotion','sensorMotion','sunAngle','eyePos', 'turn', 'focal', 'mirror', 'pixel', 'reflectionBias', 'blendDetail', 'wave', 'tileSpan'];
+  const names = ['lightPhase','glassMotion','sensorMotion','sunAngle','eyePos', 'turn', 'focal', 'mirror', 'pixel', 'captionWash', 'reflectionBias', 'blendDetail', 'wave', 'tileSpan'];
   for (const name of names)u[name] = gl.getUniformLocation(program, name);
   const units = ['lightmap', 'detailArt', 'plaster', 'limestone', 'art', 'lettering', 'pool'];
   units.forEach((name, i)=>{
@@ -4806,6 +4824,8 @@ function makeInterior() {
       gl.uniform1f(u.glassMotion,motion&&!reducedMotion.matches?1:0);
       gl.uniform4f(u.turn, v.s, v.c, v.sp, v.cp);
       gl.uniform2f(u.focal, 1 / v.w, 1 / v.h);
+      if (lifted?.darkInk && captionWash) gl.uniform4fv(u.captionWash,captionWash);
+      else gl.uniform4f(u.captionWash,0,0,0,0);
     }
     const v = lastView;
     const repaint = prints.update(v, changed, now);
@@ -5007,7 +5027,7 @@ const landingCaption = $('landingCaption');
 // when the location wraps or the browser substitutes a different font.
 const landingBaseline = document.createElement('span');
 landingBaseline.id='landingBaseline';
-let captionPrint, fittedSpot, captionHidden, shortStop=false;
+let captionPrint, fittedSpot, captionHidden, captionWash, shortStop=false;
 landingCaption.onclick = ()=>{
   if (captionPrint && !landingCaption.hidden) selectPhoto(captionPrint.slot);
 };
@@ -5016,6 +5036,29 @@ function fitSideCaption(rail,width) {
   landingCaption.className=width<175 ? 'side compact' : 'side';
   if (landingCaption.scrollWidth>landingCaption.clientWidth) landingCaption.className='side compact tight';
   return rail-landingBaseline.getBoundingClientRect().top;
+}
+function fitPortraitCaption(p,distance,top) {
+  landingCaption.className='';
+  landingCaption.style.maxWidth='';
+  // On a freestanding display the normal heading can land on the ceiling.
+  // The frame projects 20 units in front of the plaster. The Keyhole's
+  // plaster sits another 12 units back, behind its brass-edged surround.
+  const niche=p.row===4;
+  const head=niche ? interactive.wall.height-17-4 : p.panelTop;
+  if (head) {
+    const lens=normalLens(), scale=lens/(distance+(niche ? 12 : 0));
+    const cap=innerHeight/2-(head-eye)*scale;
+    if (top<cap) {
+      const frameTop=innerHeight/2-(p.y+p.height/2-eye)*lens/(distance-20);
+      const base=innerHeight/2+(eye-(niche ? 41 : 22))*scale;
+      const titleCentre=(cap+frameTop)/2;
+      const infoCentre=(base+frameBottomY(p,{distance}))/2;
+      landingCaption.className='split';
+      landingCaption.style.setProperty('--info-offset',Math.round(infoCentre-titleCentre)+'px');
+      top=Math.round(titleCentre);
+    }
+  }
+  landingCaption.style.top=top+'px';
 }
 function updateCaption(p) {
   const sideX=selectedSpot?.sideX;
@@ -5040,6 +5083,10 @@ function updateCaption(p) {
     return;
   }
   const promptOnly=!!(sideX && p.overhead);
+  // Reuse the gallery's plaster for the ink, once, at the first close view.
+  if (!captionPrint && window.galleryMaterials?.['finish-2']) {
+    landingCaption.style.setProperty('--plaster','url("'+asset('finish-2')+'")');
+  }
   if (captionPrint!==p || $('landingPlace').hidden!==promptOnly) {
     captionPrint=p;
     $('landingTitle').textContent=promptOnly ? 'Explore in 3D' : p.title;
@@ -5060,7 +5107,10 @@ function updateCaption(p) {
     last.append(landingBaseline);
     landingCaption.style.top='0px';
     let top=fitSideCaption(pos,selectedSpot.sideWidth);
-    if (landingCaption.clientWidth===0) return; // A dialog still covers the gallery.
+    if (landingCaption.clientWidth===0) {
+      landingCaption.hidden=true;
+      return; // A dialog still covers the gallery.
+    }
     // Reflow to the left of the map instead of raising the whole label.
     const plan=$('plan').getBoundingClientRect();
     if (top+landingCaption.offsetHeight>plan.top-4 && sideX+landingCaption.offsetWidth>plan.left-6) {
@@ -5069,10 +5119,17 @@ function updateCaption(p) {
     landingCaption.style.top=top+'px';
     landingCaption.hidden=landingCaption.scrollWidth>landingCaption.clientWidth ||
       top<(innerWidth>760?70:63) || top+landingCaption.offsetHeight>innerHeight;
-  } else {
-    landingCaption.className='';
-    landingCaption.style.maxWidth='';
-    landingCaption.style.top=pos+'px';
+  } else fitPortraitCaption(p,selectedSpot.distance,pos);
+  captionWash=null;
+  if (!landingCaption.hidden && p.darkInk) {
+    const target=landingCaption.className==='split' ? $('landingInfo') : landingCaption;
+    const {left,top,width,height}=target.getBoundingClientRect();
+    if (!width) {
+      landingCaption.hidden=true;
+      return; // Fit once the lettering is visible again.
+    }
+    captionWash=[(left+width/2)/innerWidth,1-(top+height/2)/innerHeight,
+      innerWidth/(width+165),innerHeight/(height+182)];
   }
   captionHidden=landingCaption.hidden;
   fittedSpot=selectedSpot;
