@@ -3,12 +3,10 @@ import assert from 'node:assert/strict';
 import { runInNewContext } from 'node:vm';
 import { read } from '../scripts/catalog.mjs';
 import { westHouses } from '../3d/pantheon/west-houses.js';
+import { northHouses } from '../3d/pantheon/north-houses.js';
 
 const THREE = runInNewContext(read('vendor/three.min.js') + '\nTHREE');
 const catalog = JSON.parse(read('content/catalog.json'));
-const window = {};
-runInNewContext(read('portals/inside.js'), {window,parent:window,location:{},
-  document:{currentScript:{dataset:{}},documentElement:{classList:{toggle(){}}}}});
 
 // Exercise each custom camera and its calibrated rays without building the scene.
 function section(src, start, end) {
@@ -31,24 +29,72 @@ function checkFrame(id, setup) {
   }
 }
 
-test('Pantheon aligns Explore with the full print at entry', () => {
+function pantheonCamera(vw,vh) {
   const src=read('3d/pantheon/spark-walk.js'), cal=JSON.parse(read('3d/pantheon/camera/calibration.json'));
   const code=section(src,'const PI=Math.PI','const {tri,quad')+
-    section(src,'const originalPose','let vel=')+section(src,'function lens()','function size()')+
-    'cameraSetup();({camera,point:(u,v,d)=>new T.Vector3(X(u*FW,d),Y(v*FH,d),-d)})';
-  checkFrame('pantheon',(vw,vh)=>runInNewContext(code,{T:THREE,vw,vh,cal,MuseumVisit:window.MuseumVisit}));
+    section(src,'const originalPose','let vel=')+section(src,'function cameraSetup()','function size()')+
+    'cameraSetup();({camera,state,cameraSetup,point:(u,v,d)=>new T.Vector3(X(u*FW,d),Y(v*FH,d),-d)})';
+  return runInNewContext(code,{T:THREE,vw,vh,cal});
+}
+
+test('Pantheon aligns Explore with the full print at entry', () => {
+  checkFrame('pantheon',pantheonCamera);
+});
+
+test('Pantheon keeps the chosen zoom and optical centre when walking across the original frame', () => {
+  for (const [w,h] of [[390,844],[1024,768],[1280,720],[2560,960]]) {
+    const {camera,state,cameraSetup}=pantheonCamera(w,h);
+    const focal=camera.projectionMatrix.elements[0];
+    for (const zoom of [1,1.3]) {
+      state.zoom=zoom;
+      cameraSetup();
+      const lens=camera.projectionMatrix.clone();
+      assert(Math.abs(lens.elements[0]-focal*zoom)<1e-8);
+      for (const [x,d] of [[0,1],[0,8],[0,.25],[0,-2],[-3,0],[3,0],[0,0]]) {
+        Object.assign(state,{x,d});
+        cameraSetup();
+        assert.equal(camera.position.x,x);
+        assert.equal(camera.position.z,-d);
+        assert(camera.projectionMatrix.equals(lens),`${w}×${h} changed lens at (${x}, ${d})`);
+      }
+    }
+  }
+});
+
+function pantheonHouses() {
+  const src=read('3d/pantheon/spark-walk.js'), cal=JSON.parse(read('3d/pantheon/camera/calibration.json'));
+  const code=read('portals/geometry.js')+'\n'+section(src,'const PI=Math.PI','function facadeMaterial(')+
+    section(src,'function streets()'," facade('east',")+'}\nstreets();'+
+    'build(scene,()=>new T.MeshBasicMaterial({side:T.DoubleSide}));scene.children';
+  const meshes=runInNewContext(code,{T:THREE,THREE,window:{},cal,westHouses,northHouses});
+  assert.equal(meshes.length,2);
+  for (const mesh of meshes) {
+    for (const attr of Object.values(mesh.geometry.attributes)) assert(attr.array.every(Number.isFinite));
+  }
+  return Object.fromEntries(meshes.map(mesh=>[mesh.name,mesh]));
+}
+
+test('Pantheon has solid roof slopes, a recessed attic and open sky between terrace posts', () => {
+  const {north}=pantheonHouses();
+  function cast(x,y,z,dx,dy,dz) {
+    const ray=new THREE.Raycaster(new THREE.Vector3(x,y,z),new THREE.Vector3(dx,dy,dz).normalize());
+    return ray.intersectObject(north)[0]?.point;
+  }
+  // Both halves of each pitched roof rise to a ridge several metres behind the eaves.
+  for (const x of [19.75,14.5,8.35,2.7]) {
+    const height=z=>cast(x,22,z,0,-1,0).y;
+    assert(height(17)>Math.max(height(14),height(20))+.3);
+  }
+  assert(cast(6.78,15.45,0,0,0,1).z>14.4);
+  for (const z of [14,16,19]) assert(cast(-5,15,z,1,0,0).x< -3);
+  // Look upwards through three bays from street level. A sheet with
+  // photographed sky would block every ray, even between iron pickets.
+  for (const x of [.54,-.655,-1.85,-3.04]) assert(cast(x,0,0,0,16.7,13.66));
+  for (const x of [-.06,-1.25,-2.45]) assert.equal(cast(x,0,0,0,16.7,13.66),undefined);
 });
 
 test('Pantheon closes the west corner above the recessed pink house', () => {
-  const src=read('3d/pantheon/spark-walk.js'), cal=JSON.parse(read('3d/pantheon/camera/calibration.json'));
-  const code=read('portals/geometry.js')+'\n'+section(src,'const PI=Math.PI','function facadeMaterial(')+
-    section(src,' const shade=s=>',' const laneX=')+section(src,' const cornerDepth='," facade('east',")+
-    'build(scene,()=>new T.MeshBasicMaterial({side:T.DoubleSide}));scene.children';
-  const meshes=runInNewContext(code,{T:THREE,THREE,window:{},cal,westHouses});
-  assert.equal(meshes.length,1);
-  const [west]=meshes;
-  assert.equal(west.name,'west');
-  for (const attr of Object.values(west.geometry.attributes)) assert(attr.array.every(Number.isFinite));
+  const {west}=pantheonHouses();
   function hit(x,y,d,dx,dz) {
     const ray=new THREE.Raycaster(new THREE.Vector3(x,y,-d),new THREE.Vector3(dx,0,dz));
     const [surface]=ray.intersectObject(west);

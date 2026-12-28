@@ -1,4 +1,5 @@
 import {westHouses} from './west-houses.js?v=1'
+import {northHouses} from './north-houses.js?v=1'
 import {loadColumns} from './blender/columns.js'
 import './vehicles-scene.js?v=1'
 async function readJSON(path) {
@@ -347,12 +348,11 @@ function streets(){
  quad(id,side(points[i],0,.41),side(points[next],0,.41),side(points[next],ext,.88),side(points[i],ext,.88))}}
  }
  const shade=s=>[.88*s,.93*s,1.05*s]
- const laneX=22.2-34.6*1426/1942
+ const laneX=22.2-34.6*1426/1942,laneDepth=-20.7
  function cornerHouse(){
   // Unfold the last two houses in the north atlas into the lane behind
   // the low shops. Keep the eaves level and the shutters plumb.
-  const x=-11.3,d=-12.1,back=-20.7,width=9.7,h=17.65
-  facade('north',[laneX,back],[x,back],[[1440,366],[1510,335],[1596,230],[1655,210]],757,19.9,.77)
+  const x=-11.3,d=-12.1,back=laneDepth,width=9.7,h=17.65
   // Projective weight is inverse image height. The side was photographed
   // obliquely, with the far end only 500 pixels high against 729 nearby.
   grid('north',1,1,(r,t)=>{
@@ -382,24 +382,17 @@ function streets(){
   }
  }
  cornerHouse()
- facade('north',[22.2,-13.5],[laneX,-13.5],[[0,69],[225,69],[270,111],[271,232],[536,227],[622,271],[623,172],[840,170],[862,136],[992,133],[1038,239],[1206,236],[1207,57],[1426,56]],757,19.9,.82,[[1211,185,1426,208,.32],[745,479,856,529,.48],[974,524,1198,574,.55],[236,229,527,246,.25],[1266,617,1382,758,.11],[1043,582,1131,630,.11],[611,176,988,197,.24]])
+ northHouses({grid,quad,tri,ground,mix,shade,facade,laneX,laneDepth})
  // The measured street and west elevation show the same corner house.
  // End the projection at its quoin and build the rest just once.
  const cornerDepth=31.65
  westHouses({grid,quad,tri,ground,mix,line,shade,corner:[X(1195,cornerDepth),cornerDepth]})
  facade('east',[-10.28,-14],[-10.28,15.62],[[130,83],[274,82],[311,153],[579,153],[580,114],[1338,116],[1342,119],[1381,120]],799,17.45,.72,[[581,530,850,568,.62],[1219,484,1306,548,.08],[130,88,267,112,.23],[580,114,1348,152,.33],[590,647,1204,664,.17],[259,153,574,168,.22]])
- // Carry exposed party walls behind the stepped rooflines. Use the same
- // ground datum as each facade at the join, even where the paving slopes.
- function endWall(id,x,d,dx,dz,top,bottom,u,v,w,light){
-  grid(id,1,1,(r,t)=>wv(x+dx*r,mix(top,bottom,t),d+dz*r,
-   mix(u,v,r),w+t*(top-bottom)*37,shade(light*(1-.23*r))))
- }
- const northTop=v=>ground(-13.5)+(756-v)*19.9/757
- endWall('north',laneX,-13.5,0,-7.2,northTop(56),-1.2,1430,1214,58,.53)
- endWall('north',22.2-34.6*1207/1942,-13.5,0,-4.7,northTop(57),11,1214,1425,58,.57)
- endWall('north',22.2,-13.5,0,-6.5,northTop(69),12,226,8,75,.58)
+ // Carry the taller east wall behind its neighbour at the same paving height.
  const join=-14+29.62*(580-130)/1251
- endWall('east',-10.28,join,-3.7,0,ground(join)+684*17.45/799,11,588,744,116,.54)
+ const top=ground(join)+684*17.45/799
+ grid('east',1,1,(r,t)=>wv(-10.28-3.7*r,mix(top,11,t),join,
+   mix(588,744,r),116+t*(top-11)*37,shade(.54*(1-.23*r))))
  // The opening behind the cafe. These returns continue the two existing
  // buildings into a recessed lane. The far end is set back another 19 m.
  facade('east',[-10.24,15.56],[-15.24,15.56],[[883,117],[1116,117]],799,17.4,.6,
@@ -715,17 +708,12 @@ function finishEntrance(){
 $('dock').addEventListener('animationend',e=>{
  if(e.target===$('dock')&&e.animationName==='arrive')finishEntrance()
 })
-function lens(){
- const s=clamp(vw/vh,.7,2.05)
- let scale=vh/FH*min(1,1.86/s)*mix(.74,1,sm(.53,1.40,s))
- if(vw/vh>2.05)scale*=min(1.26,Math.sqrt(vw/vh/2.05))
- return MuseumVisit.frameLens(vw,vh,FW,FH,scale,mix(659,620,sm(.55,1.27,s)),hypot(state.x,state.d))
-}
 function cameraSetup(){
  const {x,d,yaw,pitch,zoom}=state
  camera.position.set(x,streetHeight(x,d)+eye,-d);camera.rotation.set(pitch,-yaw,0,'YXZ')
- const {scale,center}=lens(),f=F*scale*zoom
- let o=vw*.5-(center-CX)*f/F,top=vh*.5+(CY-FH/2)*f/F
+ // Fit the photograph at every position. Walking changes perspective through parallax alone.
+ const f=F*min(vw/FW,vh/FH)*zoom
+ const o=vw*.5-(FW/2-CX)*f/F,top=vh*.5+(CY-FH/2)*f/F
  const q=.047/f
  camera.projectionMatrix.makePerspective(-o*q,(vw-o)*q,top*q,(top-vh)*q,.047,330)
  camera.projectionMatrixInverse.copy(camera.projectionMatrix);camera.projectionMatrixInverse.invert()
