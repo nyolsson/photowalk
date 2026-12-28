@@ -6,7 +6,8 @@ window.createLivingPrints = function({view, template, project, allowed, autoplay
   const films = new Map([...template.content.querySelectorAll('video')].map(v => [
     Number(v.dataset.print), v.getAttribute('src')
   ]));
-  const has = id => films.has(id + 1);
+  const filmSettings = new Map([...template.content.querySelectorAll('video')].map(v => [Number(v.dataset.print), v.dataset]));
+  const has = id => films.has(id + 1) && filmSettings.get(id + 1).viewer !== '0';
   let landing = null, approaching = null, video = null, timer, revealTimer;
   let inViewer = false, requested = false;
 
@@ -119,7 +120,8 @@ window.createLivingPrints = function({view, template, project, allowed, autoplay
       if (approaching !== p || !allowed() || !autoplay()) stop();
       else if (travelling && !landing) return;
     }
-    const rect = p && has(p.id) && project(p);
+    const settings = p && filmSettings.get(p.id + 1);
+    const rect = settings && settings.auto !== '0' && project(p);
     if (!rect) {
       if (landing || approaching) stop();
       landing = null;
@@ -135,7 +137,7 @@ window.createLivingPrints = function({view, template, project, allowed, autoplay
     } else if (landing !== p) {
       if (!approaching) stop();
       landing = p;
-      revealTimer = setTimeout(playOnWall, 1400);
+      revealTimer = setTimeout(playOnWall, Number(settings.delay ?? 1400));
     } else if (video && !approaching) {
       Object.assign(video.style, rect);
     } else if (!wallFilm.hidden) {

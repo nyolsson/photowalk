@@ -1,6 +1,7 @@
 {
   "version": 1,
-  "atlas": {"width":3528,"height":3984,"studioSlots":4},
+  "atlas": {"width":3528,"height":3984,"studioSlots":5},
+  "offDisplay": [57],
   "prints": [
     {"id":1,"title":"Double Helix","asset":"gallery/prints/01.js","size":[2868,4300],"tile":[12,12,320,480]},
     {"id":2,"title":"Arches After Dark","asset":"gallery/prints/02.js","size":[4300,2868],"tile":[2532,1020,480,320]},
@@ -72,7 +73,8 @@
     {"id":68,"title":"Stay","asset":"gallery/prints/68.js","size":[2000,3000],"tile":[12,3492,320,480]},
     {"id":69,"title":"At Ease","asset":"gallery/prints/69.js","size":[2868,4300],"tile":[516,3492,320,480]},
     {"id":70,"title":"All Attention","asset":"gallery/prints/70.js","size":[2868,4300],"tile":[1020,3492,320,480]},
-    {"id":71,"title":"Trevi at Blue Hour","asset":"gallery/prints/71.js","size":[4300,2868],"tile":[1524,3492,480,320]}
+    {"id":71,"title":"Trevi at Blue Hour","asset":"gallery/prints/71.js","size":[4300,2868],"tile":[1524,3492,480,320]},
+    {"id":72,"title":"Bixby Bridge","asset":"gallery/prints/72.js","size":[2999,2000],"tile":[2028,3492,480,320],"caption":"Big Sur 2025"}
   ],
   "walls": [
     {"row":2,"name":"Spiral and Stone","ids":[1,3,20,19],"x":0,"z":12702,"X":0,"Z":8942,"w":665,"h":444,"scale":1},
@@ -113,7 +115,7 @@
     {"row":0,"name":"Pacific Dusk","ids":[53,67],"x":6110,"z":1645,"X":3490,"Z":1645,"w":760,"h":492,"scale":1,"mount":"verso"},
     {"row":0,"name":"Last Light on Water","ids":[55],"x":9600,"z":296,"X":9600,"Z":1190,"w":535,"h":355,"scale":1},
     {"row":0,"name":"Last Light on Water","ids":[56],"x":9600,"z":1300,"X":9600,"Z":2816,"w":838,"h":480,"scale":1},
-    {"row":0,"name":"Last Light on Water","ids":[57],"x":9600,"z":2926,"X":9600,"Z":3820,"w":535,"h":355,"scale":1},
+    {"row":0,"name":"Bixby Bridge","ids":[72],"x":9600,"z":2926,"X":9600,"Z":3820,"w":535,"h":355,"scale":1},
     {"row":0,"name":"Along the Tide Line","ids":[58,59,60],"x":9380,"z":4000,"X":6370,"Z":4000,"w":615,"h":399,"scale":1},
     {"row":0,"name":"Along the Tide Line","ids":[61,62,63],"x":4614,"z":4000,"X":1686,"Z":4000,"w":615,"h":399,"scale":1}
   ],

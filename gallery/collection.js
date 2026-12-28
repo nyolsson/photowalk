@@ -70,7 +70,8 @@ window.museumCollection = {
     "Stay",
     "At Ease",
     "All Attention",
-    "Trevi at Blue Hour"
+    "Trevi at Blue Hour",
+    "Bixby Bridge"
   ],
   "displaySizes": [
     [
@@ -356,12 +357,16 @@ window.museumCollection = {
     [
       4300,
       2868
+    ],
+    [
+      2999,
+      2000
     ]
   ],
   "previews": {
     "width": 3528,
     "height": 3984,
-    "studioSlots": 4,
+    "studioSlots": 5,
     "tiles": [
       [
         12,
@@ -788,7 +793,19 @@ window.museumCollection = {
         3492,
         480,
         320
+      ],
+      [
+        2028,
+        3492,
+        480,
+        320
       ]
     ]
+  },
+  "offDisplay": [
+    57
+  ],
+  "captions": {
+    "72": "Big Sur 2025"
   }
 };
