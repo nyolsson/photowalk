@@ -17,7 +17,7 @@
 <style>#loading{position:fixed;inset:45% 0 auto;text-align:center}.loaded #loading,body:has(#notice[style*="block"]) #loading{display:none}</style>
 <script type="importmap">{"imports":{"three":"../../vendor/three-bridge.mjs","three/addons/postprocessing/Pass.js":"../../vendor/Pass.js","@sparkjsdev/spark":"../../vendor/spark.js"}}</script>
 <link rel="preload" href="../../vendor/three.min.js?v=188" as="script">
-<link rel="modulepreload" href="spark-walk.js?v=frame9">
+<link rel="modulepreload" href="spark-walk.js?v=frame10">
 <link rel="modulepreload" href="west-houses.js?v=1">
 <link rel="modulepreload" href="north-houses.js?v=2">
 <link rel="modulepreload" href="roofs.js?v=1">
@@ -127,7 +127,7 @@
     print.onload = () => MuseumArt.url(number - 1).then(WalkMaps.showPrint)
     document.head.append(print)
   } else {
-    import('./spark-walk.js?v=frame9').catch(error => {
+    import('./spark-walk.js?v=frame10').catch(error => {
       console.error(error)
       document.getElementById('loading').textContent = 'The piazza could not load. Refresh to try again.'
       if (MuseumVisit.embedded) parent.postMessage({museumVisit:'failed'}, location.origin)

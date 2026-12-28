@@ -470,45 +470,86 @@ function streets(){
 }
 
 const {mirrorTarget,reflectionSize,reflect}=window.piazzaReflection(scene,camera,eye,slope)
+// A small, fixed noise field for the cloud banks. Keep it independent of
+// the photo maps so refining the print cannot change the rest of the sky.
+function cloudField(){
+ const data=new Uint8Array(128*128)
+ let seed=42
+ for(let i=0;i<data.length;i++){
+  seed=(Math.imul(seed,1664525)+1013904223)>>>0
+  data[i]=seed>>>24
+ }
+ const field=new T.DataTexture(data,128,128,T.RedFormat)
+ field.wrapS=field.wrapT=T.RepeatWrapping
+ field.magFilter=field.minFilter=T.LinearFilter
+ field.needsUpdate=true
+ return field
+}
 function environment(){
  let sharedVert=`varying vec3 w; void main(){w=(modelMatrix*vec4(position,1.)).xyz; gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);}`
+ tex.cloudField=cloudField()
  const sky=new T.Mesh(new T.SphereGeometry(240,36,20),new T.ShaderMaterial({
- vertexShader:sharedVert,uniforms:{sky:{value:tex.print}},side:T.DoubleSide,depthWrite:false,
- fragmentShader:`uniform sampler2D sky;varying vec3 w;
- // Stay inside the cloud layer. Cross-fade two unobstructed patches on
- // either side of the obelisk so the sky has no straight vertical join.
- vec3 clouds(vec2 p,float lod){
-  float weight=smoothstep(.588,.703,p.x);
-  vec2 a=vec2(min(p.x,.609-.25*(p.x-.609)),p.y);
-  vec2 b=vec2(max(p.x,.676+.25*(.676-p.x)),p.y);
-  return mix(textureLod(sky,a,lod).rgb,textureLod(sky,b,lod).rgb,weight);
+ vertexShader:sharedVert,uniforms:{sky:{value:tex.print},field:{value:tex.cloudField}},side:T.DoubleSide,depthWrite:false,
+ fragmentShader:`uniform sampler2D sky,field;varying vec3 w;
+ float billow(vec2 p){
+  vec2 f=fract(p);
+  return textureLod(field,(floor(p)+f*f*(3.-2.*f)+.5)/128.,0.).r-.5;
+ }
+ // The light comes from beyond the café. Its falloff and the cloud deck
+ // run all the way around the piazza, independent of the camera crop.
+ vec3 dawn(vec3 r,out float weather){
+  float h=max(0.,r.y);
+  float glow=exp(4.35*(dot(r,vec3(-.78,.29,-.5545))-1.));
+  vec2 p=3.45*r.xz/(h+.28);
+  mat2 turn=mat2(1.68,1.26,-1.26,1.68);
+  float drift=billow(p);
+  p=turn*p+drift;
+  float folds=billow(p)+.48*billow(turn*p);
+  p=turn*turn*p;
+  float wisps=billow(p)+.52*billow(turn*p);
+  folds+=.23*wisps;
+  weather=.62*drift+.31*folds;
+  float ridge=.405+.31*weather+.035*r.x;
+  float depth=ridge-h;
+  // A veil across the lit edge rolls into a denser, darker underside.
+  float cloud=.72*smoothstep(-.052,.070,depth)+.28*smoothstep(-.16,.09,depth);
+  float rim=1.-smoothstep(-.02,.126,depth+.024*wisps);
+  // Display colours fitted to clear sky, cloud tops and shadow in print 42.
+  vec3 blue=vec3(3.,21.,49.)+vec3(-3.,30.,66.)*(1.-h)+vec3(-1.,29.,51.)*glow;
+  vec3 grey=vec3(16.,34.,67.)+vec3(16.,14.,18.)*glow+vec3(9.,16.,26.)*rim;
+  blue+=vec3(4.,7.,10.)*weather;
+  grey+=vec3(4.,7.,11.)*(folds+.48*wisps);
+  return mix(blue,grey,cloud)/255.;
+ }
+ // Ease the sample into clean sky before reaching the lamp, roofs or
+ // edge of the image. The mapping has a continuous slope at each end.
+ float inset(float x,float lo,float hi,float k){
+  float a=max(0.,lo+k-x),b=max(0.,x-hi+k);
+  return x+a*a/(a+k)-b*b/(b+k);
+ }
+ vec3 cloudDetail(vec3 r,float weather,float spill){
+  vec2 st=(r.xy/max(.2,-r.z)*vec2(${F.toFixed(6)},-${F.toFixed(6)})+vec2(${CX.toFixed(6)},${CY.toFixed(6)}))/vec2(1240.,826.77);
+  st+=spill*weather*vec2(.09,.14);
+  float x=inset(st.x,.041,.918,.068);
+  float cap=.25+.13*smoothstep(.13,.28,abs(x-.48))-.116*smoothstep(.78,.924,x);
+  float y=inset(st.y,.004,cap,.055);
+  // The two samples meet behind the real 3D obelisk. Scale the blur
+  // with the available print so the entry and detail maps agree.
+  float lod=log2(float(textureSize(sky,0).x)/1030.)+1.9*spill;
+  vec2 a=vec2(inset(x,0.,.614,.025),1.-y);
+  vec2 b=vec2(inset(x,.67,1.,.025),1.-y);
+  return mix(textureLod(sky,a,lod).rgb,textureLod(sky,b,lod).rgb,smoothstep(.588,.703,x));
  }
  void main(){
   vec3 r=normalize(w-cameraPosition);
-  vec2 st=(r.xy/max(.001,-r.z)*vec2(${F.toFixed(6)},-${F.toFixed(6)})+vec2(${CX.toFixed(6)},${CY.toFixed(6)}))/vec2(1240.,826.77);
-  // The continuation depends only on viewing direction, including across
-  // the back of the piazza and directly overhead.
-  float haze=1.-smoothstep(.03,.83,r.y);
-  vec2 uv=vec2(.294+.246*dot(r.xz,vec2(.84,-.46)),.046+.179*haze+.019*sin(5.*r.z+3.*r.x));
-  vec3 cloud=textureLod(sky,vec2(uv.x,1.-uv.y),4.45).rgb*vec3(.85,.77,.84);
-  vec3 bg=mix(vec3(.029,.086,.207),vec3(.061,.149,.298),haze);
-  bg=mix(bg,cloud,.08+.52*haze);
-  // Feather the photograph before the temple, street lamp or rooftops
-  // enter the filter footprint. Reflect clouds past the crop, never clamp
-  // a single row or column of pixels across the open sky.
-  float sx=clamp(st.x,.028,.921);
-  float cap=.252+.136*smoothstep(.13,.28,abs(sx-.48))-.117*smoothstep(.78,.924,sx);
-  float sy=clamp(st.y,0.,cap);
-  float ex=st.x-sx,ey=st.y-sy;
-  // In portrait the sky continues well above the original frame. Give
-  // that transition more room and fade each axis independently.
-  float blend=(1.-smoothstep(0.,.205,abs(ex)))*smoothstep(-.52,.015,st.y)
-   *(1.-smoothstep(0.,.177,ey))*smoothstep(.18,.45,-r.z);
-  vec2 p=vec2(sx-.49*clamp(ex,-.21,.21),1.-sy+.27*clamp(ey,-.52,0.)+.56*clamp(ey,0.,.18));
-  float blur=smoothstep(cap-.046,cap+.082,st.y)+1.-smoothstep(-.06,.047,st.y)
-   +smoothstep(.88,.985,st.x)+1.-smoothstep(-.04,.098,st.x);
-  vec3 printSky=clouds(p,mix(1.95,4.25,min(1.,blur)));
-  vec3 col=mix(bg,printSky,blend);
+  float weather;
+  vec3 col=dawn(r,weather);
+  // Retain the photographed clouds in a soft arc around the dome.
+  // A single angular distance avoids four independently visible edges.
+  vec3 delta=r-vec3(.024,.424,-.90534);
+  delta.y*=4.;
+  float detail=1.-smoothstep(.095,.65,dot(delta,delta)+.12*weather);
+  if(detail>0.)col=mix(col,cloudDetail(r,weather,1.-detail),detail);
   // One display level of static grain breaks up banding in the dark blues.
   float noise=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
   gl_FragColor=vec4(col+(noise-.5)/255.,1.);}`}))
