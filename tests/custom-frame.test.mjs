@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { runInNewContext } from 'node:vm';
 import { read } from '../scripts/catalog.mjs';
+import { westHouses } from '../3d/pantheon/west-houses.js';
 
 const THREE = runInNewContext(read('vendor/three.min.js') + '\nTHREE');
 const catalog = JSON.parse(read('content/catalog.json'));
@@ -36,6 +37,31 @@ test('Pantheon aligns Explore with the full print at entry', () => {
     section(src,'const originalPose','let vel=')+section(src,'function lens()','function size()')+
     'cameraSetup();({camera,point:(u,v,d)=>new T.Vector3(X(u*FW,d),Y(v*FH,d),-d)})';
   checkFrame('pantheon',(vw,vh)=>runInNewContext(code,{T:THREE,vw,vh,cal,MuseumVisit:window.MuseumVisit}));
+});
+
+test('Pantheon closes the west corner above the recessed pink house', () => {
+  const src=read('3d/pantheon/spark-walk.js'), cal=JSON.parse(read('3d/pantheon/camera/calibration.json'));
+  const code=read('portals/geometry.js')+'\n'+section(src,'const PI=Math.PI','function facadeMaterial(')+
+    section(src,' const shade=s=>',' const laneX=')+section(src,' const cornerDepth='," facade('east',")+
+    'build(scene,()=>new T.MeshBasicMaterial({side:T.DoubleSide}));scene.children';
+  const meshes=runInNewContext(code,{T:THREE,THREE,window:{},cal,westHouses});
+  assert.equal(meshes.length,1);
+  const [west]=meshes;
+  assert.equal(west.name,'west');
+  for (const attr of Object.values(west.geometry.attributes)) assert(attr.array.every(Number.isFinite));
+  function hit(x,y,d,dx,dz) {
+    const ray=new THREE.Raycaster(new THREE.Vector3(x,y,-d),new THREE.Vector3(dx,0,dz));
+    const [surface]=ray.intersectObject(west);
+    assert(surface,`Open wall at ${x}, ${y}, ${d}`);
+    return surface.point;
+  }
+  // Follow the exposed wall several metres behind the cornice.
+  for (const x of [21.4,23.5,26]) {
+    const wall=hit(x,14.55,20.5,0,-1);
+    assert(-wall.z>22 && -wall.z<22.5);
+  }
+  const front=d=>hit(0,6,d,1,0).x;
+  assert(front(20)>Math.max(front(24),front(16))+.4);
 });
 
 test('Pantheon draws the wet paving with a live reflection and reuses it at rest', () => {
