@@ -68,6 +68,104 @@ test('an early choice runs once after the first complete frame, including with r
   }
 });
 
+test('help offers the facing print, then a room landmark, even after a rehang',()=>{
+  const first={row:0,id:10}, dome={row:0,id:51}, rome={row:2,id:41};
+  const hangings=[first,dome,rome];
+  const pick=runInNewContext(section('function guideLandmark(', 'function showGuideImage(')+'guideLandmark',{hangings});
+  assert.equal(pick(0,first),first);
+  assert.equal(pick(0),dome);
+  assert.equal(pick(3),rome);
+  dome.row=1;
+  assert.equal(pick(0,rome),first);
+  hangings.splice(2,1);
+  assert.equal(pick(3),first);
+});
+
+test('the photo in help lands at a wall and only opens a still or walk when already there',()=>{
+  const print={id:51,slot:51,row:0,title:'Half Dome in Violet'};
+  const calls=[], nodes={mapLocation:{textContent:'Land and Tide'}};
+  const context={
+    $:id=>nodes[id]??={}, map(){}, currentRoom:()=>0, photos:[print], selectedPhoto:-1,
+    innerWidth:1024, innerHeight:720, rayAt:(x,y)=>[x,y], pickPhoto:()=>0,
+    guideLandmark:(_,facing)=>facing, printOpening:p=>p===print, printCaption:()=>'Yosemite',
+    showGuideImage:p=>assert.equal(p,print), resumeGallery:()=>calls.push('close'),
+    landAtPrint:p=>calls.push(p), selectPhoto:slot=>calls.push(slot)
+  };
+  const prepare=runInNewContext(section('function prepareDestination(', 'function moveGuideMap(')+'prepareDestination',context);
+  prepare();
+  assert.equal(nodes.guideRoom.textContent,'Land and Tide');
+  assert.equal(nodes.destinationAction.textContent,'Take me there');
+  nodes.guideDestination.onclick();
+  context.selectedPhoto=0;
+  prepare();
+  assert.equal(nodes.destinationAction.textContent,'Open photo');
+  nodes.guideDestination.onclick();
+  print.walk=true;
+  prepare();
+  assert.equal(nodes.destinationAction.textContent,'Explore in 3D');
+  nodes.guideDestination.onclick();
+  assert.deepEqual(calls,['close',print,'close',51,'close',51]);
+});
+
+test('the guide returns the live plan, keyboard order and focus on Back',()=>{
+  const buttons=Array.from({length:6},()=>({removeAttribute(key){if(key==='tabindex') delete this.tabIndex;}}));
+  const holder=()=>({append(node){node.parentElement=this;}});
+  const planHome=holder(), plan={parentElement:planHome,querySelectorAll:()=>buttons};
+  const guide={dataset:{},open:true,setAttribute(){},removeAttribute(){}};
+  let focus;
+  const nodes={guideMap:holder()};
+  const $=id=>nodes[id]??={focus:()=>{focus=id;}};
+  runInNewContext(section('function moveGuideMap(', 'function showGuide('),{guide,$,plan,planHome});
+  nodes.chooseRoom.onclick();
+  assert.equal(plan.parentElement,nodes.guideMap);
+  assert(buttons.every(b=>b.tabIndex===-1));
+  assert.equal(focus,'guideTitle');
+  nodes.guideBack.onclick();
+  assert.equal(focus,'chooseRoom');
+  assert.equal(plan.parentElement,planHome);
+  assert(buttons.every(b=>!('tabIndex' in b)));
+  nodes.openSettings.onclick();
+  assert.equal(guide.dataset.page,'controls');
+  nodes.guideBack.onclick();
+  assert.equal(focus,'openSettings');
+});
+
+test('help follows the active input and joystick',()=>{
+  const nodes={}, context={window:{},guide:{classList:{contains:()=>false}},joystickEnabled:true,
+    $:id=>nodes[id]??={setAttribute(name,value){this[name]=value;}}, describeTouch(){}};
+  const describe=runInNewContext(section('function describeControls(', '// Request fullscreen')+'describeControls',context);
+  const cue=()=>['guideWalkKeys','guideJoystick','guideFloor'].filter(id=>!nodes[id].hidden);
+  describe(false);
+  assert(!nodes.guideKeys.hidden && nodes.guideTouchTips.hidden);
+  assert.deepEqual(cue(),['guideWalkKeys']);
+  assert.match(nodes.guideWalkTip.textContent,/Double-click.*WASD/);
+  assert.match(nodes.view['aria-label'],/WASD/);
+  describe(true);
+  assert(nodes.guideKeys.hidden && !nodes.guideTouchTips.hidden);
+  assert.deepEqual(cue(),['guideJoystick']);
+  assert.match(nodes.guideWalkTip.textContent,/left.*joystick.*double-tap/);
+  assert.doesNotMatch(nodes.view['aria-label'],/WASD/);
+  assert.match(nodes.guideOpenTip.textContent,/right side/);
+  context.joystickEnabled=false;
+  describe(true);
+  assert.deepEqual(cue(),['guideFloor']);
+  assert.doesNotMatch(nodes.guideOpenTip.textContent,/right side/);
+  assert.match(nodes.guideLookTip.textContent,/anywhere/);
+  assert.match(nodes.guideWalkTip.textContent,/Double-tap/);
+  assert.doesNotMatch(nodes.guideWalkTip.textContent,/joystick|WASD/);
+  assert.doesNotMatch(nodes.view['aria-label'],/joystick|WASD/);
+  describe(false);
+  assert.deepEqual(cue(),['guideWalkKeys']);
+  assert.match(nodes.guideWalkTip.textContent,/WASD/);
+});
+
+test('looking up sharper guide plates never starts a print request',()=>{
+  const art=runInNewContext(read('gallery/art.js')+'\nwindow.MuseumArt',{window:{}});
+  assert.equal(art.cached(51),undefined);
+  art.store(52,'resident');
+  assert.equal(art.cached(51),'resident');
+});
+
 // Drive the gallery frame loop and the shared pointer handlers on a clear floor.
 function setup({glide=true,touch=false}={}) {
   const noop=()=>{}, view={style:{},dataset:{},matches:()=>false,setPointerCapture:noop};

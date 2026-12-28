@@ -41,5 +41,6 @@ window.MuseumArt = (() => {
     return new Blob([bytes], { type: 'image/avif' });
   }
 
-  return { store, url, blob };
+  // Help can show an already loaded wall print without starting a download.
+  return { store, url, blob, cached: id => cache.get(id) };
 })();

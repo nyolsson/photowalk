@@ -11,7 +11,7 @@
 <link rel="icon" type="image/png" sizes="512x512" href="gallery/no-512.png?v=8">
 <link rel="icon" type="image/svg+xml" sizes="any" href="gallery/no-icon.svg?v=8">
 <link rel="apple-touch-icon" sizes="180x180" href="gallery/no-touch.png?v=7">
-<link rel="stylesheet" href="gallery/museum.css?v=64">
+<link rel="stylesheet" href="gallery/museum.css?v=66">
 <link rel="stylesheet" href="portals/portals.css?v=25">
 <link rel="stylesheet" href="portals/navigation.css?v=4">
 <link rel="stylesheet" href="gallery/type.css?v=5">
@@ -20,7 +20,7 @@
 <body>
 <main id="museum">
 <h1 id="museumTitle">Nathan Olsson’s Interactive Photography Portfolio</h1>
-<canvas id="view" tabindex="-1" aria-label="An Interactive Photography Portfolio. Walk with WASD or the left joystick. Drag to look around."></canvas>
+<canvas id="view" tabindex="-1" aria-label="An Interactive Photography Portfolio"></canvas>
 <div id="cursorLabel" aria-hidden="true" hidden></div>
 <button id="wallFilm" class="pill" type="button" hidden>Play film</button>
 <button id="landingCaption" type="button" hidden>
@@ -172,10 +172,103 @@
       <div class="guidePage">
         <div id="byline">by Nathan Olsson</div>
         <div class="guideHead">
+          <div id="guideLocation">
+            <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+              <path d="M10 18S3.7 11.7 3.7 7.9a6.3 6.3 0 1 1 12.6 0C16.3 11.7 10 18 10 18Z"/><circle cx="10" cy="8" r="2.1"/>
+            </svg>
+            <span><span class="locationLabel">You’re here · </span><span id="guideRoom"></span></span>
+          </div>
+          <button id="guideBack">
+            <svg width="18" height="16" viewBox="0 0 20 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M19 8H2l7-7M2 8l7 7"/></svg>
+            Back to guide
+          </button>
           <h2 id="guideTitle" tabindex="-1" autofocus>An Interactive Photography Portfolio</h2>
           <button id="closeGuide" aria-label="Close guide">
             <svg width="19" height="19" viewBox="0 0 20 20" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M4 4l12 12M4 16L16 4"/></svg>
           </button>
+        </div>
+        <button id="guideDestination">
+          <span id="guideImage"></span>
+          <span class="destinationCaption">
+            <span><strong id="destinationTitle"></strong><span id="destinationPlace"></span></span>
+            <span class="destinationLink"><span id="destinationAction"></span>
+              <svg width="20" height="16" viewBox="0 0 20 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M1 8h17m-7-7 7 7-7 7"/></svg>
+            </span>
+          </span>
+        </button>
+        <div id="guideBasics">
+          <div class="guideStep">
+            <svg viewBox="0 0 48 40" aria-hidden="true">
+              <path d="M28 32H5V6h36v17M10 25l9-10 7 8 4-4 5 5"/><circle cx="32" cy="13" r="2"/>
+              <path d="m31 26 13 4.5-5.5 2-2 5.5Z" fill="currentColor" stroke="none"/>
+            </svg>
+            <div><h3>Open a photo</h3><span id="guideOpenTip"></span></div>
+          </div>
+          <div class="guideStep">
+            <svg viewBox="0 0 48 40" aria-hidden="true">
+              <path d="M3 20Q24-5 45 20 24 45 3 20Z"/><circle cx="24" cy="20" r="7.5"/><circle cx="24" cy="20" r="3" fill="currentColor" stroke="none"/>
+            </svg>
+            <div><h3>Look around</h3><span id="guideLookTip"></span></div>
+          </div>
+          <div class="guideStep">
+            <div id="guideWalkKeys" class="keyGroup" aria-hidden="true">
+              <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>
+            </div>
+            <span id="guideJoystick" hidden aria-hidden="true">
+              <svg viewBox="0 0 48 48">
+                <circle cx="24" cy="29" r="17" stroke-opacity=".65" fill="#ffffff0c"/>
+                <path d="M24 21V3m-5 5 5-5 5 5"/>
+                <circle cx="24" cy="21" r="5.5" fill="currentColor"/>
+              </svg>
+            </span>
+            <span id="guideFloor" hidden aria-hidden="true">
+              <svg viewBox="0 0 48 40">
+                <path d="M3 34 14 8h20l11 26Z" opacity=".7"/><ellipse cx="24" cy="16" rx="6" ry="3.5"/>
+                <path d="M24 31V20" stroke-dasharray="1 4"/><circle cx="24" cy="16" r="1.3" fill="currentColor" stroke="none"/>
+              </svg>
+            </span>
+            <div><h3>Walk</h3><span id="guideWalkTip"></span></div>
+          </div>
+          <div class="guideLinks">
+            <button id="chooseRoom">
+              <svg width="21" height="20" viewBox="0 0 24 22" aria-hidden="true">
+                <path d="m2 5 6-3 8 3 6-3v15l-6 3-8-3-6 3ZM8 2v15m8 3V5"/>
+              </svg>Choose a room
+            </button>
+            <button id="openSettings" aria-label="Controls and settings">
+              <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true">
+                <path d="M2 6h3m5 0h8M2 14h8m5 0h3"/><circle cx="7.5" cy="6" r="2.5"/><circle cx="12.5" cy="14" r="2.5"/>
+              </svg>Controls
+            </button>
+          </div>
+        </div>
+        <div id="guideMap"></div>
+        <div id="guideRooms">
+          <p>Select a name or number to visit.</p>
+          <div id="roomChoices"></div>
+        </div>
+        <div id="guideReference">
+          <div id="guideKeys">
+            <h3>Keyboard shortcuts</h3>
+            <dl>
+              <dt><kbd>W</kbd> <kbd>S</kbd></dt><dd>Walk forward or back</dd>
+              <dt><kbd>A</kbd> <kbd>D</kbd></dt><dd>Step left or right</dd>
+              <dt><kbd>←</kbd> <kbd>→</kbd></dt><dd>Go to the previous or next photo</dd>
+              <dt><kbd>Enter</kbd></dt><dd>Select the photo in front of you</dd>
+              <dt><kbd>Esc</kbd></dt><dd>Stop walking or close a photo</dd>
+              <dt><kbd>R</kbd></dt><dd>Level the view and reset zoom</dd>
+              <dt><kbd>Shift</kbd></dt><dd>Hold to sprint</dd>
+              <dt><kbd>Space</kbd></dt><dd>Jump</dd>
+            </dl>
+            <p>In a slideshow, use the arrow keys or A and D to change photos.</p>
+          </div>
+          <div id="guideTouchTips">
+            <h3>Touch controls</h3>
+            <p id="guideStickTip"></p>
+            <p>Swipe between photos in a slideshow.</p>
+          </div>
+          <h3>Step inside a photo</h3>
+          <p>Find <b>Photo walks</b> in the Index. Choose a photo, then select it again up close to step inside.</p>
         </div>
         <div id="keyboardGuide">
           <div class="lesson">
@@ -241,11 +334,11 @@
           <details id="moreGuide">
             <summary>More controls</summary>
             <p id="shortcuts">Click a room on the map to go there and level the view. Use ← and → to walk between prints, Enter to open one, and Esc to return. In the slideshow, use A and D or the arrow keys to change photos.</p>
-            <button id="screenMode" class="pill" hidden>Enter full screen</button>
-            <p id="toolbarHint" hidden>If browser bars are in the way, try swiping up on the <b>Walk speed</b> label in the gallery.</p>
             <p id="touchTips" hidden>Tap a room on the map to go there. Swipe between photos in the slideshow.</p>
             <p>Find all nine walks in the <b>Index</b>. Select a photograph to approach it, then select it again to step inside. A rippling photograph is ready to enter.</p>
           </details>
+          <button id="screenMode" class="pill" hidden>Enter full screen</button>
+          <p id="toolbarHint" hidden>If browser bars are in the way, try swiping up on the <b>Walk speed</b> label in the gallery.</p>
         </div>
         <div class="guideActions">
           <button id="done"><span id="guideAction" aria-live="polite">Enter gallery</span>
@@ -286,7 +379,7 @@
 <script src="portals/shimmer.js?v=2"></script>
 <script src="portals/walls.js?v=28"></script>
 <script src="portals/visit.js?v=35"></script>
-<script src="gallery/art.js?v=4"></script>
+<script src="gallery/art.js?v=5"></script>
 <script src="gallery/afterlight.js?v=43"></script>
 <template id="foyerAlbum"><script src="gallery/foyer-photos.js?v=1f128e45-d937-4e25-a5ad-73f15a60f412"></script></template>
 <template id="galleryAssets">
@@ -319,6 +412,6 @@
   <video data-print="67" src="gallery/motion/67-headlights-under-stars.mp4" data-auto="1" data-viewer="1" data-delay="800"></video>
 </template>
 <script src="gallery/living-prints.js?v=1f128e45-d937-4e25-a5ad-73f15a60f412"></script>
-<script src="gallery/museum.js?type=5&amp;v=1f128e45-d937-4e25-a5ad-73f15a60f412&amp;rev=159"></script>
+<script src="gallery/museum.js?type=5&amp;v=1f128e45-d937-4e25-a5ad-73f15a60f412&amp;rev=160"></script>
 </body>
 </html>

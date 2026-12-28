@@ -1627,11 +1627,12 @@ function createPlan() {
   walls.push([[cx-rx,cz-rz],[cx+rx,cz-rz],[cx+rx,cz+rz],[cx-rx,cz+rz],[cx-rx,cz-rz]]);
   for (const line of walls) shape('polyline', {points:line.join(' ')});
 
-  const buttons = [];
+  const buttons = [], choices = [];
   let current, timer;
   function highlight(id) {
     floors.forEach((floor,i)=>floor.classList.toggle('pointed',i === id));
     hint.hidden = id === undefined;
+    choices.forEach((choice,i)=>choice.classList.toggle('pointed',i === id));
     if (!hint.hidden) hint.textContent = destinations[id][0];
   }
   // Tab order follows the plan from the far hall to the foyer.
@@ -1660,15 +1661,32 @@ function createPlan() {
         farRight = id < 3 && fraction > 2/3;
       }
       highlight();
+      if (guide.open) resumeGallery();
       mapRoom(id,east,farRight);
     };
     plan.append(button);
     buttons[id] = button;
+
+    // The guide pairs the real floor plan with full-size, named destinations.
+    const choice = document.createElement('button');
+    choice.textContent = name;
+    choice.onpointerenter = button.onpointerenter;
+    choice.onpointerleave = choice.onblur = ()=>highlight();
+    choice.onfocus = ()=>highlight(id);
+    choice.onclick = ()=>button.click();
+    if (id === 3) {
+      const entranceLabel = document.createElement('span');
+      entranceLabel.textContent = 'Entrance';
+      choice.append(entranceLabel);
+    }
+    $('roomChoices').append(choice);
+    choices[id] = choice;
   }
   return room=>{
     if (room === current) return;
     if (current !== undefined) {
       buttons[current].removeAttribute('aria-current');
+      choices[current].removeAttribute('aria-current');
       clearTimeout(timer);
       caption.classList.toggle('arrival',true);
       timer = setTimeout(()=>caption.classList.toggle('arrival',false),1450);
@@ -1676,6 +1694,7 @@ function createPlan() {
     current = room;
     backToHall.hidden = room !== 4;
     buttons[room].setAttribute('aria-current','location');
+    choices[room].setAttribute('aria-current','location');
     floors.forEach((floor,i)=>floor.classList.toggle('here',i === room));
     caption.textContent = destinations[room][0];
   };
@@ -5123,6 +5142,24 @@ function describeControls(touch) {
   const action = touch ? 'Tap' : 'Click';
   const again = touch && joystickEnabled ? 'Tap again on the right' : action + ' again';
   $('photoGesture').textContent = action + ' a photo to approach. ' + again + ' to open it. ' + action + ' a rippling photo to enter 3D.';
+  $('guideKeys').hidden = touch;
+  $('guideTouchTips').hidden = !touch;
+  $('guideOpenTip').textContent = action + ' a photo to get closer. ' +
+    (touch && joystickEnabled ? 'Then tap its right side' : action + ' again') + ' to open it.';
+  $('guideLookTip').textContent = touch
+    ? joystickEnabled ? 'Drag on the right to turn.' : 'Drag anywhere to turn.'
+    : 'Click and drag to turn.';
+  $('guideWalkKeys').hidden = touch;
+  $('guideJoystick').hidden = !touch || !joystickEnabled;
+  $('guideFloor').hidden = !touch || joystickEnabled;
+  $('guideWalkTip').textContent = !touch ? 'Double-click the floor or use the WASD keys.'
+    : joystickEnabled ? 'Drag on the left to use the joystick, or double-tap the floor.'
+    : 'Double-tap a spot on the floor.';
+  $('view').setAttribute('aria-label', 'An Interactive Photography Portfolio. ' +
+    $('guideWalkTip').textContent + ' ' + $('guideLookTip').textContent);
+  $('guideStickTip').textContent = joystickEnabled
+    ? 'Touch the left side, then slide the joystick. Lift to stop.'
+    : 'The joystick is off. Drag anywhere to look around.';
 }
 
 // Request fullscreen in the tap handler, while the browser still grants
@@ -5227,9 +5264,99 @@ $('screenMode').onclick = async () => {
   } catch { updateScreenControl(); }
 };
 
+const welcomeTitle = $('guideTitle').textContent;
+const planHome = plan.parentElement;
+function resumeGallery() {
+  guide.close();
+  view.focus({preventScroll:true});
+}
+
+// A print is a way back into the room, even if the visitor is facing a wall.
+// The Study has no numbered prints. Offer one in the hall through its doors.
+function guideLandmark(room, facing) {
+  if (facing?.row === room) return facing;
+  const hall = room === 3 ? 2 : room;
+  const number = {0:52, 1:46, 2:42, 4:66, 5:18}[hall];
+  return hangings.find(p=>p.row === hall && p.id + 1 === number) ||
+    hangings.find(p=>p.row === hall) || hangings[0];
+}
+function showGuideImage(p) {
+  const image = $('guideImage');
+  if (image.dataset.slot !== String(p.slot)) {
+    const plate = thumbnail(p, 480);
+    plate.removeAttribute('data-print');
+    plate.setAttribute('aria-hidden','true');
+    image.replaceChildren(plate);
+    image.dataset.slot = p.slot;
+    $('guideDestination').style.setProperty('--aspect', plate.width / plate.height);
+  }
+  // Keep the sheet visible during decode. A late load can only replace its
+  // own tile, even if the visitor has already moved on to another room.
+  const tile = image.firstElementChild;
+  const cached = innerWidth > 820 && MuseumArt.cached(p.id);
+  if (cached && tile.tagName === 'CANVAS') {
+    const sharp = new Image();
+    sharp.alt = '';
+    sharp.className = 'thumb';
+    sharp.decoding = 'async';
+    sharp.onload = ()=>tile.replaceWith(sharp);
+    sharp.src = cached;
+  }
+}
+function prepareDestination() {
+  map();
+  $('guideRoom').textContent = $('mapLocation').textContent;
+  const facing = photos[pickPhoto(rayAt(innerWidth / 2, innerHeight / 2), false)];
+  const selected = photos[selectedPhoto];
+  const atPrint = selected && printOpening(selected);
+  const p = atPrint ? selected : guideLandmark(currentRoom(), facing);
+  $('destinationAction').textContent = !atPrint ? 'Take me there' : p.walk ? 'Explore in 3D' : 'Open photo';
+  $('destinationTitle').textContent = p.title;
+  $('destinationPlace').textContent = printCaption(p);
+  showGuideImage(p);
+  $('guideDestination').onclick = ()=>{
+    resumeGallery();
+    if (atPrint) selectPhoto(p.slot);
+    else landAtPrint(p);
+  };
+}
+
+function moveGuideMap(parent) {
+  if (plan.parentElement === parent) return;
+  parent.append(plan);
+  // Use the named list as the one keyboard path while both views are visible.
+  for (const button of plan.querySelectorAll('button')) {
+    if (parent === planHome) button.removeAttribute('tabindex');
+    else button.tabIndex = -1;
+  }
+}
+function guidePage(page, focus) {
+  guide.dataset.page = page;
+  moveGuideMap(page === 'rooms' ? $('guideMap') : planHome);
+  $('guideTitle').textContent = page === 'rooms' ? 'Choose a room' :
+    page === 'controls' ? 'Controls & settings' : 'How to explore';
+  if (page === 'start') guide.setAttribute('aria-describedby', 'guideLocation');
+  else guide.removeAttribute('aria-describedby');
+  if (guide.open) {
+    guide.scrollTop = 0;
+    if (focus) $(focus).focus();
+    else $('guideTitle').focus({preventScroll:true});
+  }
+}
+$('chooseRoom').onclick = ()=>guidePage('rooms');
+$('openSettings').onclick = ()=>guidePage('controls');
+$('guideBack').onclick = ()=>guidePage('start',guide.dataset.page === 'rooms' ? 'chooseRoom' : 'openSettings');
+
 function showGuide(welcome = false, touch = primaryTouch()) {
   stopInput();
-  if (!guidePhoto) prepareGuidePhoto();
+  if (welcome) {
+    delete guide.dataset.page;
+    $('guideTitle').textContent = welcomeTitle;
+    if (!guidePhoto) prepareGuidePhoto();
+  } else {
+    prepareDestination();
+    guidePage('start');
+  }
   guide.classList.toggle('cover', welcome);
   $('closeGuide').setAttribute('aria-label', 'Close guide');
   $('moreGuide').querySelector('summary').textContent = welcome ? 'More tips' : 'More controls';
@@ -5301,7 +5428,8 @@ $('closeGuide').onclick = () => {
   } else whenReady(() => guide.close());
 };
 $('done').onclick = (e)=>{
-  if (guide.classList.contains('welcome') && (primaryTouch() || e.pointerType === 'touch')) enterScreen();
+  if (!guide.classList.contains('welcome')) return resumeGallery();
+  if (primaryTouch() || e.pointerType === 'touch') enterScreen();
   whenReady(enterGallery);
 };
 function enterGallery() {
@@ -5314,7 +5442,10 @@ function enterGallery() {
 }
 guide.onclose = ()=>{
   finishEntrance();
-  if (!guide.open) walkControls.append($('pace'));
+  if (!guide.open) {
+    walkControls.append($('pace'));
+    moveGuideMap(planHome);
+  }
   // Some WebKit builds expose a fullscreen method but never emit a result.
   if (edgePhone && !inFullscreen() && !standalone()) {
     useScroll = true;
@@ -5331,7 +5462,7 @@ $('stickSetting').onclick = $('stickToggle').onclick = ()=>{
   joystickEnabled = !joystickEnabled;
   describeControls(true);
 };
-// Reuse the early request. Direct arrivals choose a photo only on opening Help.
+// Reuse the early welcome request. Help uses the wall sheet instead.
 let guidePhoto;
 function prepareGuidePhoto() {
   guidePhoto = photos[window.museumSplash.photo()];
