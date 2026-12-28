@@ -63,6 +63,16 @@ test('the two walnut seats block walking and gliding while the former plinth and
   }
 });
 
+test('the skylight shadow bounds include the full contact fade under each bench',()=>{
+  const {rx,rz,inset,footX,footZ,top,slab}=seats;
+  // sailStone expands the seat by the top's projected offset and 11 units
+  // of penumbra. Even with zero offset the feet need 32 units of falloff.
+  assert(Math.abs(rx-inset)+footX+32<=rx+11);
+  assert(footZ+32<=rz+11);
+  // The underside projects between the unshifted seat and its top for any sun slope.
+  assert(0<=top-slab && top-slab<=top);
+});
+
 test('the stagger reverses across the two halls and the city keeps its own diagonal',()=>{
   const inRoom=row=>gallery.displays.filter(d=>d.row===row).sort((a,b)=>a.x-b.x);
   for (const row of [1,2]) {

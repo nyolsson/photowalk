@@ -46,6 +46,9 @@ vec3 caustic(vec3 p){
  q.y-=q.x*(${r.drift}./${r.span}.);
  q.x-=(${(first.x+span/2-r.x).toFixed(2)});
  float reach=length(q/vec2(${v([span/2,first.radius*2])}));
+ // The fade is zero beyond the ellipse. Keep a pixel of margin for
+ // neighbouring samples used by the glint derivatives below.
+ if(reach>1.+fwidth(reach))return vec3(0.);
  vec2 t=q/vec2(372.,303.);
  t+=vec2(.35*sin(t.y*1.6+t.x),.55*sin(1.65*t.x+.58*t.y));
  float ray=sin(1.85*t.y+.68*cos(t.x))+.61*cos(2.25*t.x+1.14*t.y)+.34*sin(t.x-t.y*1.3);
@@ -60,26 +63,37 @@ vec3 caustic(vec3 p){
 }
 vec3 sailStone(vec3 stone,vec3 baked,float seam){
  float day=sunAngle.z, transmission=1., ambient=1.;
+ vec2 topShadow=sunSlope()*${b.top}.;
+ vec2 underside=sunSlope()*${b.top-b.slab}.;
+ vec2 shadowBounds=seatHalf+abs(topShadow)+11.;
  vec2 q=P.xz-centre;
  float well=exp(-abs(aperture(P.xz,0.))*.0016);
  for(int i=0;i<2;i++){
    vec2 d=P.xz-benches[i];
-   vec2 feet=vec2(abs(d.x)-${b.rx-b.inset}.,d.y);
-   float foot=boxDistance(feet,footHalf);
-   float slab=boxDistance(d,seatHalf);
-   ambient*=1.-.47*exp(-max(0.,slab)/121.)-.15*exp(-max(0.,slab)/235.);
-   ambient*=.32+.68*smoothstep(-2.,32.,foot);
-   float shade=boxDistance(d-sunSlope()*${b.top}.,seatHalf);
-   shade=min(shade,boxDistance(d-sunSlope()*${b.top-b.slab}.,seatHalf));
-   transmission*=smoothstep(-4.,11.,min(shade,foot));
+   vec2 outside=max(abs(d)-seatHalf,0.);
+   float slab=length(outside);
+   ambient*=1.-.47*exp(-slab/121.)-.15*exp(-slab/235.);
+   // The seat bounds include both feet and the entire projected slab.
+   // Past the outer penumbra both smoothsteps are identically one.
+   if(all(lessThan(abs(d),shadowBounds))){
+     vec2 feet=vec2(abs(d.x)-${b.rx-b.inset}.,d.y);
+     float foot=boxDistance(feet,footHalf);
+     ambient*=.32+.68*smoothstep(-2.,32.,foot);
+     if(day>0.){
+       float shade=min(boxDistance(d-topShadow,seatHalf),boxDistance(d-underside,seatHalf));
+       transmission*=smoothstep(-4.,11.,min(shade,foot));
+     }
+   }
  }
  // Keep the original wall wash at the perimeter. The centre of the old
  // baked floor belonged to the drum and circular seating.
  float edgeWash=smoothstep(1400.,2010.,max(abs(q.y),abs(q.x)-2790.));
  vec3 base=mix(vec3(.62,.57,.56),clamp(baked,vec3(.51),vec3(1.04)),edgeWash);
  vec3 bounce=vec3(.245,.217,.19)*day+vec3(.153,.106,.074)*well;
- vec3 direct=(.21*sunlight()*stone*skylight(P)+caustic(P)*(1.-.7*seam))*day*transmission;
- return stone*(base+bounce)*ambient+direct;
+ vec3 indirect=stone*(base+bounce)*ambient;
+ if(day==0.)return indirect;
+ vec3 direct=.21*sunlight()*stone*skylight(P)+caustic(P)*(1.-.7*seam);
+ return indirect+direct*day*transmission;
 }
 
 vec3 sailRoom(int type){
