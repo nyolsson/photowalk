@@ -8,7 +8,7 @@ window.createInteractiveGallery = function({photos, kit, x0, z0, thick, run}) {
   const front=tour[0].x, skin=front+12, lensX=(start+skin)/2;
   const wall={x:skin+274,z:z0,rx:274,rz:790,height:1080};
   const far=wall.x+wall.rx;
-  const arrival={x:front-1340,z:z0,yaw:Math.PI/2};
+  const arrival={x:Math.max(x0+80,front-1340),z:z0,yaw:Math.PI/2};
   const outline=[[start,-cut],[start,-halfSpan],[far,-halfSpan],
     [far,-wall.rz],[skin,-wall.rz],[skin,wall.rz],[far,wall.rz],
     [far,halfSpan],[start,halfSpan],[start,cut]].map(([x,u])=>[x,z0+u]);

@@ -10,6 +10,7 @@ import frames from '../gallery/frames.js';
 
 const base = JSON.parse(read(catalogPath));
 const draft = () => structuredClone(base);
+const onDisplay = c => c.walls.flatMap(w=>w.ids).length;
 test('two entrances to one walk name each other and retain separate wall prints', () => {
   const c = draft();
   const a = c.walks.find(w => w.print === 2), b = c.walks.find(w => w.print === 41);
@@ -112,6 +113,23 @@ test('the welcome image and captions follow the eligible print, even if the wall
   }
 });
 
+test('Studio takes prints off display without reusing IDs or breaking the gallery, pairs or slideshow', () => {
+  const c = draft(), config = collectionFor(c);
+  config.offDisplay = [...new Set([...(c.offDisplay ?? []),1,16,53,71])];
+  for (const wall of c.walls) wall.ids = wall.ids.filter(id=>!config.offDisplay.includes(id));
+  const next = studioEdition(base,config,c.walls);
+  assert.deepEqual(JSON.parse(formatCatalog(next)),next);
+  assert.deepEqual(next.prints,base.prints);
+  assert.deepEqual(collectionFor(next),config);
+  assert.equal(checkGallery(next,project(next)).slides,base.prints.length-config.offDisplay.length);
+  assert.deepEqual(studioEdition(next,collectionFor(base),base.walls),base);
+  for(const offDisplay of [[0],[1,1],[2],[base.prints.length+1],null]) {
+    assert.throws(()=>checkCatalog({...next,offDisplay}),/off-display|walk on display/);
+  }
+  assert.throws(()=>checkCatalog({...next,splashExcluded:base.prints.map(p=>p.id).slice(1)}),/splash/);
+  assert.throws(()=>checkCatalog({...next,offDisplay:[...next.offDisplay,18]}),/walk on display/);
+});
+
 test('Studio adds the next print and keeps the registry, wall order and metadata in sync', () => {
   const config = collectionFor(draft()), walls = draft().walls;
   const id = base.prints.length+1;
@@ -125,7 +143,7 @@ test('Studio adds the next print and keeps the registry, wall order and metadata
   const load = project(next);
   assert.deepEqual(collectionFor(next),config);
   assert.deepEqual(next.walks,base.walks);
-  assert.equal(checkGallery(next,load).slides,id);
+  assert.equal(checkGallery(next,load).slides,onDisplay(base)+1);
   const edition = {collection:load('gallery/collection.js'),museum:load('gallery/museum.js'),registry:load('3d/registry.js')};
   verifyStudioBase(next,edition);
   assert.throws(() => verifyStudioBase(base,edition),/Reconcile/);
@@ -136,13 +154,13 @@ test('Studio adds the next print and keeps the registry, wall order and metadata
 
 test('a new main-wall walk keeps its one placement and resolves escaped titles', () => {
   const c = draft();
-  const photo = c.prints.find(p => !c.walks.some(w => w.print === p.id));
+  const photo = c.prints.find(p => !c.offDisplay?.includes(p.id) && !c.walks.some(w => w.print === p.id));
   photo.title = 'Test "walk" at King\'s Road';
   c.walks.push({id:'test-new-walk',print:photo.id,area:7+c.walks.length});
   const load = project(c);
   const entries = runInNewContext(load('3d/registry.js'),{window:{}});
   assert.equal(entries.at(-1).photo,photo.title);
-  assert.equal(checkGallery(c,load).frames,c.prints.length);
+  assert.equal(checkGallery(c,load).frames,onDisplay(c));
 });
 
 test('exchanging diagonal faces changes the Index and route while preserving the chamber', () => {
@@ -191,7 +209,7 @@ test('detects wrong payloads, missing images and case-sensitive links', () => {
 test('distribution validates every walk including dynamically selected thumbnails', () => {
   const result = validate();
   assert.equal(result.walks,base.walks.length);
-  assert.equal(result.main,base.prints.length);
+  assert.equal(result.main,onDisplay(base));
   assert.equal(result.room,1);
   assert.equal(result.tracked,base.walks.length);
   const files = inventory(root), id = base.walks[0].id;

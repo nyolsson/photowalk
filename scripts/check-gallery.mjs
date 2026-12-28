@@ -122,8 +122,10 @@ export function checkGallery(catalog, read) {
   assert.equal(backToHall.hidden,true,'No room shortcut in the Study header');
   run('visitGallery(); map()');
   assert.equal(backToHall.hidden,false,'In Passing exit available at The Keyhole');
+  run('pitch=-.3; galleryZoom=1.5');
   backToHall.onclick();
   run('map()');
+  assert(run('pitch===0 && galleryZoom===1'),'Return to the hall with a level, unzoomed view');
   assert.equal(backToHall.hidden,true,'Hide the exit after returning to the hall');
   assert.equal(get('mapLocation').textContent,'In Passing','Return from Through the Frame');
   assert(run(`(() => {
@@ -145,6 +147,18 @@ export function checkGallery(catalog, read) {
     })()`),featured.print,'Featured print visible through the doorway');
   }
   const names = ['Land and Tide','In Passing','Human Geometry','The Photographer’s Study','Through the Frame','The Moving City'];
+  function selectRoom(button,detail,clientX) {
+    const name=names[button.dataset.room];
+    run('pitch=.4; galleryZoom=2');
+    button.onclick({detail,clientX});
+    assert(run('pitch===0 && galleryZoom===1'),'Level, unzoomed map view in '+name);
+    // A rapid repeat must also restore the same position and heading after manual input.
+    const pose=run('[x,z,yaw]');
+    run('x+=20; z-=10; yaw+=.3; pitch=-.25; galleryZoom=.8');
+    button.onclick({detail:detail ? detail+1 : 0,clientX});
+    assert.deepEqual(run('[x,z,yaw]'),pose,'Repeat map arrival in '+name);
+    assert(run('pitch===0 && galleryZoom===1'),'Repeat map reset in '+name);
+  }
   assert.equal(drawing.children.filter(node=>node.tag==='polygon').length, names.length);
   for (const node of drawing.children) {
     if (node.points) assert(node.points.split(/[ ,]/).every(v=>Number.isFinite(Number(v))), 'Invalid map coordinates');
@@ -168,7 +182,7 @@ export function checkGallery(catalog, read) {
     assert.equal(button['aria-label'],'Go to '+names[id]);
     for (const east of [false,true]) {
       const clientX=id===5?(east?58:43):(east?46:25);
-      button.onclick({detail:1,clientX});
+      selectRoom(button,1,clientX);
       run('map()');
       assert.equal(get('mapLocation').textContent,names[id],'Map destination for '+names[id]);
       assert.equal(backToHall.hidden,id!==4,'Show the return button only in Through the Frame');
@@ -176,17 +190,19 @@ export function checkGallery(catalog, read) {
       assert.equal(plan.children.filter(b=>b['aria-current']).length,1);
       if(id===5){
         const visible = (u) => run('pickPhoto(rayAt('+u+'*innerWidth,innerHeight/2))+1');
-        assert.equal(visible(.2),east?16:41,'City overview, left print');
-        assert.equal(visible(.6),east?2:18,'City overview, right print');
+        const panel = openingPrint(5,east?'reverse':'turn',6750,14500) ?? 0, colosseum = east ? 2 : 41;
+        assert.equal(visible(.6),panel,'City map faces the selected side of the diagonal');
+        assert.equal(visible(.2),colosseum,'City overview includes the opposite Colosseum print');
         context.innerWidth=390;
         context.innerHeight=844;
         run('refitRoom()');
         assert(run('clear(x,z)'),'Obstructed portrait landing');
-        assert.equal(visible(.5),east?2:18,'City portrait view');
+        assert.equal(visible(.5),panel,'City portrait view');
         context.innerWidth=1280;
         context.innerHeight=720;
         run('refitRoom()');
-        assert.equal(visible(.2),east?16:41,'Return to the wide city view');
+        assert.equal(visible(.6),panel,'Return to the selected side of the diagonal');
+        assert.equal(visible(.2),colosseum,'Return to the wide city view');
       } else {
         const [X,Z,mount] = (east ?
           [[4800,3660,'niche'],[5100,4640,'reverse'],[4840,11570],[1200,15350],[6380,6440]] :
@@ -202,14 +218,11 @@ export function checkGallery(catalog, read) {
         const pct=parseFloat(get('compass').style[key]);
         assert(pct>=0 && pct<=100,'Map heading outside plan');
       }
-      run('galleryZoom=2');
-      button.onclick({detail:2,clientX});
-      assert.equal(run('galleryZoom'),2,'A double click must only jump once');
     }
   }
   const land = plan.children.find(b=>Number(b.dataset.room)===0);
   for (const [detail,clientX,aisle] of [[1,27,1200],[1,40,4800],[2,56,8400],[0,0,4800]]) {
-    land.onclick({detail,clientX});
+    selectRoom(land,detail,clientX);
     assert.equal(run('x'),aisle,'Land and Tide bay');
     assert(run('clear(x,z)'),'Walkable Land and Tide landing');
     if(aisle===4800) {
@@ -225,8 +238,32 @@ export function checkGallery(catalog, read) {
     if (aisle===8400) assert(run('pickPhoto(rayAt(innerWidth/2,innerHeight/2))>=0'),
       'Right bay faces the display wall');
   }
+  const passing = plan.children.find(b=>Number(b.dataset.room)===1);
+  const passingPanel = openingPrint(1,'turn',3993,5818);
+  // In Passing stops at the doorway to Through the Frame, short of the full plan width.
+  selectRoom(passing,1,35);
+  for (const [w,h] of [[1280,720],[390,844],[844,390]]) {
+    context.innerWidth=w;
+    context.innerHeight=h;
+    run('refitRoom()');
+    assert(run('currentRoom()===1 && clear(x,z)'),'Walkable centre of In Passing');
+    assert.equal(run('pickPhoto(rayAt(innerWidth/2,innerHeight/2))+1'),passingPanel,
+      'Middle of In Passing faces the inner side of the eastern panel');
+  }
+  context.innerWidth=1280;
+  context.innerHeight=720;
+  const human = plan.children.find(b=>Number(b.dataset.room)===2);
+  for (const [detail,clientX,aisle] of [[1,42,4840],[2,58,7820],[1,27,1880]]) {
+    selectRoom(human,detail,clientX);
+    run('map()');
+    assert.equal(run('x'),aisle,'Human Geometry bay');
+    assert.equal(get('mapLocation').textContent,names[2]);
+    assert(run('clear(x,z)'),'Walkable Human Geometry landing');
+    if (aisle===7820) assert.equal(run('pickPhoto(rayAt(innerWidth/2,innerHeight/2))+1'),
+      openingPrint(2,'cutaway',aisle,run('z')),'Right bay faces the eastern display');
+  }
   const entryButton = plan.children.find(b=>Number(b.dataset.room)===3);
-  entryButton.onclick({detail:0});
+  selectRoom(entryButton,0,0);
   run('map()');
   assert.equal(get('mapLocation').textContent,'The Photographer’s Study','Keyboard map entry');
   context.innerWidth=390;
@@ -241,10 +278,10 @@ export function checkGallery(catalog, read) {
   assert(run('galleryZoom===1.1 && z===end-118'),'Resizing preserves a zoomed view');
   run('galleryZoom=1;refitRoom()');
   assert.equal(run('z'),15350,'Return to the wide Study view');
-  const ids = catalog.prints.map(p => p.id);
+  const ids = catalog.prints.map(p => p.id).filter(id => !catalog.offDisplay?.includes(id));
   const walls = run('walls');
   checkLinks(catalog,read,walls);
-  run('photos.forEach(p=>window.MuseumArt.url(p.id))');
+  run('hangings.forEach(p=>window.MuseumArt.url(p.id))');
   assert.deepEqual(get('head').children.map(script=>script.src.split('?')[0]),ids.map(printPath),'Full print loader URLs');
   const main = [2,5,1,0].flatMap(row=>catalog.walls.filter(w=>w.row===row).flatMap(w=>w.ids));
   const room = Array.from(centre);
@@ -268,7 +305,8 @@ export function checkGallery(catalog, read) {
   run(section(museum,'let current = 0,','\n') + '\n' +
     section(museum,'const number = (i)', 'function openList()') +
     section(museum,"$('slideshow').onclick", 'function loadPrint(') +
-    section(museum,'function stepPhoto(', "$('left').onclick"));
+    section(museum,'function stepPhoto(', "$('left').onclick") +
+    section(museum,'function shortcuts(', '// Room order follows'));
   run('buildList(); buildList()');
   const rows = get('list').children.filter(x => x.tag === 'button');
   assert.deepEqual(rows.map(row => Number(row.children[0].textContent)), main, 'Numbered Index rows');
@@ -309,7 +347,7 @@ export function checkGallery(catalog, read) {
     assert.equal(slot+1,id,'Approach to print '+id);
     if (overhead.includes(id)) {
       assert(run(`(() => {
-        const panel = model.faces.find(f=>f.text?.feature===hangings[${slot}]);
+        const panel = model.faces.find(f=>f.text?.feature===photos[${slot}]);
         const [X,Y,Z] = panel.c;
         const top = Y + Math.abs(panel.d[1])/2 - 10;
         const distance=Math.hypot(X-x,Y-cameraHeight,Z-z);
@@ -329,7 +367,7 @@ export function checkGallery(catalog, read) {
 
     // Back away from the selected print and tilt up. A still print should
     // bring us back to a level view, even with the previous selection.
-    run(`x+=90*hangings[${slot}].n[0]; z+=90*hangings[${slot}].n[2]; pitch=.3; selectPhoto(${slot})`);
+    run(`x+=90*photos[${slot}].n[0]; z+=90*photos[${slot}].n[2]; pitch=.3; selectPhoto(${slot})`);
     assert.equal(entered.length,0,'No walk before returning to print '+id);
     assert(run('route.length>0'),'Re-approach to print '+id);
     run('followPath(0)');
@@ -413,7 +451,7 @@ export function checkGallery(catalog, read) {
   run(read('gallery/pairs.js'),'gallery/pairs.js');
   run(section(museum,'const pairs = window.createPairShow(', "$('slideshow').onclick"));
   const exhibition = get('pairPlaces').children;
-  const pairPrints = [[2,41],[22,30],[53,67],[17,16]];
+  const pairPrints = [[2,41],[22,30],[53,67],[17,16]].filter(pair=>pair.every(id=>ids.includes(id)));
   assert.equal(exhibition.length,pairPrints.length);
   for (const [i,button] of exhibition.entries()) {
     for (const [j,number] of pairPrints[i].entries()) {
@@ -431,7 +469,7 @@ export function checkGallery(catalog, read) {
       action.onclick();
       assert(!get('index').open);
       get('index').onclose();
-      assert.equal(run('hangings[selectedPhoto].id+1'),number);
+      assert.equal(run('photos[selectedPhoto].id+1'),number);
       assert.equal(entered.pop(),walls.byPrint(number-1));
     }
   }
@@ -459,7 +497,15 @@ export function checkGallery(catalog, read) {
   assert.equal(run('playing'),false,'Reading a print note must pause the slideshow');
   assert.equal(get('notesButton')['aria-expanded'],'true');
   run('showNotes(false)');
-  const first = route.indexOf(1);
+  const first = Math.max(0, route.indexOf(1));
+  const shortcuts=run('shortcuts');
+  for (const [key,offset] of [['a',-1],['d',0],['D',1],['A',0],['ArrowRight',1],['ArrowLeft',0]]) {
+    let prevented=false;
+    run('autoplay(true)');
+    assert(shortcuts({key,preventDefault(){prevented=true;}}) && prevented,'Handle slideshow key '+key);
+    assert.equal(run('current+1'),route[(first+offset+route.length)%route.length],'Slideshow direction for '+key);
+    assert(!run('playing'),'Manual navigation pauses the slideshow');
+  }
   for (const direction of [1,-1]) {
     for (let i=0; i<route.length; i++) {
       const expected = route[(first + direction*i + route.length) % route.length];
@@ -470,7 +516,7 @@ export function checkGallery(catalog, read) {
       assert.equal(Number(get('res').textContent.split('/')[1]), ids.length, 'Slideshow total');
       run('stepPhoto('+direction+',true)');
     }
-    assert.equal(run('current+1'), 1, 'Slideshow must wrap back to its first print');
+    assert.equal(run('current+1'), route[first], 'Slideshow must wrap back to its first print');
   }
   return { frames:faces.length, main:main.length, room:room.length, walkCards:links.length, slides:route.length };
 }

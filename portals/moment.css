@@ -5,38 +5,7 @@ body.walk.exposure #cover { opacity: 1; transition: none; }
 body.walk.departed #cover { transition: none; }
 
 #title { right: var(--left); color: #fff; }
-#moment {
-  margin: 10px 0 0;
-  font-size: clamp(16px, 1.4vw, 22px);
-  line-height: 1.35;
-  letter-spacing: .016em;
-  text-wrap: balance;
-  text-shadow: 0 1px 3px #000, 0 0 16px #000b;
-  transition: opacity .52s ease;
-}
-#moment.quiet { opacity: 0; }
-body:not(.departed) #moment span:last-child,
-.departed #moment span:first-child,
-.walk #title :is(h1,small) { display: none; }
-.walk #title {
-  opacity: 1;
-  bottom: calc(var(--bottom) + 116px);
-}
-.departed #moment { animation: arrive .5s .25s both; }
-.departed #moment.quiet { animation: none; }
-body:has(#hint.visible) #moment { visibility: hidden; }
-
-/* Position only the caption. Keep the standard walk dock and touch targets. */
-@media (pointer: coarse) {
-  .walk #title { bottom: calc(var(--bottom) + 72px); }
-}
-@media (orientation: landscape) and (min-width: 620px) {
-  .walk #title {
-    left: calc(var(--left) + 354px);
-    bottom: calc(var(--bottom) + 6px);
-    text-align: right;
-  }
-}
+.walk #title { display: none; }
 @media (prefers-reduced-motion: reduce) {
-  #cover, #moment, #title, #orientation { transition: none !important; animation: none !important; }
+  #cover, #title, #orientation { transition: none !important; animation: none !important; }
 }

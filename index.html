@@ -11,7 +11,7 @@
 <link rel="icon" type="image/png" sizes="512x512" href="gallery/no-512.png?v=8">
 <link rel="icon" type="image/svg+xml" sizes="any" href="gallery/no-icon.svg?v=8">
 <link rel="apple-touch-icon" sizes="180x180" href="gallery/no-touch.png?v=7">
-<link rel="stylesheet" href="gallery/museum.css?v=61">
+<link rel="stylesheet" href="gallery/museum.css?v=63">
 <link rel="stylesheet" href="portals/portals.css?v=25">
 <link rel="stylesheet" href="portals/navigation.css?v=4">
 <link rel="stylesheet" href="gallery/type.css?v=5">
@@ -109,7 +109,7 @@
 <div class="thumbpad" id="stick" hidden aria-hidden="true"><span></span></div>
 <dialog id="index" aria-labelledby="indexHeading">
   <div class="row indexBar">
-    <h2 id="indexHeading"><span class="longTitle">Photograph </span>Index</h2>
+    <h2 id="indexHeading" tabindex="-1" autofocus><span class="longTitle">Photograph </span>Index</h2>
     <div class="row">
       <button class="pill" id="slideshow">Play slideshow</button>
       <button class="round" id="exitIndex" aria-label="Close index">×</button>
@@ -137,8 +137,8 @@
 </dialog>
 <dialog id="viewer" aria-labelledby="caption">
   <div class="row top">
+    <span id="caption" aria-live="polite" tabindex="-1" autofocus></span>
     <button class="round" id="back" aria-label="Close photograph">×</button>
-    <span id="caption" aria-live="polite"></span>
     <button class="pill" id="zoom">Actual size</button>
   </div>
   <div id="stage"><img id="big" draggable="false" alt=""></div>
@@ -156,9 +156,9 @@
       </svg>
       <span id="filmLabel" aria-live="polite">Bring to life</span>
     </button>
-    <button class="round" id="left" aria-label="Previous photograph">←</button>
+    <button class="round" id="left" aria-label="Previous photograph" aria-keyshortcuts="ArrowLeft A">←</button>
     <button class="pill" id="play">Play</button>
-    <button class="round" id="right" aria-label="Next photograph">→</button>
+    <button class="round" id="right" aria-label="Next photograph" aria-keyshortcuts="ArrowRight D">→</button>
     <button class="pill" id="notesButton" aria-expanded="false" aria-controls="printNotes">Print notes</button>
     <small id="res"></small>
   </div>
@@ -172,7 +172,7 @@
       <div class="guidePage">
         <div id="byline">by Nathan Olsson</div>
         <div class="guideHead">
-          <h2 id="guideTitle">An Interactive Photography Portfolio</h2>
+          <h2 id="guideTitle" tabindex="-1" autofocus>An Interactive Photography Portfolio</h2>
           <button id="closeGuide" aria-label="Close guide">
             <svg width="19" height="19" viewBox="0 0 20 20" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M4 4l12 12M4 16L16 4"/></svg>
           </button>
@@ -240,7 +240,7 @@
           </div>
           <details id="moreGuide">
             <summary>More controls</summary>
-            <p id="shortcuts">Click or double-click a room on the map to go there. Use ← and → to walk between prints, Enter to open one, and Esc to return.</p>
+            <p id="shortcuts">Click a room on the map to go there and level the view. Use ← and → to walk between prints, Enter to open one, and Esc to return. In the slideshow, use A and D or the arrow keys to change photos.</p>
             <button id="screenMode" class="pill" hidden>Enter full screen</button>
             <p id="toolbarHint" hidden>If browser bars are in the way, try swiping up on the <b>Walk speed</b> label in the gallery.</p>
             <p id="touchTips" hidden>Tap a room on the map to go there. Swipe between photos in the slideshow.</p>
@@ -248,7 +248,7 @@
           </details>
         </div>
         <div class="guideActions">
-          <button id="done" autofocus><span id="guideAction">Enter gallery</span>
+          <button id="done"><span id="guideAction">Enter gallery</span>
             <svg width="20" height="16" viewBox="0 0 20 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M1 8h17m-7-7 7 7-7 7"/></svg>
           </button>
           <button id="guideIndex" aria-haspopup="dialog" aria-controls="index">
@@ -305,17 +305,17 @@
 <script src="gallery/foyer-optics.js?v=4"></script>
 <script src="gallery/foyer-blueprint.js?v=6"></script>
 <script src="gallery/stencils.js?v=9"></script>
-<script src="gallery/interactive.js?type=4&amp;v=32"></script>
+<script src="gallery/interactive.js?type=4&amp;v=33"></script>
 <script src="portals/activity.js?v=4.9"></script>
 <script src="portals/print-view.js?v=2"></script>
 <script src="portals/navigation.js?v=5"></script>
-<script src="gallery/pairs.js?v=2"></script>
+<script src="gallery/pairs.js?v=3"></script>
 <template id="livingPrints">
   <video data-print="16" src="gallery/motion/16-gran-via-in-motion.mp4"></video>
   <video data-print="50" src="gallery/motion/50-meadow.mp4"></video>
   <video data-print="67" src="gallery/motion/67-headlights-under-stars.mp4"></video>
 </template>
 <script src="gallery/living-prints.js?v=2"></script>
-<script src="gallery/museum.js?type=5&amp;v=ce4f06dd-015a-43b1-b82a-4eb3d4a16b45&amp;rev=150"></script>
+<script src="gallery/museum.js?type=5&amp;v=ce4f06dd-015a-43b1-b82a-4eb3d4a16b45&amp;rev=153"></script>
 </body>
 </html>

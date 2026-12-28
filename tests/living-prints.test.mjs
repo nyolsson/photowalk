@@ -41,7 +41,7 @@ function setup(width=1280,height=720) {
     printCaption:p=>p.location || '',selectPhoto:slot=>choices.push(slot),
     setTimeout(fn,ms){timers.set(fn,ms);return fn;},clearTimeout:fn=>timers.delete(fn),
     innerWidth:width,innerHeight:height,eye:330,x:0,z:0,yaw:0,pitch:0,clear:()=>true,
-    route:[],travel(point,yaw){ctx.route=[{...point,yaw}];},hangings:{[meadow.slot]:meadow,[stars.slot]:stars},
+    route:[],travel(point,yaw){ctx.route=[{...point,yaw}];},photos:{[meadow.slot]:meadow,[stars.slot]:stars},
     navigation:{},jumpStart:null,render:{ready:()=>true},selectedPhoto:-1,
     entrance:null, inspector:{}, visit:{}, guide:{}, index:{}, viewer:{},
     navigator:{connection:{}},MuseumArt:{url:async()=>{}},motionEnabled:()=>true,reducedMotion:{}

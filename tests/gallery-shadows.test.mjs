@@ -801,6 +801,9 @@ test('The Keyhole hangs alone on a projecting wall under one uninterrupted ceili
   assert.equal(frame.c[2],z0);
   assert.equal(wall.z,z0);
   assert.equal(wall.x-wall.rx,interactive.front+12);
+  assert.equal(interactive.front-start,798);
+  assert.equal(far-start,1358); // 35% shorter than 2090, with an integral light centre
+  assert(interactive.arrival.x>=interactive.x0);
   assert.deepEqual([wall.rx,wall.rz,wall.height],[274,790,1080]);
   assert.equal(halfSpan,1700);
   assert.equal(Math.min(...outline.map(([x])=>x)),start);

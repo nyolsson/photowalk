@@ -10,19 +10,50 @@ function section(start,end='\n') {
   return museum.slice(a,b);
 }
 
+test('dialogs start on static titles and the welcome shortcut leaves controls to the browser',()=>{
+  const html=read('index.html');
+  for (const id of ['guideTitle','indexHeading','caption']) {
+    const title=html.match(new RegExp('<(?:h2|span) id="'+id+'"[^>]*>'))[0];
+    assert.match(title,/tabindex="-1"/);
+    assert.match(title,/\bautofocus\b/);
+  }
+  const guideTitle={}, otherButton={};
+  let clicks=0;
+  const done={click(){clicks++;}};
+  const shortcuts=runInNewContext(section('function shortcuts(', '// Room order follows')+'\nshortcuts',{
+    viewer:{},index:{},guide:{open:true},$:id=>({guideTitle,done})[id]
+  });
+  for (const key of ['Enter',' ']) {
+    let prevented=false;
+    shortcuts({key,target:guideTitle,preventDefault(){prevented=true;}});
+    assert(prevented);
+    shortcuts({key,target:guideTitle,repeat:true,preventDefault:assert.fail});
+    shortcuts({key,target:otherButton,preventDefault:assert.fail});
+  }
+  assert.equal(clicks,2);
+});
+
 // Drive the gallery frame loop and the shared pointer handlers on a clear floor.
 function setup({glide=true,touch=false}={}) {
   const noop=()=>{}, view={style:{},dataset:{},matches:()=>false,setPointerCapture:noop};
   const label={hidden:true,style:{},offsetWidth:104,offsetHeight:20};
   const pad={style:{},firstElementChild:{style:{}}};
-  const controls=new Set(), timers=new Set();
+  const controls=new Set(), timers=new Map();
+  let time=0;
+  function tick(ms) {
+    time+=ms;
+    for (const [fn,due] of timers) if (due<=time) {
+      timers.delete(fn);
+      fn();
+    }
+  }
   const panel={classList:{
     add:name=>controls.add(name),contains:name=>controls.has(name),
     toggle:(name,on)=>on?controls.add(name):controls.delete(name)
   }};
-  const ctx={view,innerWidth:1000,innerHeight:720,performance,document:{getElementById:()=>pad},
+  const ctx={view,speed:{},innerWidth:1000,innerHeight:720,performance,document:{getElementById:()=>pad},
     $:id=>id==='walkControls'?panel:id==='cursorLabel'?label:pad,matchMedia:()=>({matches:touch}),
-    setTimeout(fn){timers.add(fn);return fn;},clearTimeout:fn=>timers.delete(fn),
+    setTimeout(fn,delay){timers.set(fn,time+delay);return fn;},clearTimeout:fn=>timers.delete(fn),
     mouseHint:{classList:{add:noop,remove:noop}},keyHints:new Map(),keys:new Set(),
     showPressedKey:noop,shortcuts:()=>false,updatePace:noop,
     x:0,z:0,yaw:0,pitch:0,eye:330,then:0,walkSpeed:500,jumpOffset:()=>0,
@@ -30,7 +61,7 @@ function setup({glide=true,touch=false}={}) {
     visit:{},guests:{update:noop},edgePhone:false,entrance:null,draw:noop,schedule:noop,
     createFoyerInspector:()=>({current:null}),
     motionEnabled:()=>true,reducedMotion:{matches:false},
-    displays:[],hangings:[],pathTo:p=>[p],clear:()=>true,rayAt:()=>({}),pickPhoto:()=>-1};
+    displays:[],photos:[],pathTo:p=>[p],clear:()=>true,rayAt:()=>({}),pickPhoto:()=>-1};
   ctx.window=ctx;
   runInNewContext(read('portals/navigation.js'),ctx);
   const guiding=runInNewContext([
@@ -41,9 +72,11 @@ function setup({glide=true,touch=false}={}) {
     section('function moveBy(', 'window.onblur = stopInput;'),
     '()=>route.length>0'
   ].join('\n'),ctx);
-  let time=0;
   function advance(n) {
-    for(let i=0;i<n;i++) ctx.frame(time+=20);
+    for(let i=0;i<n;i++) {
+      tick(20);
+      ctx.frame(time);
+    }
   }
   function drag(pointerType,clientX) {
     const e={button:0,pointerId:1,pointerType,clientX,clientY:300,timeStamp:time};
@@ -58,25 +91,23 @@ function setup({glide=true,touch=false}={}) {
     advance(8);
     assert(guiding() && ctx.z<0 && ctx.yaw>0);
   }
-  return {ctx,guiding,advance,drag,controls,timers,label};
+  return {ctx,guiding,advance,drag,controls,timers,tick,label};
 }
 
 test('gallery mouse labels wait once per exhibit, track the pointer and avoid screen edges',()=>{
-  const {ctx,timers,label}=setup({glide:false});
+  const {ctx,timers,tick,label}=setup({glide:false});
   const {view}=ctx;
-  ctx.hangings=[{id:51},{id:65,walk:'the-keyhole'}];
+  ctx.photos=[{id:51},{id:65,walk:'the-keyhole'}];
   let slot=0;
   ctx.pickPhoto=()=>slot;
   const move=(clientX,clientY)=>view.onpointermove({pointerType:'mouse',clientX,clientY});
   function reveal(){
     assert.equal(timers.size,1);
-    const [show]=timers;
-    timers.delete(show);
-    show();
+    tick(200);
     assert.equal(label.hidden,false);
   }
   move(440,310);
-  const [first]=timers;
+  const [first]=timers.keys();
   assert.equal(view.dataset.cursor,'photo');
   assert(label.hidden);
   move(460,320);
@@ -108,9 +139,9 @@ test('gallery mouse labels wait once per exhibit, track the pointer and avoid sc
 });
 
 test('dragging, walking and touch never leave a stale gallery action behind',()=>{
-  const {ctx,timers,label,drag,advance}=setup({glide:false});
+  const {ctx,timers,label,drag,advance,tick}=setup({glide:false});
   const {view}=ctx;
-  ctx.hangings=[{id:51}];
+  ctx.photos=[{id:51}];
   ctx.pickPhoto=()=>0;
   const mouse={pointerType:'mouse',clientX:450,clientY:320};
   view.onpointermove(mouse);
@@ -124,7 +155,8 @@ test('dragging, walking and touch never leave a stale gallery action behind',()=
   ctx.onkeydown({key:'w'});
   advance(1);
   assert.equal(view.dataset.cursor,undefined);
-  assert.equal(timers.size,0);
+  tick(200);
+  assert(label.hidden);
   ctx.onkeyup({key:'w'});
   advance(1);
   assert.equal(view.dataset.cursor,'photo');
@@ -134,7 +166,7 @@ test('dragging, walking and touch never leave a stale gallery action behind',()=
   assert.equal(timers.size,0);
 });
 
-test('desktop instructions stay through arrival, turning and blocked input, then dismiss once',()=>{
+test('arrival, a quick turn, blocked input and short steps keep the legend visible',()=>{
   const {ctx,advance,drag,controls,timers}=setup({glide:false});
   ctx.entrance={};
   ctx.stepEntrance=()=>{ctx.x+=90;ctx.entrance=null;};
@@ -143,44 +175,79 @@ test('desktop instructions stay through arrival, turning and blocked input, then
   advance(2);
   ctx.clear=()=>false;
   ctx.onkeydown({key:'w'});
-  advance(2);
+  advance(50);
   assert.equal(controls.size,0);
   ctx.clear=()=>true;
-  advance(1);
-  assert(controls.has('walked'));
+  const start=[ctx.x,ctx.z];
+  advance(4);
+  assert.notDeepEqual([ctx.x,ctx.z],start);
+  assert.equal(controls.size,0);
   ctx.onkeyup({key:'w'});
-  ctx.stopInput();
   advance(100);
-  assert(controls.has('walked'));
+  assert.equal(controls.size,0);
   assert.equal(timers.size,0);
 });
 
-test('a successful floor glide dismisses instructions even with motion off',()=>{
-  const {ctx,advance,controls}=setup({glide:false});
-  ctx.motionEnabled=()=>false;
-  ctx.travel({x:80,z:0},0,true);
-  advance(1);
-  assert.equal(ctx.x,80);
-  assert(controls.has('walked'));
+test('a short floor glide or instant move keeps the legend visible',()=>{
+  for (const motion of [true,false]) {
+    const {ctx,advance,controls,timers}=setup({glide:false});
+    ctx.motionEnabled=()=>motion;
+    ctx.travel({x:80,z:0},0,true);
+    advance(1);
+    assert.equal(controls.size,0);
+    advance(100);
+    assert.equal(ctx.x,80);
+    assert.equal(controls.size,0);
+    assert.equal(timers.size,0);
+  }
 });
 
-test('touch controls still hide while moving and return at rest',()=>{
-  const {ctx,advance,controls,timers}=setup({glide:false,touch:true});
-  function settle(){
-    assert.equal(timers.size,1);
-    const [wake]=timers;
-    timers.delete(wake);
-    wake();
-  }
-  ctx.onkeydown({key:'w'});
-  advance(4);
-  settle();
+test('a long glide hides the legend and stopping the glide brings it back',()=>{
+  const {ctx,advance,controls,tick}=setup();
+  advance(40);
   assert(controls.has('moving'));
-  ctx.onkeyup({key:'w'});
-  advance(1);
-  settle();
+  ctx.stopInput();
+  tick(799);
+  assert(controls.has('moving'));
+  tick(1);
   assert(!controls.has('moving'));
 });
+
+test('walking after a speed adjustment returns focus to the gallery',()=>{
+  const {ctx}=setup({glide:false});
+  let focused=false;
+  ctx.view.focus=()=>{focused=true;};
+  ctx.onkeydown({key:'w',target:ctx.speed});
+  assert(focused);
+});
+
+for(const touch of [false,true]) {
+  test((touch?'Touch':'Desktop')+' legend waits 800 ms for sustained movement and rest',()=>{
+    const {ctx,advance,controls,tick,drag}=setup({glide:false,touch});
+    function walk(){
+      if (touch) return drag('touch',300);
+      ctx.onkeydown({key:'w'});
+      return ()=>ctx.onkeyup({key:'w'});
+    }
+    const stop=walk();
+    advance(40); // First moving frame starts the timer.
+    tick(19);
+    assert(!controls.has('moving'));
+    tick(1);
+    assert(controls.has('moving'));
+    stop();
+    advance(30);
+    const stopAgain=walk();
+    advance(20);
+    assert(controls.has('moving'),'brief pause must not reveal controls');
+    stopAgain();
+    advance(1);
+    tick(799);
+    assert(controls.has('moving'));
+    tick(1);
+    assert(!controls.has('moving'));
+  });
+}
 
 function towardGear(){
   const walk=setup();

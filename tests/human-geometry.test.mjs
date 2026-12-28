@@ -28,7 +28,7 @@ const gallery=runInNewContext([
   '({model:architecture(),furnishings,hangings,clear,clearSegment,pathTo,preparePrintView,',
   '  displays,displayDepth,radius,step(X,Z,dx,dz){x=X;z=Z;moveBy(dx,dz);return {x,z}},',
   '  sculptureGeometry,uploadGeometry,look(X,Z,yaw=0,bottom=0,top=1){x=X;z=Z;innerWidth=1280;innerHeight=720;return camera(640,330,yaw,0,bottom,top)},',
-  '  land(east,w,h){innerWidth=w;innerHeight=h;mapRoom(2,east);return {x,z}}})'
+  '  land(east,w,h,farRight){innerWidth=w;innerHeight=h;mapRoom(2,east,farRight);return {x,z}}})'
 ].join('\n'),{window,atob,navigator:{connection:{saveData:true}},document:{querySelector(){}}});
 const {model:{faces},clear,clearSegment}=gallery;
 const {roof,seats,rim,axis,leaves}=window.humanGeometry;
@@ -135,14 +135,14 @@ test('both city portals carry a view and a reflection in each direction',()=>{
   }
 });
 
-test('all Human Geometry prints are approachable from both landings on desktop and portrait',()=>{
+test('all Human Geometry prints are approachable from all three landings on desktop and portrait',()=>{
   const prints=gallery.hangings.filter(p=>p.row===2);
   assert.equal(prints.length,19);
   assert(prints.some(p=>p.id+1===30),'Beyond the Parapet joins the Human Geometry routes');
   const west=prints.filter(p=>p.x===0).sort((a,b)=>b.z-a.z);
   assert.deepEqual(Array.from(west,p=>p.id+1),[1,3,20,19]);
-  for(const east of [false,true])for(const [w,h] of [[1280,720],[390,844]]){
-    const start=gallery.land(east,w,h);
+  for(const [east,farRight] of [[false,false],[true,false],[true,true]])for(const [w,h] of [[1280,720],[390,844]]){
+    const start=gallery.land(east,w,h,farRight);
     assert(clear(start.x,start.z));
     for(const print of prints){
       const target=gallery.preparePrintView(print);

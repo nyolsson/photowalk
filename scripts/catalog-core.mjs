@@ -12,12 +12,24 @@ function check(condition, message) {
 const positive = n => Number.isSafeInteger(n) && n > 0;
 const label = text => typeof text === 'string' && text.trim() && !/[\u0000-\u001f]/.test(text);
 const list = (v, length) => Array.isArray(v) && v.length === length;
+// Only the public place and year belong in an imported photograph's caption.
+export const validCaption = text => typeof text === 'string' && text.length <= 64 &&
+  /^(?:[\p{L}\p{M}][\p{L}\p{M} .’'(),&-]*?(?: (?:18|19|20)\d{2})?|(?:18|19|20)\d{2})$/u.test(text) && text.trim() === text;
 
 // Use permanent, one-based print numbers. New prints join the rotation by default.
 export function checkSplashExcluded(ids, count) {
   check(Array.isArray(ids) && ids.every(id => positive(id) && id <= count) &&
     new Set(ids).size === ids.length, 'Invalid or duplicate splash exclusion.');
   check(ids.length < count, 'Keep at least one photograph on the splash screen.');
+}
+
+// Off-display prints keep their permanent numbers, tiles and source exports.
+// A missing wall placement alone must never silently retire a print.
+export function checkOffDisplay(ids, count, walks, splash = []) {
+  check(Array.isArray(ids) && ids.every(id => positive(id) && id <= count) &&
+    new Set(ids).size === ids.length, 'Invalid or duplicate off-display print.');
+  check(!ids.some(id => walks.includes(id)), 'Keep every walk on display.');
+  check(new Set([...splash,...ids]).size < count, 'Keep at least one displayed photograph on the splash screen.');
 }
 
 export function checkCatalog(catalog) {
@@ -37,6 +49,7 @@ export function checkCatalog(catalog) {
     check(p.asset === printPath(p.id), 'Print ' + p.id + ' must use ' + printPath(p.id) + ' for the gallery loader.');
     check(label(p.title) && p.title.length <= 100 && !titles.has(p.title.trim()), 'Missing, duplicate or invalid title for print ' + p.id);
     titles.add(p.title.trim());
+    if (p.caption !== undefined) check(validCaption(p.caption), 'Invalid place or year on print ' + p.id);
     check(list(p.size, 2) && p.size.every(positive), 'Invalid display size for print ' + p.id);
     check(list(p.tile, 4) && p.tile.every(Number.isSafeInteger), 'Invalid tile for print ' + p.id);
     const [x,y,w,h] = p.tile;
@@ -50,7 +63,7 @@ export function checkCatalog(catalog) {
   const panels = new Set(), islands = [];
   for (const wall of walls) {
     const { row, name, ids, x, z, X, Z, w, h, scale, s } = wall;
-    check([0,1,2,5].includes(row) && label(name) && Array.isArray(ids) && [x,z,w,h,scale].every(Number.isFinite) &&
+    check([0,1,2,5].includes(row) && label(name) && name.length<=80 && [undefined,true].includes(wall.manualName) && Array.isArray(ids) && [x,z,w,h,scale].every(Number.isFinite) &&
       w > 0 && h > 0 && scale > 0, 'Invalid wall ' + name);
     if (wall.mount != null) {
       check(s == null && ['turn','reverse','camera','cutaway','niche','verso','clock'].includes(wall.mount), 'Invalid mount on ' + name);
@@ -98,6 +111,9 @@ export function checkCatalog(catalog) {
   check(chamber.length === 1 && chamber[0].ids.length === 1 && chamber[0].ids[0] === 66,
     'Through the Frame holds only The Keyhole (print 66).');
   check(trackedWalks(catalog).every((w,i) => w.area === i+7), 'Walk areas must be unique and consecutive from 7.');
+  const { offDisplay = [] } = catalog;
+  checkOffDisplay(offDisplay, prints.length, [...linked], catalog.splashExcluded);
+  for (const id of offDisplay) place(id, 'off display');
   for (const { id } of prints) check(placements.has(id), 'Print ' + id + ' is not hung.');
 }
 
@@ -107,14 +123,18 @@ export function formatCatalog(catalog) {
   const rows = values => values.map(value => '    ' + JSON.stringify(value)).join(',\n');
   return ['{', '  "version": 1,', '  "atlas": ' + JSON.stringify(catalog.atlas) + ',',
     ...(catalog.splashExcluded?.length ? ['  "splashExcluded": ' + JSON.stringify(catalog.splashExcluded) + ','] : []),
+    ...(catalog.offDisplay?.length ? ['  "offDisplay": ' + JSON.stringify(catalog.offDisplay) + ','] : []),
     '  "prints": [', rows(catalog.prints), '  ],', '  "walls": [', rows(catalog.walls),
     '  ],', '  "walks": [', rows(catalog.walks), '  ]', '}', ''].join('\n');
 }
 
-export function collectionFor({ atlas, prints, splashExcluded }) {
+export function collectionFor({ atlas, prints, splashExcluded, offDisplay }) {
+  const captions = Object.fromEntries(prints.filter(p=>p.caption).map(p=>[p.id,p.caption]));
   return { photoTitles: prints.map(p => p.title), displaySizes: prints.map(p => p.size),
     previews: { ...atlas, tiles: prints.map(p => p.tile) },
-    ...(splashExcluded?.length ? { splashExcluded: [...splashExcluded] } : {}) };
+    ...(splashExcluded?.length ? { splashExcluded: [...splashExcluded] } : {}),
+    ...(offDisplay?.length ? { offDisplay: [...offDisplay] } : {}),
+    ...(Object.keys(captions).length ? {captions} : {}) };
 }
 export const collectionScript = config => 'window.museumCollection = ' + JSON.stringify(config, null, 2) + ';\n';
 
@@ -187,6 +207,10 @@ export function studioEdition(base, config, walls) {
     ...base.prints[i], id:i+1, title, asset:printPath(i+1), size:config.displaySizes[i], tile:tiles[i]
   }));
   check(prints.length >= base.prints.length, 'Studio cannot remove existing print numbers.');
+  for (const p of prints) {
+    if (config.captions?.[p.id]) p.caption = config.captions[p.id];
+    else delete p.caption;
+  }
   for (const { print } of base.walks) {
     check(prints[print-1].title === base.prints[print-1].title, 'Restore the linked title for print ' + print);
   }
@@ -194,6 +218,9 @@ export function studioEdition(base, config, walls) {
   if (config.splashExcluded !== undefined) checkSplashExcluded(config.splashExcluded, prints.length);
   if (config.splashExcluded?.length) updated.splashExcluded = [...config.splashExcluded];
   else delete updated.splashExcluded;
+  if (config.offDisplay !== undefined) checkOffDisplay(config.offDisplay, base.prints.length, base.walks.map(w=>w.print));
+  if (config.offDisplay?.length) updated.offDisplay = [...config.offDisplay];
+  else delete updated.offDisplay;
   checkCatalog(updated);
   return updated;
 }

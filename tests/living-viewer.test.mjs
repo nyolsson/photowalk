@@ -15,6 +15,7 @@ function section(start,end='\n') {
 function setup() {
   const photos = Array.from({length:50},(_,id)=>({id,title:'Print '+(id+1)}));
   const nodes = {}, timers = new Map();
+  let focused;
   for (const [tag,id] of html.matchAll(/<[^>]+\sid="([^"]+)"[^>]*>/g)) {
     const classes = new Set();
     nodes[id] = {
@@ -22,6 +23,7 @@ function setup() {
       classList:{add:name=>classes.add(name), remove:name=>classes.delete(name),
         contains:name=>classes.has(name), toggle:(name,on)=>on?classes.add(name):classes.delete(name)},
       setAttribute(key,value){this[key]=value;}, removeAttribute(key){delete this[key];},
+      focus(){focused=id;},
       showModal(){this.open=true;}, close(){this.open=false;this.onclose();}
     };
   }
@@ -57,10 +59,20 @@ function setup() {
     next();
   }
   return {nodes,showPhoto,timers,advance,click:id=>nodes[id].onclick(),
+    get focused(){return focused;},
     get active(){return !!finish;},
     end(failed=false){const done=finish;finish=null;done(failed);}
   };
 }
+
+test('the slideshow opens on its caption and leaves keyboard focus alone as it advances',()=>{
+  const s=setup();
+  s.click('slideshow');
+  assert.equal(s.focused,'caption');
+  s.nodes.back.focus();
+  s.advance();
+  assert.equal(s.focused,'back');
+});
 
 test('only a film print offers playback and a still stays paused after the film ends', () => {
   const s = setup(), {bringToLife,filmLabel,play} = s.nodes;

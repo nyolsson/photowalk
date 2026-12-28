@@ -8,6 +8,13 @@ const catalog = JSON.parse(read('content/catalog.json'));
 const scripts = ['portals/inside.js','portals/walk.js'].map(read);
 const noop = () => {};
 
+test('the museum and every walk keep the photograph free of narrative overlays',()=>{
+  for(const page of ['index.html',...catalog.walks.map(w=>'3d/'+w.id+'/index.html')]){
+    assert.doesNotMatch(read(page),/id=["']?moment\b|the moment belongs to the photograph|the place remains/i,page);
+  }
+  assert.doesNotMatch(read('portals/walk.js'),/captionTimer|\$\('moment'\)/);
+});
+
 // Run the actual buttons and scene cameras. Replace asset loading and GPU
 // drawing, taking the calibrated rays from the same inputs as the geometry.
 function setup(id,innerWidth,innerHeight,motion=true,{embedded=false,reduced=false}={}) {

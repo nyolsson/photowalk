@@ -84,6 +84,10 @@ window.createPairShow = function({index, photos, printNotes, thumbnail, showPhot
   }
 
   for (const [key, pair] of places) {
+    if (pair.prints.some(number => photos[number-1].offDisplay)) {
+      places.delete(key);
+      continue;
+    }
     const button = document.createElement('button');
     button.dataset.place = key;
     button.textContent = pair.name;

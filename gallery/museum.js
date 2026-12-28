@@ -55,7 +55,8 @@ for (const [i,d] of foyer.displays.entries()) {
 const rooms = ['Land and Tide','In Passing','Human Geometry'].map((name,row)=>({
   name, front: finishKit.paints[row], span: row === 1 ? middleWidth : width
 }));
-const photos = photoTitles.map((title,id)=>({title,id,slot:id}));
+const offDisplay = new Set(window.museumCollection.offDisplay);
+const photos = photoTitles.map((title,id)=>({title,id,slot:id,offDisplay:offDisplay.has(id+1)}));
 const panels = [], panelWidth = 140, panelHeight = 690, panelLength = 1500;
 const city = {
   name:'The Moving City', west:4600, east:9000, front:entry, back:entry+2400,
@@ -110,7 +111,7 @@ function hang(row, wall, numbers, x0,z0, x1,z1, maxSize=535, maxHeight=368, moun
 }
 const a=left+door, b=right-door, c=right+door;
 const B=2*(run+thick), M=run+thick, E=M+run;
-// Studio [{"row":2,"name":"Spiral and Stone","ids":[1,3,20,19],"x":0,"z":12702,"X":0,"Z":8942,"w":665,"h":444,"scale":1},{"row":2,"name":"At the Crossroads","ids":[23],"x":3889.821,"z":10034.7934,"X":3095.6177,"Z":11051.3272,"w":535,"h":500,"scale":1,"mount":"camera"},{"row":2,"name":"Built for Speed","ids":[5,4,6],"x":1675,"z":8880,"X":4625,"Z":8880,"w":603,"h":396,"scale":1},{"row":2,"name":"Built for Speed","ids":[8,9,7],"x":6370,"z":8880,"X":9300,"Z":8880,"w":603,"h":396,"scale":1},{"row":2,"name":"Lines of Flight","ids":[10,12,11],"x":9600,"z":9130,"X":9600,"Z":12650,"w":590,"h":490,"scale":1},{"row":2,"name":"Looking Upward","ids":[42],"x":5800.179,"z":11785.2066,"X":6594.3823,"Z":10768.6728,"w":752,"h":494,"scale":1,"mount":"cutaway"},{"row":2,"name":"Monte Sant’Angelo","ids":[30],"x":7942,"z":12880,"X":5542,"Z":12880,"w":754,"h":502,"scale":1},{"row":2,"name":"Over the Rooftops","ids":[40,31,32],"x":4550,"z":12880,"X":1750,"Z":12880,"w":595,"h":396,"scale":1},{"row":5,"name":"First Light in Rome","ids":[2],"x":4600,"z":15562,"X":4600,"Z":13362,"w":905,"h":470,"scale":1,"mount":"clock"},{"row":5,"name":"Street and Circumstance","ids":[13,15,14],"x":5520,"z":13320,"X":8080,"Z":13320,"w":485,"h":428,"scale":1},{"row":5,"name":"Piazza di Spagna","ids":[18],"x":7118.8248,"z":13979.0973,"X":6384.0932,"Z":14990.3685,"w":798,"h":466,"scale":1,"mount":"turn"},{"row":5,"name":"Piazza di Trevi","ids":[71],"x":6481.1752,"z":15060.9027,"X":7215.9068,"Z":14049.6315,"w":798,"h":466,"scale":1,"mount":"reverse"},{"row":5,"name":"First Light in Rome","ids":[41],"x":9000,"z":13478,"X":9000,"Z":15678,"w":905,"h":470,"scale":1,"mount":"clock"},{"row":5,"name":"The Moving City","ids":[17],"x":8588,"z":15720,"X":7216,"Z":15720,"w":762,"h":485,"scale":1},{"row":5,"name":"The Moving City","ids":[16],"x":6536,"z":15720,"X":4892,"Z":15720,"w":762,"h":485,"scale":1},{"row":1,"name":"On the Wing","ids":[24,25],"x":3560,"z":8440,"X":1740,"Z":8440,"w":505,"h":342,"scale":1},{"row":1,"name":"On the Wing","ids":[26,27],"x":0,"z":8170,"X":0,"Z":6440,"w":485,"h":400,"scale":1},{"row":1,"name":"On the Wing","ids":[28],"x":0,"z":6440,"X":0,"Z":5360,"w":632,"h":422,"scale":1},{"row":1,"name":"On the Wing","ids":[29],"x":0,"z":5360,"X":0,"Z":4620,"w":450,"h":384,"scale":1},{"row":1,"name":"In Good Company","ids":[34,36,35,68,37],"x":1660,"z":4440,"X":4640,"Z":4440,"w":450,"h":352,"scale":1},{"row":1,"name":"In Good Company","ids":[38],"x":6300,"z":4610,"X":6300,"Z":5700,"w":508,"h":354,"scale":1},{"row":1,"name":"In Good Company","ids":[33],"x":6300,"z":7180,"X":6300,"Z":8270,"w":508,"h":354,"scale":1},{"row":1,"name":"Last Light","ids":[21],"x":4570,"z":8440,"X":3560,"Z":8440,"w":510,"h":442,"scale":1},{"row":1,"name":"Monte Sant’Angelo","ids":[22],"x":1838.9256,"z":6675.3574,"X":2587.8169,"Z":7600.1611,"w":713,"h":476,"scale":1,"mount":"turn"},{"row":1,"name":"In Good Company","ids":[69,70],"x":4461.0744,"z":6204.6426,"X":3712.1831,"Z":5279.8389,"w":713,"h":476,"scale":0.85,"mount":"reverse"},{"row":1,"name":"Last Light","ids":[46],"x":3618.9256,"z":5355.3574,"X":4367.8169,"Z":6280.1611,"w":761,"h":497,"scale":1,"mount":"turn"},{"row":1,"name":"Last Light","ids":[39],"x":2681.0744,"z":7524.6426,"X":1932.1831,"Z":6599.8389,"w":700,"h":468,"scale":1,"mount":"reverse"},{"row":1,"name":"Big Sur","ids":[66],"x":8270,"z":5818,"X":8270,"Z":7178,"w":962,"h":640,"scale":1},{"row":0,"name":"Weather in Silver","ids":[43,45,44],"x":0,"z":3590,"X":0,"Z":294,"w":550,"h":360,"scale":1},{"row":0,"name":"The High Road","ids":[51,47],"x":214,"z":0,"X":2350,"Z":0,"w":575,"h":386,"scale":1},{"row":0,"name":"The High Road","ids":[48],"x":2350,"z":0,"X":3640,"Z":0,"w":720,"h":480,"scale":1},{"row":0,"name":"The High Road","ids":[49,50],"x":3640,"z":0,"X":5770,"Z":0,"w":535,"h":355,"scale":1},{"row":0,"name":"The Sierra","ids":[64,65],"x":5770,"z":0,"X":8190,"Z":0,"w":705,"h":455,"scale":1},{"row":0,"name":"The High Road","ids":[54],"x":8190,"z":0,"X":9440,"Z":0,"w":655,"h":436,"scale":1},{"row":0,"name":"The High Road","ids":[52],"x":4158,"z":2095,"X":5558,"Z":2095,"w":794,"h":502,"scale":1,"mount":"niche"},{"row":0,"name":"Pacific Dusk","ids":[53,67],"x":6110,"z":1645,"X":3490,"Z":1645,"w":760,"h":492,"scale":1,"mount":"verso"},{"row":0,"name":"Last Light on Water","ids":[55],"x":9600,"z":296,"X":9600,"Z":1190,"w":535,"h":355,"scale":1},{"row":0,"name":"Last Light on Water","ids":[56],"x":9600,"z":1300,"X":9600,"Z":2816,"w":838,"h":480,"scale":1},{"row":0,"name":"Last Light on Water","ids":[57],"x":9600,"z":2926,"X":9600,"Z":3820,"w":535,"h":355,"scale":1},{"row":0,"name":"Along the Tide Line","ids":[58,59,60],"x":9380,"z":4000,"X":6370,"Z":4000,"w":615,"h":399,"scale":1},{"row":0,"name":"Along the Tide Line","ids":[61,62,63],"x":4614,"z":4000,"X":1686,"Z":4000,"w":615,"h":399,"scale":1}]
+// Studio [{"row":2,"name":"Spiral and Stone","ids":[1,3,20,19],"x":0,"z":12702,"X":0,"Z":8942,"w":665,"h":444,"scale":1},{"row":2,"name":"At the Crossroads","ids":[23],"x":3889.821,"z":10034.7934,"X":3095.6177,"Z":11051.3272,"w":535,"h":500,"scale":1,"mount":"camera"},{"row":2,"name":"Built for Speed","ids":[5,4,6],"x":1675,"z":8880,"X":4625,"Z":8880,"w":603,"h":396,"scale":1},{"row":2,"name":"Built for Speed","ids":[8,9,7],"x":6370,"z":8880,"X":9300,"Z":8880,"w":603,"h":396,"scale":1},{"row":2,"name":"Lines of Flight","ids":[10,12,11],"x":9600,"z":9130,"X":9600,"Z":12650,"w":590,"h":490,"scale":1},{"row":2,"name":"Looking Upward","ids":[42],"x":5800.179,"z":11785.2066,"X":6594.3823,"Z":10768.6728,"w":752,"h":494,"scale":1,"mount":"cutaway"},{"row":2,"name":"Monte Sant’Angelo","ids":[30],"x":7942,"z":12880,"X":5542,"Z":12880,"w":754,"h":502,"scale":1},{"row":2,"name":"Over the Rooftops","ids":[40,31,32],"x":4550,"z":12880,"X":1750,"Z":12880,"w":595,"h":396,"scale":1},{"row":5,"name":"First Light in Rome","ids":[2],"x":4600,"z":15562,"X":4600,"Z":13362,"w":905,"h":470,"scale":1,"mount":"clock"},{"row":5,"name":"Street and Circumstance","ids":[13,15,14],"x":5520,"z":13320,"X":8080,"Z":13320,"w":485,"h":428,"scale":1},{"row":5,"name":"Piazza di Spagna","ids":[18],"x":7118.8248,"z":13979.0973,"X":6384.0932,"Z":14990.3685,"w":798,"h":466,"scale":1,"mount":"turn"},{"row":5,"name":"Piazza di Trevi","ids":[71],"x":6481.1752,"z":15060.9027,"X":7215.9068,"Z":14049.6315,"w":798,"h":466,"scale":1,"mount":"reverse"},{"row":5,"name":"First Light in Rome","ids":[41],"x":9000,"z":13478,"X":9000,"Z":15678,"w":905,"h":470,"scale":1,"mount":"clock"},{"row":5,"name":"The Moving City","ids":[17],"x":8588,"z":15720,"X":7216,"Z":15720,"w":762,"h":485,"scale":1},{"row":5,"name":"The Moving City","ids":[16],"x":6536,"z":15720,"X":4892,"Z":15720,"w":762,"h":485,"scale":1},{"row":1,"name":"On the Wing","ids":[24,25],"x":3560,"z":8440,"X":1740,"Z":8440,"w":505,"h":342,"scale":1},{"row":1,"name":"On the Wing","ids":[26,27],"x":0,"z":8170,"X":0,"Z":6440,"w":485,"h":400,"scale":1},{"row":1,"name":"On the Wing","ids":[28],"x":0,"z":6440,"X":0,"Z":5360,"w":632,"h":422,"scale":1},{"row":1,"name":"On the Wing","ids":[29],"x":0,"z":5360,"X":0,"Z":4620,"w":450,"h":384,"scale":1},{"row":1,"name":"In Good Company","ids":[34,36,35,68,37],"x":1660,"z":4440,"X":4640,"Z":4440,"w":450,"h":352,"scale":1},{"row":1,"name":"In Good Company","ids":[38],"x":6300,"z":4610,"X":6300,"Z":5700,"w":508,"h":354,"scale":1},{"row":1,"name":"In Good Company","ids":[33],"x":6300,"z":7180,"X":6300,"Z":8270,"w":508,"h":354,"scale":1},{"row":1,"name":"Last Light","ids":[21],"x":4570,"z":8440,"X":3560,"Z":8440,"w":510,"h":442,"scale":1},{"row":1,"name":"Monte Sant’Angelo","ids":[22],"x":1838.9256,"z":6675.3574,"X":2587.8169,"Z":7600.1611,"w":713,"h":476,"scale":1,"mount":"turn"},{"row":1,"name":"In Good Company","ids":[69,70],"x":4461.0744,"z":6204.6426,"X":3712.1831,"Z":5279.8389,"w":713,"h":476,"scale":0.85,"mount":"reverse"},{"row":1,"name":"Last Light","ids":[46],"x":3618.9256,"z":5355.3574,"X":4367.8169,"Z":6280.1611,"w":761,"h":497,"scale":1,"mount":"turn"},{"row":1,"name":"Last Light","ids":[39],"x":2681.0744,"z":7524.6426,"X":1932.1831,"Z":6599.8389,"w":700,"h":468,"scale":1,"mount":"reverse"},{"row":1,"name":"Big Sur","ids":[66],"x":7538,"z":5818,"X":7538,"Z":7178,"w":962,"h":640,"scale":1},{"row":0,"name":"Weather in Silver","ids":[43,45,44],"x":0,"z":3590,"X":0,"Z":294,"w":550,"h":360,"scale":1},{"row":0,"name":"The High Road","ids":[51,47],"x":214,"z":0,"X":2350,"Z":0,"w":575,"h":386,"scale":1},{"row":0,"name":"The High Road","ids":[48],"x":2350,"z":0,"X":3640,"Z":0,"w":720,"h":480,"scale":1},{"row":0,"name":"The High Road","ids":[49,50],"x":3640,"z":0,"X":5770,"Z":0,"w":535,"h":355,"scale":1},{"row":0,"name":"The Sierra","ids":[64,65],"x":5770,"z":0,"X":8190,"Z":0,"w":705,"h":455,"scale":1},{"row":0,"name":"The High Road","ids":[54],"x":8190,"z":0,"X":9440,"Z":0,"w":655,"h":436,"scale":1},{"row":0,"name":"The High Road","ids":[52],"x":4158,"z":2095,"X":5558,"Z":2095,"w":794,"h":502,"scale":1,"mount":"niche"},{"row":0,"name":"Pacific Dusk","ids":[53,67],"x":6110,"z":1645,"X":3490,"Z":1645,"w":760,"h":492,"scale":1,"mount":"verso"},{"row":0,"name":"Last Light on Water","ids":[55],"x":9600,"z":296,"X":9600,"Z":1190,"w":535,"h":355,"scale":1},{"row":0,"name":"Last Light on Water","ids":[56],"x":9600,"z":1300,"X":9600,"Z":2816,"w":838,"h":480,"scale":1},{"row":0,"name":"Last Light on Water","ids":[57],"x":9600,"z":2926,"X":9600,"Z":3820,"w":535,"h":355,"scale":1},{"row":0,"name":"Along the Tide Line","ids":[58,59,60],"x":9380,"z":4000,"X":6370,"Z":4000,"w":615,"h":399,"scale":1},{"row":0,"name":"Along the Tide Line","ids":[61,62,63],"x":4614,"z":4000,"X":1686,"Z":4000,"w":615,"h":399,"scale":1}]
 hang(2,"Spiral and Stone",[1,3,20,19],0,12702,0,8942,665,444);
 hang(2,"At the Crossroads",[23],3889.821,10034.7934,3095.6177,11051.3272,535,500,"camera");
 hang(2,"Built for Speed",[5,4,6],1675,8880,4625,8880,603,396);
@@ -138,7 +139,7 @@ hang(1,"Monte Sant’Angelo",[22],1838.9256,6675.3574,2587.8169,7600.1611,713,47
 hang(1,"In Good Company",[69,70],4461.0744,6204.6426,3712.1831,5279.8389,606.05,404.59999999999997,"reverse");
 hang(1,"Last Light",[46],3618.9256,5355.3574,4367.8169,6280.1611,761,497,"turn");
 hang(1,"Last Light",[39],2681.0744,7524.6426,1932.1831,6599.8389,700,468,"reverse");
-hang(1,"Big Sur",[66],8270,5818,8270,7178,962,640);
+hang(1,"Big Sur",[66],7538,5818,7538,7178,962,640);
 hang(0,"Weather in Silver",[43,45,44],0,3590,0,294,550,360);
 hang(0,"The High Road",[51,47],214,0,2350,0,575,386);
 hang(0,"The High Road",[48],2350,0,3640,0,720,480);
@@ -154,7 +155,7 @@ hang(0,"Along the Tide Line",[58,59,60],9380,4000,6370,4000,615,399);
 hang(0,"Along the Tide Line",[61,62,63],4614,4000,1686,4000,615,399);
 const mainSequence=hangings.slice();
 const interactive=window.createInteractiveGallery({photos,kit:finishKit,x0:middleWidth,z0:M+run/2,thick,run});
-if (hangings.length!==photos.length || photos.some(p=>!p.n)) throw Error('Incomplete portfolio');
+if (hangings.length+offDisplay.size!==photos.length || photos.some(p=>!!p.n===p.offDisplay)) throw Error('Incomplete portfolio');
 const routeOrder=hangings.slice();
 const hallTour=mainSequence.filter(p=>p.row!==4);
 const roomName=p=>p.row===4 ? interactive.name : p.row===5 ? city.name : rooms[p.row].name;
@@ -214,7 +215,7 @@ const printCaptions = {
   68:'California 2026', 69:'California 2025', 70:'California 2025', 71:'Rome 2025'
 };
 function printCaption(p) {
-  return printCaptions[p.id+1] || '';
+  return window.museumCollection.captions?.[p.id+1] ?? printCaptions[p.id+1] ?? '';
 }
 function wallCaptionLines(p) {
   const caption = printCaption(p);
@@ -883,7 +884,7 @@ function preparePrintView(p) {
 }
 
 function approach(id, quick = false) {
-  const p = hangings[id];
+  const p = photos[id];
   const { x, z, yaw } = preparePrintView(p);
   travel({ x, z }, yaw, quick);
   if (route.length && living.has(p.id)) living.prepare(p);
@@ -899,7 +900,7 @@ function landAtPrint(p) {
 }
 
 function selectPhoto(id) {
-  const p = hangings[id];
+  const p = photos[id];
   const walk = walls.byPrint(p.id);
   if (walk) {
     if (ripplingPrints.has(p.id)) return visit.start(walk);
@@ -965,43 +966,52 @@ function frameRoom(room,east,farRight) {
   // enough to include the full worktable without changing the lens.
   z = room === 3 ? end - (normalLens() > innerWidth*.8 ? 118 : 470)
                  : room * (run + thick) + run - 540;
+  // Each map destination sets its own heading and keeps the horizon level.
   yaw = pitch = 0;
   if (room === 0) {
     // The centre of the plan and #quiet share the same straight-on view.
     if (east && !farRight) {
-      ({x,z,yaw,pitch}=window.foldedGold.pause);
+      ({x,z,yaw}=window.foldedGold.pause);
       // In portrait, bring the recess closer but keep both jambs in view.
       if (innerHeight>innerWidth && innerWidth<760) z-=340;
     } else {
       x = farRight ? width-left : left;
       yaw = farRight ? .103 : -.16;
-      pitch = .06;
     }
   }
-  // Approach the two diagonal walls from opposite entrances.
+  // The centre aisle faces The Golden Path between the two diagonal walls.
   if (room === 1) {
-    z = east ? M+200 : E-100;
-    yaw = east ? -2.48 : .63;
-    pitch = .07;
-  }
-  // Show the photograph from the west and the R5 on the return side.
-  if (room === 2) {
-    if (east) {
-      x=4840; z=11570; yaw=-.925; pitch=.11;
+    if (east && !farRight) {
+      x=middleWidth/2; z=(M+E)/2; yaw=.89;
+      // Leave room beside the frame for its painted title and invitation.
+      if (normalLens()>innerWidth*.8) { x-=70; z+=140; }
     } else {
-      x=1880; z=9520; yaw=2.105; pitch=.072;
+      z = east ? M+200 : E-100;
+      yaw = east ? -2.48 : .63;
+    }
+  }
+  // Face the photograph, the R5 and the eastern display from separate aisles.
+  if (room === 2) {
+    if (farRight) {
+      x=7820; z=12400; yaw=-.965;
+    } else if (east) {
+      x=4840; z=11570; yaw=-.925;
+    } else {
+      x=1880; z=9520; yaw=2.105;
     }
   }
   if (room===5) {
-    // Look across the diagonal, with the blue and amber Rome exposures
-    // at opposite ends. On narrow screens give one work the full view.
-    const wide=innerWidth>=1.53*innerHeight;
-    if (east) {
-      x=6880; z=city.front+230; yaw=wide?-2.17:-1.98; pitch=.07;
-    } else if (wide) {
-      x=6390; z=city.front+140; yaw=2.485; pitch=.065;
+    // Frame Spanish Steps alone in portrait and with the Colosseum in landscape.
+    if (innerWidth>=1.53*innerHeight) {
+      x=6390; z=city.front+140; yaw=2.485;
     } else {
-      x=5350; z=city.front+800; yaw=1.84; pitch=.082;
+      x=5350; z=city.front+800; yaw=1.84;
+    }
+    // Turn halfway around the room's centre to face Trevi on the reverse.
+    if (east) {
+      x=city.west+city.east-x;
+      z=city.front+city.back-z;
+      yaw-=Math.PI;
     }
   }
   roomLanding={room,east,farRight,x,z,yaw,pitch};
@@ -1022,7 +1032,7 @@ function visitGallery() {
   x = roomStart();
   walkOverview = true;
   yaw = Math.PI / 2;
-  pitch = .102;
+  pitch = 0;
   view.focus({preventScroll:true});
   schedule();
 }
@@ -1039,7 +1049,7 @@ function returnToHall() {
   x = middleWidth-1750;
   z = interactive.z0;
   yaw = Math.PI / 2;
-  pitch = .08;
+  pitch = 0;
   view.focus({preventScroll:true});
   schedule();
 }
@@ -1049,19 +1059,13 @@ function schedule() {
 }
 
 const walkControls = $('walkControls');
-let controlsTimer, moving = false, turned = false, walked = false;
-function updateWalkControls(inMotion, changedPosition = false) {
-  // Only actual travel dismisses desktop hints. A turn, jump, blocked
-  // step or the automatic opening dolly leaves the instructions in place.
-  if (changedPosition && !walked) {
-    walked = true;
-    walkControls.classList.add('walked');
-  }
-  // On touch, wait for sustained motion or rest between thumb strokes.
+let controlsTimer, moving = false, turned = false;
+function updateWalkControls(inMotion) {
+  // Short steps and pauses should leave the legend as it is.
   if (inMotion === moving) return;
   moving = inMotion;
   clearTimeout(controlsTimer);
-  if (!primaryTouch() || walkControls.classList.contains('moving') === moving) return;
+  if (walkControls.classList.contains('moving') === moving) return;
   controlsTimer = setTimeout(() => walkControls.classList.toggle('moving', inMotion), 800);
 }
 
@@ -1078,7 +1082,8 @@ function museumGuests() {
     [24,25,[339,353],12,17,545], [29,28,[326,233],5,20,740],
     [1,20,[345,319,243],9,19,590], [11,12,[332,358],1,18,535],
     [4,6,[232,352,324],8,16,555]
-  ].map(([a,b,...settings])=>[photos[a-1],photos[b-1],...settings]);
+  ].map(([a,b,...settings])=>[photos[a-1],photos[b-1],...settings])
+    .filter(([from,to])=>from.n && to.n && from.row===to.row);
   const byRoom={};
   routes.forEach(([from,to,heights,phase,period,standOff=600],id)=>{
     const people=heights.map((height,i)=>{
@@ -1215,7 +1220,7 @@ function museumGuests() {
       return clipOverlay(origin,right,down,144,176,shadows);
     }
 
-    if (!idle) focus=hangings[pickPhoto({dx:s*cp,dy:sp,dz:-c*cp})];
+    if (!idle) focus=photos[pickPhoto({dx:s*cp,dy:sp,dz:-c*cp})];
     let delay=500;
     for (const g of parties) {
       for (const p of g.people) {
@@ -1348,14 +1353,13 @@ function frame(now) {
     hideEdgeTip();
     setTimeout(() => updateEdgeTip(true), 900);
   }
-  const changedPosition = x !== oldX || z !== oldZ;
-  const inMotion = changedPosition || route.length > 0 ||
+  const inMotion = x !== oldX || z !== oldZ || route.length > 0 ||
     navigation.pending || turned || jumpStart !== null;
   turned = false;
   // A stationary mouse can point at a different exhibit after a move.
   if (inMotion || entrance) suspendHover();
   else if (hoverPoint?.refresh) updateHover();
-  updateWalkControls(inMotion, changedPosition);
+  updateWalkControls(inMotion);
   if (inMotion) schedule();
 }
 // Keep the visitor's lens independent of the portal transition. The same
@@ -1388,7 +1392,10 @@ window.onkeydown = (e)=>{
     }
     return;
   }
-  if (/^[wasd]$/i.test(e.key)) route = [];
+  if (/^[wasd]$/i.test(e.key)) {
+    if (e.target === speed) view.focus({preventScroll:true});
+    route = [];
+  }
   keys.add(e.key.toLowerCase());
   if (e.key === 'Shift' && !e.repeat) updatePace();
   schedule();
@@ -1406,7 +1413,7 @@ const primaryTouch = ()=>matchMedia('(pointer: coarse)').matches;
 function overClosePrint(X, Y) {
   const id = pickPhoto(rayAt(X, Y));
   if (id < 0) return false;
-  const p = hangings[id];
+  const p = photos[id];
   return !living.has(p.id) && !ripplingPrints.has(p.id) && Math.hypot(x - p.x, z - p.z) < 1000;
 }
 
@@ -1497,7 +1504,7 @@ function updateHover() {
   hoverPoint.refresh = false;
   const ray = rayAt(clientX,clientY);
   const gear = pickGear(ray);
-  const target = gear || hangings[pickPhoto(ray)] || null;
+  const target = gear || photos[pickPhoto(ray)] || null;
   if (target === hoverTarget) {
     if (target && !cursorLabel.hidden) positionLabel();
     return;
@@ -1560,7 +1567,7 @@ const navigation = createNavigation(view, {
   },
   doubleTap(X, Y, id) {
     // The wave can begin between the two taps.
-    if (id >= 0 && ripplingPrints.has(hangings[id].id) && pickPhoto(rayAt(X,Y)) === id) return selectPhoto(id);
+    if (id >= 0 && ripplingPrints.has(photos[id].id) && pickPhoto(rayAt(X,Y)) === id) return selectPhoto(id);
     // Approaching the print may already have moved it out from under the finger.
     if (id >= 0) approach(id, true);
     else walkToFloor(rayAt(X, Y));
@@ -1637,7 +1644,7 @@ function createPlan() {
   });
 
   const buttons = [];
-  let current, timer, lastClick;
+  let current, timer;
   function highlight(id) {
     floors.forEach((floor,i)=>floor.classList.toggle('pointed',i === id));
     hint.hidden = id === undefined;
@@ -1663,12 +1670,11 @@ function createPlan() {
       if (e.detail && (id < 3 || id===5)) {
         const bounds = plan.getBoundingClientRect();
         const hit = (e.clientX-bounds.left) * width / bounds.width;
-        east = hit > (id === 0 ? width/3 : id===5 ? (city.west+city.east)/2 : rooms[id].span/2);
-        farRight = id === 0 && hit > 2*width/3;
+        // Split each hall into thirds of its own footprint. The city has two sides.
+        const fraction = (hit-a)/(c-a);
+        east = fraction > (id === 5 ? .5 : 1/3);
+        farRight = id < 3 && fraction > 2/3;
       }
-      const target = id === 0 ? (farRight ? 'right' : east ? 'middle' : 'left') : id;
-      if (e.detail > 1 && lastClick === target) return;
-      lastClick = target;
       highlight();
       mapRoom(id,east,farRight);
     };
@@ -5061,11 +5067,11 @@ function refitPrint(p) {
   ({x,z}=selectedSpot);
 }
 function draw(eyeHeight) {
-  refitPrint(hangings[selectedPhoto]);
+  refitPrint(photos[selectedPhoto]);
   map();
-  updateCaption(hangings[selectedPhoto]);
+  updateCaption(photos[selectedPhoto]);
   render(eyeHeight);
-  living.update(hangings[selectedPhoto], guideView && route.length > 0);
+  living.update(photos[selectedPhoto], guideView && route.length > 0);
 }
 window.onresize = ()=>{
   suspendHover();
@@ -5217,6 +5223,7 @@ function showGuide(welcome = false, touch = primaryTouch()) {
   $('guidePace').parentElement.hidden = welcome && $('stickSetting').hidden;
   if (!welcome) $('guidePace').append($('pace'));
   guide.showModal();
+  $('guideTitle').focus({preventScroll:true});
   guide.scrollTop = 0;
 }
 $('help').onclick = (e)=>showGuide(false, e.pointerType === 'touch' || primaryTouch());
@@ -5317,8 +5324,8 @@ $('stickSetting').onclick = $('stickToggle').onclick = ()=>{
 let guidePhoto;
 function prepareGuidePhoto() {
   const excluded = new Set(window.museumCollection.splashExcluded);
-  const pool = photos.filter(p => !excluded.has(p.id + 1));
-  guidePhoto = pool[Math.floor(Math.random() * pool.length)] || photos[0];
+  const pool = photos.filter(p => !p.offDisplay && !excluded.has(p.id + 1));
+  guidePhoto = pool[Math.floor(Math.random() * pool.length)];
   const { id, title } = guidePhoto;
   const image = $('guidePrint'), [width, height] = displaySizes[id];
   guide.classList.toggle('widePrint', width > height);
@@ -5442,6 +5449,7 @@ function openList() {
   stopInput();
   buildList();
   index.showModal();
+  $('indexHeading').focus({preventScroll:true});
   index.scrollTop = 0;
 }
 $('guideIndex').onclick = $('openIndex').onclick = openList;
@@ -5460,7 +5468,7 @@ index.onclose = () => {
   pairs.reset();
   schedule();
 };
-$('slideshow').onclick = ()=>showPhoto(0, true);
+$('slideshow').onclick = ()=>showPhoto(photos[0].offDisplay ? routeOrder[0].id : 0, true);
 function showNotes(open) {
   $('printNotes').hidden = !open;
   $('notesButton').setAttribute('aria-expanded', String(open));
@@ -5520,14 +5528,15 @@ function autoplay(on) {
 }
 
 function showPhoto(id, play = false) {
+  $('caption').textContent = photos[id].title;
   if (!viewer.open) {
     stopInput();
     viewer.showModal();
+    $('caption').focus({preventScroll:true});
   }
   current = id;
   filmButton.hidden = !living.has(id);
   zoomPhoto(false);
-  $('caption').textContent = photos[id].title;
   $('res').textContent = number(routeOrder.indexOf(photos[id])) + ' / ' + routeOrder.length;
   describePrint(photos[id]);
   big.alt = photos[id].title;
@@ -5595,9 +5604,11 @@ big.onpointerup = (e)=>{
 
 function shortcuts(e) {
   if (viewer.open) {
-    if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+    const previous = e.key === 'ArrowLeft' || e.key.toLowerCase() === 'a';
+    const next = e.key === 'ArrowRight' || e.key.toLowerCase() === 'd';
+    if (previous || next) {
       e.preventDefault();
-      stepPhoto(e.key === 'ArrowRight' ? 1 : -1);
+      stepPhoto(next ? 1 : -1);
     }
     return true;
   }
@@ -5608,7 +5619,13 @@ function shortcuts(e) {
     else showGuide();
     return true;
   }
-  if (guide.open) return true;
+  if (guide.open) {
+    if ((e.target === guide || e.target === $('guideTitle')) && !e.repeat && (e.key === 'Enter' || e.key === ' ')) {
+      e.preventDefault();
+      $('done').click();
+    }
+    return true;
+  }
   if (e.target === speed && e.key.startsWith('Arrow')) return true;
   if (e.target?.tagName === 'BUTTON' && (e.key === 'Enter' || e.key === ' ')) return true;
   if (e.key === 'Escape') {
@@ -5643,7 +5660,7 @@ window.PortfolioActivity?.museum(() => {
   // Area 5 permanently belongs to the Index. Keep the city extension
   // under Human Geometry for existing reports, preserving all walk IDs.
   const room=currentRoom(), area=room===5 ? 2 : room;
-  const p = hangings[pickPhoto(rayAt(innerWidth / 2, innerHeight / 2), false)];
+  const p = photos[pickPhoto(rayAt(innerWidth / 2, innerHeight / 2), false)];
   const frame = !inspector.current && p && Math.hypot(p.x - x, p.z - z) < 1800 ? p.id + 1 : 0;
   return { area, x, z, frame };
 }, (target, clientX, clientY) => {
@@ -5654,7 +5671,7 @@ window.PortfolioActivity?.museum(() => {
   if (target !== view) return;
   const ray=rayAt(clientX, clientY);
   if (pickGear(ray)) return;
-  const p = hangings[pickPhoto(ray, false)];
+  const p = photos[pickPhoto(ray, false)];
   if (p) return (p.id + 1) * 10;
 });
 
@@ -5663,7 +5680,7 @@ window.PortfolioActivity?.museum(() => {
 const entryParams = new URLSearchParams(location.hash.slice(1));
 const arrival = walls.bySlug(entryParams.get('walk'));
 const pairPlace = entryParams.get('pair');
-const printView = photos[Number(entryParams.get('print')) - 1];
+const printView = hangings.find(p => p.id + 1 === Number(entryParams.get('print')));
 // Use the same sightlines as the map for room links.
 const roomView = new Map([
   ['#quiet',[0,true]], ['#passing',[1,false]], ['#r5',[2,true]],

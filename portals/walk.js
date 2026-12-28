@@ -39,16 +39,11 @@
     // Any departure can interrupt it. Input is never delayed.
     moment(phase) {
       clearTimeout(this.exposureTimer);
-      clearTimeout(this.captionTimer);
-      const body = document.body.classList, caption = $('moment').classList;
+      const body = document.body.classList;
       body.toggle('exposure',phase === 'arrival');
       body.toggle('departed',phase === 'away');
-      caption.remove('quiet');
       if (phase === 'arrival') {
         this.exposureTimer = setTimeout(() => body.remove('exposure'),2200);
-      }
-      if (phase !== 'print') {
-        this.captionTimer = setTimeout(() => caption.add('quiet'),phase === 'away' ? 3800 : 6200);
       }
     }
 
@@ -83,7 +78,6 @@
         cancelAnimationFrame(this.frame);
         clearTimeout(this.hintTimer);
         clearTimeout(this.exposureTimer);
-        clearTimeout(this.captionTimer);
         hooks.dispose?.();
         MuseumVisit.release(hooks.scene,hooks.tex,this.renderer);
       });

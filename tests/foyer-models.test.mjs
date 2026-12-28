@@ -395,7 +395,7 @@ test('the wall plaque stays readable without a pointer, tap or Enter shortcut',(
     view,createNavigation:(_,handlers)=>handlers,overClosePrint:()=>false,
     $:()=>label,visit:{},inspector:{},clearTimeout,
     x:440,z:12060,yaw:Math.PI+.09,pitch:.21,innerWidth:390,innerHeight:694,
-    hangings:[],viewer:{},index:{},guide:{},speed:{},
+    photos:[],hangings:[],viewer:{},index:{},guide:{},speed:{},
     mapRoom:unexpected,inspectGear:unexpected,selectPhoto:unexpected
   });
   navigation.hover({clientX:195,clientY:347});
