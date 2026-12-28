@@ -207,6 +207,7 @@ test('a new main-wall walk keeps its one placement and resolves escaped titles',
   c.walks.push({id:'test-new-walk',print:photo.id,area:7+c.walks.length});
   const load = project(c);
   const entries = runInNewContext(load('3d/registry.js'),{window:{}});
+  assert.equal(entries.at(-1).print,photo.id);
   assert.equal(entries.at(-1).photo,photo.title);
   assert.equal(checkGallery(c,load).frames,onDisplay(c));
 });

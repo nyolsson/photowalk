@@ -3,7 +3,7 @@
 // for third-party code. Surface changed entry points instead of skipping checks.
 import assert from 'node:assert/strict';
 import { createContext, runInContext } from 'node:vm';
-import { printPath } from './catalog-core.mjs';
+import { printPath, validCaption, editorialPath, parseEditorial } from './catalog-core.mjs';
 
 function section(source, start, end) {
   const a = source.indexOf(start), b = source.indexOf(end, a+1);
@@ -81,7 +81,7 @@ export function checkGallery(catalog, read) {
     visit:{start:item=>entered.push(item)}, motionEnabled:()=>false
   });
   const run = (code,filename='gallery/museum.js') => runInContext(code,context,{filename,timeout:3000});
-  for (const file of ['gallery/collection.js','3d/registry.js','3d/partners.js','portals/walls.js','gallery/frames.js','gallery/interactive.js','gallery/afterlight.js','gallery/art.js']) {
+  for (const file of ['gallery/collection.js','3d/registry.js','3d/partners.js','portals/walls.js','gallery/frames.js','gallery/lighting.js','gallery/editorial.js','gallery/interactive.js','gallery/afterlight.js','gallery/art.js']) {
     run(read(file),file);
   }
   const museum = read('gallery/museum.js');
@@ -321,6 +321,18 @@ export function checkGallery(catalog, read) {
   assert.deepEqual(rows.map(row => Number(row.children[0].textContent)), main, 'Numbered Index rows');
   assert.deepEqual(rows.map(row => row.children[1].dataset.print), main, 'Index thumbnails');
   assert.deepEqual(rows.map(row => row.children[2].textContent), main.map(id=>catalog.prints[id-1].title), 'Index titles');
+  const editorial = parseEditorial(read(editorialPath));
+  assert.deepEqual(JSON.parse(run('JSON.stringify(window.printEditorial)')), editorial, 'Studio and the museum must read identical labels');
+  for (const id of [...Object.keys(editorial.captions), ...Object.keys(editorial.notes)]) {
+    assert(/^[1-9]\d*$/.test(id) && +id <= catalog.prints.length, 'Unknown editorial print '+id);
+  }
+  for (const [id, caption] of Object.entries(editorial.captions)) {
+    assert(validCaption(caption), 'Invalid default caption for print '+id);
+  }
+  for (const [id, note] of Object.entries(editorial.notes)) {
+    assert(note && Object.keys(note).length && Object.values(note).every(t=>typeof t==='string' && t.trim()),
+      'Invalid print notes for print '+id);
+  }
   const captions=run('photos.map(printCaption)');
   assert.deepEqual(rows.map(row=>row.children[2].children[0].textContent),
     main.map(id=>captions[id-1]), 'Index places and years');

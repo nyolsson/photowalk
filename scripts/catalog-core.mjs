@@ -16,6 +16,20 @@ const list = (v, length) => Array.isArray(v) && v.length === length;
 export const validCaption = text => typeof text === 'string' && text.length <= 64 &&
   /^(?:[\p{L}\p{M}][\p{L}\p{M} .’'(),&-]*?(?: (?:18|19|20)\d{2})?|(?:18|19|20)\d{2})$/u.test(text) && text.trim() === text;
 
+// The public script also works on file: URLs. Studio reads the data without executing it.
+export const editorialPath = 'gallery/editorial.js';
+export function parseEditorial(source) {
+  const match = source.match(/^(?:\s*\/\/[^\n]*\n)*\s*window\.printEditorial\s*=\s*(\{[\s\S]*\});\s*$/);
+  if (!match) throw new Error('Check the print data assignment in '+editorialPath);
+  try {
+    const data = JSON.parse(match[1]);
+    if ([data.captions, data.notes].every(v => v && typeof v === 'object' && !Array.isArray(v))) return data;
+  } catch (error) {
+    throw new Error('Invalid JSON in '+editorialPath, {cause:error});
+  }
+  throw new Error('Expected captions and notes in '+editorialPath);
+}
+
 // Use permanent, one-based print numbers. New prints join the rotation by default.
 export function checkSplashExcluded(ids, count) {
   check(Array.isArray(ids) && ids.every(id => positive(id) && id <= count) &&
@@ -165,11 +179,12 @@ export function renderWalls(museum, walls) {
 
 const quote = s => "'" + JSON.stringify(s).slice(1,-1).replaceAll("'", "\\'") + "'";
 export function renderRegistry(catalog) {
-  const entries = catalog.walks.map(({ id,print,featured }) => '  { id: ' + quote(id) +
-    ', photo: ' + quote(catalog.prints[print-1].title) + (featured ? ', featured: true' : '') + ' }');
-  return '// One entry per doorway. Match the title of an existing print in the museum.\n' +
-    '// The id is also the folder under 3d/. No scene code runs in the gallery.\n' +
-    'window.exhibits = [\n' + entries.join(',\n') + '\n];\n';
+  const entries = catalog.walks.map(({id,print,featured}) => JSON.stringify({
+    id, print, photo:catalog.prints[print-1].title, ...(featured ? {featured:true} : {})
+  }));
+  return '// Generated from content/catalog.json. Join by permanent print number.\n' +
+    '// The photo title is display text for the walk directory.\n' +
+    'window.exhibits = [\n  ' + entries.join(',\n  ') + '\n];\n';
 }
 
 // Studio checks the registry byte for byte. Keep walk connections separate.

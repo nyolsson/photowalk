@@ -576,7 +576,9 @@ window.createFoyerGear=function(gl,sceneProgram,texture,schedule){
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false);
     if(mesh)sheet.close();
     else sheet.width=sheet.height=1;
-    const item={...items[0],display,vao,vbo,ibo,labels};
+    const bytes=indices.BYTES_PER_ELEMENT;
+    const type=bytes===2?gl.UNSIGNED_SHORT:gl.UNSIGNED_INT;
+    const item={...items[0],display,vao,vbo,ibo,labels,bytes,type};
     (compact?small:full).set(display,item);
     return item;
   }
@@ -632,10 +634,10 @@ window.createFoyerGear=function(gl,sceneProgram,texture,schedule){
         gl.uniform4f(u.base,d.study?1:0,d.height/2,Math.cos(tilt),Math.sin(tilt));
       }else if(detail)gl.uniform4f(u.base,0,-d.height/2,0,1);
       else gl.uniform4f(u.base,d.x,d.top+.12,d.z,d.scale);
-      gl.drawElements(gl.TRIANGLES,item.count,gl.UNSIGNED_INT,item.first*4);
+      gl.drawElements(gl.TRIANGLES,item.count,item.type,item.first*item.bytes);
       gl.enable(gl.BLEND);
       gl.depthMask(false);
-      gl.drawElements(gl.TRIANGLES,item.ink+item.inkCount-item.blend,gl.UNSIGNED_INT,item.blend*4);
+      gl.drawElements(gl.TRIANGLES,item.ink+item.inkCount-item.blend,item.type,item.blend*item.bytes);
       gl.depthMask(true);
       gl.disable(gl.BLEND);
     }

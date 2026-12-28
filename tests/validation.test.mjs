@@ -14,6 +14,18 @@ function replaceIn(path, before, after) {
   return file => file === path ? source.replace(before,after) : read(file);
 }
 
+test('shared editorial defaults must be readable by both views', () => {
+  const file = 'gallery/editorial.js';
+  assert.throws(()=>checkGallery(catalog,replaceIn(file,'"captions":','captions:')),
+    /Invalid JSON in gallery\/editorial/);
+  assert.throws(()=>checkGallery(catalog,replaceIn(file,'"1": "Vatican','"0": "Vatican')),
+    /Unknown editorial print 0/);
+  assert.throws(()=>checkGallery(catalog,replaceIn(file,'"Vatican City 2025"','"<>"')),
+    /Invalid default caption for print 1/);
+  assert.throws(()=>checkGallery(catalog,replaceIn(file,'"story":"Follow the handrail','"story":false,"other":"Follow the rail')),
+    /Invalid print notes for print 1/);
+});
+
 test('a broken dynamic thumbnail path fails even when the original files still exist', () => {
   const load = replaceIn('3d/index.html', "'thumbs/'+id", "'wrong/'+id");
   assert.throws(()=>checkGallery(catalog,load), /Walk thumbnail/);
@@ -96,15 +108,21 @@ test('Pantheon disk branch requests print 42 and offers the online walk without 
   let link, displayed;
   const nodes = {dock:{replaceChildren:a=>link=a},cover:{style:{}}};
   const document = {body:{classList:{remove(){}}},head:{append:tag=>requests.push(tag)},
-    getElementById:id=>nodes[id],createElement:tag=>({tag,style:{}}),
-    querySelector:()=>({dataset:{print:html.match(/data-print="(\d+)"/)[1]}})};
-  runInNewContext(script,{document,location:{protocol:'file:'},
-    MuseumArt:{url:async id=>id},WalkMaps:{showPrint:value=>displayed=value}});
+    getElementById:id=>nodes[id],createElement:tag=>({tag,style:{},remove(){}}),
+    documentElement:{classList:{toggle(){}}},
+    currentScript:{src:'file:///museum/gallery/art.js',dataset:{print:html.match(/data-print="(\d+)"/)[1]}}};
+  const window = {document,addEventListener(){}};
+  const context = {window,parent:window,document,URL,location:{protocol:'file:'},WalkMaps:{showPrint:value=>displayed=value}};
+  runInNewContext(read('gallery/art.js'),context);
+  runInNewContext(read('portals/inside.js'),context);
+  runInNewContext(script,{...context,MuseumVisit:window.MuseumVisit});
   assert.equal(link.tag,'a');
   assert.equal(link.href,'https://nathanolsson.com/3d/pantheon/');
-  assert.deepEqual(requests.map(tag=>tag.src),['../../'+printPath(print)]);
-  await requests[0].onload();
-  assert.equal(displayed,print-1);
+  assert.deepEqual(requests.map(tag=>tag.src),['file:///museum/'+printPath(print)]);
+  window.MuseumArt.store(print,'pantheon');
+  requests[0].onload();
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(displayed,'pantheon');
 });
 
 test('the public tree excludes retired Pantheon packs and preserves the shared Three.js license', () => {

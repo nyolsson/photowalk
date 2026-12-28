@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createContext, runInContext } from 'node:vm';
+import { filmListScript } from '../scripts/films.mjs';
 import { read } from '../scripts/catalog.mjs';
 import { galleryPhotoPacks, walks as publicPaths } from '../.github/cloudflare/routes.mjs';
 
@@ -9,19 +10,19 @@ const sorted = ids => Array.from(ids).sort((a, b) => a - b);
 
 // Run the actual page entry point. Leave the photos outside the viewport so
 // no images are decoded, and inspect the navigation it renders for each set.
-function directory(hash = '#index') {
+function directory(hash = '#index', host) {
   const node = {
     addEventListener() {}, replaceChildren() {}, setAttribute() {}, removeAttribute() {},
-    querySelectorAll: () => [], querySelector: () => null
+    querySelectorAll: () => [], querySelector: key => key === '.extra' ? {} : null
   };
-  const window = { addEventListener() {}, walkPaths: publicPaths };
+  const window = { addEventListener() {}, walkPaths: publicPaths, frameElement: {museumDirectory: host} };
   const context = createContext({
     window, location: {hash, protocol: 'https:'}, history: {replaceState() {}},
     document: {...node, body: {}, querySelector: () => node}, matchMedia: () => ({matches: false}),
     IntersectionObserver: class { disconnect() {} }, clearTimeout() {}, scrollTo() {}
   });
   for (const path of ['gallery/collection.js', '3d/registry.js', '3d/partners.js',
-    'gallery/directory-data.js', 'gallery/directory.js']) {
+    'gallery/editorial.js', 'gallery/films.js', 'gallery/directory-data.js', 'gallery/directory.js']) {
     runInContext(read(path), context, {filename: path});
   }
   return {window, html: node.innerHTML, run: code => runInContext(code, context)};
@@ -96,4 +97,98 @@ test('the lightweight page defers the protected thumbnail pack and omits the ren
   for (const [, ids] of window.printDirectoryData.groups) {
     for (const id of ids) assert.match(window.printThumbnails[id], /^data:image\/webp;base64,UklGR/);
   }
+});
+
+test('the Index shares museum revisions, reuses pending prints and bounds its own cache', async () => {
+  const version = read('index.html').match(/gallery\/(art\.js\?v=\d+)/)[1];
+  assert.ok(read('gallery/index.html').includes('<script src="'+version+'" data-index>'));
+  function loader(index) {
+    const jobs = [];
+    const document = {
+      currentScript: {src:'https://museum.invalid/site/gallery/art.js?v=6',dataset: index ? {index:''} : {}},
+      createElement: () => ({remove(){}}), head: {append: s => jobs.push(s)}
+    };
+    const window = {document};
+    runInContext(read('gallery/art.js'), createContext({window,document,URL}));
+    return {art: window.MuseumArt, jobs};
+  }
+  const museum = loader(false), page = loader(true);
+  const frame = directory('#index', {available:museum.art.available});
+  frame.window.MuseumArt = page.art;
+  const request = frame.run('request');
+  const pending = museum.art.url(1);
+  assert.equal(request(2),pending);
+  museum.art.store(2,'print-2');
+  museum.jobs[0].onload();
+  assert.equal(await request(2),'print-2');
+  assert.equal(page.jobs.length,0);
+  const own = request(1);
+  assert.equal(page.jobs.length,1);
+  assert.equal(museum.art.available(0),undefined);
+  page.art.store(1,'print-1');
+  page.jobs[0].onload();
+  assert.equal(await own,'print-1');
+  const wall = loader(false), standalone = loader(true);
+  for (const {id} of catalog.prints) {
+    for (const {art,jobs} of [wall,standalone]) {
+      const pending = art.url(id-1);
+      assert.equal(art.url(id-1), pending);
+      assert.equal(art.available(id-1), pending);
+      art.store(id,'print-'+id);
+      jobs.at(-1).onload();
+      assert.equal(await pending, 'print-'+id);
+    }
+    assert.equal(wall.jobs.at(-1).src, standalone.jobs.at(-1).src);
+  }
+  assert.equal(catalog.prints.filter(p=>standalone.art.cached(p.id-1)).length,8);
+  assert.equal(wall.art.cached(0),'print-1');
+  const failed = standalone.art.url(0);
+  standalone.jobs.at(-1).onerror();
+  await assert.rejects(failed,/Missing gallery print/);
+  const retry = standalone.art.url(0);
+  standalone.art.store(1,'again');
+  standalone.jobs.at(-1).onload();
+  assert.equal(await retry,'again');
+});
+
+test('the Index uses permanent numbers after renames and skips ambiguous legacy links', () => {
+  const {window, run} = directory();
+  const collection = structuredClone(window.museumCollection);
+  collection.photoTitles[0] = collection.photoTitles[1] = 'Shared';
+  const collate = entries => run('collate')(collection, entries, window.printDirectoryData).P;
+  const numbered = collate([{id:'east', print:2, photo:'Old title'}]);
+  assert.equal(numbered[2].walk, 'east');
+  assert.equal(numbered[1].walk, undefined);
+  const legacy = collate([{id:'east', photo:'Shared'}, {id:'west', photo:collection.photoTitles[2]}]);
+  assert.equal(legacy[1].walk, undefined);
+  assert.equal(legacy[2].walk, undefined);
+  assert.equal(legacy[3].walk, 'west');
+});
+
+test('Studio captions override shared defaults without retaining stale place or year text', () => {
+  const {window, run} = directory();
+  const collection = structuredClone(window.museumCollection);
+  collection.captions = {2:'Madrid 2026', 3:'Venice', 4:'2023', 72:'Oregon 2024'};
+  const {P} = run('collate')(collection, window.exhibits, window.printDirectoryData);
+  assert.equal(P[2].note, window.printEditorial.notes[2]);
+  assert.equal(P[2].place, 'Madrid');
+  assert.equal(P[2].year, '2026');
+  assert.equal(P[3].year, '');
+  assert.equal(P[3].place, 'Venice');
+  assert.equal(P[4].place, '');
+  assert.equal(P[4].year, '2023');
+  assert.equal(P[72].place, 'Oregon');
+});
+
+test('the film list follows replacements and removals and rejects inconsistent pairings', () => {
+  const {window, run} = directory();
+  const template = body => '<template id="livingPrints">'+body+'</template>';
+  const video = '<video data-print="2" src="gallery/motion/02-new.mp4"></video>';
+  run(filmListScript(template(video)));
+  assert.deepEqual({...window.printFilms}, {2:'gallery/motion/02-new.mp4'});
+  run(filmListScript(template('')));
+  assert.deepEqual({...window.printFilms}, {});
+  assert.throws(() => filmListScript(template(video+video)), /print 2/);
+  assert.throws(() => filmListScript(template(video.replace('02-', '03-'))), /print 2/);
+  assert.throws(() => filmListScript(''), /Missing/);
 });

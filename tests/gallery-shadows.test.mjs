@@ -6,7 +6,7 @@ import { read } from '../scripts/catalog.mjs';
 import { exhibition } from './exhibition.mjs';
 
 const museum = read('gallery/museum.js');
-const footprints = read('gallery/light-afterlight.js').split('window.galleryMaterials')[0];
+const footprints = read('gallery/light-afterlight.js');
 function section(start,end) {
   const a = museum.indexOf(start), b = museum.indexOf(end,a+1);
   assert(a >= 0 && b > a, 'Update museum test boundaries for '+start);
@@ -34,7 +34,7 @@ function gallery(addPanels = false, catalog = JSON.parse(read(catalogPath))) {
   }
   const document = {querySelector() {},getElementById(id){return {textContent:id};}};
   return runInNewContext([
-    ...['3d/registry.js','portals/walls.js','gallery/frames.js','gallery/interactive.js','gallery/afterlight.js'].map(read),
+    ...['3d/registry.js','portals/walls.js','gallery/frames.js','gallery/lighting.js','gallery/editorial.js','gallery/interactive.js','gallery/afterlight.js'].map(read),
     footprints,
     renderWalls(section('const { photoTitles,','const keys ='),catalog.walls),
     'window.createExhibitWalls({photos});',

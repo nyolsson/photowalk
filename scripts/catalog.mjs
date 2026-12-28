@@ -1,5 +1,6 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { filmListPath, filmListScript } from './films.mjs';
 import { catalogPath, generatedFiles } from './catalog-core.mjs';
 
 export const root = resolve(import.meta.dirname, '..');
@@ -7,6 +8,7 @@ export const read = path => readFileSync(resolve(root, path), 'utf8');
 
 export function changes(catalog, load = read) {
   const files = generatedFiles(catalog, load);
+  files[filmListPath] = filmListScript(load('index.html'));
   // Invalidate cached counter maps on both sides of an embedded visit.
   for (const page of ['index.html', ...catalog.walks.map(w => '3d/'+w.id+'/index.html')]) {
     const html = load(page);

@@ -24,7 +24,7 @@ function setup(motion=false, exhibits, href='https://museum.invalid/', walkPaths
   if (exhibits) window.exhibits=exhibits;
   const visit=window.createMuseumVisit({stop(){},redraw(){},motionEnabled:()=>motion,joystick:()=>false,walkPercent:()=>50,
     land(p){timeline.push(p.title);}});
-  const photos=window.exhibits.map(({photo},id)=>({title:photo,id,
+  const photos=window.exhibits.map(({photo,print},id)=>({title:photo,id:print===undefined?id:print-1,
     x:id*5000,z:0,n:[0,0,1],width:500,height:400}));
   const walls=window.createExhibitWalls({photos,eye:330,visibleTo:()=>true,closeDistance:()=>900});
   return {events,frames,nodes,timers,visit,walls,history,timeline,photos};
@@ -85,7 +85,7 @@ test('each photograph starts its registered walk once and blocked frames never r
 test('a missing ready message or an unexpected navigation stops the walk',()=>{
   for(const navigate of [false,true]) {
     const {frames,walls,visit,timers,nodes}=setup();
-    visit.start(walls.byPrint(0));
+    visit.start(walls.bySlug('pantheon'));
     const frame=frames[0];
     const load=()=>{
       frame.contentDocument={URL:frame.src,documentElement:{classList:{contains:()=>true}}};
@@ -104,7 +104,7 @@ test('a missing ready message or an unexpected navigation stops the walk',()=>{
 
 test('entry starts once and reveals even if all animation callbacks stall',()=>{
   const {events,frames,walls,nodes,timers,visit}=setup(true);
-  const wall=walls.byPrint(0);
+  const wall=walls.bySlug('pantheon');
   visit.start(wall);
   const frame=frames[0], sent=[];
   frame.contentWindow.postMessage=data=>sent.push(data.museumVisit);
@@ -124,6 +124,13 @@ test('entry starts once and reveals even if all animation callbacks stall',()=>{
   assert.equal(visit.inside,true);
   assert.equal(nodes.waiting.hidden,true);
   assert.equal(timers.size,0);
+});
+
+test('numbered walks distinguish photographs with the same title',()=>{
+  const {walls,photos}=setup(false,[{id:'west',photo:'Shared',print:42},{id:'east',photo:'Shared',print:2}]);
+  assert.equal(walls.byPrint(41).p,photos[0]);
+  assert.equal(walls.bySlug('east').p,photos[1]);
+  assert.equal(walls.byPrint(1).entry.id,'east');
 });
 
 const doors=[
@@ -284,12 +291,18 @@ test('direct links request the matching print and wait for Explore', async () =>
         replaceChildren(){},cloneNode:()=>({childNodes:[]})
       }
     };
+    window.document=document;
+    document.currentScript.src = new URL(html.match(/src="([^"]*gallery\/art\.js[^"]*)"/)[1],
+      'https://museum.invalid/local/3d/'+id+'/').href;
+    runInNewContext(read('gallery/art.js'),{window,document,URL});
     runInNewContext(read('portals/inside.js'),{window,parent:window,document,
       location:new URL('https://museum.invalid/3d/'+id+'/'),matchMedia:()=>({matches:false})});
     let starts = 0;
     window.MuseumVisit.connect(()=>starts++);
     assert.equal(starts,0);
-    assert.equal(scripts[0].src.split('?')[0],'../../gallery/prints/'+String(print).padStart(2,'0')+'.js');
+    assert.equal(scripts.length,1);
+    assert.equal(scripts[0].src.split('?')[0],'https://museum.invalid/local/gallery/prints/'+String(print).padStart(2,'0')+'.js');
+    assert.equal(new URL(scripts[0].src).search,[2,41,66,69,70].includes(print)?'?v=2':'');
     await nodes.enter.onclick();
     assert.equal(starts,1);
   }

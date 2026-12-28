@@ -12,7 +12,7 @@ function section(start,end) {
 
 // Build the real scene first so the pathfinder sees its furniture.
 const gallery = runInNewContext([
-  ...['gallery/collection.js','3d/registry.js','gallery/frames.js','gallery/interactive.js','gallery/afterlight.js'].map(read),
+  ...['gallery/collection.js','3d/registry.js','gallery/frames.js','gallery/lighting.js','gallery/editorial.js','gallery/interactive.js','gallery/afterlight.js'].map(read),
   section('const { photoTitles,','const keys ='),
   section('function normalLens()', 'let walkOverview'),
   section('function viewingSpot(', 'function printPosition('),

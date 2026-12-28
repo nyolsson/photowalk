@@ -104,8 +104,8 @@
 <script src="../../portals/activity.js?v=4.9"></script>
 <script src="../../portals/print-view.js?v=2"></script>
 <script src="../../portals/navigation.js?v=5"></script>
-<script src="../../gallery/art.js?v=2"></script>
-<script src="../../portals/inside.js?v=15" data-print="42"></script>
+<script src="../../gallery/art.js?v=6"></script>
+<script src="../../portals/inside.js?v=16" data-print="42"></script>
 <script src="../../vendor/three.min.js?v=188"></script>
 <script src="../../portals/geometry.js?v=1"></script>
 <script src="../../portals/piazza.js?v=dawn1"></script>
@@ -121,11 +121,7 @@
     link.style.cssText = 'display:block;color:inherit;text-align:center;padding:16px'
     document.getElementById('dock').replaceChildren(link)
     document.getElementById('cover').style.cursor = 'default'
-    const print = document.createElement('script')
-    const number = document.querySelector('script[data-print]').dataset.print
-    print.src = '../../gallery/prints/' + number.padStart(2, '0') + '.js'
-    print.onload = () => MuseumArt.url(number - 1).then(WalkMaps.showPrint)
-    document.head.append(print)
+    MuseumVisit.showPrint()
   } else {
     import('./spark-walk.js?v=frame10').catch(error => {
       console.error(error)

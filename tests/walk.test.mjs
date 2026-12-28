@@ -80,9 +80,9 @@ for (const mobile of [false,true]) test('standalone starter on '+(mobile?'touch'
   nodes.info.showModal = () => nodes.info.open = true;
   nodes.info.close = () => nodes.info.open = false;
   const document = {documentElement:{classList},body:{classList},head:{append:script=>requests.push(script)},
-    getElementById:id=>nodes[id] ?? null,createElement:()=>({}),addEventListener:noop};
+    getElementById:id=>nodes[id] ?? null,createElement:()=>({remove(){}}),addEventListener:noop};
   let draws = 0;
-  const ctx = {document,location:new URL('file:///'+dir+'index.html'),matchMedia:()=>({matches:mobile}),
+  const ctx = {document,URL,location:new URL('file:///'+dir+'index.html'),matchMedia:()=>({matches:mobile}),
     innerWidth:900,innerHeight:600,devicePixelRatio:1,performance,Image:class {async decode(){}},
     addEventListener:noop,removeEventListener:noop,setTimeout:noop,clearTimeout:noop,requestAnimationFrame:noop,
     THREE:{...runInNewContext(read('vendor/three.min.js')+'\nTHREE'),
@@ -91,12 +91,13 @@ for (const mobile of [false,true]) test('standalone starter on '+(mobile?'touch'
   for (const [tag,src] of html.matchAll(/<script\b[^>]*\ssrc="([^"?]+)[^"]*"[^>]*>/g)) {
     const path = join(dir,src);
     if (!/(?:^|\/)(navigation|art|inside|entry|maps|walk)\.js$/.test(path)) continue;
-    document.currentScript = {dataset:Object.fromEntries([...tag.matchAll(/\sdata-([\w-]+)="([^"]+)"/g)].map(([,k,v])=>[k,v]))};
+    document.currentScript = {src:new URL(src,ctx.location).href,dataset:Object.fromEntries([...tag.matchAll(/\sdata-([\w-]+)="([^"]+)"/g)].map(([,k,v])=>[k,v]))};
     runInNewContext(output[path] ?? read(path),ctx,{filename:path});
   }
-  assert.equal(requests[0].src.split('?')[0],'../../'+photo.asset);
+  assert.equal(requests[0].src.split('?')[0],new URL('../../'+photo.asset,ctx.location).href);
   runInNewContext(read(photo.asset),ctx);
-  await requests[0].onload();
+  requests[0].onload();
+  await new Promise(resolve=>setImmediate(resolve));
   assert(nodes.print.src.startsWith('data:image/avif;base64,'));
   assert(nodes.print.src === nodes.wash.src);
   assert.equal(nodes.desktopHelp.hidden,mobile);

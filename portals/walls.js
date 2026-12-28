@@ -4,10 +4,10 @@ window.createExhibitWalls = function ({ photos, eye, visibleTo, closeDistance })
   const entries = new Map();
   const folders = new Map();
   for (const entry of window.exhibits) {
-    const matches = photos.filter(p => p.title === entry.photo);
+    const matches = photos.filter(p => entry.print === undefined ? p.title === entry.photo : p.id + 1 === entry.print);
     if (matches.length !== 1 || entries.has(matches[0]?.id) || folders.has(entry.id)
         || !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(entry.id)) {
-      console.warn('Check the folder name and unique photograph title for this experience.', entry);
+      console.warn('Check the folder name and permanent print number for this experience.', entry);
       continue;
     }
     const p = matches[0];

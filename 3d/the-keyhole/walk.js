@@ -266,17 +266,7 @@
   async function load(){
     if(signal.aborted)return;
     try{
-      if (MuseumVisit.embedded) {
-        const original=document.createElement('script');
-        original.src='../../gallery/prints/66.js?v=2';
-        original.fetchPriority='low';
-        original.onload=async()=>{
-          if(signal.aborted)return;
-          const src=await MuseumArt.url(65);
-          if(!signal.aborted)WalkMaps.showPrint(src);
-        };
-        document.head.append(original);
-      }
+      if (MuseumVisit.embedded) MuseumVisit.showPrint({signal, priority:'low'});
       const images=await WalkMaps.first();
       if(signal.aborted)return;
       renderer=new T.WebGLRenderer({canvas:view,antialias:true,powerPreference:'high-performance'});

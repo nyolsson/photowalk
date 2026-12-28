@@ -278,7 +278,8 @@ export function validate({load=read, binary=path=>readFileSync(join(root,path)),
     const folder = path.match(/^3d\/([^/]+)\//)?.[1];
     if (folder && folder !== 'thumbs') assert(catalog.walks.some(w=>w.id===folder),'Unregistered walk folder: '+folder);
   }
-  ordered(pages.get('index.html'),['gallery/collection.js','gallery/splash.js','3d/registry.js','3d/partners.js','portals/walls.js','portals/visit.js','gallery/art.js','gallery/afterlight.js','gallery/materials.js','gallery/foyer-art.js','gallery/light-afterlight.js','gallery/frames.js','gallery/interactive.js','portals/navigation.js','gallery/museum.js'],'index.html');
+  ordered(pages.get('index.html'),['gallery/collection.js','gallery/splash.js','3d/registry.js','3d/partners.js','portals/walls.js','portals/visit.js','gallery/art.js','gallery/afterlight.js','gallery/materials.js','gallery/foyer-art.js','gallery/light-afterlight.js','gallery/print-detail.js','gallery/frames.js','gallery/lighting.js','gallery/editorial.js','gallery/interactive.js','portals/navigation.js','gallery/museum.js'],'index.html');
+  ordered(pages.get('gallery/index.html'),['gallery/collection.js','3d/registry.js','gallery/editorial.js','gallery/films.js','gallery/directory-data.js','gallery/directory.js'],'gallery/index.html');
   ordered(pages.get('3d/index.html'),['3d/registry.js'],'3d/index.html');
   for (const p of catalog.prints) {
     expectFile(files,p.asset,catalogPath);

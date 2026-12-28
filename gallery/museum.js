@@ -12,7 +12,7 @@ const width = 9600, run = 4000, thick = 440, depth = 3 * run + 2 * thick, entry 
 const partitionHeight = 795, eye = 330, door = 420, left = 1200, middleWidth = 6300, right = middleWidth - left;
 const hallHeight = 1400, radius = 100;
 // Match the lower rail of Under the Red Cover in Human Geometry, measured from the floor.
-const frameBottom = 111;
+const frameBottom = galleryLighting.frameBottom;
 const bands = [run, run * 2 + thick, depth];
 const finishKit = {
   paints:['#384c62','#554454','#adcbc8'], plaster:'#51505a', stone:'#766d66', walk:'#5e4c67', metal:'#c5a576'
@@ -172,61 +172,7 @@ if (hangings.length+offDisplay.size!==photos.length || photos.some(p=>!!p.n===p.
 const routeOrder=hangings.slice();
 const hallTour=mainSequence.filter(p=>p.row!==4);
 const roomName=p=>p.row===4 ? interactive.name : p.row===5 ? city.name : rooms[p.row].name;
-// Permanent print numbers survive a rehang. Dates, places and exposure
-// details come from the walk pages. Leave unknown dates off the wall.
-const printNotes = {
-  1: {story:'Follow the handrail down to the centre. The second spiral runs between the turns of the first. In the next photograph, David Under Glass, look straight up.'},
-  2: {place:'Rome',date:'24 April 2025',capture:'5:55 am · 46 mm · ƒ/8 · 3.2 s',
-    story:'This was the first of two views of the Colosseum at dawn. Five and a half minutes later Olsson had changed lenses, from 46 mm to 23 mm, for Colosseum at Blue Hour.'},
-  18: {place:'Piazza di Spagna, Rome',date:'22 April 2025',capture:'20 mm · ƒ/8 · 5 s',
-    story:'For five seconds the camera held the stone steps still and let the people crossing them move through the picture. Look for the places where someone paused.'},
-  22: {place:'Monte Sant’Angelo',date:'26 April 2025',capture:'6:42 am · 24 mm · ƒ/8 · 1/200 s',
-    story:'At 6:42 in the morning, Olsson took in the bend of the street at 24 mm. Seven minutes later, in Beyond the Parapet, he narrowed the view to a single figure.'},
-  23: {place:'Orvieto',date:'29 April 2025',capture:'35 mm · ƒ/8 · 1/2500 s',
-    story:'Via della Cava and Via Malabranca divide here. The camera stands just far enough back to hold both streets in the frame. In the walk, you get to choose a side.'},
-  26: {story:'Look at the space between the beak and the edge of the print. The next photograph, On Stilts, turns that space into a meeting between two birds.'},
-  30: {place:'Monte Sant’Angelo',date:'26 April 2025',capture:'6:49 am · 56 mm · ƒ/2.8 · 1/5000 s',
-    story:'Seven minutes separate this photograph from Around the Bend. In that earlier frame the street carries the eye. Here a figure at the parapet brings it to a stop.'},
-  35: {story:'Follow the dog’s gaze to the light stand. Olsson chose to leave it in the portrait. For a moment you can see both the sitting and the work of making the picture.'},
-  41: {place:'Rome',date:'24 April 2025',capture:'6:01 am · 23 mm · ƒ/8 · 2 s',
-    story:'Arches After Dark came first. Five and a half minutes later, at 23 mm, Olsson opened the frame to the first blue light of morning.'},
-  42: {place:'Piazza della Rotonda, Rome',date:'24 April 2025',capture:'24 mm · ƒ/8 · 5 s'},
-  46: {place:'El Retiro, Madrid',date:'25 September 2026',capture:'70 mm · ƒ/5.6 · 1/400 s'},
-  53: {place:'Bixby Bridge, Big Sur',
-    story:'Look to the right at Headlights Under Stars. The road that traces the coast at dusk becomes a line of light after dark.'},
-  66: {place:'Pfeiffer Beach, Big Sur',date:'5 January 2025',capture:'4:51 pm · 31 mm · ƒ/9 · 1/20 s',
-    story:'At 4:51 pm, sunlight reached the water through the opening in the rock. A twentieth of a second was enough for the breaking water to soften against the sharp edge of the arch.'},
-  67: {place:'Bixby Bridge, Big Sur',
-    story:'The headlights draw the path of the road through the dark. To the left, Bixby at Dusk shows the shape of the land beneath it.'},
-  71: {capture:'5:54 am · 21 mm · ƒ/8 · 1 s'}
-};
-// Short captions belong to the permanent print, independent of its room or wall.
-// Keep exact dates, camera settings and longer place names in Print notes.
-const printCaptions = {
-  1:'Vatican City 2025', 2:'Rome 2025', 3:'Florence 2025',
-  4:'California 2025', 5:'California 2025', 6:'California 2025',
-  7:'California 2025', 8:'California 2025', 9:'California 2026',
-  10:'Monte Sant’Angelo 2025', 11:'Yosemite 2025', 12:'Rome 2025',
-  13:'Rome 2025', 14:'Madrid 2026', 15:'Madrid 2026',
-  16:'Madrid 2026', 17:'Rome 2025', 18:'Rome 2025',
-  19:'Rome 2025', 20:'Vatican City 2025', 21:'Florence 2025',
-  22:'Monte Sant’Angelo 2025', 23:'Orvieto 2025',
-  24:'California 2025', 25:'California 2025', 26:'California 2025',
-  27:'California 2025', 28:'California 2025', 29:'Madrid 2026',
-  30:'Monte Sant’Angelo 2025', 31:'Monte Sant’Angelo 2025', 32:'Florence 2025',
-  33:'Indiana 2013', 34:'Indiana 2013',
-  35:'California 2026', 36:'California 2026', 37:'California 2026', 38:'California 2026',
-  39:'Yosemite 2024', 40:'Neuschwanstein Castle 2013', 41:'Rome 2025', 42:'Rome 2025',
-  43:'Indiana 2015', 44:'Indiana 2014', 45:'California 2016',
-  46:'Madrid 2026', 47:'Yosemite 2016', 48:'Yosemite 2018',
-  49:'Yosemite 2026', 50:'Yosemite 2026', 51:'Yosemite 2025', 52:'Yosemite 2025',
-  53:'Big Sur 2025', 54:'Yosemite 2018', 55:'California 2025',
-  56:'Florida 2007', 57:'California 2025',
-  58:'Santa Cruz 2025', 59:'California 2016', 60:'California 2016',
-  61:'Big Sur 2025', 62:'Big Sur 2017', 63:'McWay Falls 2024',
-  64:'Yosemite 2024', 65:'California 2025', 66:'Big Sur 2025', 67:'Big Sur 2025',
-  68:'California 2026', 69:'California 2025', 70:'California 2025', 71:'Rome 2025'
-};
+const {notes: printNotes, captions: printCaptions} = window.printEditorial;
 function printCaption(p) {
   return window.museumCollection.captions?.[p.id+1] ?? printCaptions[p.id+1] ?? '';
 }
@@ -2112,212 +2058,10 @@ function architecture() {
   return packLighting(faces);
 }
 
-// Match the embedded light map by packing its faces in decreasing height.
-function packLighting(faces) {
-  let ax = 0, ay = 0, line = 0;
-  const atlasWidth = 2048, pad = 3;
-  const length = (p)=>Math.max(...p.map(Math.abs));
-  const baked = faces.filter((q)=>q.bake > 0);
-  for (const q of baked){
-    q.w = Math.ceil((q.wallRuns ? width-left-door : length(q.r)) / q.bake) + 1;
-    q.h = Math.ceil(length(q.d) / q.bake) + 1;
-  }
-  // The shared atlas was baked with the earlier foyer. Reserve the retired
-  // floor, skylight, walls, piers and jambs in the original tie-break order.
-  // These tile sizes consume no geometry and keep every hall at its old UV.
-  const retired = [
-    [301,314], [31,140,2], [75,19,2], [125,16,2], [89,16,2],
-    [260,197], [270,197,2], [19,166,24], [19,19,12], [92,118],
-    [95,50], [85,51], [51,75,2],
-    // Land and Tide and Human Geometry formerly had matching oculi and side wells.
-    [25,236,4], [132,53,4], [158,16,8], [72,236,8], [39,65,8], [130,12,8], [46,12,8],
-    // In Passing's former two rectangular wells. Preserve the atlas slots
-    // for their horizontal and vertical faces without emitting any geometry.
-    [41,248,4], [98,63,4], [151,17,4], [117,17,4],
-    // The two former Land and Tide dividers had four long faces and four ends.
-    [163,76,4], [17,78,4]
-  ];
-  for (const [w,h,count=1] of retired) {
-    for (let i=0;i<count;i++) baked.unshift({w,h});
-  }
-  baked.sort((a, b)=>b.h - a.h || b.w - a.w);
-  for (const q of baked){
-    if (ax + q.w + 2 * pad > atlasWidth) {
-      ay += line;
-      ax = 0;
-      line = 0;
-    }
-    q.x = ax + pad;
-    q.y = ay + pad;
-    ax += q.w + 2 * pad;
-    line = Math.max(line, q.h + 2 * pad);
-  }
-  for (const tile of baked) if (tile.wallRuns) {
-    const {x,y,w,h}=tile,step=(w-1)/(width-left-door);
-    for(const q of tile.wallRuns) {
-      const u=width-q.c[0]-Math.abs(q.r[0])/2, v=hallHeight-q.c[1]-Math.abs(q.d[1])/2;
-      q.x=x+Math.round(u*step);
-      q.y=y+Math.round(v*(h-1)/hallHeight);
-      q.w=x+Math.round((u+Math.abs(q.r[0]))*step)-q.x+1;
-      q.h=y+Math.round((v+Math.abs(q.d[1]))*(h-1)/hallHeight)-q.y+1;
-    }
-    delete tile.wallRuns;
-  }
-  // Four optional panel faces fit in the empty strip beside the floor tile.
-  // Keep them out of the sort so every original lightmap address stays fixed.
-  let panelX = 800;
-  for (const q of faces) if (q.newPanel) {
-    q.x = panelX;
-    q.y = 400;
-    q.w = Math.ceil(length(q.r)/9.3)+1;
-    q.h = Math.ceil(length(q.d)/9.3)+1;
-    panelX += q.w + 2*pad;
-  }
-  // Project the label on the light tile of the wall behind it. Freestanding
-  // displays and the two annexes have their own lighting, without baked tiles.
-  const plaster=faces.filter(q=>q.type===1 && q.n && q.w);
-  for (const label of faces) if (label.text && !label.text.gear) {
-    label.lightPanel=plaster.find(q=>{
-      if (q.roomId!==label.roomId) return false;
-      const [nx,,nz]=q.n, dx=label.c[0]-q.c[0], dz=label.c[2]-q.c[2];
-      return label.r[0]*nz-label.r[2]*nx>0 && Math.abs(dx*nx+dz*nz)<6 &&
-        Math.abs(dx*nz-dz*nx)<=length(q.r)/2 && Math.abs(label.c[1]-q.c[1])<=length(q.d)/2;
-    });
-  }
-  return {
-    faces,
-    width: atlasWidth,
-    height: ay + line,
-    pad
-  };
-}
-
-// Replace the old cone lights even where the hanging still matches. Also
-// clear obsolete shadows on emptied walls, keeping the rest of the atlas.
-function changedWallLights(faces) {
-  const changed = [];
-  for (const q of faces) {
-    if (q.studies) {
-      changed.push({q, length:Math.hypot(...q.r), frames:q.studies});
-      continue;
-    }
-    if (!q.n || q.type !== 1 || !q.w || q.roomId >= rooms.length || (!q.reveal && q.c[1] !== -q.d[1]/2)) continue;
-    const [nx,,nz] = q.n, length = Math.hypot(...q.r);
-    const frames = [];
-    for (const p of hallTour) {
-      if (p.row !== q.roomId || p.n[0] !== nx || p.n[2] !== nz) continue;
-      const dx = p.x - q.c[0], dz = p.z - q.c[2];
-      const centre = length/2 + dx*nz - dz*nx;
-      // A track light can wash across a joint above a doorway.
-      if (dx*nx + dz*nz !== 0 || (!q.reveal && (centre < 0 || centre > length))) continue;
-      frames.push({centre, y:p.y, width:p.width, height:p.height});
-    }
-    frames.sort((a,b)=>a.centre-b.centre);
-    const hadPrints = window.galleryLightFrames?.[q.x+','+q.y];
-    if (q.reveal || q.newPanel || frames.length || hadPrints) changed.push({q,length,frames});
-  }
-  return changed;
-}
-
-// In the foyer each lamp covers a cluster of small mats. Bake their contact
-// shadows once at upload, with the lower edge thrown away from the track.
-function salonLight(q) {
-  const pixels = new Uint8ClampedArray(q.w*q.h*4);
-  const falloff = (x,y)=>Math.exp(-x*x-y*y);
-  let at=0;
-  for (let j=0;j<q.h;j++) {
-    const y=q.c[1]+(j/(q.h-1)-.5)*q.d[1];
-    for (let i=0;i<q.w;i++) {
-      const x=q.c[0]+(i/(q.w-1)-.5)*q.r[0];
-      const u=Math.abs(x-left);
-      const beam=falloff((u-855)/(314-.115*y),(y-475)/305);
-      const spill=falloff((u-520)/170,(y-408)/330);
-      const corners=.55+.45*Math.min(1,Math.max(0,y/60),Math.max(0,(1200-u)/135));
-      let shade=1;
-      for (const f of q.studies) {
-        const dx=Math.max(0,Math.abs(x-f.x)-f.w/2);
-        const dy=Math.max(0,Math.abs(y-f.y+11)-f.h/2);
-        shade*=1-.72*falloff(dx/8,dy/9)-.14*falloff(dx/23,dy/25);
-      }
-      const k=shade*corners, wash=123*beam+37*spill;
-      pixels[at++]=(43+wash)*k;
-      pixels[at++]=(44+.92*wash)*k;
-      pixels[at++]=(48+.83*wash)*k;
-      pixels[at++]=255;
-    }
-  }
-  return new Uint8Array(pixels.buffer);
-}
-
-// Broad asymmetric washers overlap at print height. The tighter accent
-// falls away first so the upper wall reads as one plane, not a row of cones.
-// Bake the two axes separately, once per upload, into the existing tiles.
-function wallLightPixels({q,length,frames}) {
-  if (q.studies) return salonLight(q);
-  const pixels = new Uint8ClampedArray(q.w*q.h*4);
-  const step = length/(q.w-1);
-  // The wall and its lintel share one light field. Compute it in room
-  // coordinates, so atlas boundaries never cast a vertical shadow.
-  const {reveal}=q;
-  const ambient = !reveal && -q.d[1] <= partitionHeight ? 54 : 44;
-  const title = reveal && new Float32Array(q.w), brass = reveal && new Float32Array(q.w);
-  // The pale mineral paint in Human Geometry reflects more of the wash.
-  const gain = (q.roomId===2 ? 124 : 148)-ambient;
-  const base = new Float32Array(q.w), wash = new Float32Array(q.w), accent = new Float32Array(q.w);
-  const gaussian = x=>Math.exp(-x*x);
-  for (let i=0;i<q.w;i++) {
-    const x = i*step;
-    if (reveal) {
-      const {axis,centres,half}=reveal;
-      const u=q.c[axis]+(i/(q.w-1)-.5)*q.r[axis];
-      const distance=Math.min(...centres.map(c=>Math.abs(u-c)));
-      title[i]=gaussian(distance/(half*1.14));
-      brass[i]=gaussian((distance-half)/106);
-      base[i]=ambient;
-    } else base[i] = ambient*(.84+.16*Math.min(1,x/160,(length-x)/160));
-    for (const f of frames) {
-      const dx = x-f.centre;
-      wash[i] += (1-wash[i])*gaussian(dx/(570+.51*f.width));
-      accent[i] += (1-accent[i])*gaussian(dx/(165+.43*f.width));
-    }
-  }
-  let at = 0;
-  for (let j = 0; j < q.h; j++) {
-    const y = q.c[1] + (j/(q.h-1)-.5)*q.d[1];
-    const diffuse = gain*.77*gaussian((y-eye-50)/496);
-    const focus = gain*.23*gaussian((y-eye-26)/290);
-    const overhead = reveal && 29*gaussian((y-reveal.top-150)/276);
-    const trim = reveal && 19*gaussian((y-reveal.top*.47)/(reveal.top*.57));
-    for (let i = 0; i < q.w; i++) {
-      const beam = diffuse*wash[i]+focus*accent[i];
-      const glow = reveal ? overhead*title[i]+trim*brass[i] : 0;
-      pixels[at++] = base[i]+beam+glow;
-      pixels[at++] = base[i]+.93*beam+.75*glow;
-      pixels[at++] = base[i]+.85*beam+.49*glow;
-      pixels[at++] = 255;
-    }
-  }
-  // Only visit the frame and penumbra. RGB holds the track light and
-  // alpha attenuates daylight at the same edge, without a second sampler.
-  for (const f of frames) {
-    const reach = f.width/2+64;
-    const lo = Math.max(0,Math.ceil((f.centre-reach)/step));
-    const hi = Math.min(q.w-1,Math.floor((f.centre+reach)/step));
-    for (let j=0;j<q.h;j++) {
-      const dy = q.c[1] + (j/(q.h-1)-.5)*q.d[1]-f.y;
-      if (Math.abs(dy)>f.height/2+86) continue;
-      for (let i=lo;i<=hi;i++) {
-        const k = 4*(j*q.w+i);
-        const shade = 1-galleryFrames.shadow(i*step-f.centre,dy,f.width,f.height);
-        pixels[k] *= shade;
-        pixels[k+1] *= shade;
-        pixels[k+2] *= shade;
-        pixels[k+3] *= shade;
-      }
-    }
-  }
-  return new Uint8Array(pixels.buffer);
-}
+const {packLighting, changedWallLights, wallLightPixels} = galleryLighting.create({
+  width, left, door, hallHeight, partitionHeight, eye, rooms, hallTour, galleryFrames,
+  footprints: () => window.galleryLightFrames
+});
 
 // A soft reflection of each wall wash on the ceiling. Group the lights
 // by wall so only the nearby runs need evaluating. Exclude low partitions.
@@ -3483,7 +3227,6 @@ function loadMaterials(gl, wallLights, hallFloor) {
   return { texture, neutral, bind, sensor, ready: ()=>!pending, dispose: ()=>{ disposed = true; } };
 }
 
-// Studio uses this declaration as the boundary of its lighting helper.
 const atlasWidth = 2048, atlasHeightLimit = 4096;
 
 function museumLettering() {
@@ -3899,32 +3642,18 @@ function uploadGeometry(gl, model) {
   const studies = walls.filter(q=>q.type===8).map(q=>({
     x:q.c[0], y:q.c[1], z:q.c[2], rx:Math.abs(q.r[0])/2, ry:-q.d[1]/2, rz:0, slot:q.param-1
   }));
-  const scene = { halls, floor, captions, studies };
-  // All shaded surfaces precede the lettering. The original bake includes
-  // the old labels but predates the six side headings and walk instructions.
-  // The legacy furniture bake predates the new halls. Keep its exact size
-  // guard and keep the separate glass buffers out of this vertex sequence.
-  const shade=atob(window.galleryMaterials?.furnitureShade || '');
-  const prompts = text.filter(q=>q.text?.walkPrompt != null).length * 6;
-  const headings = text.filter(q=>q.text?.location).length * 6;
-  const shadedEnd = (floor.first + floor.count) * stride;
-  const originalCount = vertices.length/stride - prompts;
-  if(shade.length===originalCount || shade.length+headings===originalCount) {
-    for(let i=0;i<shadedEnd;i+=stride) {
-      const k=shade.charCodeAt(i/stride)/255;
-      if(k===1)continue;
-      for(let channel=6;channel<9;channel++)vertices[i+channel]*=k;
-    }
-  }
-  // Compact in place after the light bake. An index still addresses the
+  // Compact in place. An index still addresses the
   // original triangle stream, so the section and print offsets stay valid.
   // Check every attribute before sharing a corner across a material seam.
   const bits = new Uint32Array(vertices.buffer);
   const indices = new Uint32Array(vertices.length / stride);
-  const cache = new Int32Array(4096).fill(-1);
+  const cacheBits = 12;
+  const cache = new Int32Array(1 << cacheBits).fill(-1);
   let used = 0;
   for (let i = 0; i < vertices.length; i += stride) {
-    const bucket = (bits[i] ^ (bits[i + 1] >>> 5) ^ (bits[i + 2] >>> 10)) & (cache.length - 1);
+    // Fold in the normal at hard edges, then mix higher bits of grid-aligned positions.
+    const key = bits[i] ^ (bits[i + 1] >>> 5) ^ (bits[i + 2] >>> 10) ^ bits[i + 3] ^ (bits[i + 5] >>> 3);
+    const bucket = Math.imul(key, 0x9e3779b1) >>> (32 - cacheBits);
     const prior = cache[bucket];
     let k = 0;
     if (prior >= 0) while (k < stride && bits[prior + k] === bits[i + k]) k++;
@@ -3938,7 +3667,9 @@ function uploadGeometry(gl, model) {
     }
   }
   gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer());
-  gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, indices, gl.STATIC_DRAW);
+  // Count compacted vertices, not corners. Reserve 0xffff for WebGL 2 restart.
+  const elements = used / stride <= 0xffff ? new Uint16Array(indices) : indices;
+  gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, elements, gl.STATIC_DRAW);
   gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
   gl.bufferData(gl.ARRAY_BUFFER, vertices.subarray(0, used), gl.STATIC_DRAW);
   let byte = 0;
@@ -3948,7 +3679,8 @@ function uploadGeometry(gl, model) {
     gl.vertexAttribPointer(idx, size, gl.FLOAT, false, stride * 4, byte);
     byte += size * 4;
   });
-  return scene;
+  const bytes = elements.BYTES_PER_ELEMENT;
+  return { halls, floor, captions, studies, bytes, type: bytes === 2 ? gl.UNSIGNED_SHORT : gl.UNSIGNED_INT };
 }
 
 // A box is outside the lens only when one clip plane excludes every corner.
@@ -4075,227 +3807,14 @@ function throughDoors(box) {
 }
 
 function adaptivePrints(gl, texture, mobile) {
-  const cache = new Map(), retryAfter = new Map();
-  const standardSize = 1560;
-  const closeSize = mobile ? 2048 : 4300;
-  const limit = mobile ? 3 : 8, budget = (mobile ? 27 : 102) * 1048576;
-  const maxSize = gl.getParameter(gl.MAX_TEXTURE_SIZE);
-  const pause = mobile ? 240 : 100, fade = 185;
-  let queue = [], keep = new Set(), loading = false, disposed = false;
-  let epoch = 0, timer = 0, quietAfter = 0, planned = false, dirty = false;
   const busy = ()=>visit.active || document.hidden || viewer.open || index.open || guide.open ||
     route.length || jumpStart !== null || navigation.busy ||
     keys.has('w') || keys.has('a') || keys.has('s') || keys.has('d');
-
-  function cancel() {
-    epoch++;
-    queue.length = 0;
-    planned = false;
-    if (timer) clearTimeout(timer);
-    timer = 0;
-  }
-
-  function releasePrior(slot) {
-    if (!slot.prior) return;
-    gl.deleteTexture(slot.prior);
-    slot.prior = null;
-    slot.priorBytes = 0;
-  }
-
-  // Reserve space before uploading. Keep both tiers only during a live fade.
-  function reserve(bytes, now, id) {
-    let total = bytes;
-    for (const slot of cache.values()) {
-      if (now - slot.start >= fade) releasePrior(slot);
-      total += slot.bytes + slot.priorBytes;
-    }
-    if (total <= budget) return;
-    const oldest = [...cache.values()].sort((a, b)=>a.used - b.used);
-    for (const slot of oldest) {
-      if (keep.has(slot.id)) continue;
-      total -= slot.bytes + slot.priorBytes;
-      releasePrior(slot);
-      gl.deleteTexture(slot.tex);
-      cache.delete(slot.id);
-      if (total <= budget) return;
-    }
-    for (const slot of oldest) {
-      total -= slot.priorBytes;
-      releasePrior(slot);
-      if (total <= budget) return;
-    }
-    const old = cache.get(id);
-    if (old) {
-      gl.deleteTexture(old.tex);
-      cache.delete(id);
-    }
-  }
-
-  async function decodeNext(v) {
-    if (loading || !queue.length || disposed || busy()) return;
-    const { id, w, h, size, bytes } = queue.shift(), job = epoch;
-    const stale = ()=>disposed || job !== epoch || busy() || gl.isContextLost() ||
-      v.x !== x || v.z !== z || v.yaw !== yaw || v.pitch !== pitch || v.height !== cameraHeight;
-    loading = true;
-    let bitmap, small;
-    try {
-      const blob = await MuseumArt.blob(id);
-      if (stale()) return;
-      if (typeof createImageBitmap === 'function') {
-        try {
-          bitmap = await createImageBitmap(blob, { resizeWidth: w, resizeHeight: h, resizeQuality: 'high' });
-        } catch {}
-      }
-      if (stale()) return;
-      if (!bitmap) {
-        const url = URL.createObjectURL(blob);
-        try {
-          bitmap = new Image();
-          bitmap.src = url;
-          await bitmap.decode();
-        } finally { URL.revokeObjectURL(url); }
-      }
-      if (stale()) return;
-      if (bitmap.width !== w || bitmap.height !== h) {
-        small = document.createElement('canvas');
-        small.width = w;
-        small.height = h;
-        const ctx = small.getContext('2d', { alpha: false });
-        ctx.imageSmoothingQuality = 'high';
-        ctx.drawImage(bitmap, 0, 0, w, h);
-      }
-      reserve(bytes, performance.now(), id);
-      const tex = texture(1, small || bitmap);
-      const old = cache.get(id);
-      if (old) releasePrior(old);
-      const now = performance.now();
-      // Wait for the first detail texture to replace the atlas. An upgrade
-      // from 1,560 px to a larger texture can keep an existing ripple running.
-      const readyAt = old?.readyAt ?? now + fade;
-      cache.set(id, { id, tex, size, readyAt, bytes, prior: old?.tex, priorBytes: old?.bytes || 0, start: now, used: now });
-      dirty = true;
-    } catch (err) {
-      if (!stale()) {
-        // A dropped request must not leave the preview on the wall for the
-        // rest of this visit. Retry at the next stop after a short cooldown.
-        retryAfter.set(id, performance.now() + 5000);
-        console.warn('Using cached preview for photograph', id + 1, err);
-      }
-    } finally {
-      bitmap?.close?.();
-      if (small) small.width = small.height = 1;
-      loading = false;
-      if (!disposed && !document.hidden) schedule();
-    }
-  }
-
-  // Measure the print in actual drawing-buffer pixels for texture selection.
-  function projectedLength(v, p, facing, ahead) {
-    const pixels = v.F * view.width / innerWidth;
-    const depth = Math.max(24, ahead * v.cp + (p.y - v.height) * v.sp);
-    return pixels * Math.max(p.height - 42, (p.width - 42) * Math.min(1, facing / depth)) / depth;
-  }
-
-  const highDetail = projected => $('quality').value !== 'light' && projected > standardSize;
-
-  function requestsFull(v, p) {
-    const dx = p.x + p.n[0] * 20 - v.x, dz = p.z + p.n[2] * 20 - v.z;
-    const facing = -dx * p.n[0] - dz * p.n[2];
-    return !mobile && highDetail(projectedLength(v, p, facing, dx * v.s - dz * v.c));
-  }
-
-  function loadVisible(v, now) {
-    const wanted = [];
-    const room = currentRoom();
-    for (const hall of v.halls) for (const g of hall.prints) {
-      const { p } = g;
-      const dx = g.x - x, dz = g.z - z;
-      const facing = -dx * p.n[0] - dz * p.n[2];
-      if (facing <= 0 || now < (retryAfter.get(p.id) || 0) || !v.visible(g)) continue;
-      const dist = Math.hypot(dx, dz);
-      if (dist > (mobile ? 2850 : 4350)) continue;
-      const ahead = dx * v.s - dz * v.c;
-      const projected = projectedLength(v, p, facing, ahead);
-      const atExhibit = v.closePrints.includes(p.id);
-      if (!atExhibit && projected < 445 && !(dist < 975 && projected > 210)) continue;
-      // Use the real door jambs, both ends of each divider and the foyer wings.
-      // An edge may be visible through a passage even if the center is hidden.
-      const clear = [0, -.96, .96].some(k=>{
-        const ray = { dx: (dx + k * p.n[2] * p.width/2) / dist, dy: (g.y - v.height) / dist, dz: (dz - k * p.n[0] * p.width/2) / dist };
-        return visibleTo(ray, dist);
-      });
-      if (!clear) continue;
-      const angle = Math.abs(Math.atan2(dx * v.c + dz * v.s, ahead));
-      const score = angle + dist / 2400 + (p.row === room ? 0 : .4) - Math.min(projected, 4300) / 12000;
-      wanted.push({ p, projected, score, atExhibit });
-    }
-    wanted.sort((a, b)=>b.atExhibit - a.atExhibit || a.score - b.score);
-    keep = new Set();
-    let remaining = budget;
-    for (const { p, projected } of wanted) {
-      if (keep.has(p.id)) continue;
-      if (keep.size >= limit) break;
-      const [sw, sh] = displaySizes[p.id], source = Math.max(sw, sh);
-      const full = highDetail(projected);
-      let size = Math.min(maxSize, source, full ? closeSize : standardSize);
-      const old = cache.get(p.id);
-      const job = ()=>{
-        const w = Math.round(sw * size / source), h = Math.round(sh * size / source);
-        return { id: p.id, size, w, h, bytes: Math.ceil(w * h * 5.34) };
-      };
-      let next = job();
-      if (next.bytes > remaining && size > standardSize) {
-        size = standardSize;
-        next = job();
-      }
-      const cached = old && old.size >= size;
-      const cost = cached ? old.bytes : next.bytes;
-      if (cost > remaining) continue;
-      remaining -= cost;
-      keep.add(p.id);
-      if (old) old.used = now;
-      if (!cached) queue.push(next);
-    }
-  }
-
-  // One timer wakes the renderer after motion stops. No polling while idle.
-  function update(v, changed, now) {
-    if (changed || busy()) {
-      cancel();
-      quietAfter = now + pause;
-    }
-    if (busy()) return false;
-    if (now < quietAfter) {
-      if (!timer) timer = setTimeout(()=>{
-        timer = 0;
-        if (!disposed && !document.hidden) schedule();
-      }, Math.ceil(quietAfter - now));
-    } else {
-      if (!planned) {
-        loadVisible(v, now);
-        planned = true;
-      }
-      decodeNext(v);
-    }
-    const redraw = dirty;
-    dirty = false;
-    return redraw;
-  }
-
-  function blend(slot, now) {
-    const t = Math.min(1, Math.max(0, (now - slot.start) / fade));
-    if (t < 1) {
-      dirty = true;
-      schedule();
-    } else releasePrior(slot);
-    return t * t * (3 - 2 * t);
-  }
-  return {
-    update, cache, blend, requestsFull,
-    get quiet() { return planned && !busy(); },
-    get settled() { return planned && !loading && !queue.length && !dirty; },
-    dispose: ()=>{ disposed = true; cancel(); cache.clear(); }
-  };
+  return window.createPrintDetail({
+    gl, texture, mobile, art: window.MuseumArt, displaySizes, busy, currentRoom, visibleTo, schedule,
+    moved: v => v.x !== x || v.z !== z || v.yaw !== yaw || v.pitch !== pitch || v.height !== cameraHeight,
+    allowDetail: () => $('quality').value !== 'light'
+  });
 }
 
 // Reuse a small multisample surface in horizontal strips. A full 12.4 MP
@@ -4737,7 +4256,7 @@ function makeInterior() {
   }
   sizeBuffers();
   function drawRange(first, end) {
-    if (end > first) gl.drawElements(gl.TRIANGLES, end - first, gl.UNSIGNED_INT, first * Uint32Array.BYTES_PER_ELEMENT);
+    if (end > first) gl.drawElements(gl.TRIANGLES, end - first, scene.type, first * scene.bytes);
   }
 
   function render(eyeHeight) {
@@ -5582,8 +5101,7 @@ function buildList() {
     approach(p.slot, true);
     view.focus({preventScroll:true});
   }
-  const title = window.exhibits.find(item => item.featured)?.photo;
-  const featured = mainSequence.find(p => p.title === title);
+  const featured = mainSequence.find(p => walls.byPrint(p.id)?.entry.featured);
   if (featured) {
     const button = $('featuredWalk');
     button.prepend(thumbnail(featured, 304));
@@ -5651,6 +5169,7 @@ function openList() {
     directory = null;
   };
   directory = frame.museumDirectory = {
+    available: window.MuseumArt.available,
     activity: window.PortfolioActivity,
     resume(number, inside) {
       const print = hangings.find(p => p.id + 1 === number);

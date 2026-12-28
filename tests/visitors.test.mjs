@@ -29,7 +29,7 @@ function museum(saved={'photowalk.visitors':'on'}) {
     setTimeout(fn){timers.add(fn);return fn;},clearTimeout:fn=>timers.delete(fn)
   });
   const run=code=>runInContext(code,env);
-  for(const file of ['collection','../3d/registry','frames','interactive','afterlight'])run(read(file));
+  for(const file of ['collection','../3d/registry','frames','lighting','editorial','interactive','afterlight'])run(read(file));
   run(part('const { photoTitles,','const keys =')+
     part('const blockers =','const angleDelta =')+
     part('function viewingSpot(', 'function approach(')+

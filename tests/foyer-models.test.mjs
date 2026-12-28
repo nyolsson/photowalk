@@ -9,7 +9,7 @@ function section(start,end) {
   assert(a>=0 && b>a,'Update museum test boundaries for '+start);
   return museum.slice(a,b);
 }
-const plan = section('const width =','const rooms =');
+const plan = read('gallery/lighting.js')+'\n'+section('const width =','const rooms =');
 
 test('entering the Study and walking to the tables preserves the chosen focal length',()=>{
   const noop=()=>{}, classList={add:noop,remove:noop};
@@ -75,6 +75,22 @@ function build(brushOverrides={},compact=false,model) {
   return window.foyerMeshes(model?displays.filter(d=>d.model===model):displays,compact);
 }
 
+test('the first reserved short index widens the mesh and preserves earlier triangles',()=>{
+  const code=read('gallery/foyer-models.js');
+  const Mesh=runInNewContext(code.slice(code.indexOf('class Mesh {'),code.indexOf('// Paint one mipmapped sheet'))+'Mesh');
+  const mesh=new Mesh(true,false);
+  const p=[0,0,0],normal=[0,1,0],mat=[1,1,1,0];
+  for(let i=0;i<0xffff;i++)mesh.vertex(p,normal,mat,0,0);
+  mesh.triangle(0,1,0xfffe);
+  assert.equal(mesh.indices.BYTES_PER_ELEMENT,2);
+  const next=mesh.vertex(p,normal,mat,0,0);
+  assert.equal(next,0xffff);
+  assert.equal(mesh.indices.BYTES_PER_ELEMENT,4);
+  for(let i=0;i<1024;i++)mesh.triangle(next,2,3);
+  assert.deepEqual(Array.from(mesh.indices.subarray(0,6)),[0,1,0xfffe,0xffff,2,3]);
+  assert.equal(mesh.indices[3072],0xffff);
+});
+
 test('RF zoom badges resolve the bevel and share one reflection across all letters',()=>{
   // Compare the gradient at fill time with the decal clip in atlas pixels.
   // A gradient in millimetres compressed the whole reflection into the C.
@@ -105,6 +121,7 @@ for (const compact of [true,false]) test((compact?'Floor':'Inspection')+' meshes
   let triangles=0;
   for (const box of bounds) {
     const {vertices,indices,items,sheet,stride}=build({},compact,box.display.model);
+    assert.equal(indices.BYTES_PER_ELEMENT,vertices.length/stride<=0xffff?2:4);
     assert.equal(stride,12); // XYZ, normal, material, UV in foyer-gl.js
     assert.equal(items.length,1);
     const [{display:d,first,count,ink,inkCount}]=items;
@@ -665,7 +682,7 @@ test('gear builds on demand and shares the studio light across models after a fa
   const window={foyerMeshes:([display],compact)=>{
     builds.push([display.model,compact]);
     const item={display,first:0,count:3,blend:3,ink:display.study?9:3,inkCount:6};
-    return {items:[item],sheet:{},stride:display.study?13:12};
+    return {items:[item],indices:display.study?new Uint32Array(15):new Uint16Array(9),sheet:{},stride:display.study?13:12};
   }};
   class Image {
     set src(url){
@@ -678,6 +695,7 @@ test('gear builds on demand and shares the studio light across models after a fa
   const slideBindings=[];
   let drawnRelief,drawnSpread,drawnRange;
   const gl=new Proxy({
+    UNSIGNED_SHORT:0x1403,UNSIGNED_INT:0x1405,
     getShaderParameter:()=>true, getProgramParameter:()=>true, isContextLost:()=>false,
     getUniformLocation:(_,name)=>name, uniform1i:(name,value)=>{uniforms[name]=value;},
     uniform1f(name,value){uniforms[name]=value;},
@@ -686,7 +704,7 @@ test('gear builds on demand and shares the studio light across models after a fa
       if(location===4)slideBindings.push([size,stride,offset]);
     },
     drawElements(mode,count,type,offset){
-      drawnRelief=uniforms.relief;drawnSpread=uniforms.spread;drawnRange=[count,offset];
+      drawnRelief=uniforms.relief;drawnSpread=uniforms.spread;drawnRange=[count,offset,type];
     },
     deleteTexture:id=>removed.push(id)
   },{get:(obj,key)=>obj[key]??(()=>{})});
@@ -700,6 +718,7 @@ test('gear builds on demand and shares the studio light across models after a fa
   for(const d of displays){
     gear.draw(view,1,[d]);
     assert.deepEqual(builds.at(-1),[d.model,true]);
+    assert.deepEqual(drawnRange,[6,6,gl.UNSIGNED_SHORT]);
     assert.equal(uniforms.lensOnStand,d.model==='r5'?0:1,d.name);
   }
   // Keep the renderer’s optional relief mode covered outside the study.
@@ -750,7 +769,7 @@ test('gear builds on demand and shares the studio light across models after a fa
     gear.draw(view,1,[study.display],false,false,{...study,angle:1.27-.84*spread,spread});
     assert.equal(drawnSpread,spread);
     assert.deepEqual(drawnRelief,[study.x,study.y,study.z,4.08]);
-    assert.deepEqual(drawnRange,[12,12],'transparent pass covers all glass and lettering');
+    assert.deepEqual(drawnRange,[12,12,gl.UNSIGNED_INT],'transparent pass covers all glass and lettering');
     assert.deepEqual(uniforms.base,[1,study.display.height/2,Math.cos(.205),Math.sin(.205)]);
     assert.equal(uniforms.spread,0,'restore ordinary gear after drawing the study');
     assert.deepEqual(uniforms.relief,[0,0,0,0]);
@@ -791,7 +810,7 @@ test('compact gear can arrive from the worker, a direct view or a local fallback
     terminate(){terminated=true;}
   }
   const mesh=d=>({items:[{display:{model:d.model},first:0,count:3,blend:3,ink:3,inkCount:0}],
-    sheet:{id:d.model,close(){closed.push(d.model);}},stride:12});
+    indices:new Uint16Array(3),sheet:{id:d.model,close(){closed.push(d.model);}},stride:12});
   const window={Worker,OffscreenCanvas:class{},foyerMeshes:([d],compact)=>{
     builds.push([d.model,compact]);
     return mesh(d);

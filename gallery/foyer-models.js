@@ -209,7 +209,7 @@ class Mesh {
     // Only the doorway study needs an axial travel per vertex.
     this.stride=study?13:12;
     this.vertices=new Float32Array(1024*this.stride);
-    this.indices=new Uint32Array(3072);
+    this.indices=new Uint16Array(3072);
     this.count=this.size=0;
     this.decals=[];
     this.palette=new Map();
@@ -235,11 +235,13 @@ class Mesh {
     data[k+6]=mat[0];data[k+7]=mat[1];data[k+8]=mat[2];data[k+9]=mat[3];
     data[k+10]=u;data[k+11]=v;
     if(this.stride===13)data[k+12]=this.slide;
+    // WebGL 2 reserves index 0xffff for primitive restart. Widen before using it.
+    if(this.size===0xffff)this.indices=new Uint32Array(this.indices);
     return this.size++;
   }
   triangle(a,b,c){
     if(this.count===this.indices.length){
-      const bigger=new Uint32Array(this.count*2);
+      const bigger=new this.indices.constructor(this.count*2);
       bigger.set(this.indices);
       this.indices=bigger;
     }

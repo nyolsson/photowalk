@@ -15,7 +15,7 @@ Studio assigns the next ID, encodes its AVIF, appends the preview tile, updates 
 
 The [publication build](../.github/cloudflare/splash.mjs) generates missing welcome photos from eligible display exports. It preserves the crop and caps the long edge at 1,440 pixels. For a local copy, run `node .github/cloudflare/splash.mjs` from the site root with the Cloudflare build dependencies installed. It keeps existing files. If a display export is revised, refresh its `gallery/splash/NN.avif` too.
 
-Studio saves the short caption on the catalogue print record. Use the place and capture year, with a space between them. Prefer a recognizable location such as Big Sur, McWay Falls or Yosemite. Otherwise use the US state or the city abroad. Leave out missing information. Keep full dates and camera settings in `printNotes`.
+Studio saves the short caption on the catalogue print record. Use the place and capture year, with a space between them. Prefer a recognizable location such as Big Sur, McWay Falls or Yosemite. Otherwise use the US state or the city abroad. Leave out missing information. Keep full dates and camera settings in `notes` in [editorial.js](../gallery/editorial.js).
 
 ## Take a photograph off display
 
@@ -26,7 +26,7 @@ Choose **Remove from wall** to move the print into the tray. Rehang any prints y
 1. Review a standalone film beside the finished print. Match the framing, colour and brightness at the start and end so the still can fade into the film and back. Keep the RAW sequence, master and alternate cuts outside the site.
 2. Find the permanent print number in [the catalogue](../content/catalog.json). The slideshow counter changes with the route. Choose a print without a photo walk.
 3. Put the approved silent web export in `gallery/motion/`. Use H.264 MP4 with square pixels, `yuv420p`, fast start and the photograph’s aspect ratio. Keep it below 25 MiB. Use the number padded to at least two digits, a hyphen and a lowercase slug. Give a revised cut a fresh filename and keep only the current cut in this folder.
-4. Add one line to `<template id="livingPrints">` in [index.html](../index.html). Use the unpadded number for `data-print`. Both views read this entry. No changes to the player, Studio or generated files are needed.
+4. Add one line to `<template id="livingPrints">` in [index.html](../index.html). Use the unpadded number for `data-print`. Run `node scripts/catalog.mjs --write` to regenerate the Index film list after adding, replacing or removing a film. Studio handles this automatically.
 
 ```html
 <video data-print="50" src="gallery/motion/50-meadow.mp4"></video>

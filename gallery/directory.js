@@ -11,19 +11,33 @@ if(host){
 const activity=host?.activity||window.PortfolioActivity
 const escapeHTML=value=>String(value).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
 
-function collate(collection,entries,edition){
+function collate(collection,entries,edition,editorial=window.printEditorial,films=window.printFilms){
  const {photoTitles,displaySizes,offDisplay=[],captions={}}=collection
  const P={}
+ const walkByPrint=new Map()
+ for(const entry of entries){
+  // Only title-only registries need this fallback. Never guess on a tie.
+  let n=entry.print
+  if(n===undefined){
+   const i=photoTitles.indexOf(entry.photo)
+   if(i<0||i!==photoTitles.lastIndexOf(entry.photo))continue
+   n=i+1
+  }
+  walkByPrint.set(n,entry)
+ }
  for(const [i,title] of photoTitles.entries()){
   const n=i+1
   if(offDisplay.includes(n))continue
   const [w,h]=displaySizes[i],label=edition.labels[n]||{}
-  const caption=captions[n]?.match(/^(.+) ((?:19|20)\d{2})$/)
-  const location=caption?escapeHTML(caption[1]):label.location
-  const year=caption?.[2]||label.year
-  const place=(location===label.location&&label.place)||location
-  const entry=entries.find(item=>item.photo===title)
-  P[n]={...label,title,w,h,location,place,year,walk:entry?.id,tone:label.tone||'#16171a'}
+  const fallback=editorial.captions[n]||''
+  const caption=captions[n]??fallback
+  const parts=caption.match(/^(?:(.+) )?((?:18|19|20)\d{2})$/)
+  const location=escapeHTML(parts?parts[1]||'':caption)
+  const year=parts?.[2]||''
+  const defaultPlace=fallback.replace(/ (?:18|19|20)\d{2}$/,'')||label.place?.split(',')[0]
+  const place=location===defaultPlace&&label.place||location
+  const entry=walkByPrint.get(n)
+  P[n]={...label,title,w,h,location,place,year,note:editorial.notes[n],film:films[n],walk:entry?.id,tone:label.tone||'#16171a'}
  }
  // Imported prints remain available before they are sequenced by hand.
  const groups=edition.groups.map(([name,ids])=>[name,ids.filter(n=>P[n])]).filter(([,ids])=>ids.length)
@@ -130,20 +144,10 @@ const related={
 let mode='',current=0,fromWalks=false,walking=walks[0],slideTimer=0
 let posBefore=0, winBefore=0, focusBefore=null, entering=false
 const announce=text=>dialog('announcement').textContent=text
-const imgs=new Map(), queue=new Map()
 const base='../'
-window.MuseumArt={store(n,data){imgs.set(n,data); if(imgs.size>8)imgs.delete(imgs.keys().next().value)}}
 function request(n) {
- if(imgs.has(n))return Promise.resolve(imgs.get(n))
- if(queue.has(n))return queue.get(n)
- const promise=new Promise((resolve,reject)=>{
-  const el=document.createElement('script')
-  el.onload=el.onerror=()=>{el.remove();queue.delete(n);imgs.has(n)?resolve(imgs.get(n)):reject(new Error('Unavailable print '+n))}
-  el.src=base+'gallery/prints/'+String(n).padStart(2,'0')+'.js'
-  document.head.append(el)
- })
- queue.set(n,promise)
- return promise
+ // Index numbers start at one, just like the catalogue. The loader is zero-based.
+ return host?.available?.(n-1) ?? window.MuseumArt.url(n-1)
 }
 const source=n=>'splash/'+String(n).padStart(2,'0')+'.avif'
 // One small pack for the entire strip. Never fetch 71 display files for thumbnails.
@@ -420,7 +424,7 @@ function showFrame(n,auto=false,initial=false){
  screen.classList.toggle('hasWalk',!!p.walk)
  screen.classList.toggle('paired',!!pairOf(n))
  screen.style.setProperty('--focus',({52:73,53:67,66:50,2:54,41:38,42:59,67:44,11:48,22:49,39:67,18:56,61:54,30:50}[n]??50)+'%')
- dialog('legend').innerHTML=(p.location?`<span class="legendPlace">${p.location}</span><span class="legendDate">${p.year}</span> <span class="divider">/</span> `:'')+'Print '+pad(n)
+ dialog('legend').innerHTML=(p.location||p.year?`<span class="legendPlace">${p.location}</span><span class="legendDate">${p.year}</span> <span class="divider">/</span> `:'')+'Print '+pad(n)
  const film=btn('film','Watch the film',svg('play',18)+'Watch the film','aria-haspopup="dialog"')
  dialog('extra').innerHTML=p.walk?roomLink(n):p.film?film:''
  dialog('name').textContent=p.title
@@ -454,6 +458,7 @@ function showFrame(n,auto=false,initial=false){
 function details(){
  play(false)
  const el=dialog('details'),p=P[current],note=p.note||{}
+ // These two Index blurbs avoid left/right directions that only apply on the museum wall.
  const text=({53:'At dusk the coast is still visible. In Headlights Under Stars, the same road becomes a line of light.',67:'Passing headlights trace the road that follows the coast in Bixby at Dusk.'})[current]||note.story||related[current]
  el.innerHTML=`<header><span>Print ${pad(current)}</span>${closeButton}</header><h2 id="detailsTitle">${title(current)}</h2>
  <p>${[note.place||p.place,note.date||p.year].filter(Boolean).join(' · ')}</p>

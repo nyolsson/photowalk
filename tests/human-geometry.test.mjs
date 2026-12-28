@@ -13,7 +13,7 @@ function section(start,end){
 // Build the same furniture, walls and print targets used in the walk.
 const window={galleryMaterials:{}};
 const gallery=runInNewContext([
-  ...['gallery/collection.js','3d/registry.js','portals/walls.js','gallery/frames.js',
+  ...['gallery/collection.js','3d/registry.js','portals/walls.js','gallery/frames.js','gallery/lighting.js','gallery/editorial.js',
       'gallery/interactive.js','gallery/afterlight.js','gallery/sails.js','gallery/light-afterlight.js'].map(read),
   section('const { photoTitles,','const keys ='),
   section('function normalLens()', 'let walkOverview'),
@@ -212,10 +212,8 @@ test('retired light wells preserve baked tile addresses and the old vertex bake 
     const q=faces.find(q=>q.bake>0 && String(q.c)===String(c));
     assert.deepEqual([q.x,q.y],[x,y]);
   }
-  const baked=atob(window.galleryMaterials.furnitureShade).length;
-  const headings=faces.filter(q=>q.text?.location).length*6;
-  const stream=faces.reduce((n,q)=>n+(q.tri?3:6),0);
-  assert(baked>0 && stream!==baked && stream!==baked+headings,'review the vertex order before reusing furnitureShade');
+  assert.equal(window.galleryMaterials.furnitureShade,undefined,'do not ship the obsolete per-vertex bake');
+  assert(!museum.includes('furnitureShade'),'a new bake would need to match the current vertex order');
 });
 
 test('the Built for Speed divider ends at the stone cap with open space above both doors',()=>{
@@ -276,10 +274,22 @@ test('smooth world-space finishes share corners without flattening authored text
   const [a,b,c]=triangle.tri, [na,nb,nc]=triangle.vertexNormals;
   const adjacent={...triangle,tri:[b,c,a],vertexNormals:[nb,nc,na]};
   const textured={...triangle,uv:[[.25,.75],[.5,1],[1,.5]]};
-  gallery.uploadGeometry(gl,{faces:[triangle,adjacent,textured]});
+  const scene=gallery.uploadGeometry(gl,{faces:[triangle,adjacent,textured]});
+  assert.equal(scene.bytes,2);
   const [indices,vertices]=buffers;
   assert.deepEqual(Array.from(indices),[0,1,2,1,2,0,3,4,5]);
   const corner=indices[6]*17;
   assert.deepEqual(Array.from(vertices.slice(corner+9,corner+13)),[.25,.75,-1,-1]);
   assert.deepEqual(Array.from(vertices.slice(corner+3,corner+6)),Array.from(na,Math.fround));
+});
+
+test('the room index widens when a larger hang needs the reserved short value',()=>{
+  const buffers=[];
+  const gl=new Proxy({UNSIGNED_INT:5125,bufferData(target,data){buffers.push(data)}},{get:(o,k)=>o[k]??(()=>{})});
+  const triangle=faces.find(q=>q.vertexNormals && q.type===33);
+  const many=Array.from({length:21846},(_,i)=>({...triangle,param:i}));
+  const scene=gallery.uploadGeometry(gl,{faces:many});
+  assert.equal(scene.bytes,4);
+  assert.equal(scene.type,gl.UNSIGNED_INT);
+  assert.equal(buffers[0].at(-1),65537);
 });

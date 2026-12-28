@@ -123,6 +123,15 @@ window.MuseumVisit = (() => {
   }
 
   const printNumber = Number(document.currentScript.dataset.print);
+  // The walk page owns the print number. Keep the preview if loading fails.
+  async function showPrint({signal, priority} = {}) {
+    if (!printNumber || signal?.aborted) return;
+    let src;
+    try { src = await window.MuseumArt.url(printNumber - 1, priority); }
+    catch { return; }
+    if (!signal?.aborted) WalkMaps.showPrint(src);
+  }
+
   function directEntry(start) {
     showControls();
     const button = document.getElementById('enter');
@@ -130,14 +139,7 @@ window.MuseumVisit = (() => {
     const originalClick = button.onclick;
     document.body.classList.remove('opening');
 
-    // Keep the preview visible if the full gallery print is unavailable.
-    if (printNumber) {
-      const script = document.createElement('script');
-      script.src = '../../gallery/prints/' + String(printNumber).padStart(2, '0') +
-        ([2, 41, 66].includes(printNumber) ? '.js?v=2' : '.js');
-      script.onload = () => MuseumArt.url(printNumber - 1).then(WalkMaps.showPrint);
-      document.head.append(script);
-    }
+    showPrint();
 
     function keyboard(event) {
       if (event.key !== 'Enter' || event.repeat || event.altKey || event.metaKey || event.ctrlKey ||
@@ -258,5 +260,5 @@ window.MuseumVisit = (() => {
       }
     });
   }
-  return { standby, afterEntry, addSplats, release, connect, arrive, leave, controls, walk, approachEdge, frameLens, embedded, get motionEnabled() { return motion; } };
+  return { standby, afterEntry, addSplats, release, connect, showPrint, arrive, leave, controls, walk, approachEdge, frameLens, embedded, get motionEnabled() { return motion; } };
 })();

@@ -12,7 +12,7 @@ function section(start,end) {
 
 // Build the actual furniture before asking for routes to the print viewing spots.
 const gallery = runInNewContext([
-  ...['gallery/collection.js','3d/registry.js','portals/walls.js','gallery/frames.js',
+  ...['gallery/collection.js','3d/registry.js','portals/walls.js','gallery/frames.js','gallery/lighting.js','gallery/editorial.js',
       'gallery/interactive.js','gallery/afterlight.js'].map(read),
   section('const { photoTitles,','const keys ='),
   section('function normalLens()', 'let walkOverview'),

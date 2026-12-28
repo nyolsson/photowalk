@@ -198,7 +198,7 @@ function setup({glide=true,touch=false}={}) {
   ctx.window=ctx;
   runInNewContext(read('portals/navigation.js'),ctx);
   const guiding=runInNewContext([
-    "'use strict';",section('const width =','const rooms ='),
+    "'use strict';",read('gallery/lighting.js')+'\n'+section('const width =','const rooms ='),
     section('let route = []'),section('const angleDelta ='),
     section('function travel(', 'function viewingSpot('),
     section('const walkControls =', '// Small transparent sprites'),
