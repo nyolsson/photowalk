@@ -1,5 +1,8 @@
-(() => {
+(async () => {
 'use strict';
+// Direct links need the room geometry before choosing a landing position.
+const linked = !!location.hash;
+if (linked) await window.museumSplash.loadGallery();
 const { photoTitles, previews, displaySizes } = window.museumCollection;
 const view = document.querySelector('#view'), plan = document.querySelector('#plan');
 const $ = (id)=>document.getElementById(id);
@@ -4933,8 +4936,14 @@ function makeInterior() {
 }
 const asset = id => window.galleryMaterials[id];
 const sheet = new Image();
-sheet.src = asset('atlas');
-let render = makeInterior();
+let render = ()=>{};
+render.ready = ()=>false;
+function startInterior() {
+  sheet.src = asset('atlas');
+  render = makeInterior();
+  schedule();
+}
+if (linked) startInterior();
 
 // At the exact end of a guided approach the print is parallel to the
 // screen. Match picture()'s front plane and the shader's 21-unit mat.
@@ -5064,6 +5073,7 @@ function draw(eyeHeight) {
   map();
   updateCaption(photos[selectedPhoto]);
   render(eyeHeight);
+  if (pendingEntry && (!render.ready || render.ready())) whenReady(pendingEntry);
   living.update(photos[selectedPhoto], guideView && route.length > 0);
 }
 window.onresize = ()=>{
@@ -5083,6 +5093,22 @@ document.onvisibilitychange = ()=>{
 const guide = $('guide'), index = $('index'), viewer = $('viewer');
 const big = $('big'), stage = $('stage');
 let current = 0, playing = false, slideTimer = 0;
+let pendingEntry = null;
+
+// Keep the welcome photo in place through the first complete frame, even
+// when the visitor skips the entrance animation or opens the index first.
+function whenReady(action) {
+  if (!guide.classList.contains('welcome')) return action();
+  const waiting = render.ready && !render.ready();
+  pendingEntry = waiting ? action : null;
+  $('guideAction').textContent = waiting && action !== openList ? 'Loading gallery…' : 'Enter gallery';
+  $('guideIndexAction').textContent = waiting && action === openList ? 'Loading…' : 'Photo index';
+  if (!waiting) action();
+}
+guide.oncancel = e => {
+  e.preventDefault();
+  whenReady(() => guide.close());
+};
 
 function describeControls(touch) {
   $('keyboardGuide').hidden = $('resetGuide').hidden = $('sprintGuide').hidden = $('shortcuts').hidden = touch;
@@ -5193,7 +5219,7 @@ document.addEventListener('webkitfullscreenerror', fallbackScreen);
 $('screenMode').onclick = async () => {
   if (!inFullscreen()) {
     enterScreen();
-    guide.close();
+    whenReady(() => guide.close());
     return;
   }
   try {
@@ -5272,17 +5298,20 @@ $('closeGuide').onclick = () => {
     describeControls(!$('touchGuide').hidden);
     guide.scrollTop = 0;
     $('showControls').focus({preventScroll:true});
-  } else guide.close();
+  } else whenReady(() => guide.close());
 };
 $('done').onclick = (e)=>{
   if (guide.classList.contains('welcome') && (primaryTouch() || e.pointerType === 'touch')) enterScreen();
+  whenReady(enterGallery);
+};
+function enterGallery() {
   if (!guide.classList.contains('welcome') || !motionEnabled() || !render.ready) {
     guide.close();
     return;
   }
   if (!entrance) entrance = { start: 0 };
   schedule();
-};
+}
 guide.onclose = ()=>{
   finishEntrance();
   if (!guide.open) walkControls.append($('pace'));
@@ -5302,25 +5331,18 @@ $('stickSetting').onclick = $('stickToggle').onclick = ()=>{
   joystickEnabled = !joystickEnabled;
   describeControls(true);
 };
-// Choose once per document. Skip the download on direct arrivals until help opens.
+// Reuse the early request. Direct arrivals choose a photo only on opening Help.
 let guidePhoto;
 function prepareGuidePhoto() {
-  const excluded = new Set(window.museumCollection.splashExcluded);
-  const pool = photos.filter(p => !p.offDisplay && !excluded.has(p.id + 1));
-  guidePhoto = pool[Math.floor(Math.random() * pool.length)];
+  guidePhoto = photos[window.museumSplash.photo()];
   const { id, title } = guidePhoto;
   const image = $('guidePrint'), [width, height] = displaySizes[id];
   guide.classList.toggle('widePrint', width > height);
-  image.width = width;
-  image.height = height;
-  image.alt = title;
   $('plateName').textContent = title;
   $('plateRoom').textContent = printCaption(guidePhoto);
 
-  // The wall sheet may still be decoding. Never paint it over a finished print.
-  let sharp = false;
+  // A missing splash export can still use its own tile once the walls arrive.
   function preview() {
-    if (sharp) return;
     const [x,y,w,h] = previews.tiles[id];
     const canvas = document.createElement('canvas');
     canvas.width = w;
@@ -5328,18 +5350,12 @@ function prepareGuidePhoto() {
     canvas.getContext('2d').drawImage(sheet,x,y,w,h,0,0,w,h);
     image.src = canvas.toDataURL();
   }
-  if (sheet.naturalWidth) preview();
-  else sheet.addEventListener('load', preview, {once:true});
-  if (navigator.connection?.saveData) return;
-  MuseumArt.url(id).then(url => {
-    sharp = true;
-    image.onerror = () => {
-      image.onerror = null;
-      sharp = false;
-      if (sheet.naturalWidth) preview();
-    };
-    image.src = url;
-  }).catch(() => { /* keep the same photograph from the wall sheet */ });
+  image.onerror = () => {
+    image.onerror = null;
+    if (sheet.naturalWidth) preview();
+    else sheet.addEventListener('load', preview, {once:true});
+  };
+  if (image.complete && !image.naturalWidth) image.onerror();
 }
 
 // The index only needs small thumbnails. Read the same sheet used on the walls.
@@ -5434,7 +5450,8 @@ function openList() {
   $('indexHeading').focus({preventScroll:true});
   index.scrollTop = 0;
 }
-$('guideIndex').onclick = $('openIndex').onclick = openList;
+$('guideIndex').onclick = () => whenReady(openList);
+$('openIndex').onclick = openList;
 $('exitIndex').onclick = ()=>index.close();
 const pairs = window.createPairShow({
   index, photos, printNotes, thumbnail, showPhoto, stopInput,
@@ -5597,7 +5614,7 @@ function shortcuts(e) {
   if (index.open) return true;
   if (e.key === '?') {
     e.preventDefault();
-    if (guide.open) guide.close();
+    if (guide.open) whenReady(() => guide.close());
     else showGuide();
     return true;
   }
@@ -5691,4 +5708,20 @@ if (arrival || printView || roomView || darkroomView || romeView || pairs.has(pa
   showGuide(true);
 }
 schedule();
-})();
+if (!linked) {
+  await window.museumSplash.loadGallery();
+  startInterior();
+}
+})().catch(error => {
+  console.error(error);
+  const $ = id => document.getElementById(id);
+  const guide = $('guide');
+  guide.classList.add('welcome', 'cover');
+  $('guideTitle').textContent = 'The gallery couldn’t load';
+  $('guideAction').textContent = 'Retry gallery';
+  $('guideIndex').hidden = $('showControls').hidden = true;
+  $('done').onclick = () => location.reload();
+  guide.oncancel = e => e.preventDefault();
+  if (!guide.open) guide.showModal();
+  $('done').focus();
+});

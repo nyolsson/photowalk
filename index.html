@@ -166,7 +166,7 @@
   <dialog id="guide" aria-labelledby="guideTitle">
     <div class="guideSpread">
       <figure id="guidePlate">
-        <img id="guidePrint" alt="" draggable="false">
+        <img id="guidePrint" alt="" draggable="false" fetchpriority="high">
         <figcaption><strong><span id="plateName"></span></strong> <span><span id="plateRoom"></span></span></figcaption>
       </figure>
       <div class="guidePage">
@@ -248,12 +248,12 @@
           </details>
         </div>
         <div class="guideActions">
-          <button id="done"><span id="guideAction">Enter gallery</span>
+          <button id="done"><span id="guideAction" aria-live="polite">Enter gallery</span>
             <svg width="20" height="16" viewBox="0 0 20 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M1 8h17m-7-7 7 7-7 7"/></svg>
           </button>
           <button id="guideIndex" aria-haspopup="dialog" aria-controls="index">
             <svg width="14" height="14" viewBox="0 0 14 14" fill="currentColor" aria-hidden="true"><path d="M0 0h6v6H0zm8 0h6v6H8zM0 8h6v6H0zm8 0h6v6H8z"/></svg>
-            Photo index
+            <span id="guideIndexAction" aria-live="polite">Photo index</span>
           </button>
         </div>
         <div id="welcomeFoot">
@@ -279,32 +279,35 @@
   </div>
 </section>
 
+<script src="gallery/collection.js?v=1f128e45-d937-4e25-a5ad-73f15a60f412&amp;rev=2"></script>
+<script src="gallery/splash.js?v=1"></script>
 <script src="3d/registry.js?v=14"></script>
 <script src="3d/partners.js?v=1"></script>
 <script src="portals/shimmer.js?v=2"></script>
 <script src="portals/walls.js?v=28"></script>
 <script src="portals/visit.js?v=35"></script>
-<script src="gallery/collection.js?v=1f128e45-d937-4e25-a5ad-73f15a60f412&amp;rev=2"></script>
-<script src="gallery/materials.js?v=1f128e45-d937-4e25-a5ad-73f15a60f412&amp;rev=4"></script>
 <script src="gallery/art.js?v=4"></script>
-<script src="gallery/foyer-art.js?v=3"></script>
 <script src="gallery/afterlight.js?v=43"></script>
-<script src="gallery/sails.js?v=4"></script>
-<script src="gallery/light-afterlight.js?v=11"></script>
 <template id="foyerAlbum"><script src="gallery/foyer-photos.js?v=1f128e45-d937-4e25-a5ad-73f15a60f412"></script></template>
-<script src="gallery/foyer-models.js?v=9"></script>
-<script src="gallery/foyer-rf.js?v=4"></script>
-<script src="gallery/foyer-ef.js?v=2"></script>
-<script src="gallery/foyer-r5.js?v=22"></script>
-<script src="gallery/foyer-gl.js?v=20"></script>
+<template id="galleryAssets">
+  <script src="gallery/materials.js?v=1f128e45-d937-4e25-a5ad-73f15a60f412&amp;rev=4"></script>
+  <script src="gallery/foyer-art.js?v=3"></script>
+  <script src="gallery/sails.js?v=4"></script>
+  <script src="gallery/light-afterlight.js?v=11"></script>
+  <script src="gallery/foyer-models.js?v=9"></script>
+  <script src="gallery/foyer-rf.js?v=4"></script>
+  <script src="gallery/foyer-ef.js?v=2"></script>
+  <script src="gallery/foyer-r5.js?v=22"></script>
+  <script src="gallery/foyer-gl.js?v=20"></script>
+  <script src="gallery/afterlight-bloom.js?v=9"></script>
+  <script src="gallery/foyer-blueprint-body.js?v=2"></script>
+  <script src="gallery/foyer-blueprint-lens.js?v=2"></script>
+  <script src="gallery/foyer-optics.js?v=4"></script>
+  <script src="gallery/foyer-blueprint.js?v=7"></script>
+  <script src="gallery/stencils.js?v=9"></script>
+</template>
 <script src="gallery/foyer-inspect.js?v=8"></script>
 <script src="gallery/frames.js?v=2"></script>
-<script src="gallery/afterlight-bloom.js?v=9"></script>
-<script src="gallery/foyer-blueprint-body.js?v=2"></script>
-<script src="gallery/foyer-blueprint-lens.js?v=2"></script>
-<script src="gallery/foyer-optics.js?v=4"></script>
-<script src="gallery/foyer-blueprint.js?v=7"></script>
-<script src="gallery/stencils.js?v=9"></script>
 <script src="gallery/interactive.js?type=4&amp;v=35"></script>
 <script src="portals/activity.js?v=4.9"></script>
 <script src="portals/print-view.js?v=2"></script>
@@ -316,6 +319,6 @@
   <video data-print="67" src="gallery/motion/67-headlights-under-stars.mp4" data-auto="1" data-viewer="1" data-delay="800"></video>
 </template>
 <script src="gallery/living-prints.js?v=1f128e45-d937-4e25-a5ad-73f15a60f412"></script>
-<script src="gallery/museum.js?type=5&amp;v=1f128e45-d937-4e25-a5ad-73f15a60f412&amp;rev=158"></script>
+<script src="gallery/museum.js?type=5&amp;v=1f128e45-d937-4e25-a5ad-73f15a60f412&amp;rev=159"></script>
 </body>
 </html>

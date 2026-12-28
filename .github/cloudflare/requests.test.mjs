@@ -41,7 +41,7 @@ test('search and social bots cannot fetch photos or films, but visitors can', as
   const env = { ASSETS: { fetch: req => req } };
   const policy = await (await worker.fetch(request('/robots.txt', 'Googlebot'))).text();
   for (const path of ['/gallery/materials.js', '/gallery/light-afterlight.js', '/gallery/foyer-photos.js',
-    '/gallery/foyer-art.js', '/gallery/motion/01.mp4', '/3d/pantheon/assets/cars.webp',
+    '/gallery/foyer-art.js', '/gallery/splash/01.avif', '/gallery/motion/01.mp4', '/3d/pantheon/assets/cars.webp',
     '/gallery/prints/01.js', '/3d/parapet/textures.js', '/3d/keyhole/assets/entry.js', '/3d/thumbs/a.webp']) {
     assert.ok(policy.split('\n').some(line => line.startsWith('Disallow: /') && line.length > 11 &&
       new RegExp('^' + line.slice(10).replace('*', '[^/]+')).test(path)));
@@ -164,6 +164,7 @@ test('a burst of print requests leaves navigation, previews and films available'
   assert.equal((await open('/')).status, 200);
   assert.equal((await open('/gallery/collection.js')).status, 200);
   assert.equal((await open('/gallery/motion/01.mp4')).status, 200);
+  assert.equal((await open('/gallery/splash/01.avif')).status, 200);
   assert.equal((await open('/gallery/foyer-photos.js?v=4')).status, 200);
   assert.equal((await open('/gallery/foyer-art.js?v=2')).status, 200);
   assert.equal((await open('/3d/pantheon/assets/print.jpg')).status, 200);

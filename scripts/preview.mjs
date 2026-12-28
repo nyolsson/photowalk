@@ -8,7 +8,7 @@ const host = '127.0.0.1', port = 4350;
 const origin = 'http://' + host + ':' + port;
 const types = {
   '.html':'text/html; charset=utf-8', '.css':'text/css', '.js':'text/javascript', '.mjs':'text/javascript',
-  '.svg':'image/svg+xml', '.webp':'image/webp', '.png':'image/png', '.jpg':'image/jpeg',
+  '.svg':'image/svg+xml', '.webp':'image/webp', '.avif':'image/avif', '.png':'image/png', '.jpg':'image/jpeg',
   '.json':'application/json', '.txt':'text/plain', '.mp4':'video/mp4', '.bin':'application/octet-stream'
 };
 

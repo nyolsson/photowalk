@@ -13,6 +13,8 @@
 
 Studio assigns the next ID, encodes its AVIF, appends the preview tile, updates atlas dimensions and placement, and writes the catalogue and browser files together. Expect a new `gallery/prints/NN.js`, updated `content/catalog.json`, `gallery/collection.js`, `gallery/materials.js`, `gallery/museum.js` and edition references in `index.html`. The first unused ID follows the last catalogue record, regardless of wall order. Keep the old preview rectangles and numbered files intact.
 
+The [publication build](../.github/cloudflare/splash.mjs) generates missing welcome photos from eligible display exports. It preserves the crop and caps the long edge at 1,440 pixels. For a local copy, run `node .github/cloudflare/splash.mjs` from the site root with the Cloudflare build dependencies installed. It keeps existing files. If a display export is revised, refresh its `gallery/splash/NN.avif` too.
+
 Studio saves the short caption on the catalogue print record. Use the place and capture year, with a space between them. Prefer a recognizable location such as Big Sur, McWay Falls or Yosemite. Otherwise use the US state or the city abroad. Leave out missing information. Keep full dates and camera settings in `printNotes`.
 
 ## Take a photograph off display

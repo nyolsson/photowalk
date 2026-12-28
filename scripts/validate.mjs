@@ -138,7 +138,13 @@ export function checkPrint({id,size,tile}, source) {
   const match = source.match(/^window\.MuseumArt\.store\((\d+), "data:image\/avif;base64,([A-Za-z0-9+/]+=*)"\);\s*$/);
   assert(match && Number(match[1]) === id, path + ' — expected MuseumArt.store(' + id + ', …) with an AVIF payload');
   const bytes = Buffer.from(match[2],'base64');
-  assert(bytes.toString('base64') === match[2] && bytes.toString('ascii',4,12) === 'ftypavif', path + ' — invalid AVIF header or base64');
+  assert(bytes.toString('base64') === match[2], path + ' — invalid AVIF base64');
+  checkAVIF(path, bytes, size);
+  assert(Math.abs(size[0]*tile[3]-size[1]*tile[2]) <= Math.max(...size)*2, path + ' — preview aspect ratio differs');
+}
+
+function checkAVIF(path, bytes, size) {
+  assert(bytes.toString('ascii',4,12) === 'ftypavif', path + ' — invalid AVIF header');
   // A truncated file can still have a valid header and display dimensions.
   let media = false;
   for (let start=0; start<bytes.length;) {
@@ -154,7 +160,6 @@ export function checkPrint({id,size,tile}, source) {
     if (bytes.readUInt32BE(i+8) === size[0] && bytes.readUInt32BE(i+12) === size[1]) found = true;
   }
   assert(found, path + ' — AVIF dimensions differ from ' + size.join('×'));
-  assert(Math.abs(size[0]*tile[3]-size[1]*tile[2]) <= Math.max(...size)*2, path + ' — preview aspect ratio differs');
 }
 
 function mapKeys(source, file) {
@@ -262,10 +267,18 @@ export function validate({load=read, binary=path=>readFileSync(join(root,path)),
       const n = Number(path.slice('gallery/prints/'.length,-3));
       assert(path === printPath(n) && catalog.prints[n-1], 'Orphan print: ' + path);
     }
+    // Studio imports may still need the publish step to create their first splash.
+    if (path.startsWith('gallery/splash/')) {
+      const n = Number(path.slice('gallery/splash/'.length,-5));
+      const print = catalog.prints[n-1];
+      assert(print && path === 'gallery/splash/'+String(n).padStart(2,'0')+'.avif', 'Orphan splash: '+path);
+      const scale = Math.min(1, 1440 / Math.max(...print.size));
+      checkAVIF(path, binary(path), print.size.map(d=>Math.round(d*scale)));
+    }
     const folder = path.match(/^3d\/([^/]+)\//)?.[1];
     if (folder && folder !== 'thumbs') assert(catalog.walks.some(w=>w.id===folder),'Unregistered walk folder: '+folder);
   }
-  ordered(pages.get('index.html'),['3d/registry.js','3d/partners.js','portals/walls.js','portals/visit.js','gallery/collection.js','gallery/materials.js','gallery/art.js','gallery/afterlight.js','gallery/light-afterlight.js','gallery/frames.js','gallery/interactive.js','portals/navigation.js','gallery/museum.js'],'index.html');
+  ordered(pages.get('index.html'),['gallery/collection.js','gallery/splash.js','3d/registry.js','3d/partners.js','portals/walls.js','portals/visit.js','gallery/art.js','gallery/afterlight.js','gallery/materials.js','gallery/foyer-art.js','gallery/light-afterlight.js','gallery/frames.js','gallery/interactive.js','portals/navigation.js','gallery/museum.js'],'index.html');
   ordered(pages.get('3d/index.html'),['3d/registry.js'],'3d/index.html');
   for (const p of catalog.prints) {
     expectFile(files,p.asset,catalogPath);

@@ -33,6 +33,41 @@ test('dialogs start on static titles and the welcome shortcut leaves controls to
   assert.equal(clicks,2);
 });
 
+test('an early choice runs once after the first complete frame, including with reduced motion',()=>{
+  const noop=()=>{};
+  for (const choice of ['enter','index','escape']) {
+    const events=[], nodes={}, $=id=>nodes[id]??={};
+    let ready=false;
+    const guide={classList:{contains:()=>true},close:()=>events.push('close')};
+    const render=()=>events.push('frame');
+    render.ready=()=>ready;
+    const {draw,whenReady,openList}=runInNewContext([
+      section('function draw(eyeHeight)', 'window.onresize ='),
+      section('let pendingEntry =', 'function describeControls('),
+      section("$('done').onclick =", 'guide.onclose ='),
+      '({draw,whenReady,openList})'
+    ].join('\n'),{$,guide,render,primaryTouch:()=>false,motionEnabled:()=>false,
+      openList:()=>events.push('index'),photos:[],selectedPhoto:-1,guideView:false,
+      refitPrint:noop,map:noop,updateCaption:noop,living:{update:noop}});
+    $('done').onclick({});
+    assert.equal($('guideAction').textContent,'Loading gallery…');
+    if (choice==='index') {
+      whenReady(openList);
+      assert.equal($('guideIndexAction').textContent,'Loading…');
+      assert.equal($('guideAction').textContent,'Enter gallery');
+    }
+    if (choice==='escape') guide.oncancel({preventDefault:noop});
+    draw();
+    assert.deepEqual(events,['frame']);
+    ready=true;
+    draw();
+    draw();
+    assert.deepEqual(events,['frame','frame',choice==='index'?'index':'close','frame']);
+    assert.equal($('guideAction').textContent,'Enter gallery');
+    assert.equal($('guideIndexAction').textContent,'Photo index');
+  }
+});
+
 // Drive the gallery frame loop and the shared pointer handlers on a clear floor.
 function setup({glide=true,touch=false}={}) {
   const noop=()=>{}, view={style:{},dataset:{},matches:()=>false,setPointerCapture:noop};

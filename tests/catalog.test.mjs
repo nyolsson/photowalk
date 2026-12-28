@@ -87,29 +87,77 @@ test('Studio splash choices round trip by print number and can be cleared withou
   }
 });
 
-test('the welcome image and captions follow the eligible print, even if the wall sheet loads last', async () => {
+test('the welcome photo gets one 1440px request, with the same print and caption in Help', () => {
   const source = read('gallery/museum.js').match(/let guidePhoto;[\s\S]*?(?=\/\/ The index only needs small thumbnails)/)[0];
   const photos = base.prints.map(({title},id) => ({title,id}));
-  for (const [draw, expected] of [[0, 1],[0.99999, photos.length-2]]) {
+  for (const [draw, expected, hash] of [[0, 2, ''],[0.99999, photos.length-2, '#foyer']]) {
+    let load, choices = 0;
     const nodes = {}, config = collectionFor(base), sheet = {addEventListener:(_,fn)=>{load=fn}};
+    config.offDisplay = [2];
     config.splashExcluded = [1,photos.length];
-    let load;
-    runInNewContext(source + '\nprepareGuidePhoto()', {
-      window:{museumCollection:config}, ...config, photos, Math:{floor:Math.floor, random:()=>draw},
-      $:key=>nodes[key]??={}, guide:{classList:{toggle(){}}}, printCaption:p=>'Place '+p.id,
-      navigator:{}, sheet,
-      MuseumArt:{url:id=>Promise.resolve('photo-'+id)},
-      document:{createElement:()=>({getContext:()=>({drawImage(){}}),toDataURL:()=>'preview'})}
-    });
-    await Promise.resolve();
-    sheet.naturalWidth = config.previews.width;
-    load();
-    assert.equal(nodes.guidePrint.src,'photo-'+expected);
+    const $=key=>nodes[key]??={};
+    const context = {
+      window:{museumCollection:config}, ...config, photos, location:{hash}, sheet,
+      Math:Object.assign(Object.create(Math), {random:()=>{choices++;return draw}}),
+      $, guide:{classList:{toggle(){}}}, printCaption:p=>'Place '+p.id,
+      document:{getElementById:$,createElement:()=>({getContext:()=>({drawImage(){}}),toDataURL:()=>'preview'})}
+    };
+    runInNewContext(read('gallery/splash.js'), context);
+    assert.equal(choices,hash ? 0 : 1);
+    runInNewContext(source + '\nprepareGuidePhoto()', context);
+    assert.equal(context.window.museumSplash.photo(),expected);
+    assert.equal(choices,1);
+    assert.equal(nodes.guidePrint.src,'gallery/splash/'+String(expected+1).padStart(2,'0')+'.avif');
+    assert.equal(Math.max(nodes.guidePrint.width,nodes.guidePrint.height),1440);
     assert.equal(nodes.guidePrint.alt,photos[expected].title);
     assert.equal(nodes.plateName.textContent,photos[expected].title);
     assert.equal(nodes.plateRoom.textContent,'Place '+expected);
+    assert.equal(load,undefined,'A working splash never waits on the wall sheet');
+    if (hash) sheet.naturalWidth = config.previews.width;
     nodes.guidePrint.onerror();
+    if (!hash) load();
     assert.equal(nodes.guidePrint.src,'preview');
+  }
+});
+
+test('the gallery starts after the splash has a frame, skips the wait on deep links and survives a stalled image', async () => {
+  for (const mode of ['splash','direct','stalled','failed']) {
+    const frames = [], scripts = [];
+    let timeout;
+    const photo = {decode:()=>mode==='stalled' ? new Promise(()=>{}) : Promise.resolve()};
+    const sources = ['walls.js?v=1','mural.js?v=2'].map(src=>({getAttribute:()=>src}));
+    const assets = {content:{querySelectorAll:()=>sources}};
+    const window = {museumCollection:collectionFor(base)};
+    runInNewContext(read('gallery/splash.js'), {
+      window, location:{hash:mode==='direct' ? '#foyer' : ''},
+      requestAnimationFrame:fn=>frames.push(fn), setTimeout:fn=>{timeout=fn}, clearTimeout:()=>{},
+      document:{getElementById:id=>id==='guidePrint' ? photo : assets, createElement:()=>({}),
+        head:{append:s=>scripts.push(s)}}
+    });
+    const loading = window.museumSplash.loadGallery();
+    if (mode==='direct') {
+      assert.equal(photo.src,undefined);
+      assert.equal(timeout,undefined);
+    } else {
+      await Promise.resolve();
+      assert.equal(scripts.length,0);
+      if (mode==='stalled') timeout();
+      else {
+        frames.shift()();
+        await Promise.resolve();
+        assert.equal(scripts.length,0);
+        frames.shift()();
+      }
+      await Promise.resolve();
+    }
+    assert.deepEqual(scripts.map(s=>[s.src,s.async]),[['walls.js?v=1',false],['mural.js?v=2',false]]);
+    if (mode==='failed') {
+      scripts[0].onerror();
+      await assert.rejects(loading,/walls\.js/);
+    } else {
+      scripts.forEach(s=>s.onload());
+      await loading;
+    }
   }
 });
 

@@ -584,12 +584,14 @@ test('the foyer passage clips both ways and preserves partial views and floor re
   assert(camera(700,330,0,0).visible({...box,x:1600}),'inside passage');
 });
 
-test('the R5 mural loads before the museum starts and the Study album waits for a visible print',()=>{
-  const active=read('index.html').replace(/<template[^>]*>[\s\S]*?<\/template>/g,'');
-  assert.doesNotMatch(active,/foyer-photos\.js/);
-  const scripts=Array.from(active.matchAll(/<script\b[^>]*\bsrc=["']([^"'?]+)/g),m=>m[1]);
+test('the walls and R5 mural load behind the splash and the Study album waits for a visible print',()=>{
+  const html=read('index.html'), active=html.replace(/<template[^>]*>[\s\S]*?<\/template>/g,'');
+  assert.doesNotMatch(active,/foyer-photos\.js|materials\.js|foyer-art\.js|light-afterlight\.js/);
+  const assets=html.match(/<template id="galleryAssets">([\s\S]*?)<\/template>/)[1];
+  assert.doesNotMatch(assets,/foyer-photos\.js/);
+  const scripts=Array.from(assets.matchAll(/<script\b[^>]*\bsrc=["']([^"'?]+)/g),m=>m[1]);
   const materials=scripts.indexOf('gallery/materials.js'), mural=scripts.indexOf('gallery/foyer-art.js');
-  assert(materials>=0 && materials<mural && mural<scripts.indexOf('gallery/museum.js'));
+  assert(materials>=0 && materials<mural && mural<scripts.indexOf('gallery/light-afterlight.js'));
   const galleryMaterials={};
   runInNewContext(read(scripts[mural]),{window:{galleryMaterials}});
   for(const id of ['darkroom','bath']) {

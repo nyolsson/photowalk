@@ -22,7 +22,7 @@ const training = ['GPTBot', 'Google-Extended', 'Applebot-Extended', 'ClaudeBot',
   'Bytespider', 'meta-externalagent', 'cohere-training-data-crawler', 'AI2Bot', 'AI2Bot-Dolma'];
 const trainer = new RegExp('\\b(' + training.join('|') + ')\\b', 'i');
 const automated = /bot|crawler|spider|slurp|facebookexternalhit|preview|scraper|headlesschrome|python-requests|curl\/|wget\//i;
-const photos = ['/gallery/prints/', '/gallery/motion/', ...galleryPhotoPacks,
+const photos = ['/gallery/prints/', '/gallery/splash/', '/gallery/motion/', ...galleryPhotoPacks,
   '/3d/thumbs/', '/3d/*/textures.js', '/3d/*/assets/'];
 const photoPaths = photos.map(path => new RegExp('^' + path.replaceAll('.', '\\.').replace('*', '[^/]+'), 'i'));
 const robots = [

@@ -19,7 +19,9 @@ The registry includes exact titles for compatibility with [print matching](../po
 
 ## What visitors see
 
-On the first opening of the welcome or help dialog, the museum chooses one random print from the numbered collection. The title, room, preview tile, full image and welcome interactions use the same print for the lifetime of the page. The choice stays in memory. Studio’s **Splash photos** panel saves unchecked print numbers in the optional `splashExcluded` array. At least one must remain eligible. Clearing exclusions restores the original catalogue format and new prints join automatically. Standalone foyer frames are outside the collection.
+The welcome screen requests one high-priority AVIF from `gallery/splash/NN.avif` at up to 1,440 pixels on the long edge. [The splash loader](../gallery/splash.js) gives it a frame to paint, then loads the scripts in `#galleryAssets` in the background. A stalled photo gets up to 1.2 seconds before loading proceeds. The same print’s wall tile is a fallback for an unavailable image. Visitors who click early enter the gallery or Index as soon as the first scene is ready. Direct room and print links skip the splash request until Help opens.
+
+The photo, caption and welcome interactions use one random print for the lifetime of the page. Only displayed prints participate. Studio’s **Splash photos** panel saves unchecked print numbers in the optional `splashExcluded` array. At least one must remain eligible. Clearing exclusions restores the original catalogue format and new prints join automatically. Standalone foyer frames are outside the collection.
 
 Visitors arrive in **The Photographer’s Study**, looking down the aisle between two tables toward **Human Geometry**. The welcome screen, `#foyer` and the Study map button share the same view. On narrow phones, turn to either side to see the camera and lenses. The `#darkroom` view looks back from the doorway toward the mural.
 

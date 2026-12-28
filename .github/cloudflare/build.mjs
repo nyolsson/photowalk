@@ -8,6 +8,7 @@ import { checkPhotoPolicy } from './photo-policy.mjs';
 import { walks } from './routes.mjs';
 import { publishPaths, writeSitemap } from './paths.mjs';
 import {packTerrain} from './terrain.mjs';
+import {prepareSplash} from './splash.mjs';
 
 // Keep server modules separate from the public museum files.
 const root = process.cwd();
@@ -15,6 +16,7 @@ const bundle = getWorkerBundleDir(root);
 const mainModule = 'worker.mjs';
 const modules = [mainModule, 'requests.mjs', 'counts.mjs', 'routes.mjs'];
 await packTerrain(join(root, 'public'));
+await prepareSplash(join(root, 'public'));
 await publishPaths(join(root, 'public'));
 await writeSitemap(join(root, 'public'));
 for (const id of Object.keys(walks)) {
