@@ -5363,6 +5363,8 @@ function showGuide(welcome = false, touch = primaryTouch()) {
   describeControls(touch);
   $('moreGuide').open = false;
   guide.classList.toggle('welcome', welcome);
+  if (welcome || location.protocol === 'file:') $('guideIndex').removeAttribute('aria-haspopup');
+  else $('guideIndex').setAttribute('aria-haspopup', 'dialog');
   updateScreenControl();
   $('guideAction').textContent = welcome ? 'Enter gallery' : 'Resume visit';
   $('guidePace').hidden = welcome;
@@ -5570,18 +5572,54 @@ function buildList() {
 }
 
 function openList() {
+  // The welcome and disk versions can open the lightweight page directly,
+  // including while the gallery is still waiting for its first WebGL frame.
+  if (location.protocol === 'file:' || (guide.open && guide.classList.contains('welcome'))) {
+    location.assign(location.protocol === 'file:' ? 'gallery/index.html' : 'gallery/');
+    return;
+  }
   if (guide.open) {
     guide.close();
-    // The welcome button disappears. Give the dialog a visible return target.
     $('openIndex').focus({preventScroll:true});
   }
   stopInput();
-  buildList();
+  // An on-demand frame keeps the current room, position and orientation intact.
+  // The original room-by-room list remains available under All collections.
+  const frame = document.createElement('iframe');
+  frame.title = 'Photograph Index';
+  const detach = () => {
+    frame.remove();
+    index.classList.remove('withDirectory');
+    index.removeEventListener('close', detach);
+    directory = null;
+  };
+  directory = frame.museumDirectory = {
+    activity: window.PortfolioActivity,
+    resume(number, inside) {
+      const print = hangings.find(p => p.id + 1 === number);
+      index.close();
+      view.focus({preventScroll:true});
+      if (!print) return;
+      landAtPrint(print);
+      const walk = inside && walls.byPrint(print.id);
+      if (walk) visit.start(walk);
+    },
+    rooms() {
+      buildList();
+      detach();
+      $('indexHeading').focus({preventScroll:true});
+      index.scrollTop = 0;
+    }
+  };
+  frame.src = 'gallery/';
+  index.addEventListener('close', detach);
+  index.classList.add('withDirectory');
+  index.append(frame);
   index.showModal();
-  $('indexHeading').focus({preventScroll:true});
-  index.scrollTop = 0;
+  frame.focus({preventScroll:true});
 }
-$('guideIndex').onclick = () => whenReady(openList);
+let directory = null;
+$('guideIndex').onclick = openList;
 $('openIndex').onclick = openList;
 $('exitIndex').onclick = ()=>index.close();
 const pairs = window.createPairShow({
@@ -5786,7 +5824,7 @@ window.PortfolioActivity?.museum(() => {
   if (visit.active) return visit.inside ? { walk: visit.print + 1 } : null;
   if (guide.open || entrance) return null;
   if (viewer.open) return { area: 6, read: playing ? 0 : current + 1 };
-  if (index.open) return { area: 5 };
+  if (index.open) return directory?.state?.() || { area: 5 };
   // Area 5 permanently belongs to the Index. Keep the city extension
   // under Human Geometry for existing reports, preserving all walk IDs.
   const room=currentRoom(), area=room===5 ? 2 : room;
@@ -5850,7 +5888,10 @@ if (!linked) {
   guide.classList.add('welcome', 'cover');
   $('guideTitle').textContent = 'The gallery couldn’t load';
   $('guideAction').textContent = 'Retry gallery';
-  $('guideIndex').hidden = $('showControls').hidden = true;
+  $('showControls').hidden = true;
+  $('guideIndex').removeAttribute('aria-haspopup');
+  $('guideIndexAction').textContent = 'Photo index';
+  $('guideIndex').onclick = () => location.assign(location.protocol === 'file:' ? 'gallery/index.html' : 'gallery/');
   $('done').onclick = () => location.reload();
   guide.oncancel = e => e.preventDefault();
   if (!guide.open) guide.showModal();

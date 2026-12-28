@@ -2,7 +2,7 @@
 
 // Keep native menus on links, form fields and navigation controls.
 (() => {
-  const photos = '#big, #guidePrint, #cover, canvas.thumb, canvas#view';
+  const photos = '#big, #guidePrint, #cover, canvas.thumb, canvas#view, img[data-index-print]';
   const notice = document.createElement('div');
   notice.className = 'print-notice';
   notice.setAttribute('role', 'status');

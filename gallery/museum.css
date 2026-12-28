@@ -524,6 +524,9 @@ dialog::backdrop {
 #index {
   overflow: auto;
 }
+#index.withDirectory { overflow: hidden; background: #111214; }
+#index.withDirectory > :not(iframe) { display: none; }
+#index.withDirectory > iframe { width: 100%; height: 100%; display: block; border: 0; }
 .indexBar {
   background: #2b2d30f5;
   position: sticky;
