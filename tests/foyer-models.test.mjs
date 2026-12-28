@@ -507,15 +507,19 @@ test('the 24 mm section shows 21 elements in 15 groups and one straight optical 
 
 test('the foyer landing picks each model and its tabletop placard, leaving the aisle clear',()=>{
   for (const [innerWidth,innerHeight] of [[1280,720],[390,844]]) {
-    const {foyer,x,z,eye,normalLens,rayAt,pickGear} = runInNewContext([
+    const {foyer,x,z,eye,focalLength,rayAt,pickGear,look} = runInNewContext([
       plan,section('const blockers =','function pickPhoto('),
       section('function mapRoom(', 'function roomStart('),
       section('function pickGear(', 'function inspectGear('),
       'let x,z,yaw,pitch,selectedPhoto; function stopInput(){} function schedule(){}',
-      'mapRoom(3); ({foyer,x,z,eye,normalLens,rayAt,pickGear})'
+      'mapRoom(3); ({foyer,x,z,eye,focalLength,rayAt,pickGear,look:X=>{yaw=X;}})'
     ].join('\n'),{innerWidth,innerHeight});
     function pick(X,Y,Z) {
-      const f=normalLens()/(z-Z), u=innerWidth/2+(X-x)*f, v=innerHeight/2+(eye-Y)*f;
+      // Portrait visitors turn to look at either side. Both displays fit in landscape.
+      const portrait=innerWidth<innerHeight;
+      if(portrait) look(Math.atan2(X-x,z-Z));
+      const f=focalLength()/(portrait?Math.hypot(X-x,z-Z):z-Z);
+      const u=innerWidth/2+(portrait?0:(X-x)*f), v=innerHeight/2+(eye-Y)*f;
       assert(u>=0 && u<innerWidth && v>=0 && v<innerHeight,'Off-screen target at '+innerWidth);
       return pickGear(rayAt(u,v));
     }
@@ -523,25 +527,25 @@ test('the foyer landing picks each model and its tabletop placard, leaving the a
     for (const d of foyer.displays) {
       assert.equal(pick(d.x,d.top+d.height*d.scale/2,d.z),d,d.name+' at '+innerWidth);
       assert.equal(pick(d.sign.x,d.top+foyer.placard.base,d.sign.z),d,d.name+' placard at '+innerWidth);
-      assert.equal(pick(d.x,d.top-14,d.z+d.rz+.5),null);
     }
   }
 });
 
-test('both sides of the worktable open the right object and the side walls do not',()=>{
-  const {foyer,x,eye,pickGear}=runInNewContext([
+test('each wall display opens from the aisle and the oak lip stays clear',()=>{
+  const {foyer,eye,pickGear}=runInNewContext([
     plan,section('const blockers =','function pickPhoto('),
     section('function pickGear(', 'function inspectGear('),
-    'const x=left; let z; ({foyer,x,eye,pickGear:(from,ray)=>{z=from;return pickGear(ray);}})'
+    'let x,z; ({foyer,eye,pickGear:(X,Z,ray)=>{x=X;z=Z;return pickGear(ray);}})'
   ].join('\n'));
-  for (const side of [-1,1]) {
-    const from=foyer.table.z+side*780;
-    assert.equal(pickGear(from,{dx:side*1200,dy:60,dz:0}),null);
-    for(const d of foyer.displays){
-      const aim=(y,z)=>pickGear(from,{dx:d.x-x,dy:y-eye,dz:z-from});
-      assert.equal(aim(d.top+d.height*d.scale/2,d.z),d);
-      assert.equal(aim(d.top-16,d.z+side*d.rz),null);
-      if (side>0) assert.equal(pickGear(from,{dx:d.sign.x-x,dy:d.top+foyer.placard.base-eye,dz:d.sign.z-from}),d);
+  for(const d of foyer.displays){
+    const t=d.table, front=t.x+t.side*t.rx, x=front+t.side*140;
+    for(const offset of [-46,0,46]){
+      const z=d.z+offset;
+      const aim=(X,Y,Z)=>pickGear(x,z,{dx:X-x,dy:Y-eye,dz:Z-z});
+      assert.equal(aim(d.x,d.top+d.height*d.scale/2,d.z),d);
+      assert.equal(aim(d.sign.x,d.top+foyer.placard.base,d.sign.z),d);
+      assert.equal(aim(front,d.top-4,d.z),null);
+      assert.equal(aim(d.x,eye+60,d.z),null);
     }
   }
 });

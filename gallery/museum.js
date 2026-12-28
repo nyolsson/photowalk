@@ -23,7 +23,11 @@ const foyer = {
     fadeStart:1864.454,fadeEnd:1383.903,fade:.89},
   plaque: {x:left-790, y:365, z:depth-12, w:336, h:144},
   fold: {foot:376, outer:515, height:765, lip:entry+122, deep:entry-54},
-  table: {x:left,z:entry+1230,rx:530,rz:96,top:184,pitch:256,leg:418},
+  // Face into the room. Bixby is on the west wall, Half Dome on the east.
+  tables: [
+    {x:110,z:entry+1160,side:1,rx:90,rz:118,top:184,leg:82},
+    {x:2*left-110,z:entry+1160,side:-1,rx:90,rz:270,top:184,leg:230}
+  ],
   placard: {width:132, base:2.3, bevel:.22, radius:1.95, depthScale:1.4},
   displays: [
     {name:'Canon EOS R5', model:'r5', angle:-.32, height:97.5, print:66,
@@ -41,16 +45,18 @@ const foyer = {
   ]
 };
 for (const [i,d] of foyer.displays.entries()) {
-  const {x,z,top,pitch,rz}=foyer.table;
-  const station=x+pitch*(i-1.5);
+  const table=foyer.tables[i===0?0:1], {x,z,top,side}=table;
+  const station=i===0?z:z+(i-2)*176;
   // Shorten the glass when the fact fits a single line. All front edges align.
   const {width,bevel}=foyer.placard;
   const tileHeight=d.fact.length===1?175:200;
   // At the nearest standing position the sightline is about 42° down. Lengthen the flat
   // face in depth so the type reads at its designed proportions from there.
   const run=(width-2*bevel)*tileHeight/495*foyer.placard.depthScale+2*bevel;
-  const sign={x:station+54,z:z+68-run/2,run,tileHeight};
-  Object.assign(d,{x:station-72,sign,z,top,rx:d.model==='r5'?51:38,rz,scale:.64});
+  const sign={x:x+side*(72-run/2),z:station,run,tileHeight};
+  const radius=i===0?51:d.model==='rf70'?30:38;
+  Object.assign(d,{table,x:x-side*42,sign,z:station,top,rx:i===0?36:radius,rz:radius,
+    angle:d.angle+side*Math.PI/2,scale:.64});
 }
 const rooms = ['Land and Tide','In Passing','Human Geometry'].map((name,row)=>({
   name, front: finishKit.paints[row], span: row === 1 ? middleWidth : width
@@ -387,6 +393,12 @@ function darkroomDistance() {
 let walkOverview = false, galleryZoom = 1;
 function focalLength() {
   let lens = normalLens();
+  // Let the two consoles frame the doorway on wide screens. Ease back to
+  // the walking lens as the visitor approaches either display.
+  if (z>end-970 && x<2*left && innerWidth>=innerHeight) {
+    const d=Math.min(1,Math.max(0,(end-z-160)/810,(Math.abs(x-left)-360)/580));
+    lens-=Math.max(0,lens-innerWidth*.38)*(1-d*d*(3-2*d));
+  }
   // Open the portrait lens just enough to see the two side aisles at
   // the gold threshold, then ease back into the ordinary walking lens.
   if (walkOverview) {
@@ -438,9 +450,10 @@ function displayParts(d,hit,includeTable=false) {
   const body=d.model==='r5';
   hit(d.top,d.top+d.height*d.scale,(body?69:44)*d.scale,45*d.scale,d.angle,!body);
   const {width,base}=foyer.placard, {sign}=d;
-  hit(d.top,d.top+base,width/2,sign.run/2,0,false,sign.x,sign.z);
-  if (includeTable && d===foyer.displays[0])
-    hit(d.top-32,d.top,foyer.table.rx,d.rz,0,false,foyer.table.x);
+  hit(d.top,d.top+base,sign.run/2,width/2,0,false,sign.x,sign.z);
+  const t=d.table;
+  if (includeTable && d.z===t.z)
+    hit(d.top-16,d.top,t.rx,t.rz,0,false,t.x,t.z);
 }
 
 // Only overlays across the doorway need these extra shadows. Cache them
@@ -450,14 +463,14 @@ function foyerOverlayShadows() {
   if (jambView.overlays) return jambView.overlays;
   const shadows=doorway.slice();
   for (const d of foyer.displays) {
-    if (z<=d.z-d.rz) continue;
+    if (z<=d.table.z-d.table.rz) continue;
     displayParts(d,(lo,hi,rx,rz,angle,round,cx=d.x,cz=d.z)=>{
       const s=Math.sin(angle),c=Math.cos(angle);
       const ring=round ? Array.from({length:16},(_,i)=>
         [rx*Math.cos(i*Math.PI/8),rx*Math.sin(i*Math.PI/8)]) :
         [[-rx,-rz],[rx,-rz],[rx,rz],[-rx,rz]];
       const corners=ring.map(([u,v])=>[cx-x+c*u+s*v,cz-z-s*u+c*v]);
-      const planes=[[0,0,-1,z-d.z+d.rz]];
+      const planes=[[0,0,-1,z-d.table.z+d.table.rz]];
       // Trace the bottom edges of the near faces, the top edges on
       // the far side, and the vertical edge wherever they switch.
       const near=corners.map(([a,b],i)=>{
@@ -962,9 +975,8 @@ function refitRoom() {
 }
 function frameRoom(room,east,farRight) {
   x = east && room !== 3 ? right : left;
-  // Allow for the narrower field of view on portrait phones. Step back
-  // enough to include the full worktable without changing the lens.
-  z = room === 3 ? end - (normalLens() > innerWidth*.8 ? 118 : 470)
+  // Look down the open aisle, with both wall displays in the wide view.
+  z = room === 3 ? end - (normalLens() > innerWidth*.8 ? 118 : 158)
                  : room * (run + thick) + run - 540;
   // Each map destination sets its own heading and keeps the horizon level.
   yaw = pitch = 0;
@@ -1886,18 +1898,18 @@ function architecture() {
   for (const d of foyer.displays) {
     // The glass is parallel to the oak. Only the narrow metal rim is bevelled.
     const {width:w,base,bevel,radius}=foyer.placard;
-    const {x:X,z:Z,run,tileHeight}=d.sign, y=d.top+base;
+    const {x:X,z:Z,run,tileHeight}=d.sign, y=d.top+base, {side}=d.table;
     // Follow the same rounded outline through the graphite foot, seam and metal lip.
     const rz=radius*foyer.placard.depthScale;
     const outline=[];
     for (const [i,[sx,sz]] of [[-1,-1],[-1,1],[1,1],[1,-1]].entries()) {
       for (let k=0;k<=5;k++) {
         const a=(3-i-k/5)*Math.PI/2;
-        outline.push([X+sx*(w/2-radius),Z+sz*(run/2-rz),Math.cos(a),Math.sin(a)]);
+        outline.push([sx*(w/2-radius),sz*(run/2-rz),Math.cos(a),Math.sin(a)]);
       }
     }
     const ring=(drop,inset)=>outline.map(([x,z,nx,nz])=>
-      [x+nx*(radius-inset),y-drop,z+nz*(rz-inset)]);
+      [X+side*(z+nz*(rz-inset)),y-drop,Z-side*(x+nx*(radius-inset))]);
     let lower=ring(base,.32);
     function band(drop,inset,color) {
       const upper=ring(drop,inset);
@@ -1914,7 +1926,7 @@ function architecture() {
     band(.51,.12,'#444a4b');
     band(bevel,0,'#090b0c');
     band(0,bevel,'#899291');
-    const glass=flat([X,y,Z],w-2*bevel,run-2*bevel,true,'#ffffff',11);
+    const glass=quad([X,y,Z],[0,0,-side*(w-2*bevel)],[side*(run-2*bevel),0,0],'#ffffff',11);
     glass.text={gear:d.name,kind:d.kind,year:d.year,fact:d.fact,tileHeight};
   }
   // A pair of aligned passages cuts through each low partition. Partitions
@@ -2576,6 +2588,15 @@ float keyholeGap(bool floorLevel){
  float slab=boxDistance(centre,vec2(${interactive.wall.rx}.,${interactive.wall.rz}.));
  return min(min(gap,slab),length(max(jamb,0.)))-1.;
 }
+// Follow the long axis of each piece. Quarter-sawn oak has a slight
+// wandering grain and much finer pores that soften with distance.
+vec3 studyOak(vec2 board){
+ vec3 figure=texture(carving,vec3(board*vec2(.00021,.0019),.46)).rgb-.5;
+ board.y+=2.4*figure.x+.68*sin(.021*board.x+board.y*.085);
+ float fibre=texture(carving,vec3(board*vec2(.00076,.012),.17)).g-.5;
+ float pore=texture(plaster,board*vec2(.00059,.009)).r-.5;
+ return C*(1.+.13*figure.y+.16*fibre+.82*pore);
+}
 vec3 foyerLight(vec3 n,vec2 plan) {
  float u=abs(P.x-1200.), d=P.z-${foyer.front}.;
  float y=P.y, h=${foyer.height}.-y;
@@ -2609,6 +2630,17 @@ vec3 foyerLight(vec3 n,vec2 plan) {
    light=vec3(.42,.40,.38)+vec3(1.,.95,.88)*.82*beam;
    light+=studyBounce(u);
    light*=.56+.44*smoothstep(0.,150.,min(d,2440.-d));
+   // The spot from the aisle reaches the wall just below the back
+   // edge of the top. Keep a softer loss of light behind each trestle.
+   ${foyer.tables.map(t=>`if(n.x*${t.side}.>0.){
+     float along=abs(P.z-${t.z}.);
+     float endGap=along-${t.rz}.;
+     float height=y-${t.top}.;
+     float slab=max(endGap-6.,height+25.);
+     float post=max(abs(along-${t.leg}.)-11.,height+16.);
+     light*=(.66+.34*smoothstep(-20.,36.,slab))*(.82+.18*smoothstep(0.,56.,post));
+     light*=.87+.13*smoothstep(0.,45.,length(vec2(max(0.,endGap),height+6.)));
+   }`).join('\n')}
  }else{
    light=vec3(.44,.46,.51);
  }
@@ -2675,10 +2707,17 @@ vec3 foyerStone(vec3 base,float theta,float relief,float seam){
  float light=.36+.56*aisle+.21*path+.47*spill+.25*back;
  float edge=min(min(1200.-u,2440.-p.y),p.y>0.?length(max(vec2(0.),vec2(${foyer.fold.foot}.-u,p.y))):420.-u);
  vec3 col=base*(vec3(1.,.96,.94)*light+studyBounce(u))*(.45+.55*smoothstep(-2.,112.,edge));
- vec2 local=P.xz-vec2(1200.,${foyer.table.z}.);
- float under=boxDistance(local,vec2(${foyer.table.rx}.,${foyer.table.rz}.));
- float feet=boxDistance(vec2(abs(local.x)-${foyer.table.leg}.,local.y),vec2(22.,87.));
- float occlusion=(.62+.38*smoothstep(-40.,125.,under))*(.26+.74*smoothstep(0.,48.,feet));
+ float occlusion=1.;
+ ${foyer.tables.map(t=>`if(abs(P.x-${t.x}.)<${t.rx+96}.){
+   vec2 local=P.xz-vec2(${t.x}.,${t.z}.);
+   float under=boxDistance(local,vec2(${t.rx}.,${t.rz}.));
+   float feet=boxDistance(vec2(local.x,abs(local.y)-${t.leg}.),vec2(70.,10.));
+   // Project the top away from the track, with a narrow contact core
+   // at the shoes and a much broader shadow beneath the oak.
+   float shade=boxDistance(local+vec2(${t.side*126}.,0.),vec2(${t.rx*1.25},${t.rz+30}.));
+   occlusion=(.61+.39*smoothstep(-45.,95.,under))*(.72+.28*smoothstep(-24.,54.,shade))
+            *(.22+.39*smoothstep(-1.,8.,feet)+.39*smoothstep(0.,53.,feet));
+ }`).join('\n')}
  float fresnel=pow(1.-theta,3.);
  vec3 reflected=stoneReflection(relief*vec2(.018,.036),3.33+relief*6.-.65*fresnel,theta);
  float gloss=(.04+.075*fresnel)*max(0.,1.-.76*seam-relief);
@@ -3130,7 +3169,7 @@ void main(){
   outputColor=vec4(mix(mount,image,smoothstep(21.-aa,21.+aa,d)),afterDark?0.:1.);
   return;
  }else if(type==11){
-  // Preserve the glass labels on the Study worktable.
+  // Preserve the glass labels on the Study tables.
   if(abs(N.y)>.5){outputColor=texture(lettering,UV);return;}
   vec3 wash=LM.x<0. ? vec3(.91) : texture(lightmap,LM).rgb*(255./150.);
   vec4 t=paintedLetters(lettering,UV,wash,M.y< -1.5 ? .98 : .84);
@@ -3160,7 +3199,7 @@ void main(){
   vec3 paint=C;
   if(abs(normal.x)>.9 && abs(P.x-1200.)>1100.){
     // Paint directly on the Study plaster, under the same lamps and grain.
-    // Both drawings read left to right as seen from the worktable.
+    // Both drawings read left to right from the aisle.
     float d=P.z-${foyer.front}.;
     vec2 p=vec2((P.x>1200.?d:2440.-d)-270.,684.-P.y);
     vec2 texel=vec2(112.,864.)+clamp(p,vec2(0.),vec2(1824.,512.));
@@ -3178,25 +3217,28 @@ void main(){
     wash=(.70+.40*light)*(.91+.09*normal.z)*(.68+.32*smoothstep(0.,90.,P.y));
   }
   col=C*(wash+fibre*.77+mist*.38);
+ }else if(type==19){
+   col=studyOak(M.w>M.z?plan.yx:plan)*(.96+.16*normal.y+.09*abs(normal.x));
+   // Recessed trestles lose light under the slab and at the bronze shoe.
+   if(M.y>0.)col*=(.61+.39*smoothstep(0.,48.,M.y-P.y))*(.63+.37*smoothstep(9.,64.,P.y));
  }else if(type==9){
-   // One continuous oak surface. Light each object and ground the lenses
-   // on round caps and the camera on its flat chassis and grip.
-   col=material(25);
-   // Fine longitudinal oak fibres fade into the broad grain from across the room.
-   vec2 board=P.xz*vec2(.00027,.012);
-   board.y+=.006*sin(9.*board.x+board.y);
-   float fibre=texture(plaster,board).r-.5;
-   col*=vec3(.98,1.015,1.055)*(1.+1.45*fibre);
-   float beam=0., gap=1000.;
+   col=studyOak(P.zx)*vec3(1.08,1.08,1.14);
+   col+=vec3(.09,.078,.064)*pow(1.-theta,3.);
+   float beam=0., gap=1000., castGap=1000.;
    ${foyer.displays.map(d=>`{
      vec2 p=P.xz-vec2(${d.x}.,${d.z}.);
      beam+=poolAt(p/vec2(140.,115.));
-     vec2 stand=P.xz-vec2(${d.sign.x}.,${d.sign.z.toFixed(3)});
+     // The beam crosses the oak from the aisle. Project toward the wall
+     // and soften the cast separately from the base touching the wood.
+     vec2 qShadow=vec2(p.x*${d.table.side}.,p.y);
+     qShadow.x+=clamp(-qShadow.x,0.,${(.75*d.scale*d.height).toFixed(2)});
+     castGap=min(castGap,${d.model==='r5'?'boxDistance(qShadow,vec2(18.,36.))-4.':'length(qShadow)-'+(.58*d.rz).toFixed(2)});
+     vec2 stand=vec2(${d.sign.z}.-P.z,P.x-${d.sign.x.toFixed(3)})*${d.table.side}.;
      vec2 halfSize=vec2(${foyer.placard.width/2}.,${(d.sign.run/2).toFixed(3)});
      float radius=${foyer.placard.radius};
      float lip=boxDistance(stand,halfSize-radius)-radius;
-     // A tight contact shadow with softer falloff towards the front of the table.
-     float shade=boxDistance(stand-vec2(.4,1.6),halfSize-radius)-radius;
+     // Keep the glass's cast on the same side as the instrument's.
+     float shade=boxDistance(stand+vec2(.2,1.6),halfSize-radius)-radius;
      col*=(.46+.54*smoothstep(-.5,2.1,lip))*(.54+.46*smoothstep(-2.,9.,shade));
      ${d.model==='r5'?`float a=${d.angle};
      vec2 q=mat2(cos(a),sin(a),-sin(a),cos(a))*p/${d.scale};
@@ -3204,6 +3246,7 @@ void main(){
      `gap=min(gap,length(p)-${(d.model==='ef'?27:31)*d.scale});`}
    }`).join('\n')}
    col*=(.62+.32*beam)*(.27+.43*smoothstep(-1.,5.,gap)+.3*smoothstep(0.,16.,gap));
+   col*=.72+.28*smoothstep(-9.,14.,castGap);
  }else if(type==17){
   // Plaster lit by the open roof. Shade the junction with the stone skirting.
   float y=UV.y;
@@ -4621,7 +4664,7 @@ function makeInterior() {
   const exhibits=()=>gear??=window.createFoyerGear(gl,program,texture,schedule);
   // Include raised lettering and switches, but not the much wider plinths.
   const gearBounds=foyer.displays.map(d=>{
-    const [rx,rz]=d.model==='r5'?[51,32]:d.model==='rf70'?[30,30]:[38,38];
+    const {rx,rz}=d;
     return {display:d,x:d.x,z:d.z,y:d.top+d.height*d.scale/2,rx,rz,ry:d.height*d.scale/2+1};
   });
   let polished = false, waveTimer = 0, hourTimer = 0;
@@ -5266,7 +5309,7 @@ function stepEntrance(now) {
   const remaining = t < .9 ? 1 - t * t / .9 : 10 * (1 - t) ** 2;
   x = entrance.endX - 360 * remaining;
   entrance.zoom = 1 - .19 * remaining;
-  // The opening view takes in the ceiling before settling on the worktable.
+  // The opening view takes in the ceiling before settling on the aisle.
   const reveal = Math.min(1, Math.max(0, (innerWidth / innerHeight - .84) / .78));
   const pan = Math.min(1, Math.max(0, (t - .28) / .72));
   pitch = entrance.endPitch + .34 * reveal * (1 - pan*pan*(3-2*pan));
@@ -5676,7 +5719,7 @@ window.PortfolioActivity?.museum(() => {
 });
 
 // A walk returns to its print. The foyer has an overview from the map
-// landing and a view across the table toward the R5 darkroom print.
+// landing and a reverse view toward the R5 darkroom print.
 const entryParams = new URLSearchParams(location.hash.slice(1));
 const arrival = walls.bySlug(entryParams.get('walk'));
 const pairPlace = entryParams.get('pair');

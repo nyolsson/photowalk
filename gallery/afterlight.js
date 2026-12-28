@@ -48,7 +48,7 @@ window.buildAfterlight = function (api) {
   }
   function foyer() {
     room(3);
-    const {left:x,end,foyer:{front:z,height:H,fold,table,displays},salon,
+    const {left:x,end,foyer:{front:z,height:H,fold,tables,displays},salon,
       face,flat,east,south,north,lamp}=api;
     const depth=end-z, mid=(end+z)/2, w=2*x;
     const coal='#242122', iron='#211e20', paper='#fff8e7';
@@ -130,21 +130,37 @@ window.buildAfterlight = function (api) {
       }
     }
 
-    // One oak worktable with two slab trestles. Either long side can be
-    // approached, with a continuous route around both ends of the table.
-    const {x:X,z:Z,rx,rz,top,leg}=table;
-    obstacle(X,Z,rx,rz);
-    for (const s of [-1,1]) {
-      block([X+s*leg,5,Z],44,10,174,iron);
-      block([X+s*leg,top/2-12,Z],36,top-44,158,'#805d42',25);
-      block([X+s*leg,top-33,Z],48,6,172,'#483628',25);
+    // Matching oak consoles, each with recessed bronze shoes and a shadow
+    // gap under the slab. Keep the entire centre line open to the door.
+    for (const {x:X,z:Z,rx,rz,top,leg} of tables) {
+      obstacle(X,Z,rx,rz);
+      for (const s of [-1,1]) {
+        const station=Z+s*leg;
+        block([X,4,station],140,8,20,iron);
+        block([X,9,station],142,2,21,bronze,27);
+        block([X,(top-6)/2,station],146,top-26,22,'#926b4c',19,0,south,top-16);
+        block([X,top-14,station],150,4,25,iron);
+      }
+      block([X,top-32,Z],14,32,2*leg-22,'#513b2c',19);
+      block([X,top-10,Z],2*rx-8,4,2*rz-8,'#392d25',19);
+      // A chamfer under the oak catches a sliver of reflected light.
+      // Leave the top open for a single surface under the instruments.
+      const ring=(y,k)=>[[-1,-1],[1,-1],[1,1],[-1,1]].map(([i,j])=>
+        [X+i*(rx-k),y,Z+j*(rz-k)]);
+      const rim=ring(top-5,0), inset=ring(top-8,3);
+      for (const s of [-1,1]) {
+        face([X+s*rx,top-2.5,Z],scale(east,s),2*rz,5,'#a37953',19);
+        face([X,top-2.5,Z+s*rz],scale(south,s),2*rx,5,'#926a49',19);
+      }
+      for (let i=0;i<4;i++) {
+        const j=(i+1)%4;
+        four(rim[i],rim[j],inset[j],inset[i],'#916949',19);
+      }
+      flat([X,top-8,Z],2*rx-6,2*rz-6,false,'#684c38',19);
+      flat([X,top,Z],2*rx,2*rz,true,'#ac8058',9);
     }
-    block([X,51,Z],2*leg,29,24,'#71513a',25);
-    block([X,top-18,Z],2*rx,28,2*rz,'#43342a',25);
-    block([X,top-2,Z],2*rx,4,2*rz,'#926b48',25);
-    flat([X,top+.1,Z],2*rx,2*rz,true,'#ac8058',9);
-    block([X,H-6,Z+315],2*rx-70,12,18,iron);
-    for (const d of displays) lamp([d.x,top,d.z],south,315,H);
+    // Aim from the middle slot of each track, including the shorter west display.
+    for (const d of displays) lamp([d.x,d.top,d.z],scale(east,d.table.side),abs(x-d.x)-580,H);
   }
 
   function geometry() {

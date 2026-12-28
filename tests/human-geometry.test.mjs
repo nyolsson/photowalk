@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { runInNewContext } from 'node:vm';
-import { read } from '../scripts/catalog.mjs';
+import { readExhibition as read } from './exhibition.mjs';
 
 const museum=read('gallery/museum.js');
 function section(start,end){

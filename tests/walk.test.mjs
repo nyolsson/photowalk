@@ -12,7 +12,7 @@ import { inventory, validate } from '../scripts/validate.mjs';
 const base = JSON.parse(read(catalogPath));
 // Live Photos already have a video action and cannot host a second experience.
 const films = new Set([...read('index.html').matchAll(/<video\b[^>]*\bdata-print\s*=\s*["'](\d+)["']/g)].map(m => Number(m[1])));
-const photo = base.prints.find(p => !films.has(p.id) && !base.walks.some(w => w.print === p.id));
+const photo = base.prints.find(p => !base.offDisplay?.includes(p.id) && !films.has(p.id) && !base.walks.some(w => w.print === p.id));
 const thumb = readFileSync(join(root,'3d/thumbs/'+base.walks[0].id+'.webp'));
 const input = {print:photo.id,id:'fixture-new-walk',thumb};
 
@@ -37,7 +37,7 @@ test('the starter adds a doorway without changing the number of prints or the ro
     binary:file => output[file] ?? readFileSync(join(root,file))
   });
   assert.equal(result.walks,base.walks.length+1);
-  assert.equal(result.slides,base.prints.length);
+  assert.equal(result.slides,base.walls.flatMap(w=>w.ids).length);
   assert(result.warnings.some(s => s.includes(input.id) && s.includes('demonstration')));
 });
 

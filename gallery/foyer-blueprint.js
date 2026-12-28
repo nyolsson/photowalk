@@ -14,7 +14,7 @@ window.drawFoyerBlueprint = function(c, lettering) {
   line('The Photographer’s Study',1552,1544,74,550,910);
 
   // The small graphite panel beside the entrance.
-  line('At the worktable',536,1542,84,550,935);
+  line('Camera and lenses',536,1542,84,550,935);
   line('Select the camera or a lens',536,1660,61,420,935);
   line('to see it up close.',536,1736,61,420,935);
   c.restore();

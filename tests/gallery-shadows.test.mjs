@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { runInNewContext } from 'node:vm';
 import { catalogPath, collectionFor, renderWalls } from '../scripts/catalog-core.mjs';
 import { read } from '../scripts/catalog.mjs';
+import { exhibition } from './exhibition.mjs';
 
 const museum = read('gallery/museum.js');
 const footprints = read('gallery/light-afterlight.js').split('window.galleryMaterials')[0];
@@ -39,11 +40,11 @@ function gallery(addPanels = false, catalog = JSON.parse(read(catalogPath))) {
     'window.createExhibitWalls({photos});',
     section('const primaryTouch =', '\n'),
     section('function clearSegment(', '// Most clicks'),
-    section('function normalLens()', 'let walkOverview'),
+    section('function normalLens()', 'function rayAt('),
     section('function mapRoom(', 'function roomStart('),
-    'let galleryZoom,walkOverview,selectedPhoto; function stopInput(){} function schedule(){}',
+    'let selectedPhoto; function stopInput(){} function schedule(){}',
     'let innerWidth,innerHeight;',
-    'function landing(room,w=1280,h=720){innerWidth=w;innerHeight=h;mapRoom(room,false);return {x,z,f:normalLens()};}',
+    'function landing(room,w=1280,h=720){innerWidth=w;innerHeight=h;mapRoom(room,false);return {x,z,f:focalLength()};}',
     'function muralView(w,h){innerWidth=w;innerHeight=h;return {eye,d:darkroomDistance(),f:normalLens()};}',
     section('function architecture()', 'function createProgram('),
     section('const atlasWidth = 2048, atlasHeight','function sculptureGeometry('),
@@ -194,7 +195,7 @@ test('The Keyhole has open approaches on both sides and no path behind the centr
   }
 });
 
-test('the study has two clear approaches to Human Geometry around a single worktable',()=>{
+test('the Study has a straight aisle between the camera under Bixby and the lenses under Half Dome',()=>{
   const {model,foyer,landing,clear,clearSegment,left,depth} = gallery();
   const galleryLabels = model.faces.filter(q=>q.text?.gear);
   const start = landing(3), hall = landing(2);
@@ -203,36 +204,42 @@ test('the study has two clear approaches to Human Geometry around a single workt
   assert(clearSegment(doorway,{x:left,z:hall.z}),'west aisle stays open');
   assert(clearSegment(doorway,hall),'unobstructed turn toward Split Decision');
   assert(start.z>foyer.front && hall.z<foyer.front);
-  const {table}=foyer;
-  assert(!clearSegment(start,hall),'the table interrupts the direct path');
-  assert(table.z-table.rz-foyer.fold.lip>800,'clear landing at the entrance');
-  for(const side of [-1,1]){
-    const x=table.x+side*(table.rx+200);
-    const path=[start,{x,z:start.z},{x,z:table.z-450},{x:start.x,z:table.z-450},doorway,hall];
-    for(let i=1;i<path.length;i++) assert(clearSegment(path[i-1],path[i]),'open side aisle '+side);
+  assert(clearSegment(start,doorway),'no furniture between the landing and doorway');
+  for(const offset of [-240,0,240]){
+    const x=left+offset;
+    assert(clearSegment({x,z:start.z},{x,z:depth-200}),'walk directly into Human Geometry');
   }
-
-  // At both breakpoints every deck centre and the full nameplate must be visible.
+  const [camera,lenses]=foyer.tables;
+  assert(camera.x-camera.rx<30 && lenses.x+lenses.rx>2*left-30);
+  assert(camera.rz<lenses.rz && lenses.rz<300);
+  assert.deepEqual(Array.from(foyer.displays,d=>d.table===camera),[true,false,false,false]);
+  // The wide view includes the displays. In portrait the door fills the view.
   for (const [width,height] of [[1280,720],[390,844]]) {
     const eye = landing(3,width,height);
     assert(clear(eye.x,eye.z));
     for (const d of foyer.displays) {
-      const plaque = galleryLabels.find(q=>q.text.gear===d.name && q.c[2]>d.z);
+      const plaque = galleryLabels.find(q=>q.text.gear===d.name);
       assert(plaque);
-      const edge = Math.abs(plaque.c[0]-eye.x)+plaque.r[0]/2;
-      assert(edge*eye.f/(eye.z-plaque.c[2])<width/2,d.name+' at '+width);
+      const edge = Math.abs(plaque.c[0]-eye.x)+Math.abs(plaque.d[0])/2;
+      if(width>=height)assert(edge*eye.f/(eye.z-plaque.c[2]-Math.abs(plaque.r[2])/2)<width/2,d.name+' at '+width);
     }
   }
   assert.equal(foyer.displays.length,4);
   assert.equal(new Set(foyer.displays.map(d=>d.name)).size,4);
   const tops=model.faces.filter(q=>q.roomId===3 && q.type===9);
-  assert.equal(tops.length,1);
-  assert.deepEqual([...tops[0].c],[table.x,table.top+.1,table.z]);
-  assert.equal(tops[0].r[0],2*table.rx);
+  assert.equal(tops.length,2);
+  for(const table of foyer.tables){
+    const top=tops.find(q=>q.c[0]===table.x);
+    assert.deepEqual([...top.c],[table.x,table.top,table.z]);
+    assert.equal(Math.abs(top.r[0]),2*table.rx);
+    assert.equal(Math.abs(top.d[2]),2*table.rz);
+  }
   for(const d of foyer.displays) {
+    const {table}=d;
     assert(Math.abs(d.x-table.x)+d.rx<=table.rx);
-    assert.equal(d.z,table.z);
+    assert(Math.abs(d.z-table.z)+d.rz<=table.rz);
     assert.equal(d.top,table.top);
+    assert(clearSegment({x:left,z:d.z},{x:table.x+table.side*(table.rx+110),z:d.z}));
   }
   for (const base of foyer.displays) {
     const {x,z,rx,rz,name} = base;
@@ -270,18 +277,19 @@ test('each object has a flat glass placard parallel to the oak, with a fine meta
     const {width,base,bevel}=foyer.placard, {sign}=d;
     assert.equal(glass.c[0],sign.x);
     assert.equal(glass.c[2],sign.z);
-    assert.deepEqual([...glass.r],[width-2*bevel,0,0]);
-    assert.deepEqual([...glass.d],[0,0,sign.run-2*bevel]);
-    assert.equal(glass.c[1],foyer.table.top+base);
+    const {table}=d;
+    assert.deepEqual([...glass.r],[0,0,-table.side*(width-2*bevel)]);
+    assert.deepEqual([...glass.d],[table.side*(sign.run-2*bevel),0,0]);
+    assert.equal(glass.c[1],table.top+base);
     assert(bevel>0 && bevel<base && base<=3);
-    assert(Math.abs(sign.x-foyer.table.x)+width/2<=foyer.table.rx-20,'leave oak at both ends');
-    assert.equal(sign.z+sign.run/2,foyer.table.z+68);
+    assert(Math.abs(sign.z-table.z)+width/2<=table.rz-20,'leave oak at both ends');
+    assert(Math.abs((sign.x-table.x)*table.side+sign.run/2-72)<.001);
     assert.equal(glass.letter[2],990,'retain sharp lettering up close');
-    for (const gear of foyer.displays) assert(Math.abs(sign.x-gear.x)>=gear.rx+width/2+8,'separate glass and gear');
+    for (const gear of foyer.displays) assert(Math.abs(sign.x-gear.x)>gear.rx+sign.run/2,'separate glass and gear');
     assert.deepEqual([glass.text.kind,glass.text.year,...glass.text.fact],[d.kind,d.year,...d.fact]);
     const [, ,w,h] = glass.letter;
-    const sightline=Math.atan2(330-glass.c[1],foyer.table.z+foyer.table.rz+100-sign.z);
-    const projected=glass.d[2]*Math.sin(sightline)/glass.r[0];
+    const sightline=Math.atan2(330-glass.c[1],table.rx+100-Math.abs(sign.x-table.x));
+    const projected=Math.abs(glass.d[0]*Math.sin(sightline)/glass.r[2]);
     assert(Math.abs(projected/(h/w)-1)<.1,'preserve type proportions from the table edge');
   }
 });
@@ -436,7 +444,7 @@ test('foyer studies use their own album, fit their walls and cast separate shado
 });
 
 test('the camera and lens occupy the full backs of two free islands in Human Geometry',()=>{
-  const {model,clear,clearSegment}=gallery();
+  const {model,clear,clearSegment}=gallery(false,exhibition());
   for(const [type,number] of [[57,23],[54,42]]){
     const plates=model.faces.filter(q=>q.type===type);
     assert.equal(plates.length,1);
@@ -571,7 +579,8 @@ test('every frame and the final place and year baseline share the Human Geometry
   const {model:{faces},document,uploadSigns,printCaption}=gallery();
   const frames=faces.filter(q=>q.hanging);
   const labels=faces.filter(q=>q.text?.label!=null);
-  assert.equal(frames.length,JSON.parse(read(catalogPath)).prints.length);
+  const catalog=JSON.parse(read(catalogPath));
+  assert.equal(frames.length,catalog.prints.length-(catalog.offDisplay?.length??0));
   assert.equal(labels.length,frames.length-4);
   const baselines=new Map();
   const brush={
@@ -587,7 +596,9 @@ test('every frame and the final place and year baseline share the Human Geometry
   for (const frame of frames) {
     const p=frame.hanging;
     assert(Math.abs(frame.c[1]+frame.d[1]/2-111)<.001,p.title);
-    assert.match(printCaption(p),/^.+ (?:19|20)\d{2}$/,p.title);
+    const caption=catalog.prints[p.id].caption;
+    if(caption || p.id>=71) assert.equal(printCaption(p),caption??'',p.title);
+    else assert.match(printCaption(p),/^.+ (?:19|20)\d{2}$/,p.title);
     if(p.overhead) continue;
     assert.equal(p.captionLines.join(' '),printCaption(p));
     const label=labels.find(q=>q.text.label===p.id);
@@ -644,7 +655,7 @@ test('all wall lettering, guided captions and gear labels use the global sans-se
   wall.drawFoyerBlueprint(brush,museumLettering());
   assert.deepEqual(lines.slice(doorwayStart),[
     'The Photographer’s Study',
-    'At the worktable','Select the camera or a lens','to see it up close.'
+    'Camera and lenses','Select the camera or a lens','to see it up close.'
   ]);
   const heading=positions.get('The Photographer’s Study');
   assert.equal(heading.align,'center');
@@ -828,7 +839,7 @@ test('The Keyhole hangs alone on a projecting wall under one uninterrupted ceili
 });
 
 test('Spanish Steps and Trevi share the diagonal between the two Colosseum prints',()=>{
-  const {model}=gallery();
+  const {model}=gallery(false,exhibition());
   const city=model.faces.filter(q=>q.roomId===5);
   const works=city.filter(q=>q.hanging).map(q=>q.hanging);
   assert.deepEqual(Array.from(works,p=>p.id+1).sort((a,b)=>a-b),[2,13,14,15,16,17,18,41,71]);
@@ -847,7 +858,7 @@ test('Spanish Steps and Trevi share the diagonal between the two Colosseum print
 });
 
 test('the 3D invitations have space above and below on both Rome walls and in The Keyhole',()=>{
-  const {model:{faces}}=gallery();
+  const {model:{faces}}=gallery(false,exhibition());
   for(const number of [2,41,66]) {
     const frame=faces.find(q=>q.hanging?.id===number-1);
     const prompt=faces.find(q=>q.text?.walkPrompt===number-1);
@@ -860,7 +871,7 @@ test('the 3D invitations have space above and below on both Rome walls and in Th
 });
 
 test('the three overhead titles fit their walls and both Rome exposure times are printed',()=>{
-  const {model,document,uploadSigns} = gallery();
+  const {model,document,uploadSigns} = gallery(false,exhibition());
   const faces = model.faces.filter(q=>q.text?.feature);
   assert.equal(faces.length,3);
   const keyhole = faces.find(q=>q.text.feature.title==='The Keyhole');

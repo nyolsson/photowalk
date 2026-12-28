@@ -1,10 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readExhibition } from './exhibition.mjs';
 import { createContext, runInContext } from 'node:vm';
 
 function museum(saved={'photowalk.visitors':'on'}) {
-  const read=name=>readFileSync(new URL('../gallery/'+name+'.js',import.meta.url),'utf8');
+  const read=name=>readExhibition('gallery/'+name+'.js');
   const src=read('museum');
   function part(start,end) {
     const a=src.indexOf(start), b=src.indexOf(end,a+1);
@@ -281,11 +281,13 @@ test('a visitor can enter at the edge of a stationary sideways view from the foy
 test('a family across the foyer cannot paint over the foreground telephoto lens',()=>{
   const {run,visible,part}=museum();
   run(part('function pickGear(', 'function inspectGear('));
-  // At 23 s the adult is back at the start of the route. Look through
-  // the centre of the telephoto lens at that spot from the rear wall.
+  // Put the telephoto back on this sightline to exercise the occlusion
+  // even though the new wall displays leave the real aisle clear.
   run(`const lens=foyer.displays.find(d=>d.model==='rf70');
+    Object.assign(lens,{x:1512,z:14550,table:{...lens.table,x:1512,z:14550}});
     const guest=guests.byRoom[2].find(g=>g.id===10).people[1];
     z=end-150; x=lens.x+(lens.x-guest.x)*(z-lens.z)/(lens.z-guest.z);
+    galleryZoom=normalLens()/focalLength();
     yaw=Math.atan2(lens.x-x,z-lens.z); pitch=-.04;`);
   assert(run('clear(x,z)'));
   visible(23000);

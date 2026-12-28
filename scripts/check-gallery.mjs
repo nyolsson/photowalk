@@ -106,18 +106,22 @@ export function checkGallery(catalog, read) {
     context.innerHeight=h;
     run('refitRoom()');
     assert(run('clear(x,z) && clearSegment({x:x-360,z},{x,z})'),'Obstructed entrance');
-    assert(run(`x===foyer.table.x && z>foyer.table.z && yaw===0 && pitch===0 &&
+    assert(run(`x===left && yaw===0 && pitch===0 && foyer.tables.every(t=>z>t.z+t.rz) &&
       foyer.displays.every(d=>{
-        const scale=focalLength()/(z-d.z);
-        const X=innerWidth/2+(d.x-x)*scale;
+        const turn=innerWidth<innerHeight;
+        if(turn) yaw=Math.atan2(d.x-x,z-d.z);
+        const scale=focalLength()/(turn?Math.hypot(d.x-x,z-d.z):z-d.z);
+        const X=innerWidth/2+(turn?0:(d.x-x)*scale);
         const Y=innerHeight/2+(eye-d.top-d.height*d.scale/2)*scale;
-        return X>0 && X<innerWidth && Y>0 && Y<innerHeight && pickGear(rayAt(X,Y))===d;
-      })`),'Opening sightline must show all four instruments at '+w+'×'+h);
+        const visible=X>0 && X<innerWidth && Y>0 && Y<innerHeight && pickGear(rayAt(X,Y))===d;
+        yaw=0;
+        return visible;
+      })`),'Opening sightline must reach all four instruments at '+w+'×'+h);
   }
   context.innerWidth=1280;
   context.innerHeight=720;
   run('refitRoom()');
-  assert(run('pathTo({x:left,z:depth}).length'),'Route around the worktable to Human Geometry');
+  assert(run('clearSegment({x,z},{x:left,z:depth})'),'Direct route through the Study to Human Geometry');
   const backToHall = get('backToHall');
   assert.equal(backToHall.hidden,true,'No room shortcut in the Study header');
   run('visitGallery(); map()');
@@ -205,8 +209,8 @@ export function checkGallery(catalog, read) {
         assert.equal(visible(.2),colosseum,'Return to the wide city view');
       } else {
         const [X,Z,mount] = (east ?
-          [[4800,3660,'niche'],[5100,4640,'reverse'],[4840,11570],[1200,15350],[6380,6440]] :
-          [[1200,3460],[1200,8340,'turn'],[1880,9520,'camera'],[1200,15350],[6380,6440]])[id];
+          [[4800,3660,'niche'],[5100,4640,'reverse'],[4840,11570],[1200,15662],[6380,6440]] :
+          [[1200,3460],[1200,8340,'turn'],[1880,9520,'camera'],[1200,15662],[6380,6440]])[id];
         const focus = mount ? openingPrint(id,mount,X,Z) : id===4 ? 66 : undefined;
         assert.equal(run('x'),X,'Map aisle');
         assert.equal(run('z'),Z,'Map position');
@@ -269,7 +273,7 @@ export function checkGallery(catalog, read) {
   context.innerWidth=390;
   context.innerHeight=844;
   run('refitRoom()');
-  assert(run('z===end-118 && clear(x,z)'),'Study shows the full table in portrait');
+  assert(run('z===end-118 && clear(x,z)'),'Study opens on the centre aisle in portrait');
   context.innerWidth=1280;
   context.innerHeight=720;
   run('yaw+=.1;refitRoom()');
@@ -277,7 +281,7 @@ export function checkGallery(catalog, read) {
   run('yaw=0; galleryZoom=1.1; refitRoom()');
   assert(run('galleryZoom===1.1 && z===end-118'),'Resizing preserves a zoomed view');
   run('galleryZoom=1;refitRoom()');
-  assert.equal(run('z'),15350,'Return to the wide Study view');
+  assert.equal(run('z'),15662,'Return to the wide Study view');
   const ids = catalog.prints.map(p => p.id).filter(id => !catalog.offDisplay?.includes(id));
   const walls = run('walls');
   checkLinks(catalog,read,walls);
