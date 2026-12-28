@@ -11,20 +11,33 @@ function section(start,end) {
 }
 const plan = section('const width =','const rooms =');
 
-test('the study links equipment only to photographs with matching capture records',()=>{
-  const displays=runInNewContext(plan+'foyer.displays');
-  const {walks}=JSON.parse(read('content/catalog.json'));
-  const equipment={r5:'Canon EOS R5',ef:'EF 16–35mm f/4L',rf24:'RF 24–70mm F2.8'};
-  for (const {model,print} of displays) {
-    if (!equipment[model]) {
-      assert.equal(print,undefined,'verify a capture record before adding a reference');
-      continue;
-    }
-    const walk=walks.find(w=>w.print===print);
-    assert.ok(walk,'missing print for '+model);
-    const info=read('3d/'+walk.id+'/index.html').match(/<dl class="capture">([\s\S]*?)<\/dl>/)[1];
-    assert.ok(info.includes(equipment[model]),'capture record for '+walk.id);
+test('entering the Study and walking to the tables preserves the chosen focal length',()=>{
+  const noop=()=>{}, classList={add:noop,remove:noop};
+  const visit=runInNewContext([
+    plan,section('function normalLens()', 'function rayAt('),
+    section('function finishEntrance()', "$('showControls').onclick"),
+    'let x=left,z=end-158,pitch=0;',
+    'entrance={start:0};',
+    '({stepEntrance,view:()=>[x,z,pitch,focalLength()],walk:Z=>{z=Z;return focalLength();}})'
+  ].join('\n'),{innerWidth:1280,innerHeight:720,render:{ready:()=>true},
+    motionEnabled:()=>true,schedule:noop,aimGuideAtHelp:noop,document:{body:{classList}},
+    guide:{open:true,style:{},classList,close:noop}});
+  const initial=visit.view();
+  for(const t of [1,400,880,1240,1651]){
+    visit.stepEntrance(t);
+    assert.deepEqual(visit.view(),initial);
   }
+  for(const step of [80,400,810,1100,1710]) assert.equal(visit.walk(initial[1]-step),initial[3]);
+});
+
+test('Study inspectors keep the specifications and have no links to photographs',()=>{
+  const displays=runInNewContext(plan+'foyer.displays');
+  assert.equal(displays.length,4);
+  for(const d of displays)assert(!('print' in d));
+  const inspector=read('gallery/foyer-inspect.js');
+  assert.doesNotMatch(inspector,/gearPrint|setupPrint|showPhoto|href=/);
+  assert.match(inspector,/foyerGearInfo/);
+  assert.match(inspector,/Return to museum/);
 });
 
 // Exercise the exploded RF24 independently of the current entrance artwork.

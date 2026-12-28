@@ -172,31 +172,29 @@ test('the engraved R5 sensor keeps its angle shift under Reduce Motion while the
   assert.doesNotMatch(engraving,/\bglassMotion\b/);
 });
 
-test('The Keyhole has open approaches on both sides and no path behind the centre wall',()=>{
+test('The Keyhole has a clear central approach with solid side walls and enclosed lights',()=>{
   const {interactive,clear,clearSegment}=gallery();
   const {x0,z0,start,far,halfSpan,wall}=interactive;
   const front={x:(start+wall.x-wall.rx)/2,z:z0};
   const rear={x:far,z:z0};
   assert.equal(wall.x+wall.rx,far);
-  const aisle=(wall.rz+halfSpan)/2;
   assert(clearSegment({x:x0+80,z:z0},front),'walk in from Through the Frame');
   assert(!clear(wall.x,wall.z),'the wall is solid');
   assert(!clearSegment(front,rear),'no straight route through the photograph');
-  assert(!clearSegment({x:wall.x,z:z0-aisle},{x:wall.x,z:z0+aisle}),'no shortcut between aisles');
   for(const side of [-1,1]){
     assert(!clear(wall.x+side*wall.rx,z0),'both faces stop the visitor');
     assert(!clear(wall.x,z0+side*wall.rz),'both ends stop the visitor');
-    const z=z0+side*aisle;
-    const path=[front,{x:front.x,z},{x:wall.x,z},{x:far-120,z}];
-    assert(!clear(far,z) && !clear(far+200,z),'light well stops at the back wall');
-    for(const p of path)assert(clear(p.x,p.z),'clear walking space at '+p.x+','+p.z);
-    for(let i=1;i<path.length;i++)assert(clearSegment(path[i-1],path[i]),'open side aisle '+side);
-    assert(!clear(wall.x,z0+side*halfSpan),'the perimeter stops the visitor');
+    const edge={x:front.x,z:z0+side*(halfSpan-100)};
+    const outside={x:front.x,z:edge.z+side};
+    assert(clear(edge.x,edge.z) && clearSegment(front,edge),'walk up to either wall');
+    assert(!clear(outside.x,outside.z) && !clearSegment(front,outside),'stop at the plaster');
+    const z=z0+side*interactive.lightOffset;
+    assert(!clear(wall.x,z) && !clearSegment(front,{x:wall.x,z}),'no path through the light slot');
   }
 });
 
 test('the Study has a straight aisle between the camera under Bixby and the lenses under Half Dome',()=>{
-  const {model,foyer,landing,clear,clearSegment,left,depth} = gallery();
+  const {model,foyer,landing,muralView,clear,clearSegment,left,depth} = gallery();
   const galleryLabels = model.faces.filter(q=>q.text?.gear);
   const start = landing(3), hall = landing(2);
   assert.equal(start.x,left);
@@ -211,11 +209,16 @@ test('the Study has a straight aisle between the camera under Bixby and the lens
   }
   const [camera,lenses]=foyer.tables;
   assert(camera.x-camera.rx<30 && lenses.x+lenses.rx>2*left-30);
-  assert(camera.rz<lenses.rz && lenses.rz<300);
+  for(const key of ['z','rx','rz','leg','top'])assert.equal(camera[key],lenses[key]);
+  assert.equal(camera.x+lenses.x,2*left);
+  const [r5]=foyer.displays;
+  assert.equal(r5.x,camera.x);
+  assert.equal(r5.z,camera.z);
   assert.deepEqual(Array.from(foyer.displays,d=>d.table===camera),[true,false,false,false]);
   // The wide view includes the displays. In portrait the door fills the view.
-  for (const [width,height] of [[1280,720],[390,844]]) {
+  for (const [width,height] of [[1280,720],[1024,768],[390,844]]) {
     const eye = landing(3,width,height);
+    assert.equal(eye.f,muralView(width,height).f,'Study uses the normal walking lens');
     assert(clear(eye.x,eye.z));
     for (const d of foyer.displays) {
       const plaque = galleryLabels.find(q=>q.text.gear===d.name);
@@ -283,7 +286,7 @@ test('each object has a flat glass placard parallel to the oak, with a fine meta
     assert.equal(glass.c[1],table.top+base);
     assert(bevel>0 && bevel<base && base<=3);
     assert(Math.abs(sign.z-table.z)+width/2<=table.rz-20,'leave oak at both ends');
-    assert(Math.abs((sign.x-table.x)*table.side+sign.run/2-72)<.001);
+    assert(Math.abs((sign.x-table.x)*table.side+sign.run/2-(table.rx-18))<.001);
     assert.equal(glass.letter[2],990,'retain sharp lettering up close');
     for (const gear of foyer.displays) assert(Math.abs(sign.x-gear.x)>gear.rx+sign.run/2,'separate glass and gear');
     assert.deepEqual([glass.text.kind,glass.text.year,...glass.text.fact],[d.kind,d.year,...d.fact]);
@@ -815,14 +818,19 @@ test('The Keyhole hangs alone on a projecting wall under one uninterrupted ceili
   assert.equal(interactive.front-start,798);
   assert.equal(far-start,1358); // 35% shorter than 2090, with an integral light centre
   assert(interactive.arrival.x>=interactive.x0);
-  assert.deepEqual([wall.rx,wall.rz,wall.height],[274,790,1080]);
-  assert.equal(halfSpan,1700);
+  assert.deepEqual([wall.rx,wall.rz,wall.height],[274,572,1080]);
+  assert.equal(halfSpan-interactive.tour[0].width/2,130);
+  assert.equal(halfSpan-wall.rz,60);
   assert.equal(Math.min(...outline.map(([x])=>x)),start);
-  assert.equal(Math.max(...outline.map(([x])=>x)),far);
+  assert.equal(Math.max(...outline.map(([x])=>x)),interactive.lightX);
   const surfaces=interior.filter(q=>q.type===1 && q.param===-2 && -q.d[1]===wall.height);
   assert(surfaces.some(q=>q.c[0]===wall.x-wall.rx && q.c[2]===z0 && Math.abs(q.r[2])===2*wall.rz));
   assert(interior.some(q=>q.type===1 && q.c[0]===far && Math.abs(q.r[2])===2*halfSpan));
+  const slots=interior.filter(q=>q.type===43);
+  assert.equal(slots.length,2);
   for(const side of [-1,1]){
+    assert(slots.some(q=>q.c[0]===interactive.lightX && q.c[2]===z0+side*(wall.rz+halfSpan)/2 &&
+      Math.abs(q.r[2])===40),'reeded glass centered in each recess');
     assert.equal(Math.max(...outline.map(([,z])=>side*(z-z0))),halfSpan);
     assert(outline.some(([x,z])=>x===wall.x-wall.rx && z===z0+side*wall.rz),'map follows the projecting wall');
     assert(surfaces.some(q=>q.c[2]===z0+side*wall.rz && q.c[0]===wall.x &&

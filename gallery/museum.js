@@ -24,19 +24,18 @@ const foyer = {
   plaque: {x:left-790, y:365, z:depth-12, w:336, h:144},
   fold: {foot:376, outer:515, height:765, lip:entry+122, deep:entry-54},
   // Face into the room. Bixby is on the west wall, Half Dome on the east.
-  tables: [
-    {x:110,z:entry+1160,side:1,rx:90,rz:118,top:184,leg:82},
-    {x:2*left-110,z:entry+1160,side:-1,rx:90,rz:270,top:184,leg:230}
-  ],
+  tables: [1,-1].map(side=>({
+    x:left-side*(left-156),z:entry+620,side,rx:136,rz:270,top:184,leg:230
+  })),
   placard: {width:132, base:2.3, bevel:.22, radius:1.95, depthScale:1.4},
   displays: [
-    {name:'Canon EOS R5', model:'r5', angle:-.32, height:97.5, print:66,
+    {name:'Canon EOS R5', model:'r5', angle:-.32, height:97.5,
       kind:'Camera body', year:'2020',
       fact:['The sensor shifts to correct','camera shake across five axes.']},
-    {name:'EF 16–35mm f/4L', model:'ef', angle:.81, height:129, print:41,
+    {name:'EF 16–35mm f/4L', model:'ef', angle:.81, height:129,
       kind:'Ultra-wide zoom', year:'2014',
       fact:['Canon’s first L-series wide-angle lens','with built-in image stabilization.']},
-    {name:'RF 24–70mm f/2.8L', model:'rf24', angle:.47, height:144, print:2,
+    {name:'RF 24–70mm f/2.8L', model:'rf24', angle:.47, height:144,
       kind:'Standard zoom', year:'2019',
       fact:['If you pack just one lens, this is it. Wide','landscapes and close portraits, even in low light.']},
     {name:'RF 70–200mm f/4L', model:'rf70', angle:.06, height:137,
@@ -53,9 +52,9 @@ for (const [i,d] of foyer.displays.entries()) {
   // At the nearest standing position the sightline is about 42° down. Lengthen the flat
   // face in depth so the type reads at its designed proportions from there.
   const run=(width-2*bevel)*tileHeight/495*foyer.placard.depthScale+2*bevel;
-  const sign={x:x+side*(72-run/2),z:station,run,tileHeight};
+  const sign={x:x+side*(table.rx-18-run/2),z:station,run,tileHeight};
   const radius=i===0?51:d.model==='rf70'?30:38;
-  Object.assign(d,{table,x:x-side*42,sign,z:station,top,rx:i===0?36:radius,rz:radius,
+  Object.assign(d,{table,x,sign,z:station,top,rx:i===0?36:radius,rz:radius,
     angle:d.angle+side*Math.PI/2,scale:.64});
 }
 const rooms = ['Land and Tide','In Passing','Human Geometry'].map((name,row)=>({
@@ -304,6 +303,8 @@ masonry.push([2400-radius,city.west+radius,depth-radius,end],
 for (const s of [-1,1]) {
   const a=interactive.z0+s*(interactive.cut-radius-12), b=interactive.z0+s*(run/2+radius);
   masonry.push([middleWidth-radius-16,interactive.start+radius+16,Math.min(a,b),Math.max(a,b)]);
+  const side=interactive.z0+s*(interactive.halfSpan-radius);
+  masonry.push([interactive.start,interactive.far+radius,Math.min(side,b),Math.max(side,b)]);
 }
 function clear(X, Z) {
   const r=radius;
@@ -393,13 +394,7 @@ function darkroomDistance() {
 let walkOverview = false, galleryZoom = 1;
 function focalLength() {
   let lens = normalLens();
-  // Let the two consoles frame the doorway on wide screens. Ease back to
-  // the walking lens as the visitor approaches either display.
-  if (z>end-970 && x<2*left && innerWidth>=innerHeight) {
-    const d=Math.min(1,Math.max(0,(end-z-160)/810,(Math.abs(x-left)-360)/580));
-    lens-=Math.max(0,lens-innerWidth*.38)*(1-d*d*(3-2*d));
-  }
-  // Open the portrait lens just enough to see the two side aisles at
+  // Open the portrait lens just enough to see the whole print at
   // the gold threshold, then ease back into the ordinary walking lens.
   if (walkOverview) {
     const d = Math.hypot(x - roomStart(), z - interactive.z0) / 715;
@@ -407,7 +402,7 @@ function focalLength() {
     if (d >= 1) walkOverview = false;
     else lens -= Math.max(0, lens - overview) * (1-d*d*(3-2*d));
   }
-  return lens * (entrance?.zoom ?? galleryZoom);
+  return lens * galleryZoom;
 }
 let cameraHeight = eye, entrance = null;
 
@@ -1429,23 +1424,7 @@ function overClosePrint(X, Y) {
   return !living.has(p.id) && !ripplingPrints.has(p.id) && Math.hypot(x - p.x, z - p.z) < 1000;
 }
 
-// The two Rome photographs were made with different lenses minutes
-// apart. Only associate a print when its capture record names the equipment.
-const inspector = window.createFoyerInspector(schedule, (button, display)=>{
-  const p = photos[display.print - 1];
-  button.hidden = !p;
-  if (!p) return;
-  const caption = document.createElement('span');
-  caption.textContent = 'View ' + p.title + ' →';
-  const exposure = document.createElement('small');
-  exposure.textContent = printNotes[display.print].capture;
-  caption.append(exposure);
-  button.replaceChildren(thumbnail(p), caption);
-  button.onclick = ()=>{
-    showPhoto(p.id);
-    showNotes(true);
-  };
-});
+const inspector = window.createFoyerInspector(schedule);
 
 // The instrument and its tabletop placard are targets. Keep the oak edge clear.
 function pickGear({dx,dy,dz}) {
@@ -1616,14 +1595,16 @@ function createPlan() {
   }
   const [upper, lower, lobby] = bands.map(edge=>edge + thick / 2);
   const split = middleWidth + thick / 2, foyerWidth = left * 2;
-  const {outline, z0, cut, halfSpan} = interactive;
+  const {outline, z0, cut} = interactive;
+  // Keep the narrow room easy to tap in the space between the two halls.
+  const bayTarget=run/2-300;
   const bay = outline.map(([u,v],i)=>[i === 0 || i === outline.length-1 ? split : u, v]);
   const destinations = [
     [rooms[0].name, 0, 0, width, upper],
     [rooms[1].name, 0, upper, split, lower],
     [rooms[2].name, 0, lower, width, lobby],
     ['The Photographer’s Study', 0, lobby, foyerWidth, end],
-    [interactive.name, split, z0-halfSpan, interactive.far, z0+halfSpan],
+    [interactive.name, split, z0-bayTarget, interactive.far, z0+bayTarget],
     [city.name, city.west, lobby, city.east, city.back]
   ];
   const floors = destinations.map(([,a,b,c,d],i)=>{
@@ -1651,7 +1632,7 @@ function createPlan() {
   walls.push([[cx-rx,cz-rz],[cx+rx,cz-rz],[cx+rx,cz+rz],[cx-rx,cz+rz],[cx-rx,cz-rz]]);
   for (const line of walls) shape('polyline', {points:line.join(' ')});
   shape('path', {
-    transform:'translate(' + interactive.lensX + ' ' + z0 + ') scale(41) translate(-12 -12)',
+    transform:'translate(' + interactive.lensX + ' ' + z0 + ') scale(31) translate(-12 -12)',
     d:'M1 7q2.75-3 5.5 0t5.5 0t5.5 0t5.5 0M1 12q2.75-3 5.5 0t5.5 0t5.5 0t5.5 0M1 17q2.75-3 5.5 0t5.5 0t5.5 0t5.5 0'
   });
 
@@ -2574,10 +2555,12 @@ float hallCorner(){
  vec2 cap=max(vec2(abs(bay)-${thick/2}.,P.y-${partitionHeight}.),0.);
  return min(corner,length(vec3(endWall,cap)));
 }
-// Distances from the rear and side walls. The rear lights and their
-// reflections use the same coordinates as the plaster and floor shadows.
+// Distances from the rear and side walls and the recessed glass.
 vec2 keyholeEdges(){
  return vec2(${interactive.far}.-P.x,${interactive.halfSpan}.-abs(P.z-${interactive.z0}.));
+}
+vec2 keyholeLight(){
+ return vec2(${interactive.lightX}.-P.x,${interactive.lightOffset}.-abs(P.z-${interactive.z0}.));
 }
 float keyholeGap(bool floorLevel){
  float atDoor=P.x-${interactive.start}.;
@@ -2711,7 +2694,7 @@ vec3 foyerStone(vec3 base,float theta,float relief,float seam){
  ${foyer.tables.map(t=>`if(abs(P.x-${t.x}.)<${t.rx+96}.){
    vec2 local=P.xz-vec2(${t.x}.,${t.z}.);
    float under=boxDistance(local,vec2(${t.rx}.,${t.rz}.));
-   float feet=boxDistance(vec2(local.x,abs(local.y)-${t.leg}.),vec2(70.,10.));
+   float feet=boxDistance(vec2(local.x,abs(local.y)-${t.leg}.),vec2(${t.rx-20}.,10.));
    // Project the top away from the track, with a narrow contact core
    // at the shoes and a much broader shadow beneath the oak.
    float shade=boxDistance(local+vec2(${t.side*126}.,0.),vec2(${t.rx*1.25},${t.rz+30}.));
@@ -3299,11 +3282,11 @@ void main(){
    vec2 edges=keyholeEdges();
    float lip=exp(-abs(P.y-(front ? ${interactive.wall.height-4}. : ${interactive.ceiling-33}.))/116.);
    float base=exp(-abs(P.y-39.)/54.);
-   float rake=poolAt(vec2(length(edges-vec2(0.,150.))/640.,(P.y-450.)/960.));
+   float rake=poolAt(vec2(length(keyholeLight())/470.,(P.y-450.)/960.));
    float rim=front ? exp(-abs(edges.y-${interactive.halfSpan-interactive.wall.rz}.)/92.) : 0.;
    float glow=front ? .17*lip : .42*lip;
    vec3 wash=vec3((front?.76:.55)+.14*smoothstep(0.,235.,P.y))+vec3(1.,.92,.81)*(1.21*spot+glow);
-   vec3 bounce=vec3(1.,.55,.32)*(.46*rake+.085*rim+.035*base+.10*glow);
+   vec3 bounce=vec3(1.,.55,.32)*(.23*rake+.085*rim+.035*base+.10*glow);
    col=(C*wash+bounce)*shadow*(.99+.75*grit+.42*fine);
    if(afterDark)col*=.82;
   }
@@ -3349,8 +3332,7 @@ void main(){
    vec3 tint=afterDark?vec3(.20,.21,.23):vec3(.54,.46,.37);
    float poolLight=.072*a;
    col=mix(tint*brightness+poolLight*vec3(.98,.75,.48),ref,(.125+.22*fresnel)*(1.-.76*seam));
-   vec2 toLight=keyholeEdges()-vec2(0.,150.);
-   col+=vec3(.17,.079,.045)*poolAt(toLight/vec2(960.,325.))*(1.+vein-.24*seam);
+   col+=vec3(.12,.056,.032)*poolAt(keyholeLight()/vec2(720.,180.))*(1.+vein-.24*seam);
    col*=mix(1.,contact(2.*edgeDist),.75);
   }else col=floorFinish(light,theta);
  }else if(type==13){
@@ -5279,11 +5261,9 @@ function aimGuideAtHelp() {
   guide.style.transformOrigin = x + 'px ' + y + 'px';
 }
 
-// The opening dolly slides across the Study. Help never moves the camera.
+// Only the welcome overlay animates. The Study stays still from the first frame.
 function finishEntrance() {
   if (!entrance) return;
-  x = entrance.endX;
-  pitch = entrance.endPitch;
   entrance = null;
   guide.classList.remove('entering');
   guide.style.transformOrigin = '';
@@ -5304,16 +5284,7 @@ function stepEntrance(now) {
     guide.classList.add('entering');
     document.body.classList.add('arriving');
   }
-  const t = Math.min(1, (now - entrance.start) / 1650);
-  // Accelerate through the reveal and round off the last 165 ms.
-  const remaining = t < .9 ? 1 - t * t / .9 : 10 * (1 - t) ** 2;
-  x = entrance.endX - 360 * remaining;
-  entrance.zoom = 1 - .19 * remaining;
-  // The opening view takes in the ceiling before settling on the aisle.
-  const reveal = Math.min(1, Math.max(0, (innerWidth / innerHeight - .84) / .78));
-  const pan = Math.min(1, Math.max(0, (t - .28) / .72));
-  pitch = entrance.endPitch + .34 * reveal * (1 - pan*pan*(3-2*pan));
-  if (t < 1) schedule();
+  if (now - entrance.start < 1650) schedule();
   else {
     finishEntrance();
     guide.close();
@@ -5341,7 +5312,7 @@ $('done').onclick = (e)=>{
     guide.close();
     return;
   }
-  if (!entrance) entrance = { start: 0, zoom: 1, endX: x, endPitch: pitch };
+  if (!entrance) entrance = { start: 0 };
   schedule();
 };
 guide.onclose = ()=>{

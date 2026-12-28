@@ -136,10 +136,10 @@ window.buildAfterlight = function (api) {
       obstacle(X,Z,rx,rz);
       for (const s of [-1,1]) {
         const station=Z+s*leg;
-        block([X,4,station],140,8,20,iron);
-        block([X,9,station],142,2,21,bronze,27);
-        block([X,(top-6)/2,station],146,top-26,22,'#926b4c',19,0,south,top-16);
-        block([X,top-14,station],150,4,25,iron);
+        block([X,4,station],2*rx-40,8,20,iron);
+        block([X,9,station],2*rx-38,2,21,bronze,27);
+        block([X,(top-6)/2,station],2*rx-34,top-26,22,'#926b4c',19,0,south,top-16);
+        block([X,top-14,station],2*rx-30,4,25,iron);
       }
       block([X,top-32,Z],14,32,2*leg-22,'#513b2c',19);
       block([X,top-10,Z],2*rx-8,4,2*rz-8,'#392d25',19);
@@ -159,7 +159,7 @@ window.buildAfterlight = function (api) {
       flat([X,top-8,Z],2*rx-6,2*rz-6,false,'#684c38',19);
       flat([X,top,Z],2*rx,2*rz,true,'#ac8058',9);
     }
-    // Aim from the middle slot of each track, including the shorter west display.
+    // Aim from the middle slot of each track.
     for (const d of displays) lamp([d.x,d.top,d.z],scale(east,d.table.side),abs(x-d.x)-580,H);
   }
 
