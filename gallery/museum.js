@@ -1627,10 +1627,6 @@ function createPlan() {
   const {x:cx,z:cz,rx,rz}=window.foldedGold.fixture;
   walls.push([[cx-rx,cz-rz],[cx+rx,cz-rz],[cx+rx,cz+rz],[cx-rx,cz+rz],[cx-rx,cz-rz]]);
   for (const line of walls) shape('polyline', {points:line.join(' ')});
-  shape('path', {
-    transform:'translate(' + interactive.lensX + ' ' + z0 + ') scale(41) translate(-12 -12)',
-    d:'M1 7q2.75-3 5.5 0t5.5 0t5.5 0t5.5 0M1 12q2.75-3 5.5 0t5.5 0t5.5 0t5.5 0M1 17q2.75-3 5.5 0t5.5 0t5.5 0t5.5 0'
-  });
 
   const buttons = [];
   let current, timer;
@@ -3565,15 +3561,7 @@ function uploadSigns(gl, texture, model) {
     }
     const ink = '#fffdf7';
     if (t.gallerySign) {
-      ctx.lineWidth = 4;
-      ctx.strokeStyle = '#edc889';
-      ctx.lineCap = 'round';
-      for (let i = -1; i <= 1; ++i) {
-        ctx.beginPath();
-        for (let j = -66; j <= 66; j++) ctx.lineTo(w / 2 + j, 48 + i * 14 + 4.5 * Math.sin(j * .125));
-        ctx.stroke();
-      }
-      line('Step ' + interactive.name, 158, lettering(74), '#fff6e4', 8);
+      line('Step ' + interactive.name, h/2, lettering(74), '#fff6e4', 8);
     } else if (t.inscription) {
       line(t.inscription.title,48,lettering(62,530),'#ffe1b0',4);
       line(printCaption(t.inscription),114,lettering(35,550),'#f6cf95',4);

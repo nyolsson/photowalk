@@ -428,13 +428,6 @@ footer #speed {
   stroke-opacity: .88;
   stroke-linecap: square;
 }
-#mapDrawing path {
-  fill: none;
-  stroke: var(--location);
-  stroke-width: 2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
 #compass {
   position: absolute;
   width: calc(18px * var(--plan-scale));

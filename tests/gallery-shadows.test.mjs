@@ -677,6 +677,9 @@ test('all wall lettering, guided captions and gear labels use the global sans-se
   assert(!lines.includes('A 3D experience with the Canon R5'));
   assert(!lines.includes('Step inside the photos'));
   assert.equal(lines.filter(text=>text==='Step Through the Frame').length,1);
+  const entrance = positions.get('Step Through the Frame');
+  const [, , signWidth, signHeight] = model.faces.find(q=>q.text?.gallerySign).letter;
+  assert.deepEqual([entrance.x,entrance.y],[signWidth/2,signHeight/2],'centre the doorway title');
   assert.equal(model.faces.filter(q=>q.text?.destination==='The Moving City').length,2);
   assert.equal(lines.filter(text=>text==='The Moving City').length,1); // Shared portal sign only.
   // Identically sized instructions can share a tile when the inks match.
