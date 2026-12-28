@@ -132,22 +132,32 @@ test('the guide returns the live plan, keyboard order and focus on Back',()=>{
 
 test('help follows the active input and joystick',()=>{
   const nodes={}, context={window:{},guide:{classList:{contains:()=>false}},joystickEnabled:true,
+    controlsToggle:{hidden:true},stopInput(){},
     $:id=>nodes[id]??={setAttribute(name,value){this[name]=value;}}, describeTouch(){}};
-  const describe=runInNewContext(section('function describeControls(', '// Request fullscreen')+'describeControls',context);
+  const describe=runInNewContext([
+    section('function describeControls(', '// Request fullscreen'),
+    section("$('stickSetting').onclick =", '// Reuse the early welcome'),
+    'describeControls'
+  ].join('\n'),context);
   const cue=()=>['guideWalkKeys','guideJoystick','guideFloor'].filter(id=>!nodes[id].hidden);
   describe(false);
+  assert(context.controlsToggle.hidden);
   assert(!nodes.guideKeys.hidden && nodes.guideTouchTips.hidden);
   assert.deepEqual(cue(),['guideWalkKeys']);
   assert.match(nodes.guideWalkTip.textContent,/Double-click.*WASD/);
   assert.match(nodes.view['aria-label'],/WASD/);
   describe(true);
+  assert(!context.controlsToggle.hidden);
+  assert.equal(nodes.stickSetting['aria-pressed'],'true');
   assert(nodes.guideKeys.hidden && !nodes.guideTouchTips.hidden);
   assert.deepEqual(cue(),['guideJoystick']);
   assert.match(nodes.guideWalkTip.textContent,/left.*joystick.*double-tap/);
   assert.doesNotMatch(nodes.view['aria-label'],/WASD/);
   assert.match(nodes.guideOpenTip.textContent,/right side/);
-  context.joystickEnabled=false;
-  describe(true);
+  nodes.stickSetting.onclick();
+  assert.equal(context.joystickEnabled,false);
+  assert.equal(nodes.stickSetting['aria-pressed'],'false');
+  assert.equal(nodes.lookGesture.textContent,'Drag anywhere');
   assert.deepEqual(cue(),['guideFloor']);
   assert.doesNotMatch(nodes.guideOpenTip.textContent,/right side/);
   assert.match(nodes.guideLookTip.textContent,/anywhere/);
@@ -155,6 +165,7 @@ test('help follows the active input and joystick',()=>{
   assert.doesNotMatch(nodes.guideWalkTip.textContent,/joystick|WASD/);
   assert.doesNotMatch(nodes.view['aria-label'],/joystick|WASD/);
   describe(false);
+  assert(!context.controlsToggle.hidden,'A hybrid device keeps the restore button after keyboard help');
   assert.deepEqual(cue(),['guideWalkKeys']);
   assert.match(nodes.guideWalkTip.textContent,/WASD/);
 });
@@ -180,12 +191,13 @@ function setup({glide=true,touch=false}={}) {
       fn();
     }
   }
-  const panel={classList:{
+  const toggle={hidden:true,setAttribute(name,value){this[name]=value;}};
+  const panel={inert:false,classList:{
     add:name=>controls.add(name),contains:name=>controls.has(name),
     toggle:(name,on)=>on?controls.add(name):controls.delete(name)
   }};
   const ctx={view,speed:{},innerWidth:1000,innerHeight:720,performance,document:{getElementById:()=>pad},
-    $:id=>id==='walkControls'?panel:id==='cursorLabel'?label:pad,matchMedia:()=>({matches:touch}),
+    $:id=>({walkControls:panel,controlsToggle:toggle,cursorLabel:label})[id]??pad,matchMedia:()=>({matches:touch}),
     setTimeout(fn,delay){timers.set(fn,time+delay);return fn;},clearTimeout:fn=>timers.delete(fn),
     mouseHint:{classList:{add:noop,remove:noop}},keyHints:new Map(),keys:new Set(),
     showPressedKey:noop,shortcuts:()=>false,updatePace:noop,
@@ -224,7 +236,7 @@ function setup({glide=true,touch=false}={}) {
     advance(8);
     assert(guiding() && ctx.z<0 && ctx.yaw>0);
   }
-  return {ctx,guiding,advance,drag,controls,timers,tick,label};
+  return {ctx,guiding,advance,drag,controls,timers,tick,label,panel,toggle};
 }
 
 test('gallery mouse labels wait once per exhibit, track the pointer and avoid screen edges',()=>{
@@ -352,6 +364,64 @@ test('walking after a speed adjustment returns focus to the gallery',()=>{
   ctx.view.focus=()=>{focused=true;};
   ctx.onkeydown({key:'w',target:ctx.speed});
   assert(focused);
+});
+
+test('hiding the touch panel leaves joystick movement and speed alone through stops and restarts',()=>{
+  const {ctx,panel,toggle,controls,advance,drag,timers}=setup({glide:false,touch:true});
+  ctx.speed.valueAsNumber=100;
+  const stop=drag('touch',300);
+  assert(!toggle.hidden);
+  advance(10);
+  assert.equal(timers.size,1);
+  toggle.onclick();
+  assert.equal(timers.size,0);
+  assert(panel.inert);
+  assert.equal(toggle['aria-expanded'],'false');
+  assert.equal(toggle['aria-label'],'Show walking controls');
+  const start=ctx.x;
+  advance(55);
+  assert(ctx.x<start,'A held joystick keeps walking when the panel disappears');
+  stop();
+  advance(55);
+  const again=drag('touch',300);
+  advance(55);
+  again();
+  advance(55);
+  assert.equal(ctx.yaw,0,'The left thumb still walks instead of turning');
+  assert(panel.inert);
+  assert(!controls.has('moving'));
+  toggle.onclick();
+  assert(!panel.inert);
+  assert.equal(toggle['aria-expanded'],'true');
+  assert.equal(toggle['aria-label'],'Hide walking controls');
+  assert.equal(ctx.speed.valueAsNumber,100);
+});
+
+test('the eye restores a faded panel immediately and rapid taps cancel pending reveals',()=>{
+  const {panel,toggle,controls,advance,drag,tick}=setup({glide:false,touch:true});
+  const stop=drag('touch',300);
+  advance(45);
+  assert(controls.has('moving'));
+  assert(!panel.inert);
+  assert.equal(toggle['aria-expanded'],'false');
+  stop();
+  advance(1);
+  toggle.onclick();
+  assert(!controls.has('moving'));
+  assert.equal(toggle['aria-expanded'],'true');
+  toggle.onclick();
+  toggle.onclick();
+  toggle.onclick();
+  tick(1000);
+  assert(panel.inert);
+  assert.equal(toggle['aria-expanded'],'false');
+  toggle.onclick();
+  const nextStop=drag('touch',300);
+  advance(45);
+  assert(controls.has('moving'),'Auto-hide resumes on the next walk');
+  nextStop();
+  advance(45);
+  assert.equal(toggle['aria-expanded'],'true');
 });
 
 for(const touch of [false,true]) {

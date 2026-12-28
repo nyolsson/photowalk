@@ -1011,14 +1011,26 @@ function schedule() {
 }
 
 const walkControls = $('walkControls');
+const controlsToggle = $('controlsToggle');
 let controlsTimer, moving = false, turned = false;
+function setWalkControlsHidden(hidden, temporary = false) {
+  walkControls.inert = hidden && !temporary;
+  walkControls.classList.toggle('moving', hidden && temporary);
+  controlsToggle.setAttribute('aria-expanded', String(!hidden));
+  controlsToggle.setAttribute('aria-label', hidden ? 'Show walking controls' : 'Hide walking controls');
+}
+controlsToggle.onclick = () => {
+  // A tap also restores a movement fade, even if its idle timer is pending.
+  clearTimeout(controlsTimer);
+  setWalkControlsHidden(!walkControls.inert && !walkControls.classList.contains('moving'));
+};
 function updateWalkControls(inMotion) {
   // Short steps and pauses should leave the legend as it is.
   if (inMotion === moving) return;
   moving = inMotion;
   clearTimeout(controlsTimer);
-  if (walkControls.classList.contains('moving') === moving) return;
-  controlsTimer = setTimeout(() => walkControls.classList.toggle('moving', inMotion), 800);
+  if (walkControls.inert || walkControls.classList.contains('moving') === moving) return;
+  controlsTimer = setTimeout(() => setWalkControlsHidden(inMotion, true), 800);
 }
 
 // Small transparent sprites follow the museum camera. Their idle clock never
@@ -1465,7 +1477,7 @@ const navigation = createNavigation(view, {
   reserveWalk: overClosePrint,
   press(e) {
     clearHover();
-    if (e.pointerType === 'touch') $('stickToggle').hidden = false;
+    if (e.pointerType === 'touch') controlsToggle.hidden = false;
     else mouseHint.classList.add('pressed');
   },
   hover(e) {
@@ -4709,11 +4721,11 @@ function describeControls(touch) {
   $('keyboardGuide').hidden = $('resetGuide').hidden = $('sprintGuide').hidden = $('shortcuts').hidden = touch;
   $('touchGuide').hidden = $('touchTips').hidden = $('stickSetting').hidden = !touch;
   if (touch) describeTouch($('touchGuide'), joystickEnabled, guide.classList.contains('cover'));
-  $('stickToggle').hidden = !touch;
+  if (touch) controlsToggle.hidden = false;
   $('stickSetting').textContent = joystickEnabled ? 'Joystick on' : 'Joystick off';
-  $('walkGesture').textContent = joystickEnabled ? 'Slide on the left' : 'Double-tap the floor';
+  $('walkGesture').textContent = joystickEnabled ? 'Slide on the left' : 'Double-tap floor';
   $('lookGesture').textContent = joystickEnabled ? 'Drag on the right' : 'Drag anywhere';
-  for (const id of ['stickSetting', 'stickToggle'])$(id).setAttribute('aria-pressed', String(joystickEnabled));
+  $('stickSetting').setAttribute('aria-pressed', String(joystickEnabled));
   $('touchFloor').hidden = !touch;
   const action = touch ? 'Tap' : 'Click';
   const again = touch && joystickEnabled ? 'Tap again on the right' : action + ' again';
@@ -5035,7 +5047,7 @@ guide.onclose = ()=>{
 $('moreGuide').ontoggle = ()=>{
   if (guide.open && $('moreGuide').open) guide.scrollTop = guide.scrollHeight;
 };
-$('stickSetting').onclick = $('stickToggle').onclick = ()=>{
+$('stickSetting').onclick = ()=>{
   stopInput();
   joystickEnabled = !joystickEnabled;
   describeControls(true);

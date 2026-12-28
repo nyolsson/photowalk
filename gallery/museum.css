@@ -277,9 +277,7 @@ header .round:hover,header .pill:hover {
   border-color: #ffffff55;
   color: var(--ui-button-text);
 }
-#stickToggle[aria-pressed="false"] svg {
-  opacity: .48;
-}
+#controlsToggle[aria-expanded="true"] .slash { display: none; }
 #walkControls {
   border-radius: 13px;
   transform: scale(var(--controls-scale));
@@ -290,12 +288,12 @@ header .round:hover,header .pill:hover {
 #walkControls #pace {
   margin-inline: var(--inset);
 }
-/* Keep the speed slider reachable by Tab and let clicks pass through when hidden. */
-#walkControls.moving:not(:focus-within) { opacity: 0; }
-#walkControls.moving:not(:focus-within) #pace { pointer-events: none; }
+/* Only the temporary fade keeps the slider reachable by Tab. */
+#walkControls:is([inert], .moving:not(:focus-within)) { opacity: 0; }
+#walkControls:is([inert], .moving:not(:focus-within)) #pace { pointer-events: none; }
 @media (prefers-reduced-motion: no-preference) {
   html:not(.motion-off) #walkControls { transition: opacity .26s ease-out; }
-  html:not(.motion-off) #walkControls.moving { transition-duration: .16s; }
+  html:not(.motion-off) #walkControls:is([inert], .moving) { transition-duration: .16s; }
 }
 #hint {
   display: grid;
