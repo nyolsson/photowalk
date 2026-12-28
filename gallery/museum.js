@@ -5,9 +5,9 @@ const view = document.querySelector('#view'), plan = document.querySelector('#pl
 const $ = (id)=>document.getElementById(id);
 // Three linked halls, the Keyhole chamber, the Study and The Moving City.
 // One coordinate system drives the floor, the shelves, the map and movement.
-const width = 9600, run = 4000, thick = 440, depth = 3 * run + 2 * thick, entry = depth + thick, end = entry + 2500;
+const width = 9600, run = 4000, thick = 440, depth = 3 * run + 2 * thick, entry = depth + thick;
 const partitionHeight = 795, eye = 330, door = 420, left = 1200, middleWidth = 6300, right = middleWidth - left;
-const hallHeight = 1400;
+const hallHeight = 1400, radius = 100;
 // Match the lower rail of Under the Red Cover in Human Geometry, measured from the floor.
 const frameBottom = 111;
 const bands = [run, run * 2 + thick, depth];
@@ -15,17 +15,19 @@ const finishKit = {
   paints:['#384c62','#554454','#adcbc8'], plaster:'#51505a', stone:'#766d66', walk:'#5e4c67', metal:'#c5a576'
 };
 // The foyer floor, display footprints and their shadows share these dimensions.
+const studyFront=entry+60, studyDepth=1680, studyMid=studyFront+studyDepth/2;
 const foyer = {
-  front: entry+60, height: 985, jambTop: 740,
+  front:studyFront, back:studyFront+studyDepth, height:985, jambTop:740,
+  sideLights:[315,studyDepth/2,studyDepth-315], track:240,
   trim: 48, lampOffset: 252,
   // Bixby at Dusk, print 53. The fade follows distance so visitors can stop or back up.
   bixby: {x:left,y:1156,z:depth-20,rx:631,ry:181,rz:6,print:52,
     fadeStart:1864.454,fadeEnd:1383.903,fade:.89},
   plaque: {x:left-790, y:365, z:depth-12, w:336, h:144},
   fold: {foot:376, outer:515, height:765, lip:entry+122, deep:entry-54},
-  // Face into the room. Bixby is on the west wall, Half Dome on the east.
+  // Both tables face the centre aisle, midway between the doorway and mural.
   tables: [1,-1].map(side=>({
-    x:left-side*(left-156),z:entry+620,side,rx:136,rz:270,top:184,leg:230
+    x:left-side*440,z:studyMid,side,rx:136,rz:270,top:184,leg:230
   })),
   placard: {width:132, base:2.3, bevel:.22, radius:1.95, depthScale:1.4},
   displays: [
@@ -45,7 +47,7 @@ const foyer = {
 };
 for (const [i,d] of foyer.displays.entries()) {
   const table=foyer.tables[i===0?0:1], {x,z,top,side}=table;
-  const station=i===0?z:z+(i-2)*176;
+  const station=i===0?z:z+(i-2)*148;
   // Shorten the glass when the fact fits a single line. All front edges align.
   const {width,bevel}=foyer.placard;
   const tileHeight=d.fact.length===1?175:200;
@@ -70,6 +72,7 @@ const city = {
 };
 // The outer ribs land on the centre lines of the two doors.
 city.ribPitch=(city.doors[1]-city.doors[0])/(city.ribs-1);
+const planDepth=Math.max(foyer.back,city.back);
 const furnishings = [], displays = [];
 const displayDepth = 120;
 const lastSpans = [[0,left-door],[left+door,right-door],[right+door,city.doors[1]-door],[city.doors[1]+door,width]];
@@ -289,7 +292,6 @@ function currentRoom() {
   if (z>depth+thick/2) return x<city.west ? 3 : 5;
   return Math.min(2,Math.floor((z+thick/2)/(run+thick)));
 }
-const radius = 100;
 // Give the Study and city separate vestibules. Stops are expanded by the
 // visitor radius here and shared by the point and swept tests below.
 const masonry = bands.flatMap(z=>spans(z).map(([a,b])=>
@@ -298,15 +300,16 @@ const masonry = bands.flatMap(z=>spans(z).map(([a,b])=>
   const {x,z,rx,rz}=interactive.wall;
   masonry.push([x-rx-radius,x+rx+radius,z-rz-radius,z+rz+radius]);
 }
-masonry.push([2400-radius,city.west+radius,depth-radius,end],
-  [city.east-radius,width,depth-radius,end],[city.west,width,city.back-radius,end]);
+masonry.push([2*left-radius,city.west+radius,depth-radius,planDepth],
+  [city.east-radius,width,depth-radius,planDepth],
+  [0,2*left,foyer.back-radius,planDepth],[city.west,width,city.back-radius,planDepth]);
 for (const s of [-1,1]) {
   const a=interactive.z0+s*(interactive.cut-radius-12), b=interactive.z0+s*(run/2+radius);
   masonry.push([middleWidth-radius-16,interactive.start+radius+16,Math.min(a,b),Math.max(a,b)]);
 }
 function clear(X, Z) {
   const r=radius;
-  if (X < r || Z < r || Z > end-r || X>width-r || !interactive.clear(X,Z,r)) return false;
+  if (X < r || Z < r || Z > planDepth-r || X>width-r || !interactive.clear(X,Z,r)) return false;
   for (const [x1,x2,z1,z2] of masonry) if (X>x1 && X<x2 && Z>z1 && Z<z2) return false;
   for (const p of displays) {
     const dx=X-p.x,dz=Z-p.z;
@@ -381,13 +384,6 @@ const overlayBlockers = [];
 // Convert the screen position to a ray using the same lens as WebGL.
 function normalLens() {
   return Math.min(innerHeight * .9, innerWidth * (innerWidth < 760 ? .92 : .61));
-}
-// Face the mural squarely, keeping the print below the top controls.
-function darkroomDistance() {
-  const f = normalLens();
-  const fullWidth = 2 * left * f / innerWidth;
-  const top = (foyer.height - eye) * f / Math.max(1, innerHeight / 2 - 72);
-  return Math.min(2210, Math.max(1480, fullWidth, top));
 }
 let walkOverview = false, galleryZoom = 1;
 function focalLength() {
@@ -621,7 +617,7 @@ function clearSegment(a,b) {
 let walkGrid;
 
 function buildGrid() {
-  const cell = 80, cols = Math.ceil(width / cell), rows = Math.ceil(end / cell);
+  const cell = 80, cols = Math.ceil(width / cell), rows = Math.ceil(planDepth / cell);
   const points = Array.from({
     length: cols * rows
   }, (_, i)=>{
@@ -968,8 +964,8 @@ function refitRoom() {
 }
 function frameRoom(room,east,farRight) {
   x = east && room !== 3 ? right : left;
-  // Look down the open aisle, with both wall displays in the wide view.
-  z = room === 3 ? end - (normalLens() > innerWidth*.8 ? 118 : 158)
+  // Look down the open aisle, with both tables in the wide view.
+  z = room === 3 ? foyer.back - radius
                  : room * (run + thick) + run - 540;
   // Each map destination sets its own heading and keeps the horizon level.
   yaw = pitch = 0;
@@ -1584,7 +1580,7 @@ function createPlan() {
   const drawing = $('mapDrawing'), caption = $('mapLocation'), hint = $('mapHint');
   const backToHall = $('backToHall');
   backToHall.onclick = returnToHall;
-  drawing.setAttribute('viewBox', '0 0 ' + width + ' ' + end);
+  drawing.setAttribute('viewBox', '0 0 ' + width + ' ' + planDepth);
   function shape(tag, attrs) {
     const node = document.createElementNS('http://www.w3.org/2000/svg', tag);
     for (const [key, value] of Object.entries(attrs)) node.setAttribute(key, value);
@@ -1599,7 +1595,7 @@ function createPlan() {
     [rooms[0].name, 0, 0, width, upper],
     [rooms[1].name, 0, upper, split, lower],
     [rooms[2].name, 0, lower, width, lobby],
-    ['The Photographer’s Study', 0, lobby, foyerWidth, end],
+    ['The Photographer’s Study', 0, lobby, foyerWidth, foyer.back],
     [interactive.name, split, z0-halfSpan, interactive.far, z0+halfSpan],
     [city.name, city.west, lobby, city.east, city.back]
   ];
@@ -1608,8 +1604,8 @@ function createPlan() {
     return shape('polygon', {points:points.join(' ')});
   });
   const walls = [
-    [[0,end],[0,0],[width,0],[width,upper]],
-    [[width,lower],[width,lobby]],[[foyerWidth,lobby],[foyerWidth,end],[0,end]],
+    [[0,foyer.back],[0,0],[width,0],[width,upper]],
+    [[width,lower],[width,lobby]],[[foyerWidth,lobby],[foyerWidth,foyer.back],[0,foyer.back]],
     [[city.west,lobby],[city.west,city.back],[city.east,city.back],[city.east,lobby]],
     [[split,upper],[width,upper]],[[split,lower],[width,lower]],
     [[split,upper],[split,z0-cut]], [[split,z0+cut],[split,lower]], bay
@@ -1643,8 +1639,8 @@ function createPlan() {
     button.dataset.room = id;
     button.setAttribute('aria-label','Go to ' + name);
     Object.assign(button.style, {
-      left:a/width*100+'%', top:b/end*100+'%',
-      width:(c-a)/width*100+'%', height:(d-b)/end*100+'%'
+      left:a/width*100+'%', top:b/planDepth*100+'%',
+      width:(c-a)/width*100+'%', height:(d-b)/planDepth*100+'%'
     });
     button.onpointerenter = e=>{ if (e.pointerType === 'mouse') highlight(id); };
     button.onpointerleave = button.onblur = ()=>highlight();
@@ -1691,7 +1687,7 @@ function map() {
   mappedYaw = yaw;
   showRoom(currentRoom());
   compass.style.left = x/width*100+'%';
-  compass.style.top = z/end*100+'%';
+  compass.style.top = z/planDepth*100+'%';
   compass.style.transform = 'translate(-50%,-50%) rotate(' + yaw + 'rad)';
 }
 
@@ -1861,7 +1857,7 @@ function architecture() {
     q.studies = [];
     return q;
   });
-  flat([left,0,(entry+end)/2],left*2,end-entry,true,stone,7);
+  flat([left,0,(entry+foyer.back)/2],left*2,foyer.back-entry,true,stone,7);
   flat([left,0,depth+thick/2],2*door,thick,true,stone,7);
   const jambDepth = foyer.front-depth, {jambTop} = foyer;
   flat([left,jambTop,depth+jambDepth/2],2*door,jambDepth,false,'#282326',18,0,jambTop);
@@ -2087,7 +2083,7 @@ function architecture() {
     east,west,north,south,scale,add,lamp});
   const mark=faces.length;
   window.buildAfterlight({width,ceilingEdges:[bands[1]+thick/2,depth],displayTrim,
-    foyer,salon,left,end,lamp,room,obstacle,add,rt,scale,neg,vert,east,west,north,south,face,block,quad,flat,triangle,rod,tube});
+    foyer,salon,left,lamp,room,obstacle,add,rt,scale,neg,vert,east,west,north,south,face,block,quad,flat,triangle,rod,tube});
   for(let i=mark;i<faces.length;i++)faces[i].decoration=true;
   return packLighting(faces);
 }
@@ -2494,7 +2490,7 @@ vec3 paving(vec2 p, out float relief, out float seam) {
 float poolAt(vec2 v){ return exp(-dot(v,v)); }
 // Warm reflected light from the far wall of the study.
 vec3 studyBounce(float u){
- return vec3(.115,.089,.062)*poolAt(vec2((${end}.-P.z)/538.,u/1280.));
+ return vec3(.115,.089,.062)*poolAt(vec2((${foyer.back}.-P.z)/538.,u/1280.));
 }
 float boxDistance(vec2 p,vec2 size){
  vec2 d=abs(p)-size;
@@ -2578,16 +2574,17 @@ vec3 foyerLight(vec3 n,vec2 plan) {
  float patina=.994+.85*grit+.41*rough;
  vec3 light;
  if(n.y<-.9){
-   vec2 p=P.xz-vec2(1200.,14600.);
-   float joint=groove(p/vec2(600.,610.),vec2(600.,610.),1.2);
-   float wash=exp(-abs(u-885.)/69.)+exp(-abs(abs(p.y)-905.)/69.);
+   vec2 p=P.xz-vec2(1200.,${studyMid}.);
+   vec2 panel=vec2(600.,${studyDepth/4}.);
+   float joint=groove(p/panel,panel,1.2);
+   float wash=exp(-abs(u-885.)/69.)+exp(-abs(abs(p.y)-${studyDepth/2-315}.)/69.);
    light=vec3(.51+.19*wash-.19*joint+.18*poolAt(p/813.));
-   float rear=${end}.-P.z;
+   float rear=${foyer.back}.-P.z;
    float side=1200.-u-14.;
    light+=studyBounce(u);
    light+=vec3(.065,.051,.036)*exp(-side/155.);
    light*=contact(min(side,min(d,rear)));
- }else if(d>2430.&&n.z<-.9){
+ }else if(d>${studyDepth-10}.&&n.z<-.9){
    float a=poolAt(vec2((u-365.)/412.,(y-447.)/397.));
    float b=poolAt(vec2((u-832.)/282.,(y-468.)/362.));
    light=vec3(1.,.94,.86)*(.40+.72*a+.39*b);
@@ -2596,24 +2593,12 @@ vec3 foyerLight(vec3 n,vec2 plan) {
    light*=.63+.37*smoothstep(0.,129.,1200.-u);
  }else if(abs(n.x)>.9&&u>1100.){
    float span=186.+.142*h;
-   float beam=poolAt(vec2((d-313.)/span,(y-391.)/360.))
-             +poolAt(vec2((d-842.)/span,(y-424.)/329.))
-             +poolAt(vec2((d-1410.)/span,(y-366.)/386.))
-             +.72*poolAt(vec2((d-1986.)/span,(y-398.)/359.));
+   float beam=poolAt(vec2((d-${foyer.sideLights[0]}.)/span,(y-391.)/360.))
+             +poolAt(vec2((d-${foyer.sideLights[1]}.)/span,(y-424.)/329.))
+             +poolAt(vec2((d-${foyer.sideLights[2]}.)/span,(y-366.)/386.));
    light=vec3(.42,.40,.38)+vec3(1.,.95,.88)*.82*beam;
    light+=studyBounce(u);
-   light*=.56+.44*smoothstep(0.,150.,min(d,2440.-d));
-   // The spot from the aisle reaches the wall just below the back
-   // edge of the top. Keep a softer loss of light behind each trestle.
-   ${foyer.tables.map(t=>`if(n.x*${t.side}.>0.){
-     float along=abs(P.z-${t.z}.);
-     float endGap=along-${t.rz}.;
-     float height=y-${t.top}.;
-     float slab=max(endGap-6.,height+25.);
-     float post=max(abs(along-${t.leg}.)-11.,height+16.);
-     light*=(.66+.34*smoothstep(-20.,36.,slab))*(.82+.18*smoothstep(0.,56.,post));
-     light*=.87+.13*smoothstep(0.,45.,length(vec2(max(0.,endGap),height+6.)));
-   }`).join('\n')}
+   light*=.56+.44*smoothstep(0.,150.,min(d,${studyDepth}.-d));
  }else{
    light=vec3(.44,.46,.51);
  }
@@ -2674,20 +2659,20 @@ vec3 foyerStone(vec3 base,float theta,float relief,float seam){
  vec2 p=P.xz-vec2(1200.,${foyer.front}.);
  float u=abs(p.x);
  float aisle=poolAt(p/vec2(409.,537.));
- float spill=exp(-abs(1200.-u)/245.)*(.67+.33*cos((p.y-316.)*.0112));
- float back=poolAt(vec2(p.x/833.,(p.y-2440.)/391.));
- float path=poolAt(vec2(p.x/722.,(p.y-999.)/1244.));
+ float spill=exp(-abs(1200.-u)/245.)*(.67+.33*cos((p.y-${foyer.sideLights[0]}.)*6.283185/${foyer.sideLights[1]-foyer.sideLights[0]}.));
+ float back=poolAt(vec2(p.x/833.,(p.y-${studyDepth}.)/391.));
+ float path=poolAt(vec2(p.x/722.,(p.y-${studyDepth/2}.)/${studyDepth/2}.));
  float light=.36+.56*aisle+.21*path+.47*spill+.25*back;
- float edge=min(min(1200.-u,2440.-p.y),p.y>0.?length(max(vec2(0.),vec2(${foyer.fold.foot}.-u,p.y))):420.-u);
+ float edge=min(min(1200.-u,${studyDepth}.-p.y),p.y>0.?length(max(vec2(0.),vec2(${foyer.fold.foot}.-u,p.y))):420.-u);
  vec3 col=base*(vec3(1.,.96,.94)*light+studyBounce(u))*(.45+.55*smoothstep(-2.,112.,edge));
  float occlusion=1.;
- ${foyer.tables.map(t=>`if(abs(P.x-${t.x}.)<${t.rx+96}.){
+ ${foyer.tables.map(t=>`if(abs(P.x-${t.x}.)<${t.rx+160}.){
    vec2 local=P.xz-vec2(${t.x}.,${t.z}.);
    float under=boxDistance(local,vec2(${t.rx}.,${t.rz}.));
    float feet=boxDistance(vec2(local.x,abs(local.y)-${t.leg}.),vec2(${t.rx-20}.,10.));
    // Project the top away from the track, with a narrow contact core
    // at the shoes and a much broader shadow beneath the oak.
-   float shade=boxDistance(local+vec2(${t.side*126}.,0.),vec2(${t.rx*1.25},${t.rz+30}.));
+   float shade=boxDistance(local+vec2(${t.side*64}.,0.),vec2(${t.rx*1.25},${t.rz+30}.));
    occlusion=(.61+.39*smoothstep(-45.,95.,under))*(.72+.28*smoothstep(-24.,54.,shade))
             *(.22+.39*smoothstep(-1.,8.,feet)+.39*smoothstep(0.,53.,feet));
  }`).join('\n')}
@@ -3173,8 +3158,8 @@ void main(){
   if(abs(normal.x)>.9 && abs(P.x-1200.)>1100.){
     // Paint directly on the Study plaster, under the same lamps and grain.
     // Both drawings read left to right from the aisle.
-    float d=P.z-${foyer.front}.;
-    vec2 p=vec2((P.x>1200.?d:2440.-d)-270.,684.-P.y);
+    float along=(P.z-${studyMid}.)*sign(P.x-1200.);
+    vec2 p=vec2(912.,256.)+vec2(along,428.-P.y)*(1824./${studyDepth-300}.);
     vec2 texel=vec2(112.,864.)+clamp(p,vec2(0.),vec2(1824.,512.));
     vec2 sketch=texture(wallInk,texel/inkSize).rg;
     float ink=P.x>1200.?sketch.r:sketch.g;
@@ -3204,7 +3189,7 @@ void main(){
      // The beam crosses the oak from the aisle. Project toward the wall
      // and soften the cast separately from the base touching the wood.
      vec2 qShadow=vec2(p.x*${d.table.side}.,p.y);
-     qShadow.x+=clamp(-qShadow.x,0.,${(.75*d.scale*d.height).toFixed(2)});
+     qShadow.x+=clamp(-qShadow.x,0.,${(.37*d.scale*d.height).toFixed(2)});
      castGap=min(castGap,${d.model==='r5'?'boxDistance(qShadow,vec2(18.,36.))-4.':'length(qShadow)-'+(.58*d.rz).toFixed(2)});
      vec2 stand=vec2(${d.sign.z}.-P.z,P.x-${d.sign.x.toFixed(3)})*${d.table.side}.;
      vec2 halfSize=vec2(${foyer.placard.width/2}.,${(d.sign.run/2).toFixed(3)});
@@ -5694,7 +5679,7 @@ if (arrival || printView || roomView || darkroomView || romeView || pairs.has(pa
   else if (pairs.has(pairPlace)) visitGallery();
   else {
     x = left;
-    z = end - darkroomDistance();
+    z = foyer.front + radius;
     yaw = Math.PI;
     pitch = 0;
   }

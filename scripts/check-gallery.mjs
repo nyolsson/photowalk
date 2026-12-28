@@ -101,7 +101,8 @@ export function checkGallery(catalog, read) {
       'map();');
   assert.equal(get('guide').welcome,true,'Fresh visits show the welcome screen');
   assert.equal(get('mapLocation').textContent,'The Photographer’s Study','Arrival gallery');
-  for (const [w,h] of [[1280,720],[390,844],[844,390]]) {
+  const studyArrival=run('foyer.back-radius');
+  for (const [w,h] of [[1280,720],[1024,768],[390,844],[844,390]]) {
     context.innerWidth=w;
     context.innerHeight=h;
     run('refitRoom()');
@@ -163,7 +164,11 @@ export function checkGallery(catalog, read) {
     assert.deepEqual(run('[x,z,yaw]'),pose,'Repeat map arrival in '+name);
     assert(run('pitch===0 && galleryZoom===1'),'Repeat map reset in '+name);
   }
-  assert.equal(drawing.children.filter(node=>node.tag==='polygon').length, names.length);
+  const floors=drawing.children.filter(node=>node.tag==='polygon');
+  assert.equal(floors.length,names.length);
+  assert.equal(drawing.viewBox,'0 0 9600 15720','Full depth of The Moving City');
+  assert.equal(floors[3].points,'0,13100 2400,13100 2400,15060 0,15060','Shorter Study footprint');
+  assert.equal(floors[5].points,'4600,13100 9000,13100 9000,15720 4600,15720','City footprint');
   for (const node of drawing.children) {
     if (node.points) assert(node.points.split(/[ ,]/).every(v=>Number.isFinite(Number(v))), 'Invalid map coordinates');
   }
@@ -209,8 +214,8 @@ export function checkGallery(catalog, read) {
         assert.equal(visible(.2),colosseum,'Return to the wide city view');
       } else {
         const [X,Z,mount] = (east ?
-          [[4800,3660,'niche'],[5100,4640,'reverse'],[4840,11570],[1200,15662],[6380,6440]] :
-          [[1200,3460],[1200,8340,'turn'],[1880,9520,'camera'],[1200,15662],[6380,6440]])[id];
+          [[4800,3660,'niche'],[5100,4640,'reverse'],[4840,11570],[1200,studyArrival],[6380,6440]] :
+          [[1200,3460],[1200,8340,'turn'],[1880,9520,'camera'],[1200,studyArrival],[6380,6440]])[id];
         const focus = mount ? openingPrint(id,mount,X,Z) : id===4 ? 66 : undefined;
         assert.equal(run('x'),X,'Map aisle');
         assert.equal(run('z'),Z,'Map position');
@@ -273,15 +278,15 @@ export function checkGallery(catalog, read) {
   context.innerWidth=390;
   context.innerHeight=844;
   run('refitRoom()');
-  assert(run('z===end-118 && clear(x,z)'),'Study opens on the centre aisle in portrait');
+  assert(run('z===foyer.back-radius && clear(x,z)'),'Study opens on the centre aisle in portrait');
   context.innerWidth=1280;
   context.innerHeight=720;
   run('yaw+=.1;refitRoom()');
-  assert(run('yaw===.1 && z===end-118'),'Resizing preserves a manual view');
+  assert(run('yaw===.1 && z===foyer.back-radius'),'Resizing preserves a manual view');
   run('yaw=0; galleryZoom=1.1; refitRoom()');
-  assert(run('galleryZoom===1.1 && z===end-118'),'Resizing preserves a zoomed view');
+  assert(run('galleryZoom===1.1 && z===foyer.back-radius'),'Resizing preserves a zoomed view');
   run('galleryZoom=1;refitRoom()');
-  assert.equal(run('z'),15662,'Return to the wide Study view');
+  assert.equal(run('z'),studyArrival,'Return to the wide Study view');
   const ids = catalog.prints.map(p => p.id).filter(id => !catalog.offDisplay?.includes(id));
   const walls = run('walls');
   checkLinks(catalog,read,walls);

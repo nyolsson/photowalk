@@ -21,7 +21,7 @@ The registry includes exact titles for compatibility with [print matching](../po
 
 On the first opening of the welcome or help dialog, the museum chooses one random print from the numbered collection. The title, room, preview tile, full image and welcome interactions use the same print for the lifetime of the page. The choice stays in memory. Studio’s **Splash photos** panel saves unchecked print numbers in the optional `splashExcluded` array. At least one must remain eligible. Clearing exclusions restores the original catalogue format and new prints join automatically. Standalone foyer frames are outside the collection.
 
-Visitors arrive in **The Photographer’s Study**, looking across the camera and lenses toward **Human Geometry**. The welcome screen, `#foyer` and the Study map button share the same view, which steps back on narrow phones to fit the worktable.
+Visitors arrive in **The Photographer’s Study**, looking down the aisle between two tables toward **Human Geometry**. The welcome screen, `#foyer` and the Study map button share the same view. On narrow phones, turn to either side to see the camera and lenses. The `#darkroom` view looks back from the doorway toward the mural.
 
 Only the doorway from **In Passing** to **Through the Frame** has a narrow sunset glass inlay, recessed in satin trim. The brighter reeded lights sit inside the room. The Keyhole (66) hangs on a projecting plum wall between two side light wells. The wall continues to the back of this offshoot. Keep the plaster ceiling free of camera motifs. Its catalogue wall belongs to row 1 in Studio, east of the doorway. The renderer assigns it to physical room 4. The hanging anchors the centre wall, its map outline, collisions and the `#through` landing.
 

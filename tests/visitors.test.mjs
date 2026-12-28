@@ -132,7 +132,7 @@ test('guest clock is independent of rendering and stops outside active museum vi
   assert.equal(visible().length,0);
   assert.equal(timers.size,0);
   run('motionEffects.checked=true');
-  run('x=left;z=end-470; yaw=Math.PI');
+  run('x=left;z=foyer.back-470; yaw=Math.PI');
   assert.equal(visible().length,0);
   assert.equal(timers.size,0);
 });
@@ -281,12 +281,10 @@ test('a visitor can enter at the edge of a stationary sideways view from the foy
 test('a family across the foyer cannot paint over the foreground telephoto lens',()=>{
   const {run,visible,part}=museum();
   run(part('function pickGear(', 'function inspectGear('));
-  // Put the telephoto back on this sightline to exercise the occlusion
-  // even though the new wall displays leave the real aisle clear.
+  // Look across the actual lens table at the family through the doorway.
   run(`const lens=foyer.displays.find(d=>d.model==='rf70');
-    Object.assign(lens,{x:1512,z:14550,table:{...lens.table,x:1512,z:14550}});
     const guest=guests.byRoom[2].find(g=>g.id===10).people[1];
-    z=end-150; x=lens.x+(lens.x-guest.x)*(z-lens.z)/(lens.z-guest.z);
+    z=foyer.back-radius; x=lens.x+(lens.x-guest.x)*(z-lens.z)/(lens.z-guest.z);
     galleryZoom=normalLens()/focalLength();
     yaw=Math.atan2(lens.x-x,z-lens.z); pitch=-.04;`);
   assert(run('clear(x,z)'));
@@ -309,8 +307,9 @@ test('a family across the foyer cannot paint over the foreground telephoto lens'
     });
   }
   assert(exposed(638,341),'head visible');
-  assert(exposed(638,363),'leg visible just above the lens');
-  for(const y of [368,371,374,377]) {
+  assert(exposed(638,387),'leg visible just above the lens');
+  for(const y of [390,393,396,399]) {
+    assert(y<oy+adult.height*scale,'pixel inside the visitor canvas');
     assert.equal(run('pickGear(rayAt(638,'+y+'))?.model'),'rf70');
     assert(!exposed(638,y),'guest hidden by display at y='+y);
   }

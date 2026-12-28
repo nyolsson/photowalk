@@ -45,12 +45,12 @@ function gallery(addPanels = false, catalog = JSON.parse(read(catalogPath))) {
     'let selectedPhoto; function stopInput(){} function schedule(){}',
     'let innerWidth,innerHeight;',
     'function landing(room,w=1280,h=720){innerWidth=w;innerHeight=h;mapRoom(room,false);return {x,z,f:focalLength()};}',
-    'function muralView(w,h){innerWidth=w;innerHeight=h;return {eye,d:darkroomDistance(),f:normalLens()};}',
+    'function muralView(w,h){innerWidth=w;innerHeight=h;return {eye,z:foyer.front+radius,f:normalLens()};}',
     section('function architecture()', 'function createProgram('),
     section('const atlasWidth = 2048, atlasHeight','function sculptureGeometry('),
     section('function uploadGeometry(', 'function camera('),
     '({model:architecture(),hallTour,interactive,city,changedWallLights,wallLightPixels,uploadSigns,uploadGeometry,document,printCaption,',
-    '  foyer,previews,landing,muralView,clear,clearSegment,depth,left,right,end,door,run,thick,partitionHeight,museumLettering})'
+    '  foyer,previews,landing,muralView,clear,clearSegment,depth,left,right,radius,door,run,thick,partitionHeight,museumLettering})'
   ].join('\n'),{window:{museumCollection:collection},document,atob,matchMedia:()=>({matches:false})});
 }
 
@@ -195,7 +195,20 @@ test('The Keyhole has open approaches on both sides and no path behind the centr
   }
 });
 
-test('the Study has a straight aisle between the camera under Bixby and the lenses under Half Dome',()=>{
+test('the Study stops at its own back wall while The Moving City remains full depth',()=>{
+  const {foyer,city,radius,left,right,clear,clearSegment}=gallery();
+  assert.equal(foyer.back-foyer.front,1680);
+  assert.equal(city.back-city.front,2400);
+  const rear=foyer.back-radius;
+  assert(clear(left,rear));
+  assert(!clear(left,rear+1));
+  assert(!clearSegment({x:left,z:rear},{x:left,z:foyer.back+100}));
+  assert(clear(right,city.back-radius));
+  assert(clearSegment({x:right,z:rear},{x:right,z:city.back-radius}));
+  assert(!clear(right,city.back-radius+1));
+});
+
+test('the Study tables are centred around a straight aisle with walking space on all sides',()=>{
   const {model,foyer,landing,muralView,clear,clearSegment,left,depth} = gallery();
   const galleryLabels = model.faces.filter(q=>q.text?.gear);
   const start = landing(3), hall = landing(2);
@@ -205,14 +218,19 @@ test('the Study has a straight aisle between the camera under Bixby and the lens
   assert(clearSegment(doorway,hall),'unobstructed turn toward Split Decision');
   assert(start.z>foyer.front && hall.z<foyer.front);
   assert(clearSegment(start,doorway),'no furniture between the landing and doorway');
-  for(const offset of [-240,0,240]){
+  for(const offset of [-200,0,200]){
     const x=left+offset;
     assert(clearSegment({x,z:start.z},{x,z:depth-200}),'walk directly into Human Geometry');
   }
   const [camera,lenses]=foyer.tables;
-  assert(camera.x-camera.rx<30 && lenses.x+lenses.rx>2*left-30);
   for(const key of ['z','rx','rz','leg','top'])assert.equal(camera[key],lenses[key]);
   assert.equal(camera.x+lenses.x,2*left);
+  assert.equal(camera.z-foyer.front,foyer.back-camera.z);
+  const front=foyer.front+200, back=foyer.back-200;
+  for (const x of [left-900,left+900]) {
+    assert(clearSegment({x,z:front},{x,z:back}),'walk between a table and its side wall');
+    for(const z of [front,back])assert(clearSegment({x,z},{x:left,z}),'walk around either end');
+  }
   const [r5]=foyer.displays;
   assert.equal(r5.x,camera.x);
   assert.equal(r5.z,camera.z);
@@ -359,15 +377,15 @@ test('phone captions lift only the selected wall lettering and its walk prompt',
 });
 
 test('the R5 darkroom mural hangs alone on the rear plaster and the Study sides stay clear',()=>{
-  const {model,foyer,left,end}=gallery();
+  const {model,foyer,left}=gallery();
   const walls=model.faces.filter(q=>q.roomId===3);
   assert(!walls.some(q=>[10,16,70,71,72].includes(q.type) || q.hanging || q.index!=null),
     'no numbered prints, side diptychs or solar reliefs');
-  const rear=walls.find(q=>q.type===3 && q.c[2]===end);
+  const rear=walls.find(q=>q.type===3 && q.c[2]===foyer.back);
   const prints=walls.filter(q=>q.type===14);
   assert.equal(prints.length,1);
   const [print]=prints;
-  assert(rear.occludes && print.c[2]<end);
+  assert(rear.occludes && print.c[2]<foyer.back);
   assert.equal(print.c[0],left);
   assert(print.r[0]<0 && Math.abs(print.r[0])<left*1.25);
   assert(print.c[1]+print.d[1]/2>100);
@@ -375,15 +393,15 @@ test('the R5 darkroom mural hangs alone on the rear plaster and the Study sides 
 });
 
 test('the darkroom view keeps the mounted print below the controls and clears the table',()=>{
-  const {model,muralView,landing,foyer,clear,left,end} = gallery();
+  const {model,muralView,landing,foyer,clear,left} = gallery();
   const wall = model.faces.find(q=>q.type===14 && q.roomId===3);
   assert(wall,'the Study has a darkroom mural');
   assert(!model.faces.some(q=>q.roomId===3 && q.text?.sign),'no separate title over the photographic mural');
   for(const [w,h] of [[1440,900],[390,844],[844,390],[667,320]]){
-    const {eye,d,f}=muralView(w,h), arrival=landing(3,w,h);
-    assert(clear(left,end-d) && clear(arrival.x,arrival.z));
-    assert(end-d>foyer.front);
-    const distance=wall.c[2]-(end-d);
+    const {eye,z,f}=muralView(w,h), arrival=landing(3,w,h);
+    assert(clear(left,z) && clear(arrival.x,arrival.z));
+    assert(z>foyer.front);
+    const distance=wall.c[2]-z;
     assert(Math.abs(wall.r[0])*f/distance<=w+.01);
     const top = wall.c[1]-wall.d[1]/2;
     assert(h/2-(top-eye)*f/distance>68);
@@ -403,13 +421,15 @@ test('foyer studies use their own album, fit their walls and cast separate shado
     assert((p.c[0]-left)*side-p.r[0]/2>foyer.fold.outer,'frame '+p.param+' clears the folded doorway');
     assert(p.c[2]>foyer.front && p.c[2]<foyer.fold.lip,'frame '+p.param+' is on the entrance wall');
   }
-  // From both map landings each frame must clear the gear in front of it.
-  for (const [width,height] of [[1280,720],[390,844]]) {
+  // In portrait turn towards each group of frames from the same landing.
+  for (const [width,height] of [[1280,720],[1024,768],[390,844]]) {
     const camera=landing(3,width,height), {eye}=muralView(width,height);
     for (const p of prints) {
       const distance=camera.z-p.c[2], centre=(p.c[0]-camera.x)/distance;
       const half=p.r[0]/(2*distance), bottom=(p.c[1]+p.d[1]/2-eye)/distance;
-      assert((Math.abs(centre)+half)*camera.f<width/2,'frame '+p.param+' fits at '+width);
+      const turn=width<height ? Math.atan2(Math.sign(centre)*(left+foyer.fold.outer)/2,distance) : 0;
+      for(const edge of [centre-half,centre+half])
+        assert(Math.abs(Math.tan(Math.atan(edge)-turn))*camera.f<width/2,'frame '+p.param+' fits at '+width);
       for (const d of foyer.displays) {
         const near=camera.z-d.z;
         if (Math.abs(centre-(d.x-camera.x)/near)>half+d.rx/near) continue;

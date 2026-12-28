@@ -48,7 +48,7 @@ window.buildAfterlight = function (api) {
   }
   function foyer() {
     room(3);
-    const {left:x,end,foyer:{front:z,height:H,fold,tables,displays},salon,
+    const {left:x,foyer:{front:z,back:end,height:H,fold,tables,displays,sideLights,track},salon,
       face,flat,east,south,north,lamp}=api;
     const depth=end-z, mid=(end+z)/2, w=2*x;
     const coal='#242122', iron='#211e20', paper='#fff8e7';
@@ -121,8 +121,8 @@ window.buildAfterlight = function (api) {
       const X=x+s*(x-315), Z=mid+s*(depth/2-315);
       block([X,H-9,mid],15,18,depth-600,iron,12);
       block([x,H-9,Z],w-646,18,15,iron,12);
-      for (const d of [0,12,24]) block([x+s*(568+d),H-2,mid],5,4,depth-24,black);
-      for (const t of [313,842,1410,1986])
+      for (const d of [-12,0,12]) block([x+s*(track+d),H-2,mid],5,4,depth-24,black);
+      for (const t of sideLights)
         lamp([x+s*x,330,z+t],scale(east,-s),315,H);
       for (const d of [330,808]) {
         lamp([x+s*d,330,z],south,315,H);
@@ -160,7 +160,7 @@ window.buildAfterlight = function (api) {
       flat([X,top,Z],2*rx,2*rz,true,'#ac8058',9);
     }
     // Aim from the middle slot of each track.
-    for (const d of displays) lamp([d.x,d.top,d.z],scale(east,d.table.side),abs(x-d.x)-580,H);
+    for (const d of displays) lamp([d.x,d.top,d.z],scale(east,d.table.side),abs(x-d.x)-track,H);
   }
 
   function geometry() {

@@ -16,7 +16,7 @@ test('entering the Study and walking to the tables preserves the chosen focal le
   const visit=runInNewContext([
     plan,section('function normalLens()', 'function rayAt('),
     section('function finishEntrance()', "$('showControls').onclick"),
-    'let x=left,z=end-158,pitch=0;',
+    'let x=left,z=foyer.back-radius,pitch=0;',
     'entrance={start:0};',
     '({stepEntrance,view:()=>[x,z,pitch,focalLength()],walk:Z=>{z=Z;return focalLength();}})'
   ].join('\n'),{innerWidth:1280,innerHeight:720,render:{ready:()=>true},
@@ -519,7 +519,7 @@ test('the 24 mm section shows 21 elements in 15 groups and one straight optical 
 });
 
 test('the foyer landing picks each model and its tabletop placard, leaving the aisle clear',()=>{
-  for (const [innerWidth,innerHeight] of [[1280,720],[390,844]]) {
+  for (const [innerWidth,innerHeight] of [[1280,720],[1024,768],[390,844]]) {
     const {foyer,x,z,eye,focalLength,rayAt,pickGear,look} = runInNewContext([
       plan,section('const blockers =','function pickPhoto('),
       section('function mapRoom(', 'function roomStart('),
@@ -544,7 +544,7 @@ test('the foyer landing picks each model and its tabletop placard, leaving the a
   }
 });
 
-test('each wall display opens from the aisle and the oak lip stays clear',()=>{
+test('each table display opens from the aisle and the oak lip stays clear',()=>{
   const {foyer,eye,pickGear}=runInNewContext([
     plan,section('const blockers =','function pickPhoto('),
     section('function pickGear(', 'function inspectGear('),
@@ -564,7 +564,7 @@ test('each wall display opens from the aisle and the oak lip stays clear',()=>{
 });
 
 test('the foyer passage clips both ways and preserves partial views and floor reflections',()=>{
-  const context=createContext({innerWidth:1280,innerHeight:720,x:1200,z:15350});
+  const context=createContext({innerWidth:1280,innerHeight:720,x:1200,z:14960});
   const camera=runInContext(plan+section('const city =','const furnishings =')+section('function camera(F,','function adaptivePrints(')+'camera',context);
   const box={x:1200,y:330,z:12350,rx:25,ry:30,rz:5};
   const v=camera(700,330,0,0);
