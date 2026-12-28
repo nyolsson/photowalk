@@ -1,5 +1,7 @@
 import {westHouses} from './west-houses.js?v=1'
-import {northHouses} from './north-houses.js?v=1'
+import {northHouses} from './north-houses.js?v=2'
+import {piazzaHouses} from './piazza-houses.js?v=1'
+import {frontHouses} from './front-houses.js?v=1'
 import {loadColumns} from './blender/columns.js'
 import './vehicles-scene.js?v=1'
 async function readJSON(path) {
@@ -56,6 +58,60 @@ function lathe(id,rows,d,shape=1,n=48,relief=null){
  let u=mid+dx*rad
  return px(u,v,zz,mid+dx*max(.1,rad-.42),v,1-.18*max(0,-z)-.07*pow(abs(dx),10))
  })}
+function rotunda(){
+ const id='portico'
+ // Fit a circular drum to the two tangent rays in the photograph. Continue
+ // around the far half so a sideways view never uncovers a cut edge.
+ const dc=100,left=Math.atan((310.6-CX)/F),right=Math.atan((894.6-CX)/F)
+ const xc=dc*Math.tan((left+right)*.5),radius=hypot(dc,xc)*sin((right-left)*.5)
+ const rim=[[310,379],[313,365],[322,354],[340,342],[362,331],[382,323],
+  [834,319],[849,325],[863,334],[879,345],[889,355],[895,373]]
+ const courses=[[.04,0,0,1],[0,-.23,3,.94],[-.24,-.42,5,.68],[-.25,-.88,10,.92],
+  [-.72,-1.04,12,.56],[-.76,-1.29,15,.8],[-.94,-1.57,17,.72],[-.95,-1.66,18,.46]]
+ const drum=(a,inset)=>[xc+(radius+inset)*sin(a),dc-(radius+inset)*cos(a)]
+ // The lit stone is visible only in two slim arcs beside the pediment.
+ // Sample inside those arcs instead of stretching a sky pixel down the wall.
+ grid(id,192,courses.length-1,(t,r,i,j)=>{
+  const a=t*TWO,[offset,dy,dv,s]=courses[j],[x,d]=drum(a,offset)
+  const u=sin(a)<0 ? clamp(U(x,d),320,378) : clamp(U(x,d),839,873)
+  const v=line(rim,u)+2.1
+  // The gap between the drum and the pale pediment narrows to a few
+  // pixels at the tangent. Never drag the pediment around the drum.
+  const limit=248+abs(u-618)*.397
+  return wv(x,25.15+dy,d,u,mix(v,min(v+18,limit),dv/18),s)
+ })
+ grid(id,192,16,(t,r,i,j)=>{
+  const a=t*TWO,[x,d]=drum(a,-.95)
+  const u=mix(386,424,abs(i%8-4)/4)
+  return wv(x,mix(23.49,-6,r),d,u,j%2?327:305,mix(.72,.36,r))
+ })
+ // A separate, curved crown recedes towards the top of the dome.
+ const dome=[[466,271],[472,270],[489,262],[509,253],[530,245],[554,239],
+  [573,236],[600,234],[623,235.3],[646,239],[668,244],[700,256],[727,268],[736,272]]
+ grid(id,72,10,(t,r)=>{
+  const u=mix(466,736,t),v=line(dome,u)+1.5
+  const d=mix(96,77,sqrt(r)) + 5*(2*t-1)**2
+  return px(u,mix(v,300,r),d,u,mix(v,min(272,max(v,247+abs(u-617)*.37)),r),1-.18*r)
+ })
+ // Give the projecting brick cornice its own soffit and returns. Widths
+ // narrow from top to bottom, leaving open sky under both projecting tips.
+ const bands=[[366.8,851.3,275.3,270.2,69.2],[369,849.6,279,273,69.2],
+  [373,846,285,279,69.48],[377.2,841,294,288,69.48],
+  [382.7,834.6,304,297,70.64],[382.7,834.6,324,319,70.64],
+  [382.7,834.6,365,360,70.64]]
+ const face=(t,j)=>{
+  const [a,b,l,r,d]=bands[j],u=mix(a,b,t),v=mix(l,r,t)
+  const last=j===bands.length-1
+  return px(u,v,d,u,min(last?306:v,248+abs(u-617)*.38),last?.59:j===4?.9:1)
+ }
+ grid(id,64,bands.length-1,(t,r,i,j)=>face(t,j))
+ for(const edge of [0,1]){
+  grid(id,1,bands.length-1,(t,r,i,j)=>{
+   const [x,y,d,u,v]=face(edge,j)
+   return wv(x,y,mix(d,78,t),mix(u,edge?796:426,t),v,mix(.76,.46,t))
+  })
+ }
+}
 function temple(columns){
  const k='portico'
  // Recessed entrance and the masonry between the colonnades. Stretch only hidden mortar strips.
@@ -72,26 +128,7 @@ function temple(columns){
  // actual inner pairs, recessed by the aisle spacing
  for(let [u,d,w,top] of [[356,58,8.5,467],[368,62.5,7.3,476],[510.9,58,5.4,469],[517.7,62.5,4.6,480],[724,58,5.6,469],[718,62.5,4.8,480],[880,58,8.4,466],[868,62.5,7.5,478]]){
  lathe(k,[[top,u-w-4,u+w+4],[top+12,u-w-2,u+w+2],[top+26,u-w,u+w],[686,u-w-.5,u+w+.5],[699,u-w-3,u+w+3]],d,.91,24)}
- // The projected silhouette of the drum and dome recedes behind the pediment.
- let roof=[[310,379],[313,365],[322,354],[340,342],[362,331],[382,323],[382.1,305],[367,274],[399,273],[466,271],[472,270],[489,262],[509,253],[530,245],[554,239],[573,236],[600,234],[623,235.3],[646,239],[668,244],[700,256],[727,268],[853,269],[835,299],[835,319],[849,325],[863,334],[879,345],[889,355],[895,373]]
- grid(k,roof.length-1,2,(t,s,i,j)=>{
- let [x,y]=roof[i],d=i<6||i>23?77:70
- if(i>=10&&i<=20)d=80+11*Math.sin(PI*(i-10)/10)
- let v=j===0?y+.6:j==1?max(y+1,316):min(384,277+abs(x-618)*.39)
- return px(x,v,d,clamp(x,313,892),min(v,max(y+2,clamp(247+abs(x-615)*.397,295,380)-3)),(v>354?.87:1))})
-
- // Continuous curved drum and the returns of the transitional block behind the cornice
- grid('recess',80,3,(t,r,i,j)=>{
- let u=mix(310.4,894.8,t),x=abs(u-602.5)/292.5,d=70.45+12*pow(x,5)
- let crown=326+59*pow(x,4)
- let v=j===0?max(350,crown-7):j==1?415:j==2?466:699
- let textureX=339+49*abs(sin(t*12.56))
- return px(u,v,d,textureX,448+226*r,[.42,.42,.49])})
- for(let [a,b] of [[310.4,379],[835,894.8]]){
- grid('portico',24,2,(t,r)=>{
- let u=mix(a,b,t),left=u<560,l=left?t:1-t
- let top=left?380.-54*sqrt(l):374.-51*sqrt(l)
- return px(u,mix(top,394,r),78.3,clamp(330+48*l,337,377),mix(348-l*17,354,sm(0,1,r)),.62)})}
+ rotunda()
  // Cornices and full-depth return walls
  let roofData=[[252.5,617.5,619,51.7],[273,566,670,51.75],[309,480,760,51.82],[353,377,869,51.86],[386.5,295,948.5,51.87],[393,295,940,51.85],[397,299,934,51.76],[405,306,923,51.82],[411,314,921,52.06],[416,320,917,52.21],[433,320.5,917,52.35],[436,317.5,920,52.25],[446,319,918.5,52.52],[457.7,320,917,52.72]]
  grid(k,56,roofData.length-1,(t,r,i,j)=>{
@@ -327,26 +364,7 @@ function terraces(){
 }
 
 
-function streets(){
- // The elevation atlas wraps behind the tripod. Each roofline and street corner has its own depth.
- function facade(id,a,b,roof,bottom,height,shade,details=[],lit=false){
- let dx=b[0]-a[0],dz=b[1]-a[1],len=hypot(dx,dz),l=roof[0][0],r=roof[roof.length-1][0]
- const pos=(u,v,out=0,s=1,tu=u,tv=v)=>{
- let t=(u-l)/(r-l),x=mix(a[0],b[0],t)+out*dz/len,d=mix(a[1],b[1],t)-out*dx/len
- let y=ground(d)+(bottom-v)/bottom*height
- const spill=lit?1.56/(1+.94*((x+14.48)**2+(y-2.33)**2+(d-18.42)**2)):0
- return wv(x,y,d,tu,tv,[s*shade*(.88+spill),s*shade*(.93+spill*.68),s*shade*(1.05+spill*.25)])}
- const wall=lit?Array.from({length:49},(_,i)=>{const u=mix(l,r,i/48);return [u,line(roof,u)]}):roof
- grid(id,wall.length-1,lit?48:1,(t,f,i)=>{let [u,v]=wall[i];return pos(u,mix(v+1,bottom+4,f),0,1,u,mix(v+1,bottom+2,f))})
- for(let [x1,y1,x2,y2,ext] of details){
- let points=[[x1,y1],[x2,y1],[x2,y2],[x1,y2]]
- let out=points.map(([x,y])=>pos(x,y,ext))
- quad(id,...out)
- for(let i=0;i<4;i++){
- let next=(i+1)%4
- let side=(pt,depth,s)=>pos(...pt,depth,s)
- quad(id,side(points[i],0,.41),side(points[next],0,.41),side(points[next],ext,.88),side(points[i],ext,.88))}}
- }
+function houses(cornerDepth){
  const shade=s=>[.88*s,.93*s,1.05*s]
  const laneX=22.2-34.6*1426/1942,laneDepth=-20.7
  function cornerHouse(){
@@ -382,44 +400,17 @@ function streets(){
   }
  }
  cornerHouse()
- northHouses({grid,quad,tri,ground,mix,shade,facade,laneX,laneDepth})
+ northHouses({grid,quad,tri,ground,mix,shade,laneX,laneDepth})
  // The measured street and west elevation show the same corner house.
  // End the projection at its quoin and build the rest just once.
- const cornerDepth=31.65
  westHouses({grid,quad,tri,ground,mix,line,shade,corner:[X(1195,cornerDepth),cornerDepth]})
- facade('east',[-10.28,-14],[-10.28,15.62],[[130,83],[274,82],[311,153],[579,153],[580,114],[1338,116],[1342,119],[1381,120]],799,17.45,.72,[[581,530,850,568,.62],[1219,484,1306,548,.08],[130,88,267,112,.23],[580,114,1348,152,.33],[590,647,1204,664,.17],[259,153,574,168,.22]])
- // Carry the taller east wall behind its neighbour at the same paving height.
- const join=-14+29.62*(580-130)/1251
- const top=ground(join)+684*17.45/799
- grid('east',1,1,(r,t)=>wv(-10.28-3.7*r,mix(top,11,t),join,
-   mix(588,744,r),116+t*(top-11)*37,shade(.54*(1-.23*r))))
- // The opening behind the cafe. These returns continue the two existing
- // buildings into a recessed lane. The far end is set back another 19 m.
- facade('east',[-10.24,15.56],[-15.24,15.56],[[883,117],[1116,117]],799,17.4,.6,
-   [[883,116,1116,142,.26],[883,404,1116,413,.075],[888,658,1081,671,.1]])
- facade('east',[-15.12,11.3],[-15.12,18.99],[[1380,142],[1504,139],[1602,135],[1636,126],[1699,124],[1708,136]],799,16.9,.76,
-   [[1381,267,1708,295,.21],[1381,392,1708,401,.08],[1381,585,1708,614,.14],
-    [1408,482,1474,509,.102],[1507,483,1570,510,.102],[1610,483,1670,510,.102]],true)
- // Interrupted cornice and shuttered windows along the shaded side.
- facade('west',[-15.04,18.94],[-25.93,18.94],[[541,223],[656,218],[658,202],[987,201],[1003,223]],789,18.5,.55,
-   [[545,427,670,469,.48],[658,202,986,226,.21],[659,532,996,551,.09]],true)
- facade('north',[-25.8,18.93],[-34.6,19.94],[[627,183],[782,173],[983,163]],751,16.8,.42,
-   [[755,475,856,524,.49],[628,497,980,510,.09]])
- // Low corner opposite the cafe, then a lantern and balconies further in.
- facade('east',[-15.93,23.99],[-15.93,25.7],[[1713,112],[1790,112]],796,10.5,.52,
-   [[1713,112,1789,132,.12]])
- facade('west',[-22.64,23.96],[-15.9,24.03],[[1506,243],[1797,239]],789,13.23,.58,
-   [[1506,242,1796,259,.16],[1508,518,1796,531,.07],[1757,259,1794,784,.08]])
- facade('west',[-29.6,24.46],[-22.36,23.95],[[1206,79],[1499,73]],789,16.75,.71,
-   [[1206,76,1499,115,.26],[1372,222,1444,329,.13],[1374,466,1462,520,.54],[1400,627,1464,653,.12]])
- // Turn the upper storeys and cornice around the block above the low shop.
- facade('east',[-22.37,23.94],[-22.37,31.23],[[264,157],[496,159],[576,162]],799,18.7,.51,
-   [[265,155,575,178,.2],[266,353,575,361,.08]])
- facade('east',[-22.36,31.21],[-30.11,31.21],[[1381,145],[1705,142]],799,18.27,.46)
- facade('west',[-30.04,31.24],[-29.56,24.41],[[1505,246],[1794,240]],789,21.54,.44)
- facade('east',[-34.9,24.85],[-29.5,24.42],[[262,166],[568,167]],795,17.8,.46)
- facade('north',[-34.27,17.35],[-33.82,27.5],[[984,247],[1208,239],[1210,93],[1430,90]],751,18.6,.66,
-   [[993,524,1191,577,.44],[1214,186,1430,212,.16],[1212,493,1431,538,.1]])
+ piazzaHouses({grid,quad,tri,ground,mix,shade})
+ frontHouses({grid,quad,tri,mix,line,px,X,V,groundV},cornerDepth)
+}
+
+function streets(){
+ const cornerDepth=31.65
+ houses(cornerDepth)
  glow(-25.31,3.3,23.93,3.65,.54)
  glow(-33.83,4.47,23.66,3.25,.43)
  // Project the neighbouring palazzo's lantern onto a six-sided iron fitting.
@@ -431,13 +422,7 @@ function streets(){
  for(const [x,y,xx,yy] of [[-15.14,2.98,-14.48,3.17],[-15.14,2.74,-14.73,3.09],[-14.48,3.17,-14.48,2.8]]){
   grid('east',8,1,(t,r)=>wv(mix(x,xx,r)+.017*cos(t*TWO)*(xx===x?1:0),mix(y,yy,r)+.018*cos(t*TWO)*(xx===x?0:1),18.42+.018*sin(t*TWO),1362,233,.61))}
  glow(-14.36,2.35,18.43,2.4,.86)
- // Both alleys run past the portico, terminating in more distant houses.
- facade('north',[-26,79],[34,79],[[0,88],[230,84],[267,232],[522,229],[618,303],[628,179],[996,173],[1007,247],[1155,240],[1210,66],[1431,57],[1436,382],[1585,242],[1942,40]],754,15,.53)
- // The dry front of the cafe's corner and the shadowed side of the palazzo
- let corner=[[-174,0,13.66],[-94,0,15.43],[-90,210,15.45],[-88,370,15.48],[-81,386,15.42],[-91,404,15.44],[-100,704,15.5]]
- grid('wide',1,corner.length-2,(t,f,i,j)=>{
- let [x,v,d]=corner[j+1],u=mix(-173.5,x,t)
- return px(u,v,d,u,min(v,578))})
+ // The return wall at the café corner now belongs to the ochre building.
  // The overhanging lamp, bracket and glow are separate from the far rooftops
  
  const stem=(a,b,c,e,w)=>grid('wide',8,1,(t,r)=>px(mix(a,c,r)+sin(t*TWO)*w,mix(b,e,r)+cos(t*TWO)*w,15.36+cos(t*TWO)*.022,-84+3*sin(t*TWO),281+2*r,.56))
@@ -450,30 +435,7 @@ function streets(){
  glow(-.35,6.46,-13.1,4.8,.46)
  
  lathe('wide',[[294,-23,-18,.065],[298,-30,-12,.14],[306,-31,-8,.18],[316,-27,-12,.13],[320,-23,-14,.09]],15.4,.76,28)
- function street(roof,depth,base,left){
- let list=[]
- for(let i=0;i<roof.length-1;i++){
- let [x,y]=roof[i],[ex,ey]=roof[i+1],n=Math.ceil(abs(ex-x)/9)||1
- for(let j=0;j<n;j++)list.push([mix(x,ex,j/n),mix(y,ey,j/n)])}
- list.push(roof.at(-1))
- let ys=[0,.25,.5,.7,.8,.9,.93,.96,1,1.025]
- grid('wide',list.length-1,1,(t,r,i)=>{let [x,v]=list[i];return px(x,mix(v,max(v,310),r),line(depth,x))});grid('street',list.length-1,ys.length-1,(t,r,i,j)=>{
- let [x,v]=list[i],d=line(depth,x),bottom=line(base,x),y=mix(max(v,310),bottom,ys[j]),tu=x,tv=min(y,bottom),l=1
- if(left&&x< -78)tu=mix(-86,-78,clamp((x+100)/22))
- if(left&&x<177)tv=min(tv,662-.068*x)
- if(left&&x>170&&y>641)tv=min(tv,643)
- 
- if(j===ys.length-1){y=groundV(d)+3;tv=y}
- if(left&&x<177)tv=min(tv,673.-.08*x)
- if(left&&x>=177&&j>=7)tv=min(tv,647)
- if(!left&&x<1113&&j>=6){tv=min(tv,665.5)}
- if(left&&x<177&&j===ys.length-1){tv=662.-.058*x;l=.61}
- if(!left&&x<1113&&j===ys.length-1){tv=662;l=.46}
- if(left&&x>157&&y>646){tv=min(tv,646);l=.75}
- return px(x,y,d,tu,max(285.6,tv),l)})
- }
- street([[-100,381],[-75,365],[-55,372],[-24,379],[0,385],[16,388],[77,414],[88,414],[89,411],[110,414],[116,423],[157,431],[159,414],[168,406],[185,407],[199,415],[197,423],[213,425],[226,431],[238,438],[245,449],[287,465],[304,476],[304,493],[309,497],[305,503],[305,518],[317,516],[327,520]],[[-102,24],[-8,26.8],[70,32],[161,40.5],[206,46.8],[245,53],[305,67],[326,71]],[[-104,694],[29,670],[150,664],[210,654],[309,643]],true)
- street([[910,480],[928,478],[936,470],[947,470],[952,480],[957,459],[1030,401],[1030,393],[1116,315],[1117,289],[1127,282],[1131,286],[1131,302],[1195,249]],[[910,71],[949,65.8],[1030,50],[1135,39],[1195,cornerDepth]],[[910,661],[968,658],[1030,668],[1130,683],[1196,702],[1261,709]],false)
+
  // Continue the low travertine curb from the photograph behind the parked cars.
  const curb=[[0,-.18,.24],[0,.09,.42],[.026,.12,.84],[.24,.12,.67],[.26,.09,.43],[3,.09,.34]]
  for(const [x,start,end,dir] of [[20.82,28,46,1],[-16.25,25.6,40,-1]]){
@@ -513,35 +475,43 @@ function environment(){
  const sky=new T.Mesh(new T.SphereGeometry(240,36,20),new T.ShaderMaterial({
  vertexShader:sharedVert,uniforms:{sky:{value:tex.print}},side:T.DoubleSide,depthWrite:false,
  fragmentShader:`uniform sampler2D sky;varying vec3 w;
- vec3 sampleP(vec2 st){return textureLod(sky,vec2(st.x,1.-st.y),1.85).rgb;}
+ // Stay inside the cloud layer. Cross-fade two unobstructed patches on
+ // either side of the obelisk so the sky has no straight vertical join.
+ vec3 clouds(vec2 p,float lod){
+  float weight=smoothstep(.588,.703,p.x);
+  vec2 a=vec2(min(p.x,.609-.25*(p.x-.609)),p.y);
+  vec2 b=vec2(max(p.x,.676+.25*(.676-p.x)),p.y);
+  return mix(textureLod(sky,a,lod).rgb,textureLod(sky,b,lod).rgb,weight);
+ }
  void main(){
- vec3 r=normalize(w-cameraPosition);
- vec2 st=(r.xy/max(.001,-r.z)*vec2(${F.toFixed(6)},-${F.toFixed(6)})+vec2(${CX.toFixed(6)},${CY.toFixed(6)}))/vec2(1240.,826.77);
- float h=clamp(r.y,0.,1.);
- vec2 uv=vec2(.29+.277*sin(4.1*r.x-2.89*r.z+.91*sin(r.y*8.)),.172+.08*cos(4.1*r.z-3.*r.y+1.+sin(6.*r.x)));
- vec3 bg=textureLod(sky,vec2(uv.x,1.-uv.y),4.8).rgb*vec3(.85,.77,.84);
- bg=mix(bg,vec3(.029,.090,.22),smoothstep(.43,.96,h));
- float sy=clamp(st.y,0.,.462);
- float sx=clamp(st.x,.025,.929);
- sx=max(sx,.095*smoothstep(.236,.34,sy));
- if(sx>.618&&sx<.675){
- float t=smoothstep(.618,.675,sx);
- sx=mix(.617,.675,step(.5,t));}
- float cap=.258+.137*smoothstep(.15,.29,abs(sx-.48));
- cap=min(cap,.27+.12*(1.-smoothstep(.813,.921,sx)));
- vec2 c=vec2(sx,min(cap,sy));
- if(st.y>cap)c.y=cap-.074*smoothstep(cap,cap+.16,st.y);
- vec3 col=sampleP(c);
- float boundary=smoothstep(.90,.945,st.x)+1.-smoothstep(.012,.084,st.x)+smoothstep(cap-.012,cap+.04,st.y)+1.-smoothstep(-.016,.007,st.y);
- col=mix(col,textureLod(sky,vec2(c.x,1.-c.y),4.7).rgb,clamp(boundary,0.,1.));
- if(st.x>.61&&st.x<.68){
- vec3 repl=mix(sampleP(vec2(.610,c.y)),sampleP(vec2(.68,c.y)),smoothstep(.610,.68,st.x));
- col=mix(col,repl,smoothstep(.61,.623,st.x)*(1.-smoothstep(.665,.68,st.x)));}
- float m=smoothstep(-.122,.05,st.x)*(1.-smoothstep(.945,1.12,st.x))*smoothstep(-.16,.006,st.y)*(1.-smoothstep(cap+.04,cap+.27,st.y))*step(r.z,-.001);
- col=mix(bg,col,m);
- 
- 
- gl_FragColor=vec4(col,1.);}`}))
+  vec3 r=normalize(w-cameraPosition);
+  vec2 st=(r.xy/max(.001,-r.z)*vec2(${F.toFixed(6)},-${F.toFixed(6)})+vec2(${CX.toFixed(6)},${CY.toFixed(6)}))/vec2(1240.,826.77);
+  // The continuation depends only on viewing direction, including across
+  // the back of the piazza and directly overhead.
+  float haze=1.-smoothstep(.03,.83,r.y);
+  vec2 uv=vec2(.294+.246*dot(r.xz,vec2(.84,-.46)),.046+.179*haze+.019*sin(5.*r.z+3.*r.x));
+  vec3 cloud=textureLod(sky,vec2(uv.x,1.-uv.y),4.45).rgb*vec3(.85,.77,.84);
+  vec3 bg=mix(vec3(.029,.086,.207),vec3(.061,.149,.298),haze);
+  bg=mix(bg,cloud,.08+.52*haze);
+  // Feather the photograph before the temple, street lamp or rooftops
+  // enter the filter footprint. Reflect clouds past the crop, never clamp
+  // a single row or column of pixels across the open sky.
+  float sx=clamp(st.x,.028,.921);
+  float cap=.252+.136*smoothstep(.13,.28,abs(sx-.48))-.117*smoothstep(.78,.924,sx);
+  float sy=clamp(st.y,0.,cap);
+  float ex=st.x-sx,ey=st.y-sy;
+  // In portrait the sky continues well above the original frame. Give
+  // that transition more room and fade each axis independently.
+  float blend=(1.-smoothstep(0.,.205,abs(ex)))*smoothstep(-.52,.015,st.y)
+   *(1.-smoothstep(0.,.177,ey))*smoothstep(.18,.45,-r.z);
+  vec2 p=vec2(sx-.49*clamp(ex,-.21,.21),1.-sy+.27*clamp(ey,-.52,0.)+.56*clamp(ey,0.,.18));
+  float blur=smoothstep(cap-.046,cap+.082,st.y)+1.-smoothstep(-.06,.047,st.y)
+   +smoothstep(.88,.985,st.x)+1.-smoothstep(-.04,.098,st.x);
+  vec3 printSky=clouds(p,mix(1.95,4.25,min(1.,blur)));
+  vec3 col=mix(bg,printSky,blend);
+  // One display level of static grain breaks up banding in the dark blues.
+  float noise=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
+  gl_FragColor=vec4(col+(noise-.5)/255.,1.);}`}))
  sky.renderOrder=10;scene.add(sky)
  // Keep the original grid at every change of grade. The coplanar
  // outskirts need only their endpoints, with the same world-space UVs.

@@ -4,6 +4,8 @@ import { runInNewContext } from 'node:vm';
 import { read } from '../scripts/catalog.mjs';
 import { westHouses } from '../3d/pantheon/west-houses.js';
 import { northHouses } from '../3d/pantheon/north-houses.js';
+import { piazzaHouses } from '../3d/pantheon/piazza-houses.js';
+import { frontHouses } from '../3d/pantheon/front-houses.js';
 
 const THREE = runInNewContext(read('vendor/three.min.js') + '\nTHREE');
 const catalog = JSON.parse(read('content/catalog.json'));
@@ -61,21 +63,59 @@ test('Pantheon keeps the chosen zoom and optical centre when walking across the 
   }
 });
 
-function pantheonHouses() {
+function pantheonSkyline() {
   const src=read('3d/pantheon/spark-walk.js'), cal=JSON.parse(read('3d/pantheon/camera/calibration.json'));
   const code=read('portals/geometry.js')+'\n'+section(src,'const PI=Math.PI','function facadeMaterial(')+
-    section(src,'function streets()'," facade('east',")+'}\nstreets();'+
+    section(src,'function rotunda()','function temple(')+
+    section(src,'function houses(','function streets()')+'rotunda();houses(31.65);'+
     'build(scene,()=>new T.MeshBasicMaterial({side:T.DoubleSide}));scene.children';
-  const meshes=runInNewContext(code,{T:THREE,THREE,window:{},cal,westHouses,northHouses});
-  assert.equal(meshes.length,2);
+  const meshes=runInNewContext(code,{T:THREE,THREE,window:{},cal,westHouses,northHouses,piazzaHouses,frontHouses});
+  assert.equal(meshes.length,6);
   for (const mesh of meshes) {
     for (const attr of Object.values(mesh.geometry.attributes)) assert(attr.array.every(Number.isFinite));
   }
-  return Object.fromEntries(meshes.map(mesh=>[mesh.name,mesh]));
+  function throughPrint(u,v) {
+    const ray=new THREE.Raycaster(new THREE.Vector3(),new THREE.Vector3(u-cal.cx,cal.cy-v,-cal.f).normalize());
+    return ray.intersectObjects(meshes)[0]?.point;
+  }
+  return {throughPrint,...Object.fromEntries(meshes.map(mesh=>[mesh.name,mesh]))};
 }
 
+const skyline=pantheonSkyline();
+
+test('Pantheon leaves open sky under both cornice tips with a curved drum behind them', () => {
+  const {throughPrint}=skyline;
+  for(const u of [374,844]) {
+    const tip=throughPrint(u,278), drum=throughPrint(u,353);
+    assert.equal(throughPrint(u,309),undefined);
+    assert(tip.z>drum.z+6);
+  }
+  assert(throughPrint(844,353).z>throughPrint(882,353).z+3);
+});
+
+test('Pantheon sets the flue and glazed rooftop behind the two street fronts', () => {
+  const {throughPrint}=skyline;
+  const flue=throughPrint(1125,290), terrace=throughPrint(1125,317);
+  assert(flue.z<terrace.z-1 && flue.y>terrace.y+1);
+  assert.equal(throughPrint(1090,290),undefined);
+  assert.equal(throughPrint(1146,290),undefined);
+  assert(throughPrint(171,415).z<throughPrint(171,490).z-4);
+  for(const u of [133,212]) assert.equal(throughPrint(u,416),undefined);
+});
+
+test('Pantheon recesses the café windows and pitches the adjoining east roof on both sides', () => {
+  const {east}=skyline;
+  const hit=(x,y,z,dx,dy)=>new THREE.Raycaster(new THREE.Vector3(x,y,z),
+    new THREE.Vector3(dx,dy,0)).intersectObject(east)[0].point;
+  const facade=z=>hit(0,10.98,z,-1,0).x;
+  assert(facade(1.92)<facade(-.35)-.1);
+  assert(facade(6)<Math.min(facade(12.9),facade(-.35))-.35);
+  const height=x=>hit(x,22,5.6,0,-1).y;
+  assert(height(-13.4)>Math.max(height(-10.8),height(-16.17))+.65);
+});
+
 test('Pantheon has solid roof slopes, a recessed attic and open sky between terrace posts', () => {
-  const {north}=pantheonHouses();
+  const {north}=skyline;
   function cast(x,y,z,dx,dy,dz) {
     const ray=new THREE.Raycaster(new THREE.Vector3(x,y,z),new THREE.Vector3(dx,dy,dz).normalize());
     return ray.intersectObject(north)[0]?.point;
@@ -94,7 +134,7 @@ test('Pantheon has solid roof slopes, a recessed attic and open sky between terr
 });
 
 test('Pantheon closes the west corner above the recessed pink house', () => {
-  const {west}=pantheonHouses();
+  const {west}=skyline;
   function hit(x,y,d,dx,dz) {
     const ray=new THREE.Raycaster(new THREE.Vector3(x,y,-d),new THREE.Vector3(dx,0,dz));
     const [surface]=ray.intersectObject(west);
