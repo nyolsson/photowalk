@@ -132,7 +132,7 @@ figcaption{display:flex;align-items:center;gap:1.6vw;align-self:end;justify-cont
  .walks .where{display:none}
  .walks .also{margin-left:0}
  .walkIntro{padding:0 0 16px}
- .spread li [data-act=choose]{font-size:clamp(18px,4.68vw,24px);min-height:clamp(44px,5.6svh,60px)}
+ .spread li [data-act=choose]{font-size:clamp(16px,4.2vw,24px);min-height:clamp(44px,5.6svh,60px)}
  .spread li [data-act=choose] span:first-child{font-size:clamp(14px,3.8vw,18px)}
  .spread li{max-height:unset;min-height:0}
  .turn{margin-top:7px;font-size:17px}
@@ -295,7 +295,6 @@ figcaption{display:flex;align-items:center;gap:1.6vw;align-self:end;justify-cont
  :root{--head:52px}
  .screen{min-height:320px}
  .line{font-size:14px;gap:1em;margin-bottom:7px}
- .caption h1{font-size:8.6svh}
  .titleRow{align-items:end}
  .track{--count:12;--gap:9px;margin-top:2.7svh;padding:6px;margin-inline:-6px}
  .track{scroll-padding-inline:6px}
@@ -380,7 +379,6 @@ video{display:block;width:100%;max-height:70dvh;object-fit:contain;margin-top:16
  .tall .track{margin-top:2.25svh}
 }
 @media(orientation:portrait) and (max-height:700px){
- .screen.tall .caption h1{font-size:clamp(26px,8.6vw,38px)}
  .screen.tall .bottom{padding-top:15px}
  .screen.tall #context{font-size:14px}
 }
@@ -496,7 +494,7 @@ figcaption .compare:has(+.walkLink) svg:last-child{display:none}
  .pairViews{grid-template-columns:1fr}
  .exposure{display:grid;grid-template-columns:41% minmax(0,1fr);gap:4vw;align-items:center}
  .pairArt{width:100%;aspect-ratio:1.5;height:auto}
- .pairName{font-size:clamp(18px,5.2vw,28px);text-wrap:balance;min-height:36px}
+ .pairName{font-size:clamp(17px,4.65vw,28px);text-wrap:balance;min-height:36px}
  .pairName svg{display:none}
  .pairText small{margin:0 0 .45em;font-size:clamp(13px,3.6vw,19px)}
  .lens{display:none}
@@ -519,7 +517,7 @@ figcaption .compare:has(+.walkLink) svg:last-child{display:none}
  #pair h2{font-size:28px}
  #pairStory{font-size:15px;margin:.5em 0 1em;line-height:1.24}
  .pairText small{margin:.6em 0 .25em;font-size:14px}
- .pairName{font-size:19px}
+ .pairName{font-size:17px}
  #pair .walkLink{font-size:15px;margin-top:0}
 }
 
@@ -579,11 +577,15 @@ figcaption .compare:has(+.walkLink) svg:last-child{display:none}
 @media(orientation:portrait) and (max-height:700px){
  .screen,.screen.tall{--air:12px}
  .screen .arrows button{height:44px}
- .screen .caption h1,.screen.tall .caption h1{font-size:clamp(27px,8.35vw,36px)}
  .screen #context,.screen.tall #context{margin-top:.5em;font-size:15px}
  #credit{margin-top:.25em;font-size:15px}
  .screen #extra a,.screen #extra button{min-height:44px;font-size:16px}
  .screen .track,.screen.tall .track{margin-top:6px}
+}
+/* Keep print titles at the same scale when a phone rotates. */
+@media(orientation:portrait) and (max-width:680px), (orientation:landscape) and (max-height:560px) and (max-width:1050px){
+ .screen .caption h1,.screen.tall .caption h1{font-size:clamp(24px,min(7.8svmin,4.15svmax),42px)}
+ #detailsTitle,#filmTitle{font-size:24px}
 }
 .shortLabel{display:none}
 @media(orientation:portrait) and (min-height:741px){
