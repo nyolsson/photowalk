@@ -11,7 +11,7 @@
 <link rel="icon" type="image/png" sizes="512x512" href="gallery/no-512.png?v=8">
 <link rel="icon" type="image/svg+xml" sizes="any" href="gallery/no-icon.svg?v=8">
 <link rel="apple-touch-icon" sizes="180x180" href="gallery/no-touch.png?v=7">
-<link rel="stylesheet" href="gallery/museum.css?v=69">
+<link rel="stylesheet" href="gallery/museum.css?v=77">
 <link rel="stylesheet" href="portals/portals.css?v=25">
 <link rel="stylesheet" href="portals/navigation.css?v=4">
 <link rel="stylesheet" href="gallery/type.css?v=5">
@@ -57,7 +57,7 @@
         <span class="keys"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></span>
         Walk
       </div>
-      <div class="bindings">
+      <div class="bindings" id="movementKeys">
         <span class="binding"><kbd>Shift</kbd>Sprint</span>
         <span class="binding"><kbd>Space</kbd>Jump</span>
       </div>
@@ -87,6 +87,13 @@
         <span><b>Look around</b><span id="lookGesture">Drag on the right</span></span>
       </div>
     </div>
+    <button type="button" id="paceToggle" aria-expanded="false" aria-controls="movementKeys pace">
+      <span>Speed &amp; shortcuts</span>
+      <b id="paceValue">50%</b>
+      <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
+        <path d="m2 9 5-5 5 5" stroke="currentColor" stroke-width="1.5" fill="none" stroke-linejoin="round"/>
+      </svg>
+    </button>
     <div id="pace">
       <label for="speed">Walk speed</label>
       <input id="speed" type="range" min="10" max="100" step="5" value="50">
@@ -413,6 +420,6 @@
   <video data-print="67" src="gallery/motion/67-headlights-under-stars.mp4" data-auto="1" data-viewer="1" data-delay="800"></video>
 </template>
 <script src="gallery/living-prints.js?v=1f128e45-d937-4e25-a5ad-73f15a60f412"></script>
-<script src="gallery/museum.js?type=5&amp;v=1f128e45-d937-4e25-a5ad-73f15a60f412&amp;rev=165"></script>
+<script src="gallery/museum.js?type=5&amp;v=1f128e45-d937-4e25-a5ad-73f15a60f412&amp;rev=169"></script>
 </body>
 </html>

@@ -287,6 +287,7 @@ function showPressedKey(e, pressed) {
   keyHints.get(key)?.classList.toggle('pressed', pressed);
 }
 const speed = document.querySelector('#speed'), rate = document.querySelector('#rate');
+const paceValue = $('paceValue');
 let walkSpeed;
 
 function updatePace() {
@@ -296,6 +297,7 @@ function updatePace() {
   const percent = WalkPace.percent(selected, keys.has('shift'));
   walkSpeed = WalkPace.metresPerSecond(percent) * 200;
   rate.value = percent + '%';
+  paceValue.textContent = speed.value + '%';
   speed.setAttribute('aria-valuetext', speed.value + '%');
 }
 speed.oninput = updatePace;
@@ -1012,6 +1014,15 @@ function schedule() {
 
 const walkControls = $('walkControls');
 const controlsToggle = $('controlsToggle');
+const paceToggle = $('paceToggle');
+const paceOpen = () => paceToggle.getAttribute('aria-expanded') === 'true';
+paceToggle.onclick = () => paceToggle.setAttribute('aria-expanded', String(!paceOpen()));
+function dismissPace(event) {
+  if (paceOpen() && !walkControls.contains(event.target)) paceToggle.setAttribute('aria-expanded', 'false');
+}
+document.addEventListener('pointerdown', dismissPace, true);
+document.addEventListener('focusin', dismissPace, true);
+
 let controlsTimer, moving = false, turned = false;
 function setWalkControlsHidden(hidden, temporary = false) {
   walkControls.inert = hidden && !temporary;
@@ -1357,7 +1368,7 @@ window.onkeydown = (e)=>{
     return;
   }
   if (/^[wasd]$/i.test(e.key)) {
-    if (e.target === speed) view.focus({preventScroll:true});
+    if (e.target === speed || e.target === paceToggle) view.focus({preventScroll:true});
     route = [];
   }
   keys.add(e.key.toLowerCase());
@@ -1652,6 +1663,7 @@ function createPlan() {
       timer = setTimeout(()=>caption.classList.toggle('arrival',false),1450);
     }
     current = room;
+    walkControls.classList.toggle('study', room === 3);
     backToHall.hidden = room !== 4;
     buttons[room].setAttribute('aria-current','location');
     choices[room].setAttribute('aria-current','location');
@@ -5385,6 +5397,10 @@ function shortcuts(e) {
   if (e.target === speed && e.key.startsWith('Arrow')) return true;
   if (e.target?.tagName === 'BUTTON' && (e.key === 'Enter' || e.key === ' ')) return true;
   if (e.key === 'Escape') {
+    if (paceOpen()) {
+      paceToggle.setAttribute('aria-expanded', 'false');
+      paceToggle.focus({preventScroll:true});
+    }
     stopInput();
     return true;
   }

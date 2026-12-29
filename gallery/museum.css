@@ -290,7 +290,7 @@ header .round:hover,header .pill:hover {
 }
 /* Only the temporary fade keeps the slider reachable by Tab. */
 #walkControls:is([inert], .moving:not(:focus-within)) { opacity: 0; }
-#walkControls:is([inert], .moving:not(:focus-within)) #pace { pointer-events: none; }
+#walkControls:is([inert], .moving:not(:focus-within)) :is(#pace,#paceToggle) { pointer-events: none; }
 @media (prefers-reduced-motion: no-preference) {
   html:not(.motion-off) #walkControls { transition: opacity .26s ease-out; }
   html:not(.motion-off) #walkControls:is([inert], .moving) { transition-duration: .16s; }
@@ -955,6 +955,77 @@ dialog::backdrop {
 @media (pointer: coarse) and (max-width: 359px) {
   #touchHint div { gap: 4px; }
 }
+
+/* Only the desktop Study folds the slider and shortcuts away. */
+#paceToggle { display: none; }
+@media not all and (pointer: coarse) {
+  #walkControls.study {
+    --controls-scale: 1;
+    font: .875rem/1.3 var(--museum-type);
+    display: grid;
+    width: 342px;
+    padding: 11px 15px 10px 11px;
+    grid-template-columns: 86px minmax(0,1fr);
+    grid-template-rows: 27px 42px;
+    grid-template-areas: "walk mouse" "walk toggle";
+    column-gap: 16px;
+    align-items: center;
+    &:has(#paceToggle[aria-expanded="true"]) {
+      grid-template-areas: "walk mouse" "walk toggle" "keys keys" "speed speed";
+      padding-bottom: 2px;
+    }
+    #hint { display: contents; font: inherit; }
+    #hint kbd { font-size: .8125rem; }
+    #hint::after { display: none; }
+    #hint .walk {
+      display: grid;
+      grid-area: walk;
+      padding-right: 11px;
+      align-self: stretch;
+      place-content: center;
+    }
+    #hint .mouse { grid-area: mouse; justify-content: flex-start; gap: 9px; white-space: nowrap; }
+    #hint .mouse:not(.pressed) svg { color: var(--ui-accent); }
+    #paceToggle {
+      display: flex;
+      grid-area: toggle;
+      border-top: 1px solid #ffffff21;
+      align-items: center;
+      gap: 7px;
+      width: 100%;
+      height: 42px;
+      pointer-events: auto;
+      text-align: left;
+    }
+    #paceToggle span { flex: 1; }
+    #paceToggle svg { color: #dfd4bd; flex: none; }
+    #paceValue { font-weight: 580; font-variant-numeric: tabular-nums; }
+    #paceToggle[aria-expanded="true"] svg { transform: rotate(180deg); }
+    #paceToggle[aria-expanded="true"] #paceValue { visibility: hidden; }
+    &:has(#paceToggle[aria-expanded="false"]) :is(#pace,.bindings) { display: none; }
+    #speed { width: 0; min-width: 40px; }
+    #paceToggle:hover, #paceToggle:hover svg { color: white; }
+    #hint .bindings {
+      display: flex;
+      grid-area: keys;
+      justify-content: space-evenly;
+      margin-top: 9px;
+      border-top: 1px solid #ffffff2e;
+      padding-top: 11px;
+    }
+    #hint .binding { gap: 7px; }
+    #pace { grid-area: speed; margin: 0; gap: 9px; font: inherit; }
+    #pace label { white-space: nowrap; }
+  }
+}
+@media (min-width: 761px) and (pointer: fine) {
+  /* The map must not resize when the shortcuts open. */
+  #walkControls.study ~ #plan { top: auto; height: 131px; }
+  @media (max-height: 540px) {
+    #walkControls.study ~ #plan { height: 88px; }
+  }
+}
+
     /* Only the splash and reopened visitor guide use the system typeface. */
     #guide {
       --ink: var(--ui-ink);
@@ -2164,7 +2235,10 @@ html:has(body.scrollRoom)::-webkit-scrollbar { display: none; }
 @media (max-width:760px) and (orientation:portrait) {
   #walkControls { transform:scale(.757); max-width:calc((100% - 96px) / .757); }
 }
-@media (max-width:360px) and (pointer:fine) {
+@media (min-width:361px) and (max-width:462px) and (orientation:landscape) and (pointer: fine) {
+  #walkControls.study { transform:scale(.757); max-width:calc((100% - 96px) / .757); }
+}
+@media (max-width:360px) and (pointer: fine) {
   #walkControls { transform:scale(.64); max-width:calc((100% - 96px) / .64); }
 }
 
