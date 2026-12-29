@@ -30,6 +30,12 @@ window.museumSplash = (() => {
         image.decode().then(() => requestAnimationFrame(() => requestAnimationFrame(done)), done);
       });
     }
+    // Check the actual museum canvas before transferring the room assets.
+    // Work browsers may disable WebGL even when the API exists.
+    const gl = document.getElementById('view').getContext('webgl2', {
+      alpha: false, antialias: false, depth: true
+    });
+    if (!gl) throw new DOMException('WebGL 2 unavailable', 'NotSupportedError');
     // Download in parallel and execute in template order, including on file:.
     // A failed materials request can still have mural scripts queued behind it.
     window.galleryMaterials = {};
@@ -42,6 +48,16 @@ window.museumSplash = (() => {
       script.onerror = () => reject(new Error('Failed to load ' + script.src));
       document.head.append(script);
     })));
+    // The published pack adds lossless updates to the original preview sheet.
+    // Decode them before any consumer can see the sheet, including Help.
+    const tiles = window.galleryMaterials.atlasTiles;
+    if (tiles) await Promise.all(Object.entries(tiles).map(async ([number, url]) => {
+      const image = new Image();
+      image.src = url;
+      await image.decode();
+      tiles[number] = image;
+    }));
+    return gl;
   }
 
   return { photo, loadGallery };

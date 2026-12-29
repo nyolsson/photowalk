@@ -35,9 +35,9 @@ test('dialogs start on static titles and the welcome shortcut leaves controls to
 
 test('an early choice runs once after the first complete frame, including with reduced motion',()=>{
   const noop=()=>{};
-  for (const choice of ['enter','index','escape']) {
+  for (const choice of ['enter','index','escape','delayed','retry']) {
     const events=[], nodes={}, $=id=>nodes[id]??={};
-    let ready=false;
+    let ready=false, timeout;
     const guide={classList:{contains:()=>true},close:()=>events.push('close')};
     const render=()=>events.push('frame');
     render.ready=()=>ready;
@@ -47,6 +47,8 @@ test('an early choice runs once after the first complete frame, including with r
       section("$('done').onclick =", 'guide.onclose ='),
       '({draw,whenReady,openList})'
     ].join('\n'),{$,guide,render,primaryTouch:()=>false,motionEnabled:()=>false,
+      setTimeout(fn,ms){assert.equal(ms,15000);timeout=fn;return 1;},
+      clearTimeout(){timeout=null;},location:{reload:()=>events.push('reload')},
       openList:()=>events.push('index'),photos:[],selectedPhoto:-1,guideView:false,
       refitPrint:noop,map:noop,updateCaption:noop,living:{update:noop}});
     $('done').onclick({});
@@ -59,11 +61,22 @@ test('an early choice runs once after the first complete frame, including with r
     if (choice==='escape') guide.oncancel({preventDefault:noop});
     draw();
     assert.deepEqual(events,['frame']);
+    if (choice==='delayed' || choice==='retry') {
+      timeout();
+      assert.equal($('guideAction').textContent,'Retry gallery');
+      assert.equal($('guideIndexAction').textContent,'Photo index');
+      if (choice==='retry') {
+        $('done').onclick({});
+        assert.deepEqual(events,['frame','reload']);
+        continue;
+      }
+    }
     ready=true;
     draw();
     draw();
     assert.deepEqual(events,['frame','frame',choice==='index'?'index':'close','frame']);
     assert.equal($('guideAction').textContent,'Enter gallery');
+    assert.equal(timeout,null);
     assert.equal($('guideIndexAction').textContent,'Photo index');
   }
 });
@@ -231,9 +244,9 @@ function setup({glide=true,touch=false}={}) {
     section('function moveBy(', 'window.onblur = stopInput;'),
     '()=>route.length>0'
   ].join('\n'),ctx);
-  function advance(n) {
+  function advance(n, ms=20) {
     for(let i=0;i<n;i++) {
-      tick(20);
+      tick(ms);
       ctx.frame(time);
     }
   }
@@ -252,6 +265,41 @@ function setup({glide=true,touch=false}={}) {
   }
   return {ctx,guiding,advance,drag,controls,timers,tick,label,panel,toggle};
 }
+
+test('walking and guided approaches keep their pace when frames take 50–200 ms',()=>{
+  for (const fps of [60,20,15,10,8,5]) {
+    const {ctx,advance}=setup({glide:false});
+    ctx.onkeydown({key:'w'});
+    advance(1);
+    const start=ctx.z;
+    let draws=0;
+    ctx.draw=()=>draws++;
+    advance(fps,1000/fps);
+    assert(Math.abs(ctx.z-start+500)<1e-6, 'walk at '+fps+' fps');
+    assert.equal(draws,fps);
+    const guide=setup();
+    const from=guide.ctx.z;
+    guide.advance(fps,1000/fps);
+    assert(Math.abs(guide.ctx.z-from+1850)<1e-6, 'guide at '+fps+' fps');
+  }
+});
+
+test('slow frames still check obstacles and a resumed tab never replays the pause',()=>{
+  const {ctx,advance}=setup({glide:false});
+  ctx.walkSpeed=2620;
+  ctx.clear=(_,z)=>z>=-180 || z<=-380;
+  ctx.onkeydown({key:'w'});
+  advance(1);
+  advance(1,200);
+  assert(ctx.z>=-180 && ctx.z<-100);
+  ctx.stopInput();
+  ctx.clear=()=>true;
+  const start=ctx.z;
+  ctx.onkeydown({key:'w'});
+  advance(1,180);
+  advance(1,3000);
+  assert(start-ctx.z<100);
+});
 
 test('gallery mouse labels wait once per exhibit, track the pointer and avoid screen edges',()=>{
   const {ctx,timers,tick,label}=setup({glide:false});

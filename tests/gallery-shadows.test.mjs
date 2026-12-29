@@ -1010,3 +1010,44 @@ test('a cached wall sheet yields before upload and respects disposal and context
     assert.equal(loaded.ready(),end==='complete');
   }
 });
+
+test('the published wall sheet applies changed prints before filtering, including the smaller GPU fallback', () => {
+  const loader = section('function loadMaterials(', 'const atlasWidth =');
+  for (const mode of ['base','small','extended']) {
+    const tile = {}, sheet = {complete:true,naturalWidth:3528,width:3528,height:3984,tiles:{2:tile}};
+    const y = mode==='extended' ? 3996 : 3492;
+    const previews = {width:3528,height:mode==='extended' ? 4488 : 3984,tiles:[[12,12,480,320],[2028,y,480,320]]};
+    const calls = [];
+    const canvas = {getContext:()=>({
+      scale(...args){calls.push(['scale',...args]);}, fillRect(){},
+      drawImage(img,...args){calls.push([img===sheet?'base':'tile',...args]);}
+    })};
+    let unit;
+    const gl = {
+      TEXTURE0:0, activeTexture(n){unit=n;}, getExtension(){}, createTexture(){return {};}, bindTexture(){},
+      getParameter(){return mode==='small'?2048:8192;}, texParameteri(){}, pixelStorei(){}, isContextLost(){return false;},
+      texImage2D(...args){
+        if (unit===4) calls.push([args.at(-1)===sheet?'upload base':'upload canvas']);
+      },
+      texSubImage2D(target,level,x,y,format,type,img){assert.equal(img,tile);calls.push(['patch',unit,level,x,y]);},
+      generateMipmap(){if (unit===4) calls.push(['filter']);}
+    };
+    const loaded = runInNewContext(loader+'\nloadMaterials(gl, [])',{
+      gl, sheet, previews, asset:id=>id, museumLettering(){}, window:{drawCameraStencils:()=>({sheet:{}})},
+      document:{createElement:()=>canvas}, setTimeout:fn=>fn(), schedule(){},
+      Image:class {
+        addEventListener(event,fn){if (event==='load') this.upload=fn;}
+        set src(value){this.upload();}
+      }
+    });
+    assert(loaded.ready());
+    if (mode==='base') {
+      assert.deepEqual(calls,[['upload base'],['patch',4,0,2028,y],['filter']]);
+    } else {
+      const scale=mode==='small' ? .5 : 1;
+      assert.equal(canvas.width,previews.width*scale);
+      assert.equal(canvas.height,previews.height*scale);
+      assert.deepEqual(calls,[['scale',scale,scale],['base',0,0],['tile',2028,y],['upload canvas'],['filter']]);
+    }
+  }
+});

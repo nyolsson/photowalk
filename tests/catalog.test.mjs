@@ -91,7 +91,7 @@ test('the welcome photo gets one 1440px request, with the same print and caption
   const source = read('gallery/museum.js').match(/let guidePhoto;[\s\S]*?(?=\/\/ The index only needs small thumbnails)/)[0];
   const photos = base.prints.map(({title},id) => ({title,id}));
   for (const [draw, expected, hash] of [[0, 2, ''],[0.99999, photos.length-2, '#foyer']]) {
-    let load, choices = 0;
+    let load, drawn, choices = 0;
     const nodes = {}, config = collectionFor(base), sheet = {addEventListener:(_,fn)=>{load=fn}};
     config.offDisplay = [2];
     config.splashExcluded = [1,photos.length];
@@ -100,7 +100,7 @@ test('the welcome photo gets one 1440px request, with the same print and caption
       window:{museumCollection:config}, ...config, photos, location:{hash}, sheet,
       Math:Object.assign(Object.create(Math), {random:()=>{choices++;return draw}}),
       $, guide:{style:{setProperty(key,value){this[key]=value;}},classList:{toggle(){}}}, printCaption:p=>'Place '+p.id,
-      document:{getElementById:$,createElement:()=>({getContext:()=>({drawImage(){}}),toDataURL:()=>'preview'})}
+      document:{getElementById:$,createElement:()=>({getContext:()=>({drawImage(...args){drawn=args;}}),toDataURL:()=>'preview'})}
     };
     runInNewContext(read('gallery/splash.js'), context);
     assert.equal(choices,hash ? 0 : 1);
@@ -115,25 +115,37 @@ test('the welcome photo gets one 1440px request, with the same print and caption
     assert.equal(nodes.plateName.textContent,photos[expected].title);
     assert.equal(nodes.plateRoom.textContent,'Place '+expected);
     assert.equal(load,undefined,'A working splash never waits on the wall sheet');
-    if (hash) sheet.naturalWidth = config.previews.width;
+    if (hash) {
+      sheet.naturalWidth = config.previews.width;
+      sheet.tiles = {[expected+1]:{patched:true}};
+    }
     nodes.guidePrint.onerror();
     if (!hash) load();
     assert.equal(nodes.guidePrint.src,'preview');
+    const tile = config.previews.tiles[expected];
+    assert.deepEqual(drawn,[...(hash ? [sheet.tiles[expected+1]] : [sheet,...tile]),0,0,...tile.slice(2)]);
   }
 });
 
 test('the gallery starts after the splash has a frame, skips the wait on deep links and survives a stalled image', async () => {
-  for (const mode of ['splash','direct','stalled','failed']) {
+  for (const mode of ['splash','direct','stalled','failed','tiles','disabled']) {
     const frames = [], scripts = [];
     let timeout;
     const photo = {decode:()=>mode==='stalled' ? new Promise(()=>{}) : Promise.resolve()};
     const sources = ['walls.js?v=1','mural.js?v=2'].map(src=>({getAttribute:()=>src}));
     const assets = {content:{querySelectorAll:()=>sources}};
     const window = {museumCollection:collectionFor(base)};
+    const gl = {}, view = {getContext(type) {
+      assert.equal(type,'webgl2');
+      return mode==='disabled' ? null : gl;
+    }};
+    class Tile {
+      async decode(){this.decoded=this.src;}
+    }
     runInNewContext(read('gallery/splash.js'), {
-      window, location:{hash:mode==='direct' ? '#foyer' : ''},
+      window, DOMException, Image:Tile, location:{hash:mode==='direct' ? '#foyer' : ''},
       requestAnimationFrame:fn=>frames.push(fn), setTimeout:fn=>{timeout=fn}, clearTimeout:()=>{},
-      document:{getElementById:id=>id==='guidePrint' ? photo : assets, createElement:()=>({}),
+      document:{getElementById:id=>id==='guidePrint' ? photo : id==='view' ? view : assets, createElement:()=>({}),
         head:{append:s=>scripts.push(s)}}
     });
     const loading = window.museumSplash.loadGallery();
@@ -152,13 +164,24 @@ test('the gallery starts after the splash has a frame, skips the wait on deep li
       }
       await Promise.resolve();
     }
+    if (mode==='disabled') {
+      await assert.rejects(loading,{name:'NotSupportedError'});
+      assert.equal(scripts.length,0);
+      continue;
+    }
     assert.deepEqual(scripts.map(s=>[s.src,s.async]),[['walls.js?v=1',false],['mural.js?v=2',false]]);
     if (mode==='failed') {
       scripts[0].onerror();
       await assert.rejects(loading,/walls\.js/);
     } else {
+      if (mode==='tiles') window.galleryMaterials.atlasTiles={2:'second',72:'last'};
       scripts.forEach(s=>s.onload());
-      await loading;
+      assert.equal(await loading,gl);
+      if (mode==='tiles') {
+        const tiles=window.galleryMaterials.atlasTiles;
+        assert.equal(tiles[2].decoded,'second');
+        assert.equal(tiles[72].decoded,'last');
+      }
     }
   }
 });

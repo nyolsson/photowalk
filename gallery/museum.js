@@ -2,7 +2,8 @@
 'use strict';
 // Direct links need the room geometry before choosing a landing position.
 const linked = !!location.hash;
-if (linked) await window.museumSplash.loadGallery();
+let graphics;
+if (linked) graphics = await window.museumSplash.loadGallery();
 const { photoTitles, previews, displaySizes } = window.museumCollection;
 const view = document.querySelector('#view'), plan = document.querySelector('#plan');
 const $ = (id)=>document.getElementById(id);
@@ -1433,20 +1434,29 @@ function frame(now) {
     }
     return;
   }
+  // Slow frames still represent real walking time. Keep collision steps
+  // short, draw once and never replay an idle or suspended tab's backlog.
   const elapsed = (now - then) / 1000;
-  const dt = elapsed > .08 ? 1 / 60 : Math.min(.04, elapsed);
+  const resume = elapsed >= .5 || (!moving && elapsed > .04);
+  const dt = resume ? 1 / 60 : Math.min(.2, Math.max(0,elapsed));
   then = now;
+  const steps = Math.max(1, Math.ceil(dt / .04)), step = dt / steps;
   if (entrance) stepEntrance(now);
-  navigation.step(dt, now);
-  const f = keys.has('w') - keys.has('s') + navigation.forward;
-  const s = keys.has('d') - keys.has('a') + navigation.right;
-  const distance = walkSpeed * dt / Math.max(1, Math.hypot(s, f));
   const oldX = x, oldZ = z;
-  if (s || f) route = [];
-  else followPath(dt);
-  const dx = distance * (Math.sin(yaw) * f + Math.cos(yaw) * s);
-  const dz = distance * (-Math.cos(yaw) * f + Math.sin(yaw) * s);
-  if (dx || dz) moveBy(dx,dz);
+  for (let i = 0; i < steps; i++) {
+    navigation.step(step, now);
+    const f = keys.has('w') - keys.has('s') + navigation.forward;
+    const s = keys.has('d') - keys.has('a') + navigation.right;
+    if (!s && !f) {
+      followPath(step);
+      continue;
+    }
+    route = [];
+    const distance = walkSpeed * step / Math.max(1, Math.hypot(s, f));
+    const dx = distance * (Math.sin(yaw) * f + Math.cos(yaw) * s);
+    const dz = distance * (-Math.cos(yaw) * f + Math.sin(yaw) * s);
+    if (dx || dz) moveBy(dx,dz);
+  }
   cameraHeight = eye + jumpOffset(now);
   draw(cameraHeight);
   guests.update(now);
@@ -3316,6 +3326,14 @@ function loadMaterials(gl, wallLights, hallFloor) {
       126,
       255
     ]));
+    // Patch the base level before filtering. Avoid a second full-size canvas
+    // when the sheet fits in one texture, including on context restoration.
+    if (unit === 4 && img === sheet && sheet.tiles) {
+      for (const [number, tile] of Object.entries(sheet.tiles)) {
+        const [x,y] = previews.tiles[number-1];
+        gl.texSubImage2D(target, 0, x, y, gl.RGBA, gl.UNSIGNED_BYTE, tile);
+      }
+    }
     if (mips) gl.generateMipmap(target);
     if (aniso && [1, 4, 5, 9, 12, 13].includes(unit)) {
       gl.texParameterf(target, aniso.TEXTURE_MAX_ANISOTROPY_EXT, maxAniso);
@@ -3346,11 +3364,23 @@ function loadMaterials(gl, wallLights, hallFloor) {
       let source = image.naturalWidth ? image : null;
       if (unit === 4 && source) {
         const limit = gl.getParameter(gl.MAX_TEXTURE_SIZE);
-        if (Math.max(sheet.width, sheet.height) > limit) {
+        const {width,height} = sheet.tiles ? previews : sheet;
+        if (Math.max(width,height) > limit || height !== sheet.height) {
+          // Older GPUs use the same half-size fallback. Studio can also
+          // append new rows below the original sheet.
+          const scale = Math.max(width,height) > limit ? 0.5 : 1;
           source = document.createElement('canvas');
-          source.width = sheet.width / 2;
-          source.height = sheet.height / 2;
-          source.getContext('2d').drawImage(sheet, 0, 0, source.width, source.height);
+          source.width = width * scale;
+          source.height = height * scale;
+          const ctx = source.getContext('2d');
+          ctx.scale(scale,scale);
+          ctx.fillStyle = '#222';
+          ctx.fillRect(0,0,width,height);
+          ctx.drawImage(sheet, 0, 0);
+          for (const [number, tile] of Object.entries(sheet.tiles ?? {})) {
+            const [x,y] = previews.tiles[number-1];
+            ctx.drawImage(tile,x,y);
+          }
         }
       }
       texture(unit, source, unit === 2 || unit === 3, unit > 0);
@@ -4170,6 +4200,8 @@ function foyerPreparation(quiet) {
 function bixbyPrint(gl,program,redraw,prep) {
   const target=gl.TEXTURE_2D_ARRAY, width=Math.min(2100,gl.getParameter(gl.MAX_TEXTURE_SIZE));
   const tile=previews.tiles[foyer.bixby.print];
+  const previewImage=sheet.tiles?.[foyer.bixby.print+1] ?? sheet;
+  const crop=previewImage===sheet ? tile : [];
   function bindGlass(tex) {
     gl.activeTexture(gl.TEXTURE0+15);
     gl.bindTexture(target,tex);
@@ -4191,7 +4223,7 @@ function bixbyPrint(gl,program,redraw,prep) {
 
   function preview(){
     if(!sheet.naturalWidth)return;
-    compose(sheet,tile,Math.min(tile[2],width),false);
+    compose(previewImage,crop,Math.min(tile[2],width),false);
   }
   async function load(){
     if(started || disposed)return;
@@ -4203,10 +4235,10 @@ function bixbyPrint(gl,program,redraw,prep) {
     } catch {
       // The wall atlas has the same frame if full detail is unavailable.
       if(!sheet.naturalWidth){started=false;return;}
-      pic=sheet;
+      pic=previewImage;
     }
     if(disposed || gl.isContextLost())return;
-    prep.add(()=>compose(pic,pic===sheet?tile:[],width,true));
+    prep.add(()=>compose(pic,pic===previewImage?crop:[],width,true));
     schedule();
   }
   function compose(pic,tile,w,split){
@@ -4290,19 +4322,7 @@ function gallerySun(hour) {
 
 function makeInterior() {
   const canvas = view;
-  const gl = canvas.getContext('webgl2', {
-    alpha: false,
-    antialias: false,
-    depth: true
-  });
-  if (!gl) {
-    $('renderSettings').hidden = true;
-    const note = document.createElement('p');
-    note.textContent = 'Open the walkthrough in a browser with WebGL 2 enabled.';
-    note.style.cssText = 'margin:20vh 20px;text-align:center';
-    view.replaceWith(note);
-    return ()=>{};
-  }
+  const gl = graphics;
   const touchDevice = navigator.maxTouchPoints > 0;
   const touchScreen = matchMedia('(pointer: coarse)').matches || touchDevice && innerWidth < 900;
   const mobileGPU = touchScreen || navigator.deviceMemory <= 2;
@@ -4673,7 +4693,9 @@ const sheet = new Image();
 let render = ()=>{};
 render.ready = ()=>false;
 function startInterior() {
+  sheet.tiles = asset('atlasTiles');
   sheet.src = asset('atlas');
+  if (graphics.isContextLost()) return;
   render = makeInterior();
   schedule();
 }
@@ -4709,10 +4731,13 @@ view.addEventListener('webglcontextlost', (event)=>{
   event.preventDefault();
   stopFilm();
   guests.stop();
-  render.dispose();
+  render.dispose?.();
   render = ()=>{};
+  render.ready = ()=>false;
 });
 view.addEventListener('webglcontextrestored', ()=>{
+  // The browser can restore the context while the scripts are still loading.
+  if (!graphics) return;
   render = makeInterior();
   schedule();
 });
@@ -4870,14 +4895,27 @@ const guide = $('guide'), index = $('index'), viewer = $('viewer');
 const big = $('big'), stage = $('stage');
 let current = 0, playing = false, slideTimer = 0;
 let pendingEntry = null;
+let retryTimer = 0, offerRetry = false;
 
 // Keep the welcome photo in place through the first complete frame, even
 // when the visitor skips the entrance animation or opens the index first.
 function whenReady(action) {
   if (!guide.classList.contains('welcome')) return action();
   const waiting = render.ready && !render.ready();
+  // A blocked script or lost graphics context can leave the welcome up.
+  // Keep a slow transfer alive and honour the original click if it finishes.
+  if (waiting && !pendingEntry) {
+    retryTimer = setTimeout(()=>{
+      offerRetry = true;
+      $('guideAction').textContent = 'Retry gallery';
+    }, 15000);
+  } else if (!waiting) {
+    clearTimeout(retryTimer);
+    offerRetry = false;
+  }
   pendingEntry = waiting ? action : null;
-  $('guideAction').textContent = waiting && action !== openList ? 'Loading gallery…' : 'Enter gallery';
+  $('guideAction').textContent = offerRetry ? 'Retry gallery' :
+    waiting && action !== openList ? 'Loading gallery…' : 'Enter gallery';
   $('guideIndexAction').textContent = waiting && action === openList ? 'Loading…' : 'Photo index';
   if (!waiting) action();
 }
@@ -5194,6 +5232,7 @@ $('closeGuide').onclick = () => {
 };
 $('done').onclick = (e)=>{
   if (!guide.classList.contains('welcome')) return resumeGallery();
+  if (offerRetry) return location.reload();
   if (primaryTouch() || e.pointerType === 'touch') enterScreen();
   whenReady(enterGallery);
 };
@@ -5229,6 +5268,15 @@ $('stickSetting').onclick = ()=>{
 };
 // Reuse the early welcome request. Help uses the wall sheet instead.
 let guidePhoto;
+function drawPreview(canvas, id) {
+  // These small crops also feed toDataURL. Read decoded RGB directly to
+  // avoid a second colour conversion on GPU-backed 2D canvases.
+  const ctx = canvas.getContext('2d', {willReadFrequently:true});
+  const tile = sheet.tiles?.[id+1];
+  if (tile) ctx.drawImage(tile, 0, 0, canvas.width, canvas.height);
+  else ctx.drawImage(sheet, ...previews.tiles[id], 0, 0, canvas.width, canvas.height);
+}
+
 function prepareGuidePhoto() {
   guidePhoto = photos[window.museumSplash.photo()];
   const { id, title } = guidePhoto;
@@ -5240,11 +5288,11 @@ function prepareGuidePhoto() {
 
   // A missing splash export can still use its own tile once the walls arrive.
   function preview() {
-    const [x,y,w,h] = previews.tiles[id];
+    const [,,w,h] = previews.tiles[id];
     const canvas = document.createElement('canvas');
     canvas.width = w;
     canvas.height = h;
-    canvas.getContext('2d').drawImage(sheet,x,y,w,h,0,0,w,h);
+    drawPreview(canvas, id);
     image.src = canvas.toDataURL();
   }
   image.onerror = () => {
@@ -5264,9 +5312,9 @@ function thumbnail(p, longEdge = 202) {
   canvas.dataset.print = p.id + 1;
   const width = p.width - 42, height = p.height - 42;
   const scale = longEdge / Math.max(width, height);
-  const w = canvas.width = Math.round(width * scale);
-  const h = canvas.height = Math.round(height * scale);
-  const paint = ()=>canvas.getContext('2d').drawImage(sheet, ...previews.tiles[p.id], 0, 0, w, h);
+  canvas.width = Math.round(width * scale);
+  canvas.height = Math.round(height * scale);
+  const paint = ()=>drawPreview(canvas, p.id);
   if (sheet.naturalWidth) paint();
   else sheet.addEventListener('load', paint, {
     once: true
@@ -5631,15 +5679,21 @@ if (arrival || printView || roomView || darkroomView || romeView) {
 }
 schedule();
 if (!linked) {
-  await window.museumSplash.loadGallery();
+  graphics = await window.museumSplash.loadGallery();
   startInterior();
 }
 })().catch(error => {
   console.error(error);
   const $ = id => document.getElementById(id);
   const guide = $('guide');
+  const unavailable = error.name === 'NotSupportedError';
+  if (location.hash) window.museumSplash?.photo();
   guide.classList.add('welcome', 'cover');
-  $('guideTitle').textContent = 'The gallery couldn’t load';
+  $('byline').textContent = unavailable ? '3D gallery unavailable' : 'The gallery couldn’t load';
+  $('museumIntro').textContent = unavailable
+    ? 'The walkthrough needs WebGL\u00a02. You can still browse all the photographs in the Photo index.'
+    : 'Try loading the gallery again, or open the Photo index to browse the photographs.';
+  $('keyboardGuide').hidden = $('touchGuide').hidden = true;
   $('guideAction').textContent = 'Retry gallery';
   $('welcomeFoot').hidden = true;
   $('guideIndex').removeAttribute('aria-haspopup');
@@ -5648,5 +5702,5 @@ if (!linked) {
   $('done').onclick = () => location.reload();
   guide.oncancel = e => e.preventDefault();
   if (!guide.open) guide.showModal();
-  $('done').focus();
+  $(unavailable ? 'guideIndex' : 'done').focus();
 });
