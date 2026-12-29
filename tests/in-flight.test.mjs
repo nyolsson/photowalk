@@ -14,16 +14,18 @@ function section(start,end) {
 const gallery = runInNewContext([
   ...['gallery/collection.js','3d/registry.js','gallery/frames.js','gallery/lighting.js','gallery/editorial.js','gallery/interactive.js','gallery/afterlight.js'].map(read),
   section('const { photoTitles,','const keys ='),
-  section('function normalLens()', 'let walkOverview'),
-  section('function viewingSpot(', 'function printPosition('),
-  section('function clearSegment(','let route ='),
+  section('const blockers =', 'let route ='),
+  section('function viewingSpot(', 'function preparePrintView('),
   section('function roomStart()', 'function schedule()'),
   section('function architecture()', 'function createProgram('),
   section('function gallerySun(', 'function makeInterior('),
-  'let galleryZoom,walkOverview,selectedPhoto; function stopInput(){} function schedule(){}',
-  'const {faces}=architecture(); visitGallery(); const entrance={x,z}; returnToHall();',
-  '({faces,entrance,back:{x,z},interactive,city,hangings,bands,left,right,door,thick,eye,clear,clearSegment,gallerySun,',
+  'let selectedPhoto; function stopInput(){} function schedule(){}',
+  'const model=architecture(); visitGallery(); const start={x,z}; returnToHall();',
+  section('  blockers.length = 0;', '  uploadSigns(gl, texture, model);'),
+  '({faces:model.faces,entrance:start,back:{x,z},interactive,city,hangings,bands,left,right,door,thick,eye,clear,clearSegment,gallerySun,',
   '  landing(p,w,h){innerWidth=w;innerHeight=h;return {...viewingSpot(p),lens:normalLens()};},',
+  '  face(p,guided){({x,z,yaw}=printPosition(p)); hiddenLabels=guided ? croppedLabels(p) : null; return {x,z};},',
+  '  pickPhoto,',
   '  route(start,end){({x,z}=start);return pathTo(end)}})'
 ].join('\n'),{window:{},guide:{},index:{},document:{querySelector(){return {focus(){}}},getElementById(){return {textContent:''}}}});
 
@@ -173,6 +175,39 @@ for (const number of [39,70,71]) test(`the landscape caption for print ${number}
     if(h===320 && number!==71) assert.equal(sideX,undefined,'keep the painted caption when space is tight');
     else assert(sideX+sideWidth < w/2+(end-offset)*lens/distance,'leave space before the edge');
   }
+});
+
+test('wide guided stops distinguish studies, ordinary photographs and major works',()=>{
+  const bands=[[[33,37,68,8,59],40,44],[[5,6],52,54],[[42,48],58,62]];
+  for(const [numbers,min,max] of bands) for(const number of numbers) {
+    const p=gallery.hangings.find(p=>p.id+1===number);
+    for(const [w,h] of [[1440,900],[1920,1080]]) {
+      const {distance,lens,offset}=gallery.landing(p,w,h);
+      const percent=p.height*lens/(distance-20)/h*100;
+      assert(percent>=min-.001 && percent<=max+.001,p.title+' at '+percent+'%');
+      const [nx,,nz]=p.n;
+      assert(gallery.clear(p.x+distance*nx+offset*nz,p.z+distance*nz-offset*nx),p.title);
+    }
+  }
+});
+
+test('Stay has a clickable caption with the portrait group and none in the margin of A Patch of Sun',()=>{
+  const print=n=>gallery.hangings.find(p=>p.id+1===n);
+  const stay=print(68);
+  function captionFrom(number,guided) {
+    const p=print(number);
+    const {lens,distance,offset}=gallery.landing(p,1440,900);
+    const {x,z}=gallery.face(p,guided);
+    const box=stay.labelBox;
+    const dx=stay.x+box.x-x, dy=stay.y+box.y-gallery.eye, dz=stay.z+box.depth-z;
+    assert(Math.abs(dx*lens/dz)<720,'caption centre is on screen');
+    if(number===37) assert((p.x+offset-stay.x-stay.width/2)*lens/distance>720,'adjacent frame clears the edge');
+    const length=Math.hypot(dx,dy,dz);
+    return gallery.pickPhoto({dx:dx/length,dy:dy/length,dz:dz/length});
+  }
+  assert.equal(captionFrom(35,true),stay.slot);
+  assert.equal(captionFrom(37,true),-1);
+  assert.equal(captionFrom(37,false),stay.slot);
 });
 
 test('landscape labels in every room clear the print and stop before the end of its wall',()=>{

@@ -178,6 +178,55 @@ button:focus-visible,summary:focus-visible {
   #landingTitle, #landingInfo { mask-image: none; }
 }
 #museum[inert] #landingCaption, body:has(dialog[open]) #landingCaption { display: none; }
+#pairSwitch {
+  position: fixed;
+  z-index: 2;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  width: min(288px, calc(100% - 24px));
+  padding: 6px 14px 6px 7px;
+  border: 1px solid #ffffff38;
+  border-radius: 8px;
+  background: #24282def;
+  color: #eeeae3;
+  white-space: nowrap;
+}
+#pairSwitch .thumb { display: block; width: 48px; height: 36px; object-fit: contain; }
+#pairSwitch::after { margin-left: auto; content: '⇄'; font-size: 20px; color: var(--ui-active); }
+#pairSwitch:hover { background: var(--ui-button); }
+#pairChoices { position: fixed; left: 0; z-index: 2; }
+#pairChoices button {
+  position: absolute;
+  transform: translateX(-50%);
+  min-height: 44px;
+  width: max-content;
+  padding: clamp(4px,1.3vh,15px) 6px 0;
+  font-size: clamp(14px,2.12vh,22px);
+  font-weight: 630;
+  letter-spacing: .026em;
+  line-height: 1.14;
+  color: #e7e3dd;
+  text-shadow: 0 1px 3px #130b07;
+}
+#pairChoices span {
+  display: block;
+  margin-top: 2px;
+  color: #e4ccaa;
+  font-size: max(13px,.8em);
+  font-weight: 500;
+}
+#pairChoices button:hover { color: white; }
+@media (max-height: 580px) {
+  #pairChoices.below button { display: flex; align-items: flex-start; justify-content: center; padding: 6px 4px 0; }
+  #pairChoices.below span { display: none; }
+}
+#pairChoices:not(.below) button:not(:focus-visible) { opacity: 0; pointer-events: none; }
+#pairChoices:not(.below) button:focus-visible { padding: 5px 10px; background: var(--ui-panel); }
+#museum[inert] :is(#pairSwitch,#pairChoices), body:has(dialog[open]) :is(#pairSwitch,#pairChoices) { display: none; }
 #cursorLabel {
   position: fixed;
   top: 0;
@@ -1728,17 +1777,19 @@ html:has(body.scrollRoom)::-webkit-scrollbar { display: none; }
   text-wrap: balance;
 }
 #guide.cover .guideActions { position: static; box-shadow: none; margin: 0; padding: 0; }
-#guide.cover .guideActions button {
-  min-height: 51px;
-  border-radius: 3px;
-  font-size: var(--type-title);
-  letter-spacing: .01em;
-  transition: background-color .2s,color .2s;
+#guide.cover .guideActions button { min-height: 50px; border-radius: 28px; }
+#guide.cover #guideIndex { color: #f7f7f7; border-color: #636363; font-weight: 450; }
+#guide.cover #guideIndex:hover { background: #252525; }
+#guide.cover #done {
+  --sunlit-linen: #efd3aa;
+  background: #101010;
+  border: 2px solid var(--sunlit-linen);
+  color: #fff;
 }
-#guide.cover #guideIndex { color: var(--ink); border-color: #575652; font-weight: 450; }
-#guide.cover #guideIndex:hover { background: #20201f; }
-#guide.cover #done { background: #ece6da; color: #161512; border: 0; font-weight: 550; }
-#guide.cover #done:is(:hover,:active) { background: #fff; }
+#guide.cover #done svg { color: var(--sunlit-linen); stroke-width: 2; }
+#guide.cover #done:is(:hover, :active) { background: var(--sunlit-linen); color: #191510; }
+#guide.cover #done:is(:hover, :active) svg { color: inherit; }
+#guide.cover #done:focus-visible { outline: 1px solid var(--sunlit-linen); }
 /* The full guide keeps its actions last. On the cover, follow them with
    just the two hints for the current input device. */
 #guide.cover :is(#keyboardGuide,#touchGuide,#welcomeFoot) { order: 1; }
@@ -1795,13 +1846,13 @@ html:has(body.scrollRoom)::-webkit-scrollbar { display: none; }
 #guide.cover #welcomeFoot button {
   display: inline-flex;
   align-items: center;
-  text-align: left;
   min-height: 44px;
-  gap: 9px;
-  font-size: var(--type-action);
-  color: var(--subtle);
+  gap: 8px;
+  font-size: 13px;
+  color: #b7b7b7;
+  border-radius: 12px;
 }
-#guide.cover #welcomeFoot button:hover { color: #fff; text-decoration: underline; text-underline-offset: 5px; }
+#guide.cover #welcomeFoot button:hover { color: #fff; }
 @media (max-width: 820px) and (min-height: 521px) and (orientation: portrait),
        (max-width: 660px) and (min-height: 521px), (max-width: 480px) {
   #guide.cover, #guide.cover.widePrint {
@@ -1821,7 +1872,7 @@ html:has(body.scrollRoom)::-webkit-scrollbar { display: none; }
   #guide.cover .guidePage { flex: none; }
   #guide.cover #byline { margin-top: 16px; }
   #guide.cover #museumIntro { margin: 16px 0 clamp(20px,3dvh,30px); line-height: 1.4; }
-  #guide.cover .guideActions button { min-height: 48px; gap: 7px; }
+  #guide.cover .guideActions button { min-height: 47px; font-size: 14px; gap: 7px; }
   #guide.cover #keyboardGuide, #guide.cover .gestures { margin-top: 18px; }
   #guide.cover #welcomeFoot { margin-top: 8px; }
 }
@@ -1836,7 +1887,7 @@ html:has(body.scrollRoom)::-webkit-scrollbar { display: none; }
   #guide.cover #guideTitle { font-size: min(13cqi,14dvh); }
   #guide.cover #byline { margin-top: 3.5dvh; font-size: min(6.5cqi,7dvh); }
   #guide.cover #museumIntro { margin: 3dvh 0 4dvh; font-size: var(--type-caption); line-height: 1.35; }
-  #guide.cover .guideActions button { min-height: 44px; gap: 6px; }
+  #guide.cover .guideActions button { min-height: 44px; font-size: 14px; gap: 6px; }
   #guide.cover #keyboardGuide, #guide.cover .gestures { margin-top: 4dvh; }
   #guide.cover .gestures svg { height: 26px; margin-bottom: 2px; }
   #guide.cover #welcomeFoot { margin-top: 5px; }
@@ -1865,7 +1916,7 @@ html:has(body.scrollRoom)::-webkit-scrollbar { display: none; }
 }
 @container (max-width: 330px) {
   #guide.cover .guideActions { gap: 8px; }
-  #guide.cover .guideActions button { font-size: var(--type-action); gap: 5px; padding-inline: 5px; }
+  #guide.cover .guideActions button { font-size: 14px; gap: 5px; padding-inline: 5px; }
   #guide.cover .guideActions svg { display: none; }
 }
 
@@ -2191,58 +2242,4 @@ html:has(body.scrollRoom)::-webkit-scrollbar { display: none; }
 }
 @media (max-width:360px) and (pointer:fine) {
   #walkControls { transform:scale(.64); max-width:calc((100% - 96px) / .64); }
-}
-
-/* Between Two Exposures uses the Index's pause, focus trap and scroll area. */
-#pairIndex {
-  display:flex; align-items:center; justify-content:space-between; text-align:left;
-  gap:12px; width:100%; min-height:56px; border-bottom:1px solid #b5c1cb38;
-  font-size:clamp(17px,3vw,22px);
-}
-#pairIndex span { color:var(--ui-accent); white-space:nowrap; font-size:15px; }
-#pairIndex:hover span { text-decoration:underline; }
-#index.paired { background:#17191c; }
-#index.paired > :not(#pairs) { display:none; }
-#pairs {
-  width:min(100%,1740px); margin:auto; min-height:100%;
-  padding:max(16px,env(safe-area-inset-top)) max(4vw,env(safe-area-inset-right)) max(20px,env(safe-area-inset-bottom)) max(4vw,env(safe-area-inset-left));
-  display:flex; flex-direction:column; align-items:stretch;
-}
-#pairs .row { justify-content:space-between; }
-#pairsTitle { margin:0; color:#eceae5; font-size:clamp(20px,3vw,36px); letter-spacing:.025em; font-weight:500; }
-#pairPlaces {
-  display:flex; gap:clamp(18px,4vw,64px); border-bottom:1px solid #ffffff28;
-  margin:14px 0 clamp(20px,4vh,54px);
-}
-#pairPlaces button { min-height:44px; font-size:clamp(16px,1.4vw,20px); color:var(--ui-muted); border-bottom:2px solid transparent; }
-#pairPlaces [aria-pressed=true] { color:#fff; border-bottom-color:currentColor; }
-#pairPrints {
-  display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:clamp(18px,3vw,60px);
-  margin:auto 0;
-}
-#pairPrints figure { min-width:0; margin:0; text-align:center; }
-#pairPrints figure > button:first-child { display:block; width:100%; height:clamp(160px,min(32vw,100dvh - 346px),680px); cursor:zoom-in; }
-#pairPrints canvas { display:block; width:100%; height:100%; object-fit:contain; }
-#pairPrints figcaption { margin-top:16px; font-size:clamp(16px,1.6vw,24px); color:#eceae5; }
-#pairPrints strong { font-weight:500; }
-#pairPrints span { font-size:.85em; color:var(--ui-muted); white-space:nowrap; margin-left:12px; }
-#pairPrints figure > button:last-child { min-height:44px; font-size:17px; padding:0 12px; color:#b7d0df; }
-#pairPrints button:last-child:hover,#pairPlaces button:hover { color:white; text-decoration:underline; }
-#pairStory { margin:clamp(16px,4vh,52px) auto 0; max-width:68ch; text-align:center; text-wrap:balance; line-height:1.5; font-size:clamp(16px,1.3vw,20px); }
-@media(max-width:660px) and (orientation:portrait) {
-  #pairs { padding-block:12px; }
-  #pairPlaces { display:grid; grid-template-columns:auto auto; gap:0 10px; margin:8px 0 16px; }
-  #pairPrints { grid-template-columns:auto; gap:14px; }
-  #pairPrints figure > button:first-child { height:clamp(150px,min(62vw,50dvh - 214px),330px); }
-  #pairPrints figcaption { margin-top:6px; }
-  #pairStory { margin-top:8px; }
-}
-@media(max-height:560px) and (orientation:landscape) {
-  #pairs { padding-block:4px 8px; }
-  #pairsTitle { font-size:20px; }
-  #pairPlaces { margin:0 0 8px; justify-content:space-between; gap:4px; }
-  #pairPlaces button { min-height:36px; font-size:15px; }
-  #pairPrints figure > button:first-child { height:max(116px,100dvh - 232px); }
-  #pairPrints figcaption { margin-top:4px; font-size:16px; }
-  #pairStory { margin-top:0; line-height:1.3; font-size:15px; }
 }

@@ -79,7 +79,7 @@ export function checkGallery(catalog, read) {
     window:{}, document:{querySelector:get, getElementById:get, createElement:element,
       createElementNS:(_,tag)=>element(tag), head:get('head')},
     guide:get('guide'), index:get('index'), schedule() {},
-    location:{hash:''}, URLSearchParams, pairs:{has:()=>false},
+    location:{hash:''}, URLSearchParams, describeControls() {}, primaryTouch:()=>false, updateScreenControl() {},
     showGuide(welcome) { get('guide').welcome=welcome; },
     sheet:{addEventListener() {}}, stage:get('stage'), viewer:get('viewer'), big:get('big'),
     stopInput() {}, clearTimeout() {}, setTimeout() {}, loadPrint() {}, draw() {},
@@ -416,7 +416,7 @@ export function checkGallery(catalog, read) {
     function hit(u,v,d) {
       const dx=p.x+d*nx+u*nz-x, dy=p.y+v-cameraHeight, dz=p.z+d*nz-u*nx-z;
       const scale=focalLength()/(selectedSpot.distance-d);
-      if(Math.abs(u-selectedSpot.offset)*scale>innerWidth/2 || Math.abs(dy)*scale>innerHeight/2)return false;
+      if(Math.abs(dx*nz-dz*nx)*scale>innerWidth/2 || Math.abs(dy)*scale>innerHeight/2)return false;
       const r=Math.hypot(dx,dy,dz);
       return pickPhoto({dx:dx/r,dy:dy/r,dz:dz/r})===p.slot;
     }
@@ -425,6 +425,11 @@ export function checkGallery(catalog, read) {
     }
     const readable=box=>[-.49,0,.49].every(u=>[-.49,0,.49].every(v=>
       hit(box.x+u*box.w,box.y+v*box.h,box.depth)));
+    if(selectedSpot.labelsBelow) {
+      const centre=innerWidth/2+((p.x-x)*nz-(p.z-z)*nx)*focalLength()/(selectedSpot.distance-20);
+      return centre>=60 && centre<=innerWidth-60 && frameBottomY(p,selectedSpot)+44<=innerHeight &&
+        croppedLabels(p,true).has(p.id);
+    }
     if(selectedSpot.stacked) {
       const top=captionTop(p,selectedSpot.distance);
       const {height,gap}=captionSpace(p);
@@ -452,7 +457,8 @@ export function checkGallery(catalog, read) {
     }
     return readable(p.labelBox) && (!p.walk || readable(walkLettering(p)));
   }`);
-  for(const [w,h] of [[1280,720],[390,844],[844,390],[568,320],[320,520],[440,460],[768,1024]]){
+  for(const [w,h] of [[1280,720],[390,844],[844,390],[568,320],[320,520],[440,460],[768,1024],
+      [1024,768],[1440,900],[1920,1080]]){
     context.innerWidth=w;
     context.innerHeight=h;
     run('visitGallery()');
@@ -462,11 +468,53 @@ export function checkGallery(catalog, read) {
     assert(run('currentRoom()===5 && clear(x,z) && pickPhoto(rayAt(innerWidth/2,innerHeight/2))===1'),
       'Rome bookmark must face the first Colosseum print');
     for (const id of main) {
-      run('landAtPrint(photos['+(id-1)+'])');
+      run('landAtPrint(photos['+(id-1)+'],false)');
       assert(run('clear(x,z)'), 'Obstructed landing at print '+id+' on '+w+'×'+h);
       assert.equal(run('pickPhoto(rayAt(innerWidth/2,innerHeight/2))')+1,id,
         'Centre of print '+id+' must be visible on '+w+'×'+h);
       assert(run('visiblePrint(photos['+(id-1)+'])'), 'Blocked edge or lettering at print '+id+' on '+w+'×'+h);
+    }
+    // Either link must arrive at the same gap or show a matched portrait.
+    // Choosing either frame then takes the visitor to its individual stop.
+    for (const [first,second] of [[53,67],[69,70]]) {
+      const pair='[photos['+(first-1)+'],photos['+(second-1)+']]';
+      if (!catalog.walls.some(w=>w.ids.length===2 && w.ids[0]===first && w.ids[1]===second)) continue;
+      const where=first+' + '+second+' on '+w+'×'+h;
+      for (const id of [first,second]) {
+        run('landAtPrint(photos['+(id-1)+'])');
+        assert(run('selectedSpot.paired && clear(x,z)'), 'Missing joint arrival at '+where);
+        if (w<h) {
+          assert(run('selectedSpot.stacked && visiblePrint(photos[selectedPhoto])'),'Missing matched portrait at '+where);
+        } else {
+          assert.equal(run('!!selectedSpot.labelsBelow'),first===69,'Keep portrait lettering outside the gap at '+where);
+          assert(run(pair+'.every(visiblePrint)'), 'Blocked pair or lettering at '+where);
+          assert(run(`(([a,b])=>{
+            const [nx,,nz]=a.n;
+            const side=p=>(p.x-x)*nz-(p.z-z)*nx;
+            return Math.abs(side(a)+a.width/2+side(b)-b.width/2)<.001;
+          })(${pair})`),'Off-centre gap at '+where);
+        }
+        const distance=run('selectedSpot.distance');
+        if (first===53 && w===1440) {
+          const [coverage,height]=run(`(([a,b])=>{
+            const f=focalLength(), d=selectedSpot.distance;
+            const gap=Math.hypot(a.x-b.x,a.z-b.z);
+            return [(gap+a.width/2+b.labelBox.x+b.labelBox.w/2)*f/(d-20)/innerWidth,
+              a.height*f/(d-20)/innerHeight];
+          })(${pair})`);
+          assert(Math.abs(coverage-.86)<.02 && Math.abs(height-1/3)<.02,'Big Sur wall scale');
+        }
+        run('selectPhoto(selectedPhoto); followPath(0)');
+        assert(!get('viewer').open && run('!selectedSpot.paired && visiblePrint(photos[selectedPhoto])'),
+          'Choosing the current print should approach it first at '+where);
+        const other=id===first ? second : first;
+        run('landAtPrint(photos['+(other-1)+'])');
+        assert.equal(run('selectedSpot.distance'),distance,'Unequal scale at '+where);
+        run('selectPhoto('+(id-1)+'); followPath(0)');
+        assert(run(`!selectedSpot.paired && visiblePrint(photos[selectedPhoto]) &&
+          pickPhoto(rayAt(innerWidth/2,innerHeight/2))===${id-1}`), 'Individual approach from '+where);
+        assert(run('selectedSpot.distance')<distance,'Choosing a print should move closer at '+where);
+      }
     }
     for(const [button,id] of links){
       button.onclick();
@@ -474,40 +522,17 @@ export function checkGallery(catalog, read) {
     }
   }
 
-  // Pairing uses permanent print numbers even when Studio moves a print.
-  // Viewing either still must not start its walk.
-  run(read('gallery/pairs.js'),'gallery/pairs.js');
-  run(section(museum,'const pairs = window.createPairShow(', "$('slideshow').onclick"));
-  const exhibition = get('pairPlaces').children;
-  const pairPrints = [[2,41],[22,30],[53,67],[17,16]].filter(pair=>pair.every(id=>ids.includes(id)));
-  assert.equal(exhibition.length,pairPrints.length);
-  for (const [i,button] of exhibition.entries()) {
-    for (const [j,number] of pairPrints[i].entries()) {
-      get('pairIndex').onclick();
-      button.onclick();
-      assert.equal(button['aria-pressed'],'true');
-      assert.equal(entered.length,0);
-      const [photo,caption,action] = get('pairPrints').children[j].children;
-      assert.equal(photo.firstElementChild.dataset.print,number);
-      assert.equal(caption.firstElementChild.textContent,catalog.prints[number-1].title);
-      photo.onclick();
-      assert.equal(run('current+1'),number);
-      get('viewer').close();
-      assert.equal(entered.length,0);
-      action.onclick();
-      assert(!get('index').open);
-      get('index').onclose();
-      assert.equal(run('photos[selectedPhoto].id+1'),number);
-      assert.equal(entered.pop(),walls.byPrint(number-1));
-    }
+  // Old links go to the wall, even when Studio has taken one print off display.
+  assert.doesNotMatch(read('index.html'),/id="(?:pairIndex|pairs|returnPair)"|View pair|gallery\/pairs\.js|Between Two Exposures/i);
+  for (const [place,numbers] of Object.entries({rome:[2,41],monte:[22,30],'big-sur':[53,67],cities:[17,16]})) {
+    const expected=numbers.find(id=>ids.includes(id));
+    if (!expected) continue;
+    context.location.hash='#pair='+place;
+    run('{'+section(museum,'const entryParams =', '\nschedule();')+'}');
+    assert.equal(run('photos[selectedPhoto].id+1'),expected,'Bookmark for '+place);
+    assert(!get('index').open && !get('viewer').open && !entered.length,'Bookmark should stay on the wall');
   }
-  const index = get('index');
-  index.showModal();
-  index.scrollTop = 100;
-  get('pairIndex').onclick();
-  get('exitPairs').onclick();
-  assert(index.open && index.scrollTop===100 && get('pairs').hidden,'Return to Index from paired prints');
-  index.close();
+  context.location.hash='';
 
   // Regular photographs still approach on the first selection and open on the second.
   const still = run('mainSequence.find(p=>!walls.has(p.id))');

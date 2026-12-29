@@ -85,7 +85,7 @@ test('the photo in help lands at a wall and only opens a still or walk when alre
   const print={id:51,slot:51,row:0,title:'Half Dome in Violet'};
   const calls=[], nodes={mapLocation:{textContent:'Land and Tide'}};
   const context={
-    $:id=>nodes[id]??={}, map(){}, currentRoom:()=>0, photos:[print], selectedPhoto:-1,
+    $:id=>nodes[id]??={}, map(){}, currentRoom:()=>0, photos:[print], selectedPhoto:-1, selectedSpot:{paired:false},
     innerWidth:1024, innerHeight:720, rayAt:(x,y)=>[x,y], pickPhoto:()=>0,
     guideLandmark:(_,facing)=>facing, printOpening:p=>p===print, printCaption:()=>'Yosemite',
     showGuideImage:p=>assert.equal(p,print), resumeGallery:()=>calls.push('close'),
@@ -100,6 +100,10 @@ test('the photo in help lands at a wall and only opens a still or walk when alre
   prepare();
   assert.equal(nodes.destinationAction.textContent,'Open photo');
   nodes.guideDestination.onclick();
+  context.selectedSpot.paired=true;
+  prepare();
+  assert.equal(nodes.destinationAction.textContent,'View print');
+  context.selectedSpot.paired=false;
   print.walk=true;
   prepare();
   assert.equal(nodes.destinationAction.textContent,'Explore in 3D');

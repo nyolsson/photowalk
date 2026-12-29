@@ -111,8 +111,13 @@ function hang(row, wall, numbers, x0,z0, x1,z1, maxSize=535, maxHeight=368, moun
     } else displays.push({row,x:X,z:Z,n,ux,uz,length:L,mount});
   }
   const frames=galleryFrames.arrange(numbers,displaySizes,L,maxSize,maxHeight);
+  // Only save a joint arrival while the two works still share this face,
+  // in reading order. A Studio rehang can separate them again.
+  const paired=numbers.length===2 && (numbers[0]===53 && numbers[1]===67 ||
+    numbers[0]===69 && numbers[1]===70);
   for (const frame of frames) {
     const p=placeFrame(frame,row,wall,x0+frame.centre*ux,z0+frame.centre*uz,n);
+    if (paired) p.wallPair=numbers;
     p.mount=mount;
     // The island's 14-unit cap and 4-unit shadow joint cover the top of its skin.
     if (island) p.panelTop=(row===5 ? 783 : 750)-18;
@@ -217,16 +222,19 @@ for (const p of hangings) {
   // Grow upwards to keep the gap to the 3D invitation unchanged.
   const h=p.captionLines.length>1 ? 119 : 96;
   p.labelBox=p.overhead || {x:p.width/2+galleryFrames.captionGap+w/2,y:(h-p.height)/2-labelFoot,depth:3,w,h};
-  // Measure the clear wall to the right, including across catalogue groups.
+  // Measure the clear wall on either side, including across catalogue groups.
   // Use the local tangent so this still works after a rehang or on a diagonal.
   const [nx,,nz]=p.n;
-  p.nextGap=Infinity;
+  p.previousGap=p.nextGap=Infinity;
   for (const q of hangings) {
     if (p===q || p.row!==q.row || Math.abs(q.n[0]-nx)+Math.abs(q.n[2]-nz)>.001) continue;
     const dx=q.x-p.x,dz=q.z-p.z;
     if (Math.abs(dx*nx+dz*nz)>.01) continue;
-    const gap=dx*nz-dz*nx-(p.width+q.width)/2;
-    if (gap>0) p.nextGap=Math.min(p.nextGap,gap);
+    const along=dx*nz-dz*nx;
+    const gap=Math.abs(along)-(p.width+q.width)/2;
+    if (gap<=0) continue;
+    if (along>0) p.nextGap=Math.min(p.nextGap,gap);
+    else p.previousGap=Math.min(p.previousGap,gap);
   }
 }
 hangings.sort((p,q)=>p.slot-q.slot);
@@ -496,6 +504,42 @@ function visibleTo(ray, depth, epsilon = 1) {
   return true;
 }
 
+// At a square landing keep a neighbour's lettering only with its whole
+// frame. Project both ends at their own depth, including on angled walls.
+let hiddenLabels;
+function croppedLabels(focus, labelsBelow = false) {
+  const hidden=new Set(), [nx,,nz]=focus.n, lens=normalLens();
+  if (labelsBelow) for (const number of focus.wallPair) hidden.add(number-1);
+  for (const p of hangings) {
+    const [a,,b]=p.n;
+    if (p===focus || (x-p.x)*a+(z-p.z)*b<=20) continue;
+    function edge(u,depth) {
+      const dx=p.x-x+b*u+a*depth, dz=p.z-z-a*u+b*depth;
+      const d=-nx*dx-nz*dz;
+      return {dx,dz,d,side:(nz*dx-nx*dz)*lens};
+    }
+    function fits({x:u,y:v,w,h,depth}) {
+      for (const sign of [-1,1]) {
+        const pt=edge(u+sign*w/2,depth);
+        if (pt.d<=24 || Math.abs(pt.side)>(innerWidth/2-8)*pt.d ||
+            (Math.abs(p.y+v-eye)+h/2)*lens>(innerHeight/2-8)*pt.d) return false;
+        if (!visibleTo({dx:pt.dx,dy:p.y+v-eye,dz:pt.dz},1,.0001)) return false;
+      }
+      return true;
+    }
+    // Avoid splitting the lettering pass for signs entirely outside the view.
+    const label=p.labelBox;
+    const l=edge(label.x-label.w/2,label.depth), r=edge(label.x+label.w/2,label.depth);
+    if (l.d<=24 && r.d<=24 || l.side>innerWidth/2*l.d || r.side< -innerWidth/2*r.d) continue;
+    if (fits(label) && fits({x:0,y:0,w:p.width,h:p.height,depth:20}) &&
+        (!p.walk || fits(walkLettering(p)))) continue;
+    // Most projected labels belong to rooms behind solid walls.
+    const visible=({dx,dz})=>visibleTo({dx,dy:p.y+label.y-eye,dz},1,.0001);
+    if (p.walk || visible(l) || visible(r) || visible(edge(label.x,label.depth))) hidden.add(p.id);
+  }
+  return hidden;
+}
+
 function labelHit(box,ray,d,h,w,angle,right) {
   const delta=(box.depth-20)/angle;
   return d+delta>0 && Math.abs(w+delta*right-box.x)<=box.w/2 &&
@@ -515,7 +559,7 @@ function pickPhoto(ray, includeLabel = true) {
     if (Math.abs(h) <= p.height / 2 && Math.abs(w) <= p.width / 2) {
       nearest = d;
     } else {
-      if (!includeLabel) continue;
+      if (!includeLabel || hiddenLabels?.has(p.id)) continue;
       const right=ray.dx*nz-ray.dz*nx;
       let target=labelHit(p.labelBox,ray,d,h,w,angle,right);
       if (p.walk) target=Math.min(target,labelHit(walkLettering(p),ray,d,h,w,angle,right));
@@ -676,7 +720,8 @@ const visit = createMuseumVisit({
 });
 const walls = createExhibitWalls({
   photos, eye, visibleTo,
-  closeDistance: p => viewingSpot(p).distance
+  // Changing a guided composition must not move the ripple trigger for walkers.
+  closeDistance: p => viewingSpot(p, false).distance
 });
 
 function travel(point, heading, quick = false) {
@@ -724,7 +769,7 @@ function followPath(dt) {
   route.shift();
 }
 
-function viewingSpot(p) {
+function viewingSpot(p, guided = true) {
   // Fit the front of the frame and the lettering at their real depths.
   // On a narrow screen share the margins between the print and its caption.
   const lens = normalLens(), wide = innerWidth > 760;
@@ -743,10 +788,24 @@ function viewingSpot(p) {
   const footroom = Math.max(innerHeight*.255, innerHeight/2-(innerHeight<=340 ? 68 : 78));
   const vertical = shortLandscape ? Math.max((p.y-eye+p.height/2)/headroom,
     (eye-p.y+p.height/2)/footroom) : 0;
-  const pictureFit = 20 + Math.max(p.width / (innerWidth * .82), p.height / (innerHeight * .54), vertical) * lens;
+  // On broad walls let the physical hang set the rhythm. The switch and
+  // the bucket are small details even though their frames match the series.
+  const compose = guided && wideLanding() && !p.overhead;
+  const study = p.height<=410 || p.id+1===8 || p.id+1===59;
+  const rowEnd = compose && study && p.nextGap===Infinity && p.previousGap<p.width/2;
+  let fraction = .54;
+  if (compose) fraction = study ? (rowEnd ? .44 : .42) : (p.height>500 ? .60 : .53);
+  const pictureFit = 20 + Math.max(p.width / (innerWidth * .82), p.height / (innerHeight * fraction), vertical) * lens;
   const right = p.width/2 + caption;
   const balance = ((side-margin)*right-(side-inset)*p.width/2)/(innerWidth-inset-margin);
-  const offset = caption ? Math.min(balance, Math.max(0, right-(pictureFit-3)*(side-inset)/lens)) : 0;
+  // At the open end of a tight row keep the previous frame just outside
+  // the view when possible. Keep the selected picture under the centre ray.
+  const preferred = compose ? caption/(study ? 2 : 3) : 0;
+  let offset = caption ? Math.min(balance, Math.max(preferred, right-(pictureFit-3)*(side-inset)/lens)) : 0;
+  if (rowEnd) {
+    const edge = side*pictureFit/lens-p.width/2-p.previousGap;
+    if (edge<p.width/2) offset=Math.max(offset, Math.min(p.width*.48,edge+12));
+  }
   const labelFit = caption ? (right-offset)*lens/(side-inset)+3 : 0;
   const leftFit = (p.width/2+offset)*lens/(side-margin)+20;
   // Leave enough air above the inscriptions for the fixed menu, even
@@ -754,6 +813,19 @@ function viewingSpot(p) {
   const title = p.overhead;
   const titleFit = title ? (p.y-eye+title.y+title.h/2)*lens/headroom+title.depth : 0;
   const distance = Math.max(510, pictureFit, titleFit, labelFit, leftFit);
+  if (compose) {
+    const [nx,,nz]=p.n;
+    const safe=(d,u)=>clear(p.x+nx*d+nz*u,p.z+nz*d-nx*u);
+    if (safe(distance,offset)) return {offset,distance};
+    // At the end of a tight row a diagonal panel can block the step back.
+    // Try the near end of the study range, still square to the print.
+    if (study) {
+      const d=Math.max(510,20+p.height*lens/(innerHeight*.44));
+      const u=Math.max(-p.width*.16,right-(d-3)*(side-inset)/lens);
+      if (u<=offset && p.width*lens/(d-20)<=innerWidth*.82 && safe(d,u)) return {offset:u,distance:d};
+    }
+    return viewingSpot(p,false);
+  }
   // Give every guided portrait stop the same centred heading. Reserve space
   // from the top of the actual frame, including prints hung above eye level.
   if (innerHeight>innerWidth && innerHeight>=460 && (caption || p.walk)) {
@@ -779,6 +851,10 @@ function viewingSpot(p) {
     if (sideWidth>=86) return {offset,distance,sideX,sideWidth};
   }
   return { offset, distance };
+}
+
+function wideLanding() {
+  return innerWidth>760 && innerHeight>540 && innerWidth>=innerHeight*1.25;
 }
 
 function captionSpace(p) {
@@ -812,10 +888,48 @@ function needsCompactFooter(p,spot) {
   return right<164 && bottom<164;
 }
 
-function printPosition(p) {
-  const spot = viewingSpot(p);
+function pairSpot(p) {
+  const [a,b]=p.wallPair.map(number=>photos[number-1]);
+  const [nx,,nz]=a.n, lens=normalLens();
+  const span=(b.x-a.x)*nz-(b.z-a.z)*nx;
+  // Bisect the open plaster, not the distance between frame centres.
+  const mid=span/2+(a.width-b.width)/4;
+  const offset=p===a ? mid : mid-span;
+  if (innerWidth>=innerHeight) {
+    // Keep the space between the two portraits free of lettering. The
+    // wider coastal views have room for the original painted captions.
+    const labelsBelow=a.width<a.height && b.width<b.height;
+    const left=mid+a.width/2, right=span-mid+(labelsBelow ? b.width/2 : b.labelBox.x+b.labelBox.w/2);
+    const fit=fraction=>20+Math.max(left,right)*lens/(innerWidth*fraction);
+    const fraction=labelsBelow ? (innerHeight<=400 ? .42 : .45) : (innerHeight<=540 ? .48 : .56);
+    const height=20+Math.max(a.height,b.height)*lens/(innerHeight*fraction);
+    const nearest=Math.max(510,height,fit(.47));
+    // Leave a little less margin if the opposite wall limits the step back.
+    let distance=Math.max(nearest,fit(.45),20+(left+right)*lens/(innerWidth*.86));
+    for (;;) {
+      if (clear(a.x+mid*nz+distance*nx,a.z-mid*nx+distance*nz)) {
+        const compactFooter=labelsBelow ? innerHeight-frameBottomY(b,{distance})<208 :
+          needsCompactFooter(b,{distance,offset:mid-span});
+        return {distance,offset,paired:true,labelsBelow,compactFooter};
+      }
+      if (distance<=nearest) break;
+      distance=Math.max(nearest,distance-8);
+    }
+  }
+  // Match the two frame heights and leave a touch target below the rail.
+  // Both faces are hung at the same height, including their mats.
+  const room=Math.max(innerHeight*.16,innerHeight/2-(innerHeight<670 ? 158 : 202));
+  const distance=Math.max(Math.max(viewingSpot(a).distance,viewingSpot(b).distance)*1.08,
+    20+(eye-frameBottom)*lens/room);
+  if ([a,b].every(q=>clear(q.x+nx*distance,q.z+nz*distance) && captionTop(q,distance)!=null)) {
+    return {distance,offset:0,paired:true,stacked:true,compactFooter:innerHeight<670};
+  }
+}
+
+function printPosition(p, paired = false) {
+  const spot = (paired && p.wallPair && pairSpot(p)) || viewingSpot(p);
   const { offset, distance } = spot;
-  const compactFooter=needsCompactFooter(p,spot);
+  const compactFooter=spot.compactFooter ?? needsCompactFooter(p,spot);
   const [nx, , nz] = p.n;
   return {
     x: p.x + distance * nx + offset * nz,
@@ -826,28 +940,32 @@ function printPosition(p) {
 
 // Keep the actual landing for the film and label projections.
 let selectedSpot;
-function preparePrintView(p) {
+function preparePrintView(p, paired = false) {
   galleryZoom = 1;
   // Keep verticals straight even where the prints hang above eye level.
   pitch = 0;
   selectedPhoto = p.slot;
-  if (!navigator.connection?.saveData) MuseumArt.url(p.id).catch(() => {});
-  selectedSpot = printPosition(p);
+  selectedSpot = printPosition(p,paired);
+  if (!navigator.connection?.saveData) {
+    const numbers=selectedSpot.paired ? p.wallPair : [p.id+1];
+    for (const number of numbers) MuseumArt.url(number-1).catch(() => {});
+  }
   return selectedSpot;
 }
 
-function approach(id, quick = false) {
+function approach(id, quick = false, paired) {
   const p = photos[id];
-  const { x, z, yaw } = preparePrintView(p);
+  paired ??= p.wallPair !== photos[selectedPhoto]?.wallPair;
+  const { x, z, yaw } = preparePrintView(p,paired);
   travel({ x, z }, yaw, quick);
-  if (route.length && living.has(p.id)) living.prepare(p);
+  if (route.length && !selectedSpot.paired && living.has(p.id)) living.prepare(p);
 }
 
-function landAtPrint(p) {
+function landAtPrint(p, paired = true) {
   stopInput();
   walkOverview = false;
   cameraHeight = eye;
-  ({ x, z, yaw } = preparePrintView(p));
+  ({ x, z, yaw } = preparePrintView(p,paired));
   // The normal frame loop is paused while a walk covers the gallery.
   draw(cameraHeight);
 }
@@ -865,6 +983,9 @@ function selectPhoto(id) {
           Math.abs(angleDelta(yaw - spot.yaw)) < .004 && Math.abs(pitch) < .004) return visit.start(walk);
     }
     return approach(id);
+  }
+  if (p.wallPair && selectedSpot?.paired && p.wallPair===photos[selectedPhoto]?.wallPair) {
+    return approach(id,false,false);
   }
   const angle = Math.atan2(-p.n[0], p.n[2]);
   const close = Math.hypot(x - p.x, z - p.z) < 1210 && Math.abs(angleDelta(yaw - angle)) < .85;
@@ -988,8 +1109,7 @@ function visitGallery() {
   view.focus({preventScroll:true});
   schedule();
 }
-// The #rome bookmark starts the physical sequence at 5:55 am. The paired
-// stills remain available via #pair=rome and Between Two Exposures.
+// The #rome bookmark starts the physical sequence at 5:55 am.
 function visitRome() {
   landAtPrint(photos[1]);
 }
@@ -1517,7 +1637,7 @@ const navigation = createNavigation(view, {
     // The wave can begin between the two taps.
     if (id >= 0 && ripplingPrints.has(photos[id].id) && pickPhoto(rayAt(X,Y)) === id) return selectPhoto(id);
     // Approaching the print may already have moved it out from under the finger.
-    if (id >= 0) approach(id, true);
+    if (id >= 0) approach(id, true, selectedSpot?.paired);
     else walkToFloor(rayAt(X, Y));
   }
 });
@@ -3635,14 +3755,14 @@ function uploadGeometry(gl, model) {
     if(q.type===7)floor.slabs.push(bounds(slab));
   }
   floor.count=at/stride-floor.first;
-  // Each picture's title and invitation are consecutive. A phone
-  // can lift just this one caption out of the lettering pass at rest.
+  // Titles and invitations stay consecutive, in draw order, so a landing
+  // can omit any number of complete captions without rebuilding geometry.
   const captions=new Map();
   for (const hall of halls) {
     const signs=text.filter(q=>q.roomId===hall.id);
     hall.text=batch(signs);
     signs.forEach((q,i)=>{
-      const id=q.text?.label ?? q.text?.walkPrompt ?? q.text?.feature?.id;
+      const id=q.text?.label ?? q.text?.walkPrompt ?? q.text?.feature?.id ?? q.text?.inscription?.id;
       if (id==null) return;
       const first=hall.text.first+6*i;
       if (!captions.has(id)) captions.set(id,{first});
@@ -4326,13 +4446,25 @@ function makeInterior() {
     const lightingChanged=!old || hour!==old.hour;
     if(!hourTimer || lightingChanged)nextHour(local);
     const lifted=landingCaption.hidden || visit.active ? null : captionPrint;
-    const changed = lightingChanged || lifted!==old.lifted || x !== old.x || z !== old.z || eyeHeight !== old.height ||
+    const changed = lightingChanged || lifted!==old.lifted || hiddenLabels!==old.hiddenLabels ||
+      x !== old.x || z !== old.z || eyeHeight !== old.height ||
       tilt !== old.pitch || heading !== old.yaw || F !== old.F ||
       innerWidth !== old.innerWidth || innerHeight !== old.innerHeight;
     if (changed) {
       const v = lastView = camera(F, eyeHeight, heading, tilt);
       v.hour=hour;
       v.lifted=lifted;
+      v.hiddenLabels=hiddenLabels;
+      v.omitted=[];
+      if (lifted || hiddenLabels?.size) {
+        for (const [id,range] of scene.captions) {
+          if (hiddenLabels?.has(id)) v.omitted.push(range);
+          else if (lifted?.id===id) {
+            // A landscape button beneath a permanent heading replaces only the invitation.
+            v.omitted.push(lifted.overhead && selectedSpot?.sideX ? {...range,first:range.prompt} : range);
+          }
+        }
+      }
       v.pixels = F * canvas.width / innerWidth;
       v.halls = scene.halls.filter(g=>v.visible(g));
       v.reflect = scene.floor.slabs.some(g=>v.visible(g));
@@ -4450,15 +4582,15 @@ function makeInterior() {
       // so the opaque walls and photographs can use early depth rejection.
       gl.depthMask(false);
       gl.enable(gl.BLEND);
-      const skip=lifted && scene.captions.get(lifted.id);
       for (const hall of halls) {
+        let first=hall.text.first;
         const end=hall.text.first+hall.text.count;
-        if (skip && skip.first>=hall.text.first && skip.end<=end) {
-          // In landscape the small side button replaces only the invitation
-          // for prints with a permanent heading above the frame.
-          drawRange(hall.text.first,lifted.overhead && selectedSpot?.sideX ? skip.prompt : skip.first);
-          drawRange(skip.end,end);
-        } else drawRange(hall.text.first,end);
+        for (const skip of v.omitted) {
+          if (skip.first<first || skip.end>end) continue;
+          drawRange(first,skip.first);
+          first=skip.end;
+        }
+        drawRange(first,end);
       }
       gl.disable(gl.BLEND);
       gl.depthMask(true);
@@ -4518,11 +4650,8 @@ if (linked) startInterior();
 // At the exact end of a guided approach the print is parallel to the
 // screen. Match picture()'s front plane and the shader's 21-unit mat.
 function printOpening(p) {
-  if (!render.ready?.() || route.length || jumpStart !== null || pitch !== 0 || navigation.busy) return null;
-  if (selectedPhoto !== p.slot || !selectedSpot) return null;
+  if (!atPrint(p)) return null;
   const {distance, offset} = selectedSpot;
-  if (Math.hypot(x - selectedSpot.x, z - selectedSpot.z) > .001 ||
-      Math.abs(angleDelta(yaw - selectedSpot.yaw)) > 1e-6) return null;
   const scale = focalLength() / (distance - 20);
   const w = (p.width - 42) * scale, h = (p.height - 42) * scale;
   return {
@@ -4530,6 +4659,11 @@ function printOpening(p) {
     top: ((innerHeight - h) / 2 + (eye - p.y) * scale) + 'px',
     width: w + 'px', height: h + 'px'
   };
+}
+function atPrint(p) {
+  return render.ready?.() && !route.length && jumpStart===null && pitch===0 && !navigation.busy &&
+    selectedPhoto===p.slot && selectedSpot && Math.hypot(x-selectedSpot.x,z-selectedSpot.z)<=.001 &&
+    Math.abs(angleDelta(yaw-selectedSpot.yaw))<=1e-6;
 }
 const living = window.createLivingPrints({
   view, template: $('livingPrints'), project: printOpening, wallFilm: $('wallFilm'),
@@ -4554,6 +4688,46 @@ view.addEventListener('webglcontextrestored', ()=>{
 // A phone label replaces the wall lettering only when the visitor has
 // stopped squarely at the picture, clear of the menu and walk controls.
 const landingCaption = $('landingCaption');
+const pairSwitch=$('pairSwitch'), pairChoices=$('pairChoices');
+let pairControlSpot;
+function updateWallPair(p) {
+  const spot=p?.wallPair && galleryZoom===1 && !entrance && !visit.active && !inspector.current &&
+    atPrint(p) ? selectedSpot : null;
+  if (pairControlSpot===spot) return;
+  pairControlSpot=spot;
+  pairSwitch.hidden=!spot?.paired || !spot.stacked;
+  pairChoices.hidden=!spot?.paired || !!spot.stacked;
+  if (!pairChoices.hidden) {
+    // Provide a keyboard target for each frame even on the wall where
+    // the existing painted lettering stays in place.
+    const scale=normalLens()/(spot.distance-20), [nx,,nz]=p.n;
+    pairChoices.className=spot.labelsBelow ? 'below' : '';
+    pairChoices.style.top=Math.round(frameBottomY(p,spot))+'px';
+    pairChoices.replaceChildren(...p.wallPair.map(number=>{
+      const q=photos[number-1], button=document.createElement('button');
+      const side=(q.x-x)*nz-(q.z-z)*nx;
+      button.style.left=Math.round(innerWidth/2+side*scale)+'px';
+      button.setAttribute('aria-label','View print, '+q.title+', '+printCaption(q));
+      const place=document.createElement('span');
+      place.textContent=printCaption(q);
+      button.append(q.title,place);
+      button.onclick=()=>{
+        view.focus({preventScroll:true});
+        selectPhoto(q.slot);
+      };
+      return button;
+    }));
+  }
+  if (pairSwitch.hidden) return;
+  const companion=photos[p.wallPair.find(number=>number!==p.id+1)-1];
+  const image=thumbnail(companion,128);
+  image.removeAttribute('data-print');
+  image.setAttribute('aria-hidden','true');
+  pairSwitch.replaceChildren(image,companion.title);
+  pairSwitch.setAttribute('aria-label','Switch to '+companion.title);
+  pairSwitch.style.top=Math.round(frameBottomY(p,spot)+Math.min(24,innerHeight*.022))+'px';
+  pairSwitch.onclick=()=>landAtPrint(companion);
+}
 // A zero-height inline box sits on the actual alphabetic baseline, even
 // when the location wraps or the browser substitutes a different font.
 const landingBaseline = document.createElement('span');
@@ -4592,6 +4766,7 @@ function fitPortraitCaption(p,distance,top) {
   landingCaption.style.top=top+'px';
 }
 function updateCaption(p) {
+  updateWallPair(p);
   const sideX=selectedSpot?.sideX;
   const opening = p && (selectedSpot?.compactFooter || selectedSpot?.stacked) && galleryZoom===1 && !entrance &&
     !visit.active && !inspector.current && printOpening(p);
@@ -4620,15 +4795,18 @@ function updateCaption(p) {
   }
   if (captionPrint!==p || $('landingPlace').hidden!==promptOnly) {
     captionPrint=p;
-    $('landingTitle').textContent=promptOnly ? 'Explore in 3D' : p.title;
     const note=!sideX && p.mount==='clock' ? printNotes[p.id+1] : null;
     $('landingDetail').hidden=promptOnly || !p.walk;
     $('landingDetail').textContent=note ? printCaption(p)+' · '+note.capture.split(' · ')[0] : printCaption(p);
     $('landingPlace').hidden=promptOnly;
     $('landingPlace').textContent=p.walk ? 'Explore in 3D' : printCaption(p);
     landingCaption.setAttribute('data-ink',p.darkInk?'dark':'light');
-    landingCaption.setAttribute('aria-label',(p.walk?'Explore in 3D, ':'View photograph, ')+p.title+', '+printCaption(p));
   }
+  const title=promptOnly ? 'Explore in 3D' : p.title;
+  const position=selectedSpot.paired ? ' · '+(p.wallPair.indexOf(p.id+1)+1)+' of 2' : '';
+  const action=p.walk ? 'Explore in 3D' : selectedSpot.paired ? 'View print' : 'View photograph';
+  landingCaption.setAttribute('aria-label',action+', '+p.title+position+', '+printCaption(p));
+  $('landingTitle').textContent=title+position;
   landingCaption.style.left=sideX ? sideX+'px' : '';
   landingCaption.hidden=false;
   if (sideX) {
@@ -4672,16 +4850,19 @@ function refitPrint(p) {
   if (!p || !selectedSpot || entrance || visit.active || galleryZoom!==1) return;
   if (selectedSpot.viewportWidth===innerWidth && selectedSpot.viewportHeight===innerHeight) return;
   if (!printOpening(p)) return;
-  selectedSpot=printPosition(p);
+  selectedSpot=printPosition(p,selectedSpot.paired);
   ({x,z}=selectedSpot);
 }
 function draw(eyeHeight) {
-  refitPrint(photos[selectedPhoto]);
+  const p=photos[selectedPhoto];
+  refitPrint(p);
+  hiddenLabels=p && (wideLanding() || p.wallPair) && galleryZoom===1 && !visit.active && !entrance && !inspector.current && atPrint(p)
+    ? (selectedSpot.hiddenLabels ??= croppedLabels(p,selectedSpot.labelsBelow)) : null;
   map();
-  updateCaption(photos[selectedPhoto]);
+  updateCaption(p);
   render(eyeHeight);
   if (pendingEntry && (!render.ready || render.ready())) whenReady(pendingEntry);
-  living.update(photos[selectedPhoto], guideView && route.length > 0);
+  living.update(p && selectedSpot?.paired ? null : p, guideView && route.length > 0);
 }
 window.onresize = ()=>{
   suspendHover();
@@ -4898,7 +5079,8 @@ function prepareDestination() {
   const selected = photos[selectedPhoto];
   const atPrint = selected && printOpening(selected);
   const p = atPrint ? selected : guideLandmark(currentRoom(), facing);
-  $('destinationAction').textContent = !atPrint ? 'Take me there' : p.walk ? 'Explore in 3D' : 'Open photo';
+  $('destinationAction').textContent = !atPrint ? 'Take me there' : p.walk ? 'Explore in 3D' :
+    selectedSpot.paired ? 'View print' : 'Open photo';
   $('destinationTitle').textContent = p.title;
   $('destinationPlace').textContent = printCaption(p);
   showGuideImage(p);
@@ -5213,20 +5395,7 @@ let directory = null;
 $('guideIndex').onclick = openList;
 $('openIndex').onclick = openList;
 $('exitIndex').onclick = ()=>index.close();
-const pairs = window.createPairShow({
-  index, photos, printNotes, thumbnail, showPhoto, stopInput,
-  enter(p) {
-    index.close();
-    view.focus({preventScroll:true});
-    landAtPrint(p);
-    const walk = walls.byPrint(p.id);
-    if (walk) visit.start(walk);
-  }
-});
-index.onclose = () => {
-  pairs.reset();
-  schedule();
-};
+index.onclose = schedule;
 $('slideshow').onclick = ()=>showPhoto(photos[0].offDisplay ? routeOrder[0].id : 0, true);
 function showNotes(open) {
   $('printNotes').hidden = !open;
@@ -5396,6 +5565,7 @@ function shortcuts(e) {
     if (display) { e.preventDefault(); inspectGear(display); return true; }
     const id = pickPhoto(ray);
     if (id >= 0) selectPhoto(id);
+    else if (selectedSpot?.paired && photos[selectedPhoto] && atPrint(photos[selectedPhoto])) selectPhoto(selectedPhoto);
     return true;
   }
   if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return false;
@@ -5438,8 +5608,12 @@ window.PortfolioActivity?.museum(() => {
 // landing and a reverse view toward the R5 darkroom print.
 const entryParams = new URLSearchParams(location.hash.slice(1));
 const arrival = walls.bySlug(entryParams.get('walk'));
-const pairPlace = entryParams.get('pair');
-const printView = hangings.find(p => p.id + 1 === Number(entryParams.get('print')));
+// Old exhibition bookmarks now lead straight to the first print still on display.
+const legacyPair = new Map([
+  ['rome',[2,41]], ['monte',[22,30]], ['big-sur',[53,67]], ['cities',[17,16]]
+]).get(entryParams.get('pair'));
+const printView = hangings.find(p => p.id + 1 === Number(entryParams.get('print')))
+  ?? legacyPair?.map(number=>photos[number-1]).find(p=>p && !p.offDisplay);
 // Use the same sightlines as the map for room links.
 const roomView = new Map([
   ['#quiet',[0,true]], ['#passing',[1,false]], ['#r5',[2,true]],
@@ -5447,13 +5621,12 @@ const roomView = new Map([
 ]).get(location.hash);
 const romeView = location.hash === '#rome';
 const darkroomView = location.hash === '#darkroom';
-if (arrival || printView || roomView || darkroomView || romeView || pairs.has(pairPlace)) {
+if (arrival || printView || roomView || darkroomView || romeView) {
   describeControls(primaryTouch());
   updateScreenControl();
   if (arrival || printView) landAtPrint(arrival?.p ?? printView);
   else if (roomView) mapRoom(...roomView);
   else if (romeView) visitRome();
-  else if (pairs.has(pairPlace)) visitGallery();
   else {
     x = left;
     z = foyer.front + radius;
@@ -5461,7 +5634,6 @@ if (arrival || printView || roomView || darkroomView || romeView || pairs.has(pa
     pitch = 0;
   }
   view.focus({ preventScroll: true });
-  if (!arrival && !printView && pairs.has(pairPlace)) pairs.open(pairPlace);
 } else {
   // Use the same responsive view of the gear as the Study map button and #foyer.
   frameRoom(3);

@@ -352,7 +352,7 @@ test('photo titles and 3D prompts get extra detail on 4K sheets and fit the 2048
   assert.equal(sizes[1].height,2048);
 });
 
-test('phone captions lift only the selected wall lettering and its walk prompt',()=>{
+test('each wall title and its walk prompt occupy one uninterrupted lettering range',()=>{
   const {model,uploadGeometry}=gallery();
   const gl=new Proxy({}, {get:()=>()=>{}});
   const {halls,captions}=uploadGeometry(gl,model);
@@ -360,14 +360,11 @@ test('phone captions lift only the selected wall lettering and its walk prompt',
     const signs=model.faces.filter(q=>q.roomId===hall.id && q.type===11);
     assert.equal(hall.text.count,6*signs.length);
     for(const {p} of hall.prints) {
-      if (p.overhead && !p.walk) {
-        assert(!captions.has(p.id));
-        continue;
-      }
       const {first,end,prompt}=captions.get(p.id);
       const labels=signs.slice((first-hall.text.first)/6,(end-hall.text.first)/6);
       assert.equal(labels.length,1+Number(!!p.walk),p.title);
-      assert.equal(labels[0].text.label ?? labels[0].text.feature?.id,p.id,p.title);
+      const {label,feature,inscription}=labels[0].text;
+      assert.equal(label ?? feature?.id ?? inscription?.id,p.id,p.title);
       if (p.walk) {
         assert.equal(prompt,end-6);
         assert.equal(labels.at(-1).text.walkPrompt,p.id,p.title);
