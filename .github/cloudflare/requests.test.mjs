@@ -40,7 +40,7 @@ test('visitors, normal search, and link previews reach static assets', async () 
 test('search and social bots cannot fetch photos or films, but visitors can', async () => {
   const env = { ASSETS: { fetch: req => req } };
   const policy = await (await worker.fetch(request('/robots.txt', 'Googlebot'))).text();
-  for (const path of ['/gallery/materials.js', '/gallery/wall-materials.js', '/gallery/light-afterlight.js', '/gallery/foyer-photos.js',
+  for (const path of ['/gallery/materials.js', '/gallery/wall-materials.js', '/gallery/wall-detail.json', '/gallery/light-afterlight.js', '/gallery/foyer-photos.js',
     '/gallery/foyer-art.js', '/gallery/splash/01.avif', '/gallery/motion/01.mp4', '/3d/pantheon/assets/cars.webp',
     '/gallery/prints/01.js', '/3d/parapet/textures.js', '/3d/keyhole/assets/entry.js', '/3d/thumbs/a.webp']) {
     assert.ok(policy.split('\n').some(line => line.startsWith('Disallow: /') && line.length > 11 &&

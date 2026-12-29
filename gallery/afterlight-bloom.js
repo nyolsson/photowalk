@@ -19,9 +19,10 @@ window.bloomPass = function bloomPass(gl) {
   // Gate each pixel before averaging. A one-pixel lit edge otherwise vanishes
   // whenever it straddles two dark texels. Opaque photographs write a=0.
   const threshold = prelude + `
+  uniform ivec2 extent;
   void main(){
     ivec2 base=ivec2(gl_FragCoord.xy)*4;
-    ivec2 last=textureSize(source,0)-ivec2(1);
+    ivec2 last=extent-ivec2(1);
     vec3 sum=vec3(0.);
     for(int y=0;y<4;y++)for(int x=0;x<4;x++){
       vec4 c=texelFetch(source,min(base+ivec2(x,y),last),0);
@@ -36,21 +37,26 @@ window.bloomPass = function bloomPass(gl) {
   // samples per quarter-size pixel, less than 1.13 per full-resolution pixel.
   const blur = prelude + `
   uniform vec2 axis;
+  uniform vec2 last;
   uniform vec2 pairs[4];
   uniform float weight0;
   void main(){
-    vec3 sum=texture(source,uv).rgb*weight0;
+    vec2 pos=gl_FragCoord.xy/vec2(textureSize(source,0));
+    vec3 sum=texture(source,pos).rgb*weight0;
     for(int i=0;i<4;i++){
       vec2 delta=axis*pairs[i].x;
-      sum+=pairs[i].y*(texture(source,uv+delta).rgb+texture(source,uv-delta).rgb);
+      sum+=pairs[i].y*(texture(source,min(pos+delta,last)).rgb+texture(source,pos-delta).rgb);
     }
     outColor=vec4(sum,1.);
   }`;
   const composite = prelude + `
   uniform highp sampler2D glow;
+  uniform vec2 extent;
   void main(){
-    vec4 c=texelFetch(source,ivec2(gl_FragCoord.xy),0);
-    vec2 p=gl_FragCoord.xy/(4.*vec2(textureSize(glow,0)));
+    vec2 size=vec2(textureSize(source,0));
+    vec2 pos=min(uv*extent,extent-.5);
+    vec4 c=extent==size ? texelFetch(source,ivec2(gl_FragCoord.xy),0) : texture(source,pos/size);
+    vec2 p=min(.25*pos,ceil(.25*extent)-.5)/vec2(textureSize(glow,0));
     vec3 halo=texture(glow,p).rgb;
     // Screen blend leaves white points unchanged. Print pixels are protected
     // both here and in the highlight selection.
@@ -59,7 +65,7 @@ window.bloomPass = function bloomPass(gl) {
 
   const T=gl.TEXTURE_2D,F=gl.FRAMEBUFFER,R=gl.RENDERBUFFER;
   const programs=[],targets=[];
-  let vao,depth,bright,soft,finish,dirs,taps,weight;
+  let vao,depth,bright,soft,finish,dirs,taps,weight,brightSize,blurEdge,sceneSize;
   let w=0,h=0,qw=0,qh=0,active=false,disposed=false;
   const unit=gl.TEXTURE0+10;
   function compile(type,code) {
@@ -121,11 +127,14 @@ window.bloomPass = function bloomPass(gl) {
     depth=gl.createRenderbuffer();
     if(!vao||!depth)throw Error('Glow surface allocation failed');
     bright=link(threshold);
+    brightSize=gl.getUniformLocation(bright,'extent');
     soft=link(blur);
+    blurEdge=gl.getUniformLocation(soft,'last');
     dirs=gl.getUniformLocation(soft,'axis');
     taps=gl.getUniformLocation(soft,'pairs[0]');
     weight=gl.getUniformLocation(soft,'weight0');
     finish=link(composite);
+    sceneSize=gl.getUniformLocation(finish,'extent');
     gl.uniform1i(gl.getUniformLocation(finish,'glow'),11);
     for(let i=0;i<3;i++){
       const target={tex:gl.createTexture(),fb:gl.createFramebuffer()};
@@ -191,7 +200,7 @@ window.bloomPass = function bloomPass(gl) {
     gl.bindFramebuffer(F,targets[0].fb);
     return targets[0].fb;
   }
-  function end(sceneProgram) {
+  function end(sceneProgram,width=w,height=h) {
     if(!active||disposed)return;
     active=false;
     const scene=targets[0],a=targets[1],b=targets[2];
@@ -213,16 +222,22 @@ window.bloomPass = function bloomPass(gl) {
       gl.drawArrays(gl.TRIANGLES,0,3);
     }
     try {
-      gl.viewport(0,0,qw,qh);
+      // The scene may occupy only part of the existing surfaces in motion.
+      // Clamp every filter to that region and resolve once to the full canvas.
+      const bw=Math.ceil(width/4),bh=Math.ceil(height/4);
+      gl.viewport(0,0,bw,bh);
       gl.useProgram(bright);
+      gl.uniform2i(brightSize,width,height);
       pass(a.fb,scene.tex);
       gl.useProgram(soft);
+      gl.uniform2f(blurEdge,(bw-.5)/qw,(bh-.5)/qh);
       gl.uniform2f(dirs,1/qw,0);
       pass(b.fb,a.tex);
       gl.uniform2f(dirs,0,1/qh);
       pass(a.fb,b.tex);
       gl.viewport(0,0,w,h);
       gl.useProgram(finish);
+      gl.uniform2f(sceneSize,width,height);
       gl.activeTexture(unit+1);
       gl.bindTexture(T,a.tex);
       gl.activeTexture(unit);

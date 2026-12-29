@@ -1011,6 +1011,48 @@ test('a cached wall sheet yields before upload and respects disposal and context
   }
 });
 
+test('the full wall sheet replaces the preview once filtered without blocking gallery entry again', () => {
+  const loader = section('function loadMaterials(', 'const atlasWidth =');
+  for (const end of ['complete','dispose','lost']) {
+    const preview = {complete:true,naturalWidth:1764,width:1764,height:1992};
+    const full = {complete:true,naturalWidth:3528,width:3528,height:3984,tiles:{1:{}}};
+    let lost = false, unit, texture, first;
+    const calls = [];
+    const gl = {
+      TEXTURE0:0, activeTexture(n){unit=n;}, createTexture(){return {};},
+      bindTexture(target, tex){texture=tex;}, isContextLost(){return lost;},
+      getExtension(){}, getParameter(){return 4096;}, texParameteri(){}, pixelStorei(){},
+      texImage2D(...args){
+        if (unit!==4) return;
+        if (args.at(-1)===preview) first=texture;
+        calls.push(args.at(-1)===full?'full':'preview');
+      },
+      texSubImage2D(){calls.push('patch');},
+      generateMipmap(){if (unit===4) calls.push('filter');},
+      deleteTexture(tex){assert.equal(tex,first); calls.push('release');}
+    };
+    const context = {
+      gl, sheet:preview, previews:{width:3528,height:3984,tiles:[[12,12,480,320]]},
+      asset:id=>id, museumLettering(){}, window:{drawCameraStencils:()=>({sheet:{}})},
+      setTimeout:fn=>fn(), schedule(){calls.push('ready');},
+      Image:class {
+        addEventListener(event,fn){if (event==='load') this.upload=fn;}
+        set src(value){this.upload();}
+      }
+    };
+    const loaded = runInNewContext(loader+'\nloadMaterials(gl, [])',context);
+    assert(loaded.ready());
+    assert.deepEqual(calls,['preview','filter','ready']);
+    calls.length=0;
+    if (end==='dispose') loaded.dispose();
+    if (end==='lost') lost=true;
+    context.sheet=full;
+    loaded.refreshWall();
+    assert(loaded.ready());
+    assert.deepEqual(calls,end==='complete'?['full','patch','filter','release']:[]);
+  }
+});
+
 test('the published wall sheet applies changed prints before filtering, including the smaller GPU fallback', () => {
   const loader = section('function loadMaterials(', 'const atlasWidth =');
   for (const mode of ['base','small','extended']) {

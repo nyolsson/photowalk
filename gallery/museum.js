@@ -3356,9 +3356,9 @@ function loadMaterials(gl, wallLights, hallFloor) {
     id: 'atlas',
     unit: 4
   }, {id:'darkroom', unit:9}, {id:'bath', unit:13});
-  let pending = assets.length;
+  let pending = assets.length, wallTexture, refreshWall;
   for (const { id, unit } of assets){
-    const image = unit === 4 ? sheet : new Image();
+    let image = unit === 4 ? sheet : new Image();
     const upload = ()=>{
       if (disposed || gl.isContextLost()) return;
       let source = image.naturalWidth ? image : null;
@@ -3383,7 +3383,7 @@ function loadMaterials(gl, wallLights, hallFloor) {
           }
         }
       }
-      texture(unit, source, unit === 2 || unit === 3, unit > 0);
+      const tex = texture(unit, source, unit === 2 || unit === 3, unit > 0);
       if (unit === 0 && source) {
         if(hallFloor){
           const {w,h,pixels}=window.foldedGold.field();
@@ -3394,9 +3394,18 @@ function loadMaterials(gl, wallLights, hallFloor) {
           gl.texSubImage2D(gl.TEXTURE_2D, 0, x, y, w, h, gl.RGBA, gl.UNSIGNED_BYTE, wallLightPixels(wall));
         }
       }
-      if (unit === 4) gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAX_LEVEL, 3);
+      if (unit === 4) {
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAX_LEVEL, 3);
+        const previous = wallTexture;
+        wallTexture = tex;
+        if (previous) {
+          gl.deleteTexture(previous);
+          return;
+        }
+      }
       if (!--pending) schedule();
     };
+    if (unit === 4) refreshWall = ()=>{ image = sheet; upload(); };
     if (image === sheet && image.complete) {
       // Let the welcome photo paint before WebGL decodes the cached wall
       // sheet. The pending count still gates the first complete scene.
@@ -3411,7 +3420,7 @@ function loadMaterials(gl, wallLights, hallFloor) {
     });
     if (unit !== 4) image.src = asset(id);
   }
-  return { texture, neutral, bind, sensor, ready: ()=>!pending, dispose: ()=>{ disposed = true; } };
+  return { texture, neutral, bind, sensor, refreshWall, ready: ()=>!pending, dispose: ()=>{ disposed = true; } };
 }
 
 const atlasWidth = 2048, atlasHeightLimit = 4096;
@@ -4195,13 +4204,24 @@ function foyerPreparation(quiet) {
   return {add(job){jobs.push(job);},update,dispose};
 }
 
+// The first view has the same layout at a smaller scale. A compact full
+// sheet may be shorter than the catalogue, with new rows supplied as tiles.
+function previewSource(id) {
+  const image = sheet.tiles?.[id+1];
+  if (image) return [image, []];
+  const tile = previews.tiles[id];
+  if (sheet.naturalWidth && sheet.naturalWidth < previews.width) {
+    const sx = sheet.naturalWidth / previews.width, sy = sheet.naturalHeight / previews.height;
+    return [sheet, [tile[0]*sx,tile[1]*sy,tile[2]*sx,tile[3]*sy]];
+  }
+  return [sheet, tile];
+}
+
 // One print seen through a second, directional layer of silver ink.
 // Source frame coordinates below are in a 1050 × 700 view of Bixby at Dusk.
 function bixbyPrint(gl,program,redraw,prep) {
   const target=gl.TEXTURE_2D_ARRAY, width=Math.min(2100,gl.getParameter(gl.MAX_TEXTURE_SIZE));
   const tile=previews.tiles[foyer.bixby.print];
-  const previewImage=sheet.tiles?.[foyer.bixby.print+1] ?? sheet;
-  const crop=previewImage===sheet ? tile : [];
   function bindGlass(tex) {
     gl.activeTexture(gl.TEXTURE0+15);
     gl.bindTexture(target,tex);
@@ -4222,8 +4242,8 @@ function bixbyPrint(gl,program,redraw,prep) {
     (tile[2]-1)/previews.width,(tile[3]-1)/previews.height);
 
   function preview(){
-    if(!sheet.naturalWidth)return;
-    compose(previewImage,crop,Math.min(tile[2],width),false);
+    if(!sheet.naturalWidth || started)return;
+    compose(...previewSource(foyer.bixby.print),Math.min(tile[2],width),false);
   }
   async function load(){
     if(started || disposed)return;
@@ -4235,10 +4255,10 @@ function bixbyPrint(gl,program,redraw,prep) {
     } catch {
       // The wall atlas has the same frame if full detail is unavailable.
       if(!sheet.naturalWidth){started=false;return;}
-      pic=previewImage;
+      pic=null;
     }
     if(disposed || gl.isContextLost())return;
-    prep.add(()=>compose(pic,pic===previewImage?crop:[],width,true));
+    prep.add(()=>compose(...(pic ? [pic,[]] : previewSource(foyer.bixby.print)),width,true));
     schedule();
   }
   function compose(pic,tile,w,split){
@@ -4320,6 +4340,65 @@ function gallerySun(hour) {
   return [Math.sin(angle),altitude,hour>6 && hour<18 ? altitude : 0];
 }
 
+// Auto normally draws at least 1.5 samples per CSS pixel on each axis.
+// Only spend that extra work in motion if the last few frames kept up.
+// Ignore idle periods, isolated upload hitches and background tab gaps.
+function motionSampling() {
+  let previous, samples = 0, slow = 0, total = 0, fast = 0;
+  let scale = 1, timer;
+  function reset() {
+    clearTimeout(timer);
+    timer = previous = undefined;
+    samples = slow = total = fast = 0;
+    scale = 1;
+  }
+  function update(now, moving) {
+    if (!moving) {
+      if (scale === 1 || now - previous >= 150) {
+        // Draw a sharp still, but remember what this GPU managed for the
+        // next few seconds so every short turn needn't start out slow.
+        if (timer) clearTimeout(timer);
+        timer = undefined;
+        samples = slow = total = fast = 0;
+        return 1;
+      }
+      if (!timer) timer = setTimeout(()=>{
+        timer = undefined;
+        schedule();
+      }, Math.ceil(150 - (now - previous)));
+      return scale;
+    }
+    if (timer) {
+      clearTimeout(timer);
+      timer = undefined;
+    }
+    const dt = now - previous;
+    previous = now;
+    if (!(dt > 0 && dt < 250)) {
+      if (dt > 5000) scale = 1;
+      samples = slow = total = fast = 0;
+      return scale;
+    }
+    total += dt;
+    if (dt > 20) slow++;
+    if (++samples === 6) {
+      if (slow >= 4) {
+        scale = Math.max(.4, scale * (total > 180 ? 2/3 : .84));
+        fast = 0;
+      } else if (total < 76 && !slow && scale < 1) {
+        // Recover gradually on entering a less demanding room.
+        if (++fast >= 16) {
+          scale = Math.min(1, scale / .84);
+          fast = 0;
+        }
+      } else fast = 0;
+      samples = slow = total = 0;
+    }
+    return scale;
+  }
+  return { update, reset };
+}
+
 function makeInterior() {
   const canvas = view;
   const gl = graphics;
@@ -4330,7 +4409,7 @@ function makeInterior() {
   const model = architecture();
   const hallFloor=model.faces.find(q=>q.type===7 && q.bake>0);
   gl.uniform2f(gl.getUniformLocation(program,'goldOrigin'),hallFloor.x+.5,hallFloor.y+.5);
-  const { bind, texture, neutral, sensor, ready, dispose } = loadMaterials(gl, changedWallLights(model.faces), hallFloor);
+  const { bind, texture, neutral, sensor, refreshWall, ready, dispose } = loadMaterials(gl, changedWallLights(model.faces), hallFloor);
   gl.uniform4fv(gl.getUniformLocation(program,'wallSensor'),sensor);
   blockers.length = 0;
   overlayBlockers.length = 0;
@@ -4387,12 +4466,32 @@ function makeInterior() {
   // Resolve uniforms and upload compact models one at a time after
   // the first stop. Direct arrivals can also use them immediately.
   prep.add(()=>exhibits().prepareProgram());
-  let firstView=true;
+  let firstView=true, disposed=false;
+  function upgradeWalls() {
+    if (!asset('detail')) return; // Local files already contain the entire sheet.
+    // Share one download across WebGL context restorations. The idle queue
+    // pauses during navigation, including when a decode finishes mid-turn.
+    wallDetail ??= window.museumSplash.loadDetail(asset('detail'));
+    wallDetail.then(full=>{
+      if (disposed || !full || full === sheet) return;
+      prep.add(()=>{
+        sheet = full;
+        refreshWall();
+        glass.preview();
+        for (const canvas of document.querySelectorAll('canvas.thumb[data-print]')) {
+          drawPreview(canvas, Number(canvas.dataset.print)-1);
+        }
+        invalidateView();
+      });
+      schedule();
+    });
+  }
   function queueModel(display){
     prep.add(()=>exhibits().prepare(display));
     schedule();
   }
   const quality = $('quality'), resolution = $('resolution');
+  const sampling = motionSampling();
   const bufferLimit = Math.min(8192, gl.getParameter(gl.MAX_RENDERBUFFER_SIZE));
   const limits = mobileGPU ? {
     auto: 2500000,
@@ -4404,19 +4503,28 @@ function makeInterior() {
     light: 2400000
   };
   quality.onchange = ()=>{
+    sampling.reset();
     lastView = null;
     sizeBuffers();
     schedule();
   };
 
-  function sizeBuffers() {
+  let drawWidth, drawHeight;
+  canvas.style.transformOrigin = 'left bottom';
+  function sizeBuffers(scale = 1) {
     const mode = quality.value || 'auto';
     const native = Math.min(devicePixelRatio || 1, mobileGPU ? 3 : 2.5);
     const target = mode === 'light' ? 1 : Math.max(mode === 'high' ? 2.5 : 1.5, native);
     const pixelLimit = Math.sqrt(limits[mode] / (innerWidth * innerHeight));
-    const ratio = Math.min(target, pixelLimit, bufferLimit / Math.max(innerWidth, innerHeight));
-    const w = Math.max(1, Math.round(innerWidth * ratio));
-    const h = Math.max(1, Math.round(innerHeight * ratio));
+    const full = Math.min(target, pixelLimit, bufferLimit / Math.max(innerWidth, innerHeight));
+    // Keep at least a sample per CSS pixel within the existing device caps.
+    const ratio = Math.min(full, Math.max(1, full * scale));
+    drawWidth = Math.max(1, Math.round(innerWidth * ratio));
+    drawHeight = Math.max(1, Math.round(innerHeight * ratio));
+    // Keep the drawing buffer and reflections stable during motion. Resizing
+    // the framebuffer while the GPU is busy can block for several frames.
+    const w = Math.max(1, Math.round(innerWidth * full));
+    const h = Math.max(1, Math.round(innerHeight * full));
     if (canvas.width === w && canvas.height === h && rw) return;
     lastView = null;
     canvas.width = w;
@@ -4448,14 +4556,24 @@ function makeInterior() {
     if (!ready() || document.hidden) return;
     if(firstView){
       firstView=false;
+      upgradeWalls();
       // Wait for each worker result before queuing its upload. A slow
       // worker must not cause the idle task to rebuild the same model.
       if(!guide.open || !exhibits().build(foyer.displays,queueModel)){
         for(const display of foyer.displays)queueModel(display);
       }
     }
-    sizeBuffers();
+    let F = focalLength(), heading = yaw, tilt = pitch;
+    const traveling = lastView && !guide.open && !visit.active && !inspector.current &&
+      (x !== lastView.x || z !== lastView.z || yaw !== lastView.yaw ||
+       pitch !== lastView.pitch || eyeHeight !== lastView.height || F !== lastView.F);
+    const scale = quality.value === 'auto' ? sampling.update(performance.now(), traveling) : 1;
+    const priorWidth = drawWidth, priorHeight = drawHeight;
+    sizeBuffers(scale);
+    // Restore sharpness on stopping even if a close-up is still in flight.
+    const resized = priorWidth !== drawWidth || priorHeight !== drawHeight;
     if (inspector.current) {
+      canvas.style.transform = '';
       if (lastView) studies.update(null);
       clearTimeout(waveTimer);
       lastView=null;
@@ -4474,7 +4592,6 @@ function makeInterior() {
       return;
     }
     const now = performance.now(), t = visit.progress;
-    let F = focalLength(), heading = yaw, tilt = pitch;
     if (t > 0) {
       // Turn toward the actual surface first, then push through it. The
       // photographer's framing takes over as the ripple reaches the mat.
@@ -4561,8 +4678,8 @@ function makeInterior() {
     const animate = t > 0 || ripplingPrints.size > 0;
     clearTimeout(waveTimer);
     if (animate && !visit.active) waveTimer = setTimeout(schedule, 24);
-    const finish = !animate && !changed && !repaint && prints.settled;
-    if (!animate && !repaint && !changed && (!finish || polished)) return;
+    const finish = scale === 1 && !animate && !changed && !repaint && prints.settled;
+    if (!animate && !repaint && !changed && !resized && (!finish || polished)) return;
     gl.uniform3f(u.wave, 0, 0, 0);
 
     function drawPass(reflected, w, h, row = 0, dest = null, strip = false) {
@@ -4658,19 +4775,32 @@ function makeInterior() {
       bind(6, reflection);
       gl.generateMipmap(gl.TEXTURE_2D);
     }
-    // Keep all screen pixels in motion. Only resolve extra edge samples once,
-    // after both the camera and any incoming photographs have settled.
+    // Only resolve extra edge samples once the camera and prints have settled.
     polished = finish;
-    const dest=quality.value!=='light'&&canvas.width*canvas.height<=5800000?glow?.begin(canvas.width,canvas.height):null;
+    const useGlow = glow && quality.value !== 'light' && canvas.width * canvas.height <= 5800000;
+    const dest = useGlow ? glow.begin(canvas.width,canvas.height) : null;
+    // Bloom resolves to the full screen. Phones and large displays draw
+    // directly to the canvas, so let the compositor fit the lower-left
+    // viewport instead. Pointer rays already use screen coordinates.
+    if (resized || !old) {
+      canvas.style.transform = !dest && (drawWidth !== canvas.width || drawHeight !== canvas.height)
+        ? 'scale(' + canvas.width/drawWidth + ',' + canvas.height/drawHeight + ')' : '';
+    }
     const resolved=finish&&still.paint(drawPass,canvas.width,canvas.height,dest||null);
-    if(!resolved){gl.bindFramebuffer(gl.FRAMEBUFFER,dest||null); drawPass(false,canvas.width,canvas.height,0,dest||null);}
-    if(dest)glow.end(program);
+    if(!resolved){
+      gl.bindFramebuffer(gl.FRAMEBUFFER,dest);
+      drawPass(false,drawWidth,drawHeight,0,dest);
+    }
+    if(dest)glow.end(program,drawWidth,drawHeight);
     gl.invalidateFramebuffer(gl.FRAMEBUFFER, [gl.DEPTH]);
     if ((repaint || lightingChanged) && prints.settled) schedule();
   }
   render.ready = ready;
   render.resume = invalidateView;
   render.dispose = ()=>{
+    disposed=true;
+    canvas.style.transform = '';
+    sampling.reset();
     ripplingPrints.clear();
     clearTimeout(hourTimer);
     clearTimeout(waveTimer);
@@ -4689,7 +4819,7 @@ function makeInterior() {
   return render;
 }
 const asset = id => window.galleryMaterials[id];
-const sheet = new Image();
+let sheet = new Image(), wallDetail;
 let render = ()=>{};
 render.ready = ()=>false;
 function startInterior() {
@@ -5272,9 +5402,8 @@ function drawPreview(canvas, id) {
   // These small crops also feed toDataURL. Read decoded RGB directly to
   // avoid a second colour conversion on GPU-backed 2D canvases.
   const ctx = canvas.getContext('2d', {willReadFrequently:true});
-  const tile = sheet.tiles?.[id+1];
-  if (tile) ctx.drawImage(tile, 0, 0, canvas.width, canvas.height);
-  else ctx.drawImage(sheet, ...previews.tiles[id], 0, 0, canvas.width, canvas.height);
+  const [image, crop] = previewSource(id);
+  ctx.drawImage(image, ...crop, 0, 0, canvas.width, canvas.height);
 }
 
 function prepareGuidePhoto() {

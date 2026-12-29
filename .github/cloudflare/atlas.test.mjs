@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
 import { createRequire } from 'node:module';
 import test from 'node:test';
-import { checkTransfer, compactAtlas } from './atlas.mjs';
+import { checkTransfer, compactAtlas, splitAtlas } from './atlas.mjs';
 
 const sharp = createRequire(import.meta.url)('sharp');
 const width = 1008, row = 504;
@@ -64,7 +64,29 @@ test('a stale editor, changed gutters or an invalid layout stop publication', as
   await assert.rejects(compactAtlas(compact, base, catalog), /complete wall sheet/);
 });
 
-test('the startup budget is enforced on compressed bytes', () => {
+test('the first view includes new Studio rows and the detail request retains the exact base and patches', async () => {
+  const sheet = await append(await append(base, portrait), landscape, row);
+  const catalog = {atlas:{width,height:row*2},prints:[first,portrait,landscape]};
+  const source = 'window.galleryMaterials = ' + script(sheet) + ';';
+  const compact = await compactAtlas(source, base, catalog);
+  const {entry, detail} = await splitAtlas(source, compact);
+  const initial = JSON.parse(entry.split(' = ')[1].trim().slice(0,-1));
+  assert.equal(initial.finish, 'unchanged');
+  assert.equal(initial.atlasTiles, undefined);
+  assert.match(initial.detail, /^gallery\/wall-detail\.json\?v=[a-f0-9]{16}$/);
+  const preview = sharp(bytes(initial.atlas));
+  const {width:w, height:h} = await preview.metadata();
+  assert.equal(w/h, width/(row*2));
+  const [r,g,b] = await preview.extract({left:125,top:650,width:1,height:1}).raw().toBuffer();
+  assert(g > r+60 && b > r+60, 'the newly added green print must be visible before the upgrade');
+  const full = JSON.parse(detail);
+  assert(bytes(full.atlas).equals(base));
+  assert.deepEqual(full.atlasTiles, JSON.parse(compact.split(' = ')[1].slice(0,-1)).atlasTiles);
+});
+
+test('the entry and total budgets are enforced separately on compressed bytes', () => {
   assert(checkTransfer(Buffer.alloc(5_000_000)) < 10_000);
   assert.throws(() => checkTransfer(randomBytes(4_100_000)), /limit 4000000/);
+  assert.throws(() => checkTransfer(randomBytes(700_000), '{}'), /limit 650000/);
+  assert.throws(() => checkTransfer(randomBytes(500_000), randomBytes(3_600_000)), /limit 4000000/);
 });

@@ -88,7 +88,9 @@ test('Studio splash choices round trip by print number and can be cleared withou
 });
 
 test('the welcome photo gets one 1440px request, with the same print and caption in Help', () => {
-  const source = read('gallery/museum.js').match(/let guidePhoto;[\s\S]*?(?=\/\/ The index only needs small thumbnails)/)[0];
+  const museum = read('gallery/museum.js');
+  const source = museum.match(/function previewSource\(id\)[\s\S]*?\n\}/)[0] + '\n' +
+    museum.match(/let guidePhoto;[\s\S]*?(?=\/\/ The index only needs small thumbnails)/)[0];
   const photos = base.prints.map(({title},id) => ({title,id}));
   for (const [draw, expected, hash] of [[0, 2, ''],[0.99999, photos.length-2, '#foyer']]) {
     let load, drawn, choices = 0;
@@ -124,6 +126,44 @@ test('the welcome photo gets one 1440px request, with the same print and caption
     assert.equal(nodes.guidePrint.src,'preview');
     const tile = config.previews.tiles[expected];
     assert.deepEqual(drawn,[...(hash ? [sheet.tiles[expected+1]] : [sheet,...tile]),0,0,...tile.slice(2)]);
+  }
+});
+
+test('cropping follows the small entry sheet, original sheet and separately patched tiles',()=>{
+  const source=read('gallery/museum.js').match(/function previewSource\(id\)[\s\S]*?\n\}/)[0];
+  const sheet={naturalWidth:1764,naturalHeight:2244}, tile=[32,3996,480,320];
+  const preview=runInNewContext(source+'\npreviewSource',{sheet,previews:{width:3528,height:4488,tiles:[tile]}});
+  assert.deepEqual(Array.from(preview(0)[1]),[16,1998,240,160]);
+  sheet.naturalWidth=3528;
+  sheet.naturalHeight=3984;
+  assert.equal(preview(0)[1],tile,'extended catalogues use original coordinates on the base');
+  sheet.tiles={1:{}};
+  assert.equal(preview(0)[0],sheet.tiles[1]);
+  assert.equal(preview(0)[1].length,0);
+});
+
+test('wall detail is optional, low priority and replaces the preview only after every image decodes',async()=>{
+  for (const mode of ['ok','retry','failed','corrupt']) {
+    const window={},requests=[],delays=[];
+    runInNewContext(read('gallery/splash.js'),{
+      window, location:{hash:'#through'}, document:{getElementById(){}},
+      Image:class {async decode(){if (mode==='corrupt' && this.src==='patch') throw Error();this.done=true;}},
+      setTimeout(fn,delay){delays.push(delay);fn();},
+      async fetch(url,opts){
+        requests.push([url,opts.priority]);
+        return {ok:mode!=='failed' && (mode!=='retry'||requests.length===2),
+          json:async()=>({atlas:'base',atlasTiles:{72:'patch'}})};
+      }
+    });
+    assert.equal(requests.length,0);
+    const result=await window.museumSplash.loadDetail('walls');
+    assert.deepEqual(delays,mode==='ok'?[]:[3000]);
+    assert.deepEqual(requests,Array(mode==='ok'?1:2).fill(['walls','low']));
+    if (mode==='failed'||mode==='corrupt') assert.equal(result,null);
+    else {
+      assert(result.done && result.tiles[72].done);
+      assert.equal(result.tiles[72].src,'patch');
+    }
   }
 });
 

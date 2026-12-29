@@ -48,17 +48,38 @@ window.museumSplash = (() => {
       script.onerror = () => reject(new Error('Failed to load ' + script.src));
       document.head.append(script);
     })));
-    // The published pack adds lossless updates to the original preview sheet.
-    // Decode them before any consumer can see the sheet, including Help.
-    const tiles = window.galleryMaterials.atlasTiles;
+    await decodeTiles(window.galleryMaterials.atlasTiles);
+    return gl;
+  }
+
+  async function decodeTiles(tiles) {
     if (tiles) await Promise.all(Object.entries(tiles).map(async ([number, url]) => {
       const image = new Image();
       image.src = url;
       await image.decode();
       tiles[number] = image;
     }));
-    return gl;
   }
 
-  return { photo, loadGallery };
+  // A slow or unavailable upgrade must never prevent entry or hide the first
+  // sheet. Decode every update before handing the replacement to the renderer.
+  async function loadDetail(url) {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        const response = await fetch(url, {priority:'low'});
+        if (!response.ok) throw Error('Wall detail unavailable');
+        const {atlas, atlasTiles} = await response.json();
+        const sheet = new Image();
+        sheet.src = atlas;
+        await Promise.all([sheet.decode(), decodeTiles(atlasTiles)]);
+        sheet.tiles = atlasTiles;
+        return sheet;
+      } catch {
+        if (!attempt) await new Promise(resolve => setTimeout(resolve, 3000));
+      }
+    }
+    return null;
+  }
+
+  return { photo, loadGallery, loadDetail };
 })();

@@ -2,10 +2,11 @@
 // The visitor's versioned URL selects the smaller, build-only file.
 export const materials = '/gallery/materials.js';
 export const visitorMaterials = '/gallery/wall-materials.js';
+export const wallDetail = '/gallery/wall-detail.json';
 
 // The Worker route list, request filter and robots.txt must cover the same packs.
 export const galleryPhotoPacks = [
-  materials, visitorMaterials, '/gallery/light-afterlight.js',
+  materials, visitorMaterials, wallDetail, '/gallery/light-afterlight.js',
   '/gallery/foyer-art.js', '/gallery/foyer-photos.js', '/gallery/filmstrip.js'
 ];
 

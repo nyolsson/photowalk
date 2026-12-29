@@ -1,21 +1,24 @@
 import { createRequire } from 'node:module';
+import { createHash } from 'node:crypto';
 import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
 import assert from 'node:assert/strict';
-import { materials, visitorMaterials } from './routes.mjs';
+import { materials, visitorMaterials, wallDetail } from './routes.mjs';
 
-// At 5 Mbps the current 2.34 MB takes 3.75 s on the wire. Keep a ceiling
-// even across many editions, independently of how many tiles are added.
+// Bound both the entry wait and the total transfer across Studio editions.
+const entryGzip = 650_000;
 const maxGzip = 4_000_000;
 const basePrints = 71;
 
-export function checkTransfer(script) {
+export function checkTransfer(script, detail) {
   const bytes = gzipSync(script).length;
-  assert(bytes <= maxGzip,
-    `Gallery startup would download ${bytes} bytes gzip (limit ${maxGzip}). Check the preview sheet and its changed tiles before publishing.`);
-  if (bytes >= 3_500_000) console.warn('::warning::Gallery materials are approaching the 4 MB compressed limit. Review delivery before adding more photos.');
-  return bytes;
+  if (detail) assert(bytes <= entryGzip, `Gallery entry materials need ${bytes} bytes gzip (limit ${entryGzip}).`);
+  const total = bytes + (detail ? gzipSync(detail).length : 0);
+  assert(total <= maxGzip,
+    `Gallery materials would download ${total} bytes gzip (limit ${maxGzip}). Check the preview sheet and its changed tiles before publishing.`);
+  if (total >= 3_500_000) console.warn('::warning::Gallery materials are approaching the 4 MB compressed limit. Review delivery before adding more photos.');
+  return total;
 }
 
 // Studio keeps a complete, losslessly updated sheet. For delivery, reuse the
@@ -65,14 +68,34 @@ export async function compactAtlas(source, base, { atlas, prints }) {
   return packed.length < source.length ? packed : source;
 }
 
+// Build a small first view from the complete Studio image, including the
+// newest prints. Only the later request carries the pixel-verified originals.
+export async function splitAtlas(source, packed) {
+  const sharp = createRequire(import.meta.url)('sharp');
+  const data = script => JSON.parse(script.slice(script.indexOf('{'), script.lastIndexOf('}') + 1));
+  const {atlas, atlasTiles, ...finishes} = data(packed);
+  const full = Buffer.from(data(source).atlas.split(',')[1], 'base64');
+  const preview = await sharp(full).resize({width:1764, withoutEnlargement:true})
+    .avif({quality:45, effort:5}).toBuffer();
+  const detail = JSON.stringify({atlas, atlasTiles});
+  const version = createHash('sha256').update(detail).digest('hex').slice(0,16);
+  const entry = 'window.galleryMaterials = ' + JSON.stringify({
+    ...finishes, atlas:'data:image/avif;base64,' + preview.toString('base64'),
+    detail:wallDetail.slice(1) + '?v=' + version
+  }) + ';\n';
+  return {entry, detail};
+}
+
 export async function packAtlas(root) {
   const source = await readFile(join(root, materials), 'utf8');
   const content = new URL('../../content/', import.meta.url);
   const base = await readFile(new URL('wall-base.webp', content));
   const catalog = JSON.parse(await readFile(new URL('catalog.json', content), 'utf8'));
   const packed = await compactAtlas(source, base, catalog);
-  await writeFile(join(root, visitorMaterials), packed, {flag:'wx'});
-  return packed;
+  const split = await splitAtlas(source, packed);
+  await writeFile(join(root, visitorMaterials), split.entry, {flag:'wx'});
+  await writeFile(join(root, wallDetail), split.detail, {flag:'wx'});
+  return split;
 }
 
 // Exercise the shipped Worker and the actual URL from the gallery. Checking
@@ -94,7 +117,12 @@ export async function checkMaterials(root, handler, packed) {
   const editor = await readFile(join(root, materials));
   assert(editor.equals(original), 'Studio materials must match the Git source byte for byte');
   const delivered = await readFile(join(root, publicPath), 'utf8');
-  assert(delivered === packed, 'Published gallery materials differ from the pixel-verified pack');
-  const bytes = checkTransfer(delivered);
-  console.log('Gallery materials verified. Studio bytes', editor.length, '· visitor gzip bytes', bytes, 'of', maxGzip);
+  assert(delivered === packed.entry, 'Published entry materials differ from the preview pack');
+  const detailPath = JSON.parse(delivered.slice(delivered.indexOf('{'), delivered.lastIndexOf('}')+1)).detail;
+  const request = new Request(new URL(detailPath, new URL('/', url)), visitor);
+  assert.equal(await handler.fetch(request, env), wallDetail, 'Visitor must be able to retrieve the full wall sheet');
+  const detail = await readFile(join(root, wallDetail), 'utf8');
+  assert(detail === packed.detail, 'Published wall detail differs from the pixel-verified pack');
+  const bytes = checkTransfer(delivered, detail);
+  console.log('Gallery materials verified. Studio bytes', editor.length, '· entry gzip bytes', gzipSync(delivered).length, '· total gzip bytes', bytes, 'of', maxGzip);
 }

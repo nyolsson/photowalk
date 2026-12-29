@@ -10,6 +10,41 @@ function section(start,end='\n') {
   return museum.slice(a,b);
 }
 
+test('Auto ignores idle time and isolated hitches, then restores full detail between slow turns',()=>{
+  let pending, wakes=0, now=0;
+  const sample=runInNewContext(section('function motionSampling()', 'function makeInterior()')+'motionSampling()',{
+    setTimeout(fn,ms){pending={fn,ms};return 1;},clearTimeout(){pending=null;},schedule(){wakes++;}
+  });
+  const move=ms=>sample.update(now+=ms,true);
+  assert.equal(move(0),1);
+  for (const ms of [16,16,86,16,16,16,500,33,33,33,16,16,16]) assert.equal(move(ms),1);
+  for (let i=0;i<5;i++) assert.equal(move(34),1);
+  assert.equal(move(34),2/3);
+  assert.equal(sample.update(now+30,false),2/3);
+  assert.equal(pending.ms,120);
+  assert.equal(move(45),2/3);
+  assert.equal(pending,null,'a new turn cancels the still redraw');
+  assert.equal(sample.update(now+40,false),2/3);
+  pending.fn();
+  assert.equal(wakes,1);
+  assert.equal(sample.update(now+150,false),1);
+  assert.equal(move(550),2/3,'remember the motion budget across a short stop');
+  assert.equal(move(5500),1,'probe fresh after inactivity');
+  for (let i=0;i<6;i++) move(23);
+  assert.equal(sample.update(now+10,false),.84);
+  sample.reset();
+  assert.equal(pending,null);
+  assert.equal(move(10),1);
+});
+
+test('a fast stretch of movement recovers supersampling without toggling every few frames',()=>{
+  const sample=runInNewContext(section('function motionSampling()', 'function makeInterior()')+'motionSampling()');
+  let now=0;
+  for (let i=0;i<=6;i++) sample.update(now+=24,true);
+  for (let i=0;i<95;i++) assert.equal(sample.update(now+=10,true),.84);
+  assert.equal(sample.update(now+=10,true),1);
+});
+
 test('dialogs start on static titles and the welcome shortcut leaves controls to the browser',()=>{
   const html=read('index.html');
   for (const id of ['guideTitle','indexHeading','caption']) {
