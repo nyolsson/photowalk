@@ -20,6 +20,10 @@ You can ask Codex for the result in everyday language. The [project instructions
 | Understand what generates each view | [Architecture](docs/architecture.md) |
 | Check the gallery, review movement or release | [Validation and releases](docs/validation.md) |
 
+## Review before publishing
+
+[Open a PR and preview it on your phone](docs/phonepreviews.md). Use `feature/`, `fix/` or `optimizations/` branches. Keep `main` for production.
+
 ## Quick check
 
 Run from this repository. These commands need no package installation and leave the working tree untouched.

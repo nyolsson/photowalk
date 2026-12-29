@@ -1,0 +1,54 @@
+name: Phone preview
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, reopened, synchronize, ready_for_review]
+
+# No checkout, repository secrets, or deployment rights. The preview service
+# independently checks the PR against GitHub before serving any file.
+permissions:
+  pull-requests: write
+concurrency:
+  group: phonepreviews-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  link:
+    if: github.repository == 'nyolsson/photowalk' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - name: Verify the preview and refresh its link
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+          BRANCH: ${{ github.head_ref }}
+        run: |
+          if [[ ! "$BRANCH" =~ ^(feature|fix|optimizations)/[a-z0-9]+$ ]]; then
+            echo "::error::Use feature/, fix/ or optimizations/ and a short name with lowercase letters and digits."
+            exit 1
+          fi
+          short=${SHA:0:10}
+          url="https://phonepreviews.nyolsson.workers.dev/$PR/$short/"
+          for file in '' gallery/museum.js 3d/registry.js; do
+            curl -fsS --max-time 15 --retry 4 --retry-all-errors -A 'PhotowalkPreviewCheck/1.0' \
+              -D headers -o /dev/null "$url$file"
+            grep -iq "^x-photowalk-revision: $SHA[[:space:]]*$" headers
+          done
+          echo "[Open phone preview]($url) · $short" >> "$GITHUB_STEP_SUMMARY"
+          api="repos/$GITHUB_REPOSITORY"
+          test "$(gh api "$api/pulls/$PR" --jq '.head.sha')" = "$SHA"
+          marker='<!-- photowalk:phonepreviews -->'
+          body="$marker
+          ### [Open phone preview]($url)
+          Commit [$short](https://github.com/$GITHUB_REPOSITORY/commit/$SHA) · Public preview · Visitor counts off
+
+          Try it on your phone and leave feedback here. This link updates with each push. Merging into main publishes the changes."
+          id=$(gh api --paginate "$api/issues/$PR/comments" --jq '.[] | select(.user.login == "github-actions[bot]" and (.body | startswith("<!-- photowalk:phonepreviews -->"))) | .id' | head -1)
+          if [[ -n "$id" ]]; then
+            gh api -X PATCH "$api/issues/comments/$id" -f body="$body" --silent
+          else
+            gh api -X POST "$api/issues/$PR/comments" -f body="$body" --silent
+          fi
