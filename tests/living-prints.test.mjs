@@ -49,7 +49,7 @@ function setup(width=1280,height=720) {
   };
   const api = runInNewContext([
     read('gallery/living-prints.js'), section('function normalLens()', 'let walkOverview'),
-    section('const hasCaption =','for (const p of hangings)'),
+    section('function overheadTitle(','for (const p of hangings)'),
     section('let walkOverview','let cameraHeight'),section('const angleDelta =','\n'),
     section('function viewingSpot(', 'function landAtPrint('),
     section('function printOpening(', "window.addEventListener('pagehide'"),
@@ -162,7 +162,8 @@ test('short portrait labels clear the menu and frame, and a blocked step back ke
 test('Keyhole uses its painted action on the narrow wall and restores the heading in portrait',()=>{
   const s=setup(390,844);
   const p={...meadow,slot:65,row:4,title:'The Keyhole',location:'Big Sur 2025',walk:{},width:1004,height:679,y:450.5,
-    panelEnd:680,overhead:{x:0,y:446,depth:-8,w:784,h:174}};
+    panelEnd:680};
+  p.labelBox=p.overhead=s.ctx.overheadTitle(p);
   const {distance,stacked}=s.land(p);
   assert(stacked);
   s.updateCaption(p);

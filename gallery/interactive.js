@@ -6,7 +6,8 @@ window.createInteractiveGallery = function({photos, kit, x0, z0, thick, run}) {
   const start=x0+thick, halfSpan=run/2-300;
   const tour=photos.filter(p=>p.row===4);
   const front=tour[0].x, skin=front+12, lensX=(start+skin)/2;
-  const wall={x:skin+274,z:z0,rx:274,rz:790,height:1080};
+  const wall={x:skin+274,z:z0,rx:274,rz:760,height:1080};
+  const upright={inset:440,width:92};
   const far=wall.x+wall.rx;
   const arrival={x:Math.max(x0+80,front-1340),z:z0,yaw:Math.PI/2};
   const outline=[[start,-cut],[start,-halfSpan],[far,-halfSpan],
@@ -68,12 +69,11 @@ window.createInteractiveGallery = function({photos, kit, x0, z0, thick, run}) {
       plaster([start,0,z0+s*(cut+halfSpan)/2],east,halfSpan-cut);
       plaster([mid,0,side],inward,depth);
       plaster([x,0,z0+s*rz],[0,0,s],2*rx,height);
-      // Recessed vertical lights at the far corners come into view one
-      // at a time from the hall. The reeded glass diffuses the sunset tones.
-      const u=z0+s*(halfSpan-150);
-      face([far-2,ceiling/2,u],west,184,ceiling-80,'#fff5ec',43);
+      // Keep a strip of reeded glass visible past each edge of the centre wall.
+      const u=z0+s*(halfSpan-upright.inset);
+      face([far-2,ceiling/2,u],west,upright.width,ceiling-80,'#fff5ec',43);
       for (const edge of [-1,1])
-        block([far-5,ceiling/2,u+edge*94],4,ceiling-80,10,accent,27,0,west);
+        block([far-5,ceiling/2,u+edge*(upright.width/2+2)],4,ceiling-80,10,accent,27,0,west);
     }
 
     const p=tour[0], rim=add([p.x,p.y,p.z],west,20.35);
@@ -83,7 +83,7 @@ window.createInteractiveGallery = function({photos, kit, x0, z0, thick, run}) {
       face(add(rim,rt(west),s*(p.width/2-1.6)),west,2.6,p.height,accent,27);
     }
   }
-  return {name,x0,z0,cut,top,ceiling,lensX,start,far,halfSpan,wall,front,tour,arrival,clear,outline,build};
+  return {name,x0,z0,cut,top,ceiling,lensX,start,far,halfSpan,wall,upright,front,tour,arrival,clear,outline,build};
 };
 
 // These stones use the same planes as the catalogue. A paired display

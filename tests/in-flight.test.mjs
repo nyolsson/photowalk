@@ -23,7 +23,7 @@ const gallery = runInNewContext([
   'const model=architecture(); visitGallery(); const start={x,z}; returnToHall();',
   section('  blockers.length = 0;', '  uploadSigns(gl, texture, model);'),
   '({faces:model.faces,entrance:start,back:{x,z},interactive,city,hangings,bands,left,right,door,thick,eye,clear,clearSegment,gallerySun,',
-  '  landing(p,w,h){innerWidth=w;innerHeight=h;return {...viewingSpot(p),lens:normalLens()};},',
+  '  landing(p,w,h,guided){innerWidth=w;innerHeight=h;return {...viewingSpot(p,guided),lens:normalLens()};},',
   '  face(p,guided){({x,z,yaw}=printPosition(p)); hiddenLabels=guided ? croppedLabels(p) : null; return {x,z};},',
   '  pickPhoto,',
   '  route(start,end){({x,z}=start);return pathTo(end)}})'
@@ -188,6 +188,32 @@ test('wide guided stops distinguish studies, ordinary photographs and major work
       const [nx,,nz]=p.n;
       assert(gallery.clear(p.x+distance*nx+offset*nz,p.z+distance*nz-offset*nx),p.title);
     }
+  }
+});
+
+test('the wide Keyhole approach preserves the title and both light wells at 55–58% frame height',()=>{
+  const {wall,tour:[p]}=gallery.interactive;
+  const glass=gallery.faces.filter(q=>q.type===43);
+  assert.equal(glass.length,2);
+  for(const [w,h] of [[800,640],[1024,768],[1080,720],[1005,628],[1440,900],[1920,1080]]){
+    const {distance,lens,offset}=gallery.landing(p,w,h);
+    const percent=100*p.height*lens/(distance-20)/h;
+    assert(percent>=55-.001 && percent<=58+.001,`${w}×${h} at ${percent}%`);
+    assert.equal(offset,0);
+    assert(gallery.clear(p.x-distance,p.z));
+    const top=p.y+p.overhead.y+p.overhead.h/2-gallery.eye;
+    assert(top*lens/(distance-p.overhead.depth)<=.48*h,'heading clears the top edge');
+    // Project the front trim and the glass at their different depths.
+    const edge=(wall.rz+6)*lens/(wall.x-wall.rx-6-p.x+distance);
+    for(const side of [-1,1]){
+      const {c,r}=glass.find(q=>side*(q.c[2]-p.z)>0);
+      const scale=lens/(c[0]-p.x+distance), centre=Math.abs(c[2]-p.z)*scale;
+      const half=Math.abs(r[2])*scale/2;
+      assert(Math.min(w/2,centre+half)-Math.max(edge,centre-half)>.01*h,`light ${side} at ${w}×${h}`);
+    }
+    const manual=gallery.landing(p,w,h,false);
+    const original=(p.y+p.height/2+194-gallery.eye)*lens/(h/2-76)-8;
+    assert(Math.abs(manual.distance-original)<.001,'unchanged ripple distance on foot');
   }
 });
 

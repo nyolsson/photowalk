@@ -847,7 +847,7 @@ test('The Keyhole hangs alone on a projecting wall under one uninterrupted ceili
   assert.equal(interactive.front-start,798);
   assert.equal(far-start,1358); // 35% shorter than 2090, with an integral light centre
   assert(interactive.arrival.x>=interactive.x0);
-  assert.deepEqual([wall.rx,wall.rz,wall.height],[274,790,1080]);
+  assert.deepEqual([wall.rx,wall.rz,wall.height],[274,760,1080]);
   assert.equal(halfSpan,1700);
   assert.equal(Math.min(...outline.map(([x])=>x)),start);
   assert.equal(Math.max(...outline.map(([x])=>x)),far);
@@ -909,24 +909,36 @@ test('the three overhead titles fit their walls and both Rome exposure times are
   const keyhole = faces.find(q=>q.text.feature.title==='The Keyhole');
   assert(keyhole);
   const longTitle = faces.find(q=>q!==keyhole).text.feature.title;
-  const lines = [];
+  const tiles = new Map();
+  let tile;
   const brush = {
     scale(x,y){assert.equal(x,2.5);assert.equal(y,x);},
-    save(){},restore(){},translate(){},fillRect(){},
+    save(){},restore(){},
+    translate(x,y){
+      const face=faces.find(q=>q.letter[0]===x && q.letter[1]===y);
+      tiles.set(face,tile={lines:[],rules:[]});
+    },
+    fillRect(...rect){tile.rules.push(rect);},
     measureText(text){return {width:text===longTitle ? 776*.94*2 : 300};},
-    fillText(text,x,y){lines.push([text,x,y,parseFloat(this.font.match(/[\d.]+px/)[0]),this.letterSpacing,this.fillStyle]);}
+    fillText(text,x,y){tile.lines.push([text,x,y,parseFloat(this.font.match(/[\d.]+px/)[0]),this.letterSpacing,this.fillStyle]);}
   };
   document.createElement = ()=>({getContext:()=>brush});
   uploadSigns({pixelStorei(){}},()=>{},{faces});
-  for (const {text:{feature,location}} of faces) {
-    const centre = feature===keyhole.text.feature;
+  assert.deepEqual(tiles.get(keyhole),{
+    lines:[['The Keyhole',388,32,50,'2px','#ded0bd'],['Big Sur 2025',388,88,28,'7px','#e2bd92']],
+    rules:[[350,62,76,1.6]]
+  });
+  for (const face of faces.filter(q=>q!==keyhole)) {
+    const {feature,location}=face.text;
     const scale = feature.title===longTitle ? .5 : 1;
     const time = ({2:'5:55 am',41:'6:01 am'})[feature.id+1];
-    assert.deepEqual(lines.shift(),[feature.title,388,time?36:70,68*scale,2*scale+'px','#fff4dd']);
-    assert.deepEqual(lines.shift(),[centre?'Big Sur 2025':location,388,time?94:139,time?27:34,'8px','#f6cf95']);
-    if (time) assert.deepEqual(lines.shift(),[time,388,140,26,'1.5px','#fff0d7']);
+    assert.deepEqual(tiles.get(face).lines,[
+      [feature.title,388,36,68*scale,2*scale+'px','#fff4dd'],
+      [location,388,94,27,'8px','#f6cf95'],
+      [time,388,140,26,'1.5px','#fff0d7']
+    ]);
+    assert.equal(tiles.get(face).rules.length,2);
   }
-  assert.equal(lines.length,0);
 });
 
 test('a cached wall sheet yields before upload and respects disposal and context loss', () => {

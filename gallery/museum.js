@@ -189,7 +189,7 @@ function overheadTitle(p) {
     const {height,head,recess}=window.foldedGold.fixture;
     return {x:0, y:(height+head)/2-p.y, depth:recess+2, w:534, h:100};
   }
-  if (p.row===4) return {x:0,y:p.height/2+107,depth:-8,w:784,h:174};
+  if (p.row===4) return {x:0,y:p.height/2+76,depth:-8,w:776,h:112};
   if (p.mount==='clock') return {x:0,y:p.height/2+107,depth:2,w:825,h:185};
 }
 const hasCaption = p=>!p.overhead;
@@ -784,11 +784,15 @@ function viewingSpot(p, guided = true) {
     (eye-p.y+p.height/2)/footroom) : 0;
   // On broad walls let the physical hang set the rhythm. The switch and
   // the bucket are small details even though their frames match the series.
-  const compose = guided && wideLanding() && !p.overhead;
+  const broad = guided && wideLanding();
+  const compose = broad && !p.overhead;
+  const keyhole = broad && p.row===4;
   const study = p.height<=410 || p.id+1===8 || p.id+1===59;
   const rowEnd = compose && study && p.nextGap===Infinity && p.previousGap<p.width/2;
   let fraction = .54;
   if (compose) fraction = study ? (rowEnd ? .44 : .42) : (p.height>500 ? .60 : .53);
+  // Ease back to 55% at 5:4 so both light wells remain in view.
+  if (keyhole) fraction = Math.min(.56, .44*innerWidth/innerHeight);
   const pictureFit = 20 + Math.max(p.width / (innerWidth * .82), p.height / (innerHeight * fraction), vertical) * lens;
   const right = p.width/2 + caption;
   const balance = ((side-margin)*right-(side-inset)*p.width/2)/(innerWidth-inset-margin);
@@ -802,10 +806,12 @@ function viewingSpot(p, guided = true) {
   }
   const labelFit = caption ? (right-offset)*lens/(side-inset)+3 : 0;
   const leftFit = (p.width/2+offset)*lens/(side-margin)+20;
-  // Leave enough air above the inscriptions for the fixed menu, even
-  // when the two Rome titles reach across the upper right of the frame.
+  // Only the wide Keyhole stop can tuck its short title beside the menu.
+  // Keep the original 194 units of clearance above the frame on phones
+  // and when measuring the distance that triggers a ripple on foot.
   const title = p.overhead;
-  const titleFit = title ? (p.y-eye+title.y+title.h/2)*lens/headroom+title.depth : 0;
+  const titleTop = title && (p.row===4 && !keyhole ? p.height/2+194 : title.y+title.h/2);
+  const titleFit = title ? (p.y-eye+titleTop)*lens/(keyhole ? innerHeight*.48 : headroom)+title.depth : 0;
   const distance = Math.max(510, pictureFit, titleFit, labelFit, leftFit);
   if (compose) {
     const [nx,,nz]=p.n;
@@ -2672,7 +2678,8 @@ vec3 engraving(vec3 col,bool camera,float tooth){
  return col;
 }
 
-// Only The Keyhole's door and reeded panels share this sunset.
+// The reeded uprights and their spill share a dimmer. The doorway stays lit.
+const float uprightLight=.5;
 vec3 sunsetGlass(float y){
  vec3 light=mix(vec3(.94,.48,.26),vec3(1.,.82,.59),smoothstep(.02,.31,y));
  return mix(light,vec3(.60,.42,.62),smoothstep(.32,1.,y));
@@ -2905,7 +2912,7 @@ void main(){
    outputColor=vec4(paint*contact(gap),1.);return;
  }
  if(type==43){
-   vec3 light=sunsetGlass(P.y/${interactive.ceiling}.);
+   vec3 light=uprightLight*sunsetGlass(P.y/${interactive.ceiling}.);
    float rib=(P.z-${interactive.z0}.)*.46;
    float glass=(.065*sin(rib)+.048*cos(2.*rib))*(1.-smoothstep(.6,3.,fwidth(rib)));
    float edgeFade=smoothstep(0.,.075,edge(min(UV,1.-UV)));
@@ -3124,11 +3131,11 @@ void main(){
    vec2 edges=keyholeEdges();
    float lip=exp(-abs(P.y-(front ? ${interactive.wall.height-4}. : ${interactive.ceiling-33}.))/116.);
    float base=exp(-abs(P.y-39.)/54.);
-   float rake=poolAt(vec2(length(edges-vec2(0.,150.))/640.,(P.y-450.)/960.));
+   float rake=poolAt(vec2(length(edges-vec2(0.,${interactive.upright.inset}.))/640.,(P.y-450.)/960.));
    float rim=front ? exp(-abs(edges.y-${interactive.halfSpan-interactive.wall.rz}.)/92.) : 0.;
    float glow=front ? .17*lip : .42*lip;
    vec3 wash=vec3((front?.76:.55)+.14*smoothstep(0.,235.,P.y))+vec3(1.,.92,.81)*(1.21*spot+glow);
-   vec3 bounce=vec3(1.,.55,.32)*(.46*rake+.085*rim+.035*base+.10*glow);
+   vec3 bounce=vec3(1.,.55,.32)*(uprightLight*.46*rake+.085*rim+.035*base+.10*glow);
    col=(C*wash+bounce)*shadow*(.99+.75*grit+.42*fine);
    if(afterDark)col*=.82;
   }
@@ -3175,8 +3182,8 @@ void main(){
    vec3 tint=afterDark?vec3(.20,.21,.23):vec3(.54,.46,.37);
    float poolLight=.072*a;
    col=mix(tint*brightness+poolLight*vec3(.98,.75,.48),ref,(.125+.22*fresnel)*(1.-.76*seam));
-   vec2 toLight=keyholeEdges()-vec2(0.,150.);
-   col+=vec3(.17,.079,.045)*poolAt(toLight/vec2(960.,325.))*(1.+vein-.24*seam);
+   vec2 toLight=keyholeEdges()-vec2(0.,${interactive.upright.inset}.);
+   col+=uprightLight*vec3(.17,.079,.045)*poolAt(toLight/vec2(960.,325.))*(1.+vein-.24*seam);
    col*=mix(1.,contact(2.*edgeDist),.75);
   }else col=floorFinish(light,theta);
  }else if(type==13){
@@ -3334,6 +3341,7 @@ function uploadSigns(gl, texture, model) {
     if (text.gear) return [990, 2*text.tileHeight];
     if (text.gallerySign) return [1290, 238];
     if (text.destination) return [560, 96];
+    if (text.feature?.row===4) return [text.feature.overhead.w, text.feature.overhead.h];
     if (text.feature) return [776, 174];
     if (text.inscription) return [824,154];
     if (text.walkPrompt != null) {
@@ -3398,6 +3406,12 @@ function uploadSigns(gl, texture, model) {
       ctx.letterSpacing = spacing + 'px';
       ctx.fillText(str, x, y, max);
     }
+    function featureTitle(y, size, weight, color) {
+      ctx.font = lettering(size, weight);
+      ctx.letterSpacing = '2px';
+      const fit = Math.min(1, w * .94 / ctx.measureText(t.feature.title).width);
+      line(t.feature.title, y, lettering(size * fit, weight), color, 2 * fit);
+    }
     // Fit a block uniformly so the browser never condenses an individual
     // line to fit its width. Keep paired lines on the same type scale.
     function block(lines, y, step, size, weight, color, spacing, inset) {
@@ -3417,18 +3431,18 @@ function uploadSigns(gl, texture, model) {
     } else if (t.inscription) {
       line(t.inscription.title,48,lettering(62,530),'#ffe1b0',4);
       line(printCaption(t.inscription),114,lettering(35,550),'#f6cf95',4);
+    } else if (t.feature?.row===4) {
+      featureTitle(32,50,560,'#ded0bd');
+      ctx.fillStyle='#ad855d';
+      ctx.fillRect(w/2-38,62,76,1.6);
+      line(t.location,88,lettering(28,550),'#e2bd92',7);
     } else if (t.feature) {
-      // Match the museum's small caps and fit the entire line without stretching it.
-      ctx.font = lettering(68,600);
-      ctx.letterSpacing = '2px';
-      const fit = Math.min(1, w * .94 / ctx.measureText(t.feature.title).width);
-      const scale = fit;
       // Only the Colosseum pair shares a timeline. Follow the print numbers
       // through a rehang and use the same local times as Print notes.
       const print = t.feature.id + 1;
       const exposure = print === 2 || print === 41 ? printNotes[print] : null;
       const placeY = exposure ? 94 : 139;
-      line(t.feature.title, exposure ? 36 : 70, lettering(68 * scale,600), '#fff4dd', 2 * scale);
+      featureTitle(exposure ? 36 : 70,68,600,'#fff4dd');
       const place = t.location;
       line(place, placeY, lettering(exposure ? 27 : 34,550), '#f6cf95', 8);
       const inset = Math.max(121, ctx.measureText(place).width / 2 + 34);
