@@ -19,7 +19,7 @@ function directory(hash = '#index', host) {
   const context = createContext({
     window, location: {hash, protocol: 'https:'}, history: {replaceState() {}},
     document: {...node, body: {}, querySelector: () => node}, matchMedia: () => ({matches: false}),
-    IntersectionObserver: class { disconnect() {} }, clearTimeout() {}, scrollTo() {}
+    IntersectionObserver: class { disconnect() {} observe() {} unobserve() {} }, clearTimeout() {}, scrollTo() {}
   });
   for (const path of ['gallery/collection.js', '3d/registry.js', '3d/partners.js',
     'gallery/editorial.js', 'gallery/films.js', 'gallery/directory-data.js', 'gallery/directory.js']) {
@@ -39,6 +39,23 @@ test('the Index sequences each displayed print once and keeps its films', () => 
   assert.deepEqual(Object.fromEntries(ids.filter(n => prints[n].film).map(n => [n, prints[n].film])), films);
 });
 
+test('each Index selection offers its own print and optional walk without a comparison', () => {
+  const {run, html} = directory();
+  assert.doesNotMatch(read('gallery/index.html'), /id="pair"|compare exposures/i);
+  assert.doesNotMatch(html, /data-act="pair"/);
+  const box = {dataset: {}, setAttribute() {}, classList: {toggle() {}}};
+  const figure = {querySelector: () => box, lastElementChild: {}};
+  const preview = run('preview'), prints = run('P');
+  for (const n of run('order')) {
+    preview({querySelector: () => figure}, n, false);
+    const caption = figure.lastElementChild.innerHTML;
+    assert.equal(box.href, '#print-' + n);
+    assert.ok(caption.includes('href="#print-' + n + '"'));
+    assert.equal(caption.includes('data-walk='), !!prints[n].walk);
+    assert.doesNotMatch(caption, /data-act="(?:pair|viewPair)"|Compare prints|3D route/i);
+  }
+});
+
 test('walk markers and public addresses match the registry, and only reciprocal walks get a route', () => {
   const {html, run} = directory('#walks');
   assert.match(html, /<h1 class="reader">Photo walks<\/h1>/);
@@ -49,13 +66,13 @@ test('walk markers and public addresses match the registry, and only reciprocal 
   assert.deepEqual(sorted(run('walks')), sorted(catalog.walks.map(w => w.print)));
   assert.equal(html.match(/class="mark"/g).length, catalog.walks.length);
   const routes = catalog.walks.filter(w => w.partner);
-  assert.equal(html.match(/class="routeHint"/g).length, routes.length / 2);
-  const {P, roomLink, other} = run('({P,roomLink,other})');
+  assert.equal((html.match(/class="(?:first|last)Stop"/g) || []).length, routes.length);
+  assert.doesNotMatch(html, /data-act="pair"|Walk between these prints/);
+  const {P, roomLink} = run('({P,roomLink})');
   for (const {print, id, partner} of catalog.walks) {
     assert.equal(P[print].walk, id);
     assert.ok(roomLink(print).includes('href="../3d/' + (publicPaths[id] || id) + '/"'));
     assert.equal(P[print].partner, catalog.walks.find(w => w.id === partner)?.print);
-    if (partner) assert.equal(other(print), P[print].partner);
   }
 });
 
@@ -87,10 +104,10 @@ test('new prints appear automatically and withdrawing a partner removes the conn
   collection.offDisplay = [...(collection.offDisplay || []), second.print];
   const added = collection.photoTitles.push('Additional print');
   collection.displaySizes.push([1440, 960]);
-  const {P, groups, pairs} = run('collate')(collection, window.exhibits, window.printDirectoryData);
+  const {P, groups} = run('collate')(collection, window.exhibits, window.printDirectoryData);
   assert.equal(P[second.print], undefined);
   assert.equal(P[first.print].partner, undefined);
-  assert.ok(pairs.every(pair => !pair.ids.includes(second.print)));
+  assert.ok(groups.every(([,ids]) => !ids.includes(second.print)));
   assert.deepEqual(Array.from(groups.at(-1)[1]), [added]);
 });
 

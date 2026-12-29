@@ -178,55 +178,6 @@ button:focus-visible,summary:focus-visible {
   #landingTitle, #landingInfo { mask-image: none; }
 }
 #museum[inert] #landingCaption, body:has(dialog[open]) #landingCaption { display: none; }
-#pairSwitch {
-  position: fixed;
-  z-index: 2;
-  left: 50%;
-  transform: translateX(-50%);
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-height: 48px;
-  width: min(288px, calc(100% - 24px));
-  padding: 6px 14px 6px 7px;
-  border: 1px solid #ffffff38;
-  border-radius: 8px;
-  background: #24282def;
-  color: #eeeae3;
-  white-space: nowrap;
-}
-#pairSwitch .thumb { display: block; width: 48px; height: 36px; object-fit: contain; }
-#pairSwitch::after { margin-left: auto; content: '⇄'; font-size: 20px; color: var(--ui-active); }
-#pairSwitch:hover { background: var(--ui-button); }
-#pairChoices { position: fixed; left: 0; z-index: 2; }
-#pairChoices button {
-  position: absolute;
-  transform: translateX(-50%);
-  min-height: 44px;
-  width: max-content;
-  padding: clamp(4px,1.3vh,15px) 6px 0;
-  font-size: clamp(14px,2.12vh,22px);
-  font-weight: 630;
-  letter-spacing: .026em;
-  line-height: 1.14;
-  color: #e7e3dd;
-  text-shadow: 0 1px 3px #130b07;
-}
-#pairChoices span {
-  display: block;
-  margin-top: 2px;
-  color: #e4ccaa;
-  font-size: max(13px,.8em);
-  font-weight: 500;
-}
-#pairChoices button:hover { color: white; }
-@media (max-height: 580px) {
-  #pairChoices.below button { display: flex; align-items: flex-start; justify-content: center; padding: 6px 4px 0; }
-  #pairChoices.below span { display: none; }
-}
-#pairChoices:not(.below) button:not(:focus-visible) { opacity: 0; pointer-events: none; }
-#pairChoices:not(.below) button:focus-visible { padding: 5px 10px; background: var(--ui-panel); }
-#museum[inert] :is(#pairSwitch,#pairChoices), body:has(dialog[open]) :is(#pairSwitch,#pairChoices) { display: none; }
 #cursorLabel {
   position: fixed;
   top: 0;

@@ -2,7 +2,7 @@
 
 ## Field brief for two future pairs
 
-The four comparisons in the Index use existing prints. These proposals have no booking or production commitment.
+These proposals have no booking or production commitment.
 
 ### Monte Sant’Angelo at dusk
 

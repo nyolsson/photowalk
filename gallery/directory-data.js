@@ -14,12 +14,6 @@ window.printDirectoryData = {
   ["In Good Company",[69,70,68,35,36,37,38,33,34]],
   ["On the Road",[11,4,5,6,7,8,9]]
  ],
- pairs: [
-  {"place":"Rome","ids":[2,41]},
-  {"place":"Monte Sant’Angelo","ids":[22,30]},
-  {"place":"Big Sur","ids":[53,67]},
-  {"place":"Rome & Madrid","ids":[17,16]}
- ],
  labels: {
   1: {"room":"Human Geometry","wall":"Spiral and Stone","tone":"#101114"},
   2: {"place":"Rome, Italy","room":"The Moving City","wall":"First Light in Rome","tone":"#10121b"},

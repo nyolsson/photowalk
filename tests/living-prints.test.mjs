@@ -74,6 +74,7 @@ test('portrait phones centre a moving print, use one caption and restore the wal
   assert(!s.caption.hidden);
   assert.equal(s.title.textContent,p.title);
   assert.equal(s.place.textContent,p.location);
+  assert.equal(s.caption['aria-label'],'View photograph, Headlights Under Stars, Big Sur 2025');
   s.update(p);
   s.tick(1400);
   const [film]=s.films;

@@ -45,7 +45,6 @@ function collate(collection,entries,edition,editorial=window.printEditorial,film
  const added=Object.keys(P).map(Number).filter(n=>!assigned.has(n))
  if(added.length)groups.push(['New prints',added])
  const walks=groups.flatMap(([,ids])=>ids.filter(n=>P[n].walk))
- const pairs=edition.pairs.filter(pair=>pair.ids.every(n=>P[n]))
  for(const n of walks){
   const walk=entries.find(e=>e.id===P[n].walk)
   if(!walk.partner)continue
@@ -53,18 +52,16 @@ function collate(collection,entries,edition,editorial=window.printEditorial,film
   const to=partner&&walks.find(id=>P[id].walk===partner.id)
   if(to)P[n].partner=to
  }
- return {P,groups,walks,pairs}
+ return {P,groups,walks}
 }
-const {P,groups,walks,pairs}=collate(window.museumCollection,window.exhibits,window.printDirectoryData)
+const {P,groups,walks}=collate(window.museumCollection,window.exhibits,window.printDirectoryData)
 const pages=document.querySelector('#pages'), home=document.querySelector('#home'), walksTab=document.querySelector('#walks')
 const dialog=id=>document.querySelector('#'+id)
 const icon={
  arrow:'M1 12h30m-9-9 9 9-9 9',back:'M31 12H1m9-9-9 9 9 9',up:'M6 21 25 3M7 3h18v17',
  down:'M16 1v22m-8-8 8 8 8-8',menu:'M1 4h5m5 0h20M1 12h5m5 0h20M1 20h5m5 0h20',
  close:'M6 2l20 20M6 22 26 2', more:'M6 12h20M16 2v20', expand:'M2 9V1h9m10 0h9v8M2 15v8h9m10 0h9v-8',
- play:'M9 2l16 10L9 22z',pause:'M10 3v18M22 3v18',cube:'M16 1 28 6v12l-12 5-12-5V6zM4 6l12 5 12-5M16 11v12',
- path:'M9 12h14M1 12a4 4 0 1 0 8 0 4 4 0 1 0-8 0m22 0a4 4 0 1 0 8 0 4 4 0 1 0-8 0',
- compare:'M1 3h12v18H1zM19 3h12v18H19z',
+ play:'M9 2l16 10L9 22z',pause:'M10 3v18M22 3v18',cube:'M16 1 28 6v12l-12 5-12-5V6zM4 6l12 5 12-5M16 11v12'
 }
 const svg=(name,w=23)=>`<svg aria-hidden="true" width="${w}" viewBox="0 0 32 24"><path d="${icon[name]}"/></svg>`
 const pad=n=>String(n).padStart(3,'0')
@@ -82,8 +79,6 @@ const roomLink=(n,text='Explore in 3D',cls='')=>{
  const url='../3d/'+slug+'/'+(location.protocol==='file:'?'index.html':'')
  return `<a class="walkLink ${cls}" href="${url}" target="_blank" rel="noopener" data-walk="${n}" aria-label="${text} · ${title(n)}${host?'':' in a new tab'}">${svg('cube',22)}<span>${text}</span>${svg('up',17)}</a>`
 }
-const pairOf=n=>pairs.find(pair=>pair.ids.includes(n))
-const other=n=>pairOf(n)?.ids.find(k=>k!==n)
 const available=n=>(P[n].walk?' · Explore in 3D':'')+(P[n].partner?' · Walk to '+title(P[n].partner):'')
 const scene={
  42:'Cross the wet cobblestones of Piazza della Rotonda at dawn.',
@@ -92,49 +87,9 @@ const scene={
  46:'Follow the late light through El Retiro in Madrid.',
  66:'Walk along the tide line toward the light in Keyhole Rock.'
 }
-const pairText={
- 2:['Two photographs, one walk','Five and a half minutes separate these views of the Colosseum. Start in either photograph, then choose “Walk to” to follow the pavement around the corner in 3D.','5:55:30 am · 46 mm','6:01:00 am · 23 mm'],
- 22:['Seven minutes apart','A street at 24 mm becomes a single figure at 56 mm. Each photograph opens its own 3D scene.','6:42 am · 24 mm','6:49 am · 56 mm'],
- 53:['The road after dark','At dusk, the coast traces the road beyond Bixby Bridge. After dark, passing headlights draw the same curve.','Dusk','Night'],
- 17:['Following the curve','The street curves around the Colosseum in Rome and along Gran Vía in Madrid. Look for what stays sharp as the traffic moves.','Rome, Italy','Madrid, Spain']
-}
-const compareBtn=(n,label,cls='')=>{
- const compact=cls==='inCinema'&&P[n].walk?(P[n].partner?'See the route':'Compare prints'):''
- const action=compact?label+' · '+compact:label
- return btn('pair',action+' · '+pairOf(n).ids.map(title).join(' and '),svg(P[n].partner?'path':'compare',24)+`<span>${label}</span>`+(compact?`<span class="shortLabel">${compact}</span>`:'')+svg('arrow',22),`class="compare ${cls}" data-id="${n}" aria-haspopup="dialog"`)
-}
-function compare(n){
- const match=pairOf(n)
- if(!match)return
- play(false)
- const {ids,place}=match,[heading,story,...times]=pairText[ids[0]], el=dialog('pair')
- const date=P[ids[0]].note?.date
- el.classList.toggle('crossing',!!P[n].partner)
- el.innerHTML=`<header><span>${place}${date?' &nbsp; / &nbsp; '+date:''}</span>${closeButton}</header>
-  <h2 id="pairTitle">${heading}</h2><p id="pairStory">${story}</p>
-  <div class="pairViews">${ids.map((k,i)=>`<div class="exposure">
-   <label class="pairArt" for="pairPrint-${k}"><img alt="" data-index-print="${k}" src="${source(k)}" width="${P[k].w}" height="${P[k].h}"></label>
-   <div class="pairText"><small>${pad(k)} &nbsp; / &nbsp; ${times[i].replace(/ · .+$/,'<span class="lens">$&</span>')}</small>
-    ${btn('viewPair','View the print · '+title(k),title(k)+svg('arrow',22),`id="pairPrint-${k}" class="pairName" data-id="${k}"`)}
-    ${P[k].walk?roomLink(k,P[k].partner?'Start here in 3D':'Explore in 3D'):''}
-   </div></div>`).join('')}</div>`
- el.showModal()
-}
-function viewPair(n){
- dialog('pair').close()
- if(mode==='cinema'){change(n);focus(dialog('name'));return}
- entering=true
- location.hash='print-'+n
-}
 const related={
  1:'Look down the double spiral. In the next photograph, look straight up.',
  3:'The dome above David echoes the curve of the Vatican staircase.',
- 2:'Next, the same arches through a wider lens, five and a half minutes later.',
- 41:'A change from 46 mm to 23 mm brings the dawn sky into view.',
- 22:'Seven minutes later, the view narrows from this street to a single figure.',
- 30:'Seven minutes after Around the Bend, the lens shifts from 24 mm to 56 mm.',
- 53:'In the next photograph, headlights trace this bend after dark.',
- 67:'The same bridge as in Bixby at Dusk, now lit by passing cars.',
  66:'The next photograph moves in on the beam of light beneath this arch.',
  61:'A closer look at the opening in The Keyhole.',
  69:'Watch the light on the ears as the setting changes from grass to gravel.',
@@ -250,7 +205,7 @@ function directory(asWalks=false,restore=false){
    const join=P[k].partner&&ids[j+1]===P[k].partner
    const mark=P[k].walk?`<span class="mark" aria-hidden="true">${svg('cube',20)}3D</span>`:svg('arrow',26)
    const side=join?'firstStop':P[k].partner&&ids[j-1]===P[k].partner?'lastStop':''
-   return `<li class="${side}">${btn('choose',title(k)+available(k),`<span>${pad(k)}</span><span>${title(k)}</span>${mark}`,`data-id="${k}" aria-pressed="${n===k}"`)}</li>${join?'<li class="routeHint">'+compareBtn(k,'Walk between these prints')+'</li>':''}`
+   return `<li class="${side}">${btn('choose',title(k)+available(k),`<span>${pad(k)}</span><span>${title(k)}</span>${mark}`,`data-id="${k}" aria-pressed="${n===k}"`)}</li>`
   }).join('')
   const jump=btn('contents','All collections',svg('menu',20)+'All collections','aria-haspopup="dialog"')
   return `<section id="set-${i}" class="set" data-set="${i}" aria-labelledby="tag-${i}">
@@ -295,9 +250,7 @@ function preview(section,n,full=true){
  box.setAttribute('aria-label','Open '+p.title)
  box.classList.toggle('portrait',contained(n))
  const view=printLink(n,'View the print '+svg('arrow',28),'view')
- const compareLink=pairOf(n)?compareBtn(n,p.partner?'3D route':'Compare prints','byPrint'):''
- const location=`<span class="where">${p.place||'Print '+pad(n)}</span>`
- const label=compareLink||location
+ const label=`<span class="where">${p.place||'Print '+pad(n)}</span>`
  const actions=asWalks?printLink(n,'View the print','also')+roomLink(n,'Explore in 3D','view'):(p.walk?roomLink(n):'')+view
  fig.lastElementChild.innerHTML=label+actions
  if(full)paint(box,n)
@@ -422,8 +375,6 @@ function showFrame(n,auto=false,initial=false){
  screen.classList.toggle('wide',p.w/p.h>1.64)
  screen.style.setProperty('--ratio',p.w/p.h)
  screen.style.setProperty('--tone',p.tone)
- screen.classList.toggle('hasWalk',!!p.walk)
- screen.classList.toggle('paired',!!pairOf(n))
  screen.style.setProperty('--focus',({52:73,53:67,66:50,2:54,41:38,42:59,67:44,11:48,22:49,39:67,18:56,61:54,30:50}[n]??50)+'%')
  dialog('legend').innerHTML=(p.location||p.year?`<span class="legendPlace">${p.location}</span><span class="legendDate">${p.year}</span> <span class="divider">/</span> `:'')+'Print '+pad(n)
  const film=btn('film','Watch the film',svg('play',18)+'Watch the film','aria-haspopup="dialog"')
@@ -432,11 +383,7 @@ function showFrame(n,auto=false,initial=false){
  dialog('credit').innerHTML=p.place||''
  dialog('position').textContent=(i+1)+' of '+seq.length
  const context=dialog('context')
- if(pairOf(n)){
-  const to=other(n)
-  const link=p.partner?`<span class="connected">Connected in 3D to print ${pad(to)}</span>`:''
-  context.innerHTML=link+`<span class="pairCaption">${related[n]||'The curve of the street links two cities.'}</span>`+compareBtn(n,p.partner?'Walk between these prints':'Compare with '+pad(to),'inCinema')
- }else context.textContent=scene[n]||related[n]||''
+ context.textContent=scene[n]||related[n]||''
  context.hidden=!context.textContent
  paint(pages.querySelector('.layer'),n)
  for(const key of ['prev','next']){
@@ -528,8 +475,6 @@ document.addEventListener('click',e=>{
  if(el.getAttribute('aria-disabled')==='true')return
  switch(el.dataset.act){
   case 'choose':choose(el);break
-  case 'pair':compare(+el.dataset.id);break
-  case 'viewPair':viewPair(+el.dataset.id);break
   case 'close':el.closest('dialog').close();break
   case 'turn':goSection(+el.dataset.to);break
   case 'contents':contents();break

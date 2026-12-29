@@ -84,6 +84,7 @@ export function checkGallery(catalog, read) {
     sheet:{addEventListener() {}}, stage:get('stage'), viewer:get('viewer'), big:get('big'),
     stopInput() {}, clearTimeout() {}, setTimeout() {}, loadPrint() {}, draw() {},
     living:{has:()=>false, stop() {}},
+    render:{ready:()=>true}, navigation:{busy:false}, jumpStart:null,
     navigator:{connection:{saveData:true}}, innerWidth:1280, innerHeight:720,
     visit:{start:item=>entered.push(item)}, motionEnabled:()=>false
   });
@@ -98,6 +99,7 @@ export function checkGallery(catalog, read) {
   plan.getBoundingClientRect = ()=>({left:20,width:43});
   run(section(museum,'const blockers =', '// One visitor preference') +
       section(museum,'function travel(', 'function walkToFloor(') +
+      section(museum,'function printOpening(', 'const living = window.createLivingPrints(') +
       section(museum,'const angleDelta =','\n') + '\n' +
       section(museum,'function mapRoom(', 'function schedule(') +
       section(museum,'function pickGear(', 'function inspectGear(') +
@@ -425,11 +427,6 @@ export function checkGallery(catalog, read) {
     }
     const readable=box=>[-.49,0,.49].every(u=>[-.49,0,.49].every(v=>
       hit(box.x+u*box.w,box.y+v*box.h,box.depth)));
-    if(selectedSpot.labelsBelow) {
-      const centre=innerWidth/2+((p.x-x)*nz-(p.z-z)*nx)*focalLength()/(selectedSpot.distance-20);
-      return centre>=60 && centre<=innerWidth-60 && frameBottomY(p,selectedSpot)+44<=innerHeight &&
-        croppedLabels(p,true).has(p.id);
-    }
     if(selectedSpot.stacked) {
       const top=captionTop(p,selectedSpot.distance);
       const {height,gap}=captionSpace(p);
@@ -468,52 +465,16 @@ export function checkGallery(catalog, read) {
     assert(run('currentRoom()===5 && clear(x,z) && pickPhoto(rayAt(innerWidth/2,innerHeight/2))===1'),
       'Rome bookmark must face the first Colosseum print');
     for (const id of main) {
-      run('landAtPrint(photos['+(id-1)+'],false)');
+      run('landAtPrint(photos['+(id-1)+'])');
       assert(run('clear(x,z)'), 'Obstructed landing at print '+id+' on '+w+'×'+h);
       assert.equal(run('pickPhoto(rayAt(innerWidth/2,innerHeight/2))')+1,id,
         'Centre of print '+id+' must be visible on '+w+'×'+h);
       assert(run('visiblePrint(photos['+(id-1)+'])'), 'Blocked edge or lettering at print '+id+' on '+w+'×'+h);
-    }
-    // Either link must arrive at the same gap or show a matched portrait.
-    // Choosing either frame then takes the visitor to its individual stop.
-    for (const [first,second] of [[53,67],[69,70]]) {
-      const pair='[photos['+(first-1)+'],photos['+(second-1)+']]';
-      if (!catalog.walls.some(w=>w.ids.length===2 && w.ids[0]===first && w.ids[1]===second)) continue;
-      const where=first+' + '+second+' on '+w+'×'+h;
-      for (const id of [first,second]) {
-        run('landAtPrint(photos['+(id-1)+'])');
-        assert(run('selectedSpot.paired && clear(x,z)'), 'Missing joint arrival at '+where);
-        if (w<h) {
-          assert(run('selectedSpot.stacked && visiblePrint(photos[selectedPhoto])'),'Missing matched portrait at '+where);
-        } else {
-          assert.equal(run('!!selectedSpot.labelsBelow'),first===69,'Keep portrait lettering outside the gap at '+where);
-          assert(run(pair+'.every(visiblePrint)'), 'Blocked pair or lettering at '+where);
-          assert(run(`(([a,b])=>{
-            const [nx,,nz]=a.n;
-            const side=p=>(p.x-x)*nz-(p.z-z)*nx;
-            return Math.abs(side(a)+a.width/2+side(b)-b.width/2)<.001;
-          })(${pair})`),'Off-centre gap at '+where);
-        }
-        const distance=run('selectedSpot.distance');
-        if (first===53 && w===1440) {
-          const [coverage,height]=run(`(([a,b])=>{
-            const f=focalLength(), d=selectedSpot.distance;
-            const gap=Math.hypot(a.x-b.x,a.z-b.z);
-            return [(gap+a.width/2+b.labelBox.x+b.labelBox.w/2)*f/(d-20)/innerWidth,
-              a.height*f/(d-20)/innerHeight];
-          })(${pair})`);
-          assert(Math.abs(coverage-.86)<.02 && Math.abs(height-1/3)<.02,'Big Sur wall scale');
-        }
-        run('selectPhoto(selectedPhoto); followPath(0)');
-        assert(!get('viewer').open && run('!selectedSpot.paired && visiblePrint(photos[selectedPhoto])'),
-          'Choosing the current print should approach it first at '+where);
-        const other=id===first ? second : first;
-        run('landAtPrint(photos['+(other-1)+'])');
-        assert.equal(run('selectedSpot.distance'),distance,'Unequal scale at '+where);
-        run('selectPhoto('+(id-1)+'); followPath(0)');
-        assert(run(`!selectedSpot.paired && visiblePrint(photos[selectedPhoto]) &&
-          pickPhoto(rayAt(innerWidth/2,innerHeight/2))===${id-1}`), 'Individual approach from '+where);
-        assert(run('selectedSpot.distance')<distance,'Choosing a print should move closer at '+where);
+      if (!walls.has(id-1)) {
+        run('selectPhoto(selectedPhoto)');
+        assert(get('viewer').open && run('current')===id-1,
+          'Selecting print '+id+' at its landing should open it immediately on '+w+'×'+h);
+        get('viewer').close();
       }
     }
     for(const [button,id] of links){
@@ -523,7 +484,7 @@ export function checkGallery(catalog, read) {
   }
 
   // Old links go to the wall, even when Studio has taken one print off display.
-  assert.doesNotMatch(read('index.html'),/id="(?:pairIndex|pairs|returnPair)"|View pair|gallery\/pairs\.js|Between Two Exposures/i);
+  assert.doesNotMatch(read('index.html'),/id="(?:pairIndex|pairs|returnPair|pairSwitch|pairChoices)"|View pair|gallery\/pairs\.js|Between Two Exposures/i);
   for (const [place,numbers] of Object.entries({rome:[2,41],monte:[22,30],'big-sur':[53,67],cities:[17,16]})) {
     const expected=numbers.find(id=>ids.includes(id));
     if (!expected) continue;

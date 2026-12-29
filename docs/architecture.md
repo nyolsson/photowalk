@@ -41,8 +41,6 @@ Arches After Dark (2) and Colosseum at Blue Hour (41) face one another across Th
 
 Open `#rome` to face the first Colosseum exposure. Only the two Rome walks share a continuous route. The former exhibition bookmarks `#pair=rome`, `#pair=monte`, `#pair=big-sur` and `#pair=cities` lead to the first print still on display in each pair. See the [field brief](connected-photographs.md) for proposed additions.
 
-When prints 53 and 67 or 69 and 70 share their wall, a visit to either starts at the gap between the frames. Portrait screens show one at a time with a thumbnail to switch at a matched height. Choosing a print moves closer.
-
 The `#quiet` view centres Half Dome in Violet between the two benches in **Land and Tide**. Leave the aisle in front of the freestanding recess clear. The return route behind it passes Bixby at Dusk and Headlights Under Stars.
 
 Inside Beyond the Parapet and The Golden Path, moving from the camera position leaves the photographed figure behind. Choose **Original frame** or press **O** to see the exposure again.
@@ -74,7 +72,7 @@ The gallery and viewer use areas 0–6. Each walk has its own permanent number s
 | Wall lighting | [lighting.js](../gallery/lighting.js) and [frames.js](../gallery/frames.js) | The museum passes room geometry and a lazy footprint reader to `galleryLighting.create`. Studio imports the same rail height and frame shadow math. |
 | Default captions and notes | [editorial.js](../gallery/editorial.js) | Keep the assigned object valid JSON for Studio. A catalogue caption takes precedence in both views. |
 | Film pairings | [livingPrints template](../index.html) and [film parser](../scripts/films.mjs) | Studio and the catalogue generator produce [films.js](../gallery/films.js) for the Index. |
-| Photography Index | [directory.js](../gallery/directory.js) and [directory-data.js](../gallery/directory-data.js) | The Index owns subject order, pairs and editorial presentation. It reads the collection and registry for availability and walk links. It uses splash images and a lazy filmstrip. `data-index` limits the local cache to eight full prints. An embedded Index can borrow a resident or pending museum print. |
+| Photography Index | [directory.js](../gallery/directory.js) and [directory-data.js](../gallery/directory-data.js) | The Index owns subject order and editorial presentation. It reads the collection and registry for availability and walk links. It uses splash images and a lazy filmstrip. `data-index` limits the local cache to eight full prints. An embedded Index can borrow a resident or pending museum print. |
 | Camera, room geometry and frame loop | [museum.js](../gallery/museum.js) | Keep the Studio wall block and draft version intact. The wall preview sheet stays in the materials atlas. Load wall-only scripts from `#galleryAssets`. |
 | Walk photograph | [inside.js](../portals/inside.js) | `MuseumVisit.showPrint` uses the page’s one-based `data-print`. Direct entry, Pantheon on disk and the embedded Keyhole all use this path. Each scene owns when to display its photograph. |
 
