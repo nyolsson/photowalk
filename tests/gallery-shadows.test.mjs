@@ -157,13 +157,13 @@ test('Bixby changes with the viewpoint even when motion effects are off',()=>{
 });
 
 test('the engraved R5 sensor keeps its angle shift under Reduce Motion while the Bixby glint stays still',()=>{
-  const update=section('gl.uniform3f(u.sunAngle','gl.uniform4f(u.turn');
+  const update=section('const motion=motionEnabled();','if (lifted?.darkInk');
   for (const enabled of [true,false]) for (const reduced of [true,false]) {
     const values={};
     runInNewContext(update,{
-      motionEnabled:()=>enabled,reducedMotion:{matches:reduced},hour:12,gallerySun:()=>[0,1,0],x:0,z:0,
+      motionEnabled:()=>enabled,reducedMotion:{matches:reduced},x:0,z:0,
       u:{lightPhase:'lightPhase',glassMotion:'glassMotion',sensorMotion:'sensorMotion'},
-      gl:{uniform3f(){},uniform1f(name,value){values[name]=value;}}
+      gl:{uniform1f(name,value){values[name]=value;}}
     });
     assert.equal(values.sensorMotion,Number(enabled));
     assert.equal(values.glassMotion,Number(enabled && !reduced));

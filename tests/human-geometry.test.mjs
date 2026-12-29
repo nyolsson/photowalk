@@ -206,6 +206,38 @@ test('glass stays overhead, uses two indexed passes and copies only a visible ma
   glass.dispose();
 });
 
+test('moving glass copies only its footprint and preserves the original refraction sample grid',()=>{
+  const copies=[], clips=[];
+  let scissor=false;
+  const gl=new Proxy({
+    SCISSOR_TEST:1,
+    enable(flag){if(flag===1)scissor=true;},
+    disable(flag){if(flag===1)scissor=false;},
+    scissor(...rect){assert(scissor);clips.push(rect);},
+    blitFramebuffer(...args){copies.push(args.slice(0,8));}
+  },{get:(o,k)=>o[k]??(()=>{})});
+  const glass=gallery.sculptureGeometry(gl,{},()=>{},()=>200);
+  const view=gallery.look(3150,4620,Math.PI);
+  const draw=(v,h,strip=false)=>glass.draw(v,1,800,h,strip ? 200 : 0,null,strip);
+  draw(view,400);
+  const [l,b,r,t]=copies[0].slice(4);
+  assert(l>=0 && r<=800 && b>=0 && t<=200 && l<r && b<t);
+  assert((r-l)*(t-b)<800*100,'the distant sails cover less than half the screen');
+  assert.deepEqual(copies[0],[l,b*2,r,t*2,l,b,r,t]);
+  assert.equal(clips.length,0);
+  draw(view,401);
+  assert.deepEqual(copies[1],[0,0,800,401,0,0,800,200]);
+  assert.deepEqual(clips,[[l,b,r-l,t-b]]);
+  assert(!scissor,'restore the full viewport for lettering');
+  draw(view,400,true);
+  assert.deepEqual(copies[2],[0,0,800,200,0,0,800,200]);
+  // The box crosses the near plane. Its corners cannot bound the projection.
+  draw({...view,z:roof.z,visible:()=>true},400);
+  assert.deepEqual(copies[3],[0,0,800,400,0,0,800,200]);
+  assert.equal(clips.length,1);
+  glass.dispose();
+});
+
 test('retired light wells preserve baked tile addresses and the old vertex bake stays inactive',()=>{
   assert.equal(gallery.model.height,1960);
   for(const [c,x,y] of [[[4800,0,6440],3,3],[[0,700,2110],488,1291],[[0,700,10770],1410,1291]]){

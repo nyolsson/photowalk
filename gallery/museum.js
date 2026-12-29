@@ -2243,18 +2243,20 @@ function ceilingPools() {
   }).join('');
 }
 
-function createProgram(gl) {
+function createProgram(gl, ground = false) {
   const program = gl.createProgram();
+  const floorExtent = `vec2(${width}.,${foyer.back}.)`;
+  const variant = ground ? '#define GROUND' : '';
 
   function shader(type, code) {
     const s = gl.createShader(type);
     gl.shaderSource(s, code);
     gl.compileShader(s);
-    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(s));
     gl.attachShader(program, s);
     gl.deleteShader(s);
   }
   shader(gl.VERTEX_SHADER, `#version 300 es
+${variant}
 precision highp float;
 layout(location=0) in vec3 pos;
 layout(location=1) in vec3 norm;
@@ -2271,6 +2273,16 @@ out vec2 UV,LM;
 flat out vec4 M;
 void main(){
  P=pos; N=norm; C=tint; UV=uv; LM=light; M=style;
+#ifdef GROUND
+ // Zero is the overhead lighting pass. Use the same material functions
+ // and sun uniforms as the two perspective views (+1 and -1).
+ if(mirror==0.){
+   vec2 uv=vec2((gl_VertexID<<1)&2,gl_VertexID&2);
+   P=vec3(uv*${floorExtent},0.).xzy;
+   gl_Position=vec4(uv*2.-1.,0.,1.);
+   return;
+ }
+#endif
  vec3 v=vec3(pos.x,pos.y*mirror,pos.z)-eyePos;
  float ahead=v.x*turn.x-v.z*turn.y;
  float depth=ahead*turn.w+v.y*turn.z;
@@ -2278,6 +2290,7 @@ void main(){
  gl_Position=vec4(focal.x*(v.x*turn.y+v.z*turn.x),focal.y*up,depth-48.,depth);
 }`);
   shader(gl.FRAGMENT_SHADER, `#version 300 es
+${variant}
 precision highp float;
 precision highp int;
 in vec3 P,N,C;
@@ -2292,6 +2305,8 @@ uniform sampler2D wallInk,previousArt,detailArt,lightmap,plaster,limestone,art,l
 uniform highp sampler2DArray studies;
 uniform float studyRatio[15];
 uniform float reflectionBias;
+uniform highp sampler2D floorLight;
+uniform bool cachedLight;
 ${window.printShimmer}
 
 out vec4 outputColor;
@@ -2595,7 +2610,7 @@ vec3 stoneReflection(vec2 grain,float lod,float theta){
          +.25*textureLod(pool,uv+spread,level).rgb;
  return mix(vec3(dot(rgb,vec3(.27,.62,.11))),rgb,.72);
 }
-vec3 foyerStone(vec3 base,float theta,float relief,float seam){
+vec4 foyerPools(){
  vec2 p=P.xz-vec2(1200.,${foyer.front}.);
  float u=abs(p.x);
  float aisle=poolAt(p/vec2(409.,537.));
@@ -2603,8 +2618,13 @@ vec3 foyerStone(vec3 base,float theta,float relief,float seam){
  float back=poolAt(vec2(p.x/833.,(p.y-${studyDepth}.)/391.));
  float path=poolAt(vec2(p.x/722.,(p.y-${studyDepth/2}.)/${studyDepth/2}.));
  float light=.36+.56*aisle+.21*path+.47*spill+.25*back;
+ return vec4(vec3(1.,.96,.94)*light+studyBounce(u),1.);
+}
+vec3 foyerStone(vec3 base,float theta,float relief,float seam,vec4 pools){
+ vec2 p=P.xz-vec2(1200.,${foyer.front}.);
+ float u=abs(p.x);
  float edge=min(min(1200.-u,${studyDepth}.-p.y),p.y>0.?length(max(vec2(0.),vec2(${foyer.fold.foot}.-u,p.y))):420.-u);
- vec3 col=base*(vec3(1.,.96,.94)*light+studyBounce(u))*(.45+.55*smoothstep(-2.,112.,edge));
+ vec3 col=base*pools.rgb*(.45+.55*smoothstep(-2.,112.,edge));
  float occlusion=1.;
  ${foyer.tables.map(t=>`if(abs(P.x-${t.x}.)<${t.rx+160}.){
    vec2 local=P.xz-vec2(${t.x}.,${t.z}.);
@@ -2624,6 +2644,20 @@ vec3 foyerStone(vec3 base,float theta,float relief,float seam){
 ${window.inFlight.shader()}
 ${window.foldedGold.shader()}
 ${window.sailFinishes(window.humanGeometry)}
+// Only these broad pools are independent of the lens and pixel footprint.
+// Keep caustics, seams, contact shadows and all reflections at scene detail.
+vec4 floorPools(){
+ if(P.z>=thresholds.z)return foyerPools();
+ if(P.z>=thresholds.y)return sailPools();
+ if(P.z>=thresholds.x)return flightPools();
+ return goldPools();
+}
+vec4 floorIrradiance(){
+ // Do not interpolate across a doorway where the channels change meaning.
+ if(cachedLight && min(edge(abs(P.z-thresholds.xy)),abs(P.z-thresholds.z))>${floorLightStep/2}.)
+   return textureLod(floorLight,P.xz/${floorExtent},0.);
+ return floorPools();
+}
 // Occlusion and a longer, raking cast shadow share the rotated footprint.
 // Only evaluate the two soft penumbras close to a stone.
 float islandShade(vec2 p,vec2 tangent,float halfLength){
@@ -2688,33 +2722,36 @@ vec3 cityFloor(vec3 base,float theta,float relief,float seam){
 vec3 floorFinish(vec3 illumination,float theta){
  float relief,seam;
  vec3 stone=paving(P.xz,relief,seam);
- if(P.z>=thresholds.z)return P.x>${city.west-1}.?cityFloor(stone,theta,relief,seam):foyerStone(stone,theta,relief,seam);
- vec3 surface=stone;
+ if(P.z>=thresholds.z && P.x>${city.west-1}.)return cityFloor(stone,theta,relief,seam);
+ vec4 pools=floorIrradiance();
+ if(P.z>=thresholds.z)return foyerStone(stone,theta,relief,seam,pools);
+ float fresnel=pow(1.-theta,3.);
+ vec3 reflected=stoneReflection(vec2(relief)*.014,2.72+relief*3.-.8*fresnel,theta);
+ float gloss=(.070+.158*fresnel)*max(0.,1.-.86*seam-relief);
+ float wall=contact(1.7*hallFloorGap());
+ float shade=mix(1.,wall,.74);
+ vec3 sill=mix(stone*illumination,reflected,gloss)*shade*vec3(.73,.75,.82);
+ // Fade back to the shared sill only within each short passage.
+ if(P.z<thresholds.x){
+   vec3 honed=goldFloor(stone,reflected,gloss,pools,wall);
+   return mix(sill,honed,smoothstep(0.,220.,thresholds.x-P.z));
+ }
+ if(P.z<thresholds.y){
+   float blend=smoothstep(0.,220.,edge(abs(P.z-thresholds.xy)));
+   vec3 honed=flightStone(stone,reflected,gloss,seam,pools)*shade;
+   return mix(sill,honed,blend)*islands();
+ }
  float human=smoothstep(0.,220.,P.z-thresholds.y);
- if(human>0.)stone=mix(stone*illumination,sailStone(stone,illumination,seam),human);
- else stone*=illumination;
+ stone=mix(stone*illumination,sailStone(stone,illumination,seam,pools),human);
  if(P.z>thresholds.z-800.&&P.x<2300.){
    vec2 offset=P.xz-thresholds.wz;
    float spill=poolAt(offset/vec2(442.,302.));
    stone+=vec3(.36,.326,.29)*spill*(1.-smoothstep(365.,530.,abs(offset.x)))*(1.-.45*seam);
  }
- bool middle=P.z>thresholds.x&&P.z<thresholds.y;
- float fresnel=pow(1.-theta,3.);
- vec3 reflected=stoneReflection(vec2(relief)*.014,2.72+relief*3.-.8*fresnel,theta);
- float gloss=(.070+.158*fresnel)*max(0.,1.-.86*seam-relief);
  vec3 finish=mix(stone,reflected,gloss);
- finish*=mix(1.,contact(1.7*hallFloorGap()),.74)*mix(vec3(.73,.75,.82),vec3(1.),human);
- if(P.z<thresholds.x){
-   vec3 honed=goldFloor(surface,reflected,gloss);
-   return mix(finish,honed,smoothstep(0.,220.,thresholds.x-P.z));
- }
- if(!middle){
-   float spill=poolAt(vec2(gateOffset()/425.,(P.z-thresholds.z)/376.));
-   return (finish+vec3(.21,.123,.051)*spill)*islands();
- }
- // Fade back to the shared sill within each short passage.
- float blend=smoothstep(0.,220.,edge(abs(P.z-thresholds.xy)));
- return mix(finish,flightStone(surface,reflected,gloss,seam),blend)*islands();
+ finish*=shade*mix(vec3(.73,.75,.82),vec3(1.),human);
+ float spill=poolAt(vec2(gateOffset()/425.,(P.z-thresholds.z)/376.));
+ return (finish+vec3(.21,.123,.051)*spill)*islands();
 }
 
 const vec2 inkSize=vec2(2048.,1888.);
@@ -2922,6 +2959,10 @@ vec3 entranceWall(vec3 paint,vec3 light,float grain) {
 
 void main(){
  int type=int(M.x+.5);
+#ifdef GROUND
+ if(mirror==0.){outputColor=floorPools();return;}
+ if(type==66){outputColor=sailGlass();return;}
+#else
  if(type==52){
    // Fine lenticular glass over the paired prints. The far edges aim
    // back toward a visitor in the aisle so the front reads as one image.
@@ -3005,7 +3046,6 @@ void main(){
   outputColor=vec4(film(type==53 ? readingLight(finish) : finish),1.);
   return;
  }
- if(type==66){outputColor=sailGlass();return;}
  if(type>=60&&type<=65){outputColor=vec4(sailRoom(type),1.);return;}
  if(type>=32&&type<=39){outputColor=vec4(film(max(flightFinish(type),vec3(0.))),1.);return;}
  if(type>=25){outputColor=vec4(material(type),1.);return;}
@@ -3086,6 +3126,7 @@ void main(){
   outputColor=t;
   return;
  }
+#endif
  vec3 normal=normalize(N);
  vec3 look=normalize(vec3(eyePos.x,eyePos.y*mirror,eyePos.z)-P);
  float theta=sat(dot(normal,look));
@@ -3099,6 +3140,7 @@ void main(){
  float white=dot(light,vec3(.27,.62,.11));
  light=mix(light,vec3(white),.50);
  vec3 col=C*light;
+#ifndef GROUND
  if(type==0&&M.y<0.){
   // The skirting catches light at the lip and darkens at the stone.
   col*=mix(1.,contact(2.*min(P.y,hallCorner())),.76);
@@ -3241,7 +3283,20 @@ void main(){
    if(type==5&&afterDark&&M.y<1.)col*=vec3(.92,.89,.83);
   outputColor=vec4(col,1.);
   return;
- }else if(type==7){
+ }
+ // The upper fascia and both short passages. Only shade the two
+ // sides touching the jambs, leaving the open ends clear.
+ if((type==0||type==17||type==18)&&M.y>0.){
+  float gap=M.y-P.y;
+  if(normal.y<-.9){
+   vec2 inset=min(UV,1.-UV)*M.zw;
+   gap=type==18?inset.x:inset.y;
+  }
+  col*=contact(1.45*gap);
+ }
+ if(afterDark&&type!=1&&type!=3&&type!=4&&type!=9)col*=vec3(.79,.78,.83);
+#else
+ if(type==7){
   if(P.x>6300. && abs(P.z-6440.)<2000.){
    // The perimeter light falls softly across the stone.
    vec2 p=P.xz-vec2(${interactive.lensX}.,${interactive.z0}.);
@@ -3265,33 +3320,34 @@ void main(){
  }else if(type==13){
   col=C*.91;
  }
- // The upper fascia and both short passages. Only shade the two
- // sides touching the jambs, leaving the open ends clear.
- if((type==0||type==17||type==18)&&M.y>0.){
-  float gap=M.y-P.y;
-  if(normal.y<-.9){
-   vec2 inset=min(UV,1.-UV)*M.zw;
-   gap=type==18?inset.x:inset.y;
-  }
-  col*=contact(1.45*gap);
- }
- if(afterDark&&type!=7&&type!=13&&type!=1&&type!=3&&type!=4&&type!=9)col*=vec3(.79,.78,.83);
+#endif
  vec2 edgePos=(gl_FragCoord.xy+vec2(0.,pixel.z))*pixel.xy-.5;
  col*=1.0-.16*dot(edgePos,edgePos);
  outputColor=vec4(film(max(col,vec3(0)))+grain*.009,1.);
 }`);
   gl.linkProgram(program);
-  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(program));
+  return program;
+}
+
+function setupProgram(gl, program, hallFloor) {
+  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+    const logs = (gl.getAttachedShaders(program) || []).map(s=>gl.getShaderInfoLog(s));
+    throw Error([gl.getProgramInfoLog(program), ...logs].filter(Boolean).join('\n') || 'Gallery shader unavailable');
+  }
   gl.useProgram(program);
   const u = {};
   const names = ['lightPhase','glassMotion','sensorMotion','sunAngle','eyePos', 'turn', 'focal', 'mirror', 'pixel', 'captionWash', 'reflectionBias', 'blendDetail', 'wave', 'tileSpan'];
   for (const name of names)u[name] = gl.getUniformLocation(program, name);
+  u.cachedLight = gl.getUniformLocation(program,'cachedLight');
+  gl.uniform2f(gl.getUniformLocation(program,'goldOrigin'),hallFloor.x+.5,hallFloor.y+.5);
   const units = ['lightmap', 'detailArt', 'plaster', 'limestone', 'art', 'lettering', 'pool'];
   units.forEach((name, i)=>{
     if (name) gl.uniform1i(gl.getUniformLocation(program, name), i);
   });
   gl.uniform1i(gl.getUniformLocation(program, 'previousArt'), 8);
+  gl.uniform1i(gl.getUniformLocation(program, 'carving'), 7);
   gl.uniform1i(gl.getUniformLocation(program, 'darkroom'), 9);
+  gl.uniform1i(gl.getUniformLocation(program, 'floorLight'), 11);
   gl.uniform1i(gl.getUniformLocation(program, 'wallInk'), 12);
   gl.uniform1i(gl.getUniformLocation(program, 'bath'), 13);
   const split = gl.getUniformLocation(program, 'thresholds');
@@ -3340,7 +3396,7 @@ function loadMaterials(gl, wallLights, hallFloor) {
     }
     return tex;
   }
-  // Bloom borrows 10 (glass backdrop) and 11 and restores both after the pass.
+  // Bloom borrows 10 (glass backdrop) and 11 (floor light) and restores both.
   const {sheet:ink,sensor} = window.drawCameraStencils(museumLettering());
   gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,true);
   texture(12,ink);
@@ -3668,8 +3724,6 @@ function uploadSigns(gl, texture, model) {
 }
 
 function sculptureGeometry(gl, program, bind, bandHeight) {
-  const uniform = (name)=>gl.getUniformLocation(program, name);
-  gl.uniform1i(uniform('carving'), 7);
   gl.activeTexture(gl.TEXTURE0 + 7);
   // A small repeatable noise volume supplies the grain for stone, wood and metal.
 
@@ -4345,11 +4399,38 @@ function gallerySun(hour) {
 // Ignore idle periods, isolated upload hitches and background tab gaps.
 function motionSampling() {
   let previous, samples = 0, slow = 0, total = 0, fast = 0;
-  let scale = 1, timer;
+  let scale = 1, timer, probe, strained = false, budget = 1000/60;
+  // Measure the browser's cadence independently of the time spent drawing
+  // a turn. Ignore a couple of early callbacks and late loading frames.
+  // A faster screen can run flat out, but don't trade detail above 75 fps.
+  function measure() {
+    if (probe !== undefined) cancelAnimationFrame(probe);
+    const intervals = [];
+    let last;
+    function tick(now) {
+      probe = undefined;
+      if (document.hidden) return;
+      if (last !== undefined) intervals.push(now - last);
+      last = now;
+      if (intervals.length < 12) {
+        probe = requestAnimationFrame(tick);
+        return;
+      }
+      intervals.sort((a,b)=>a-b);
+      const period = (intervals[3] + intervals[4])/2;
+      if (period > 0 && period < 36) budget = Math.max(1000/75, period);
+    }
+    probe = requestAnimationFrame(tick);
+  }
+  function clearWindow() {
+    samples = slow = total = fast = 0;
+    strained = false;
+  }
   function reset() {
     clearTimeout(timer);
-    timer = previous = undefined;
-    samples = slow = total = fast = 0;
+    if (probe !== undefined) cancelAnimationFrame(probe);
+    timer = previous = probe = undefined;
+    clearWindow();
     scale = 1;
   }
   function update(now, moving) {
@@ -4359,7 +4440,7 @@ function motionSampling() {
         // next few seconds so every short turn needn't start out slow.
         if (timer) clearTimeout(timer);
         timer = undefined;
-        samples = slow = total = fast = 0;
+        clearWindow();
         return 1;
       }
       if (!timer) timer = setTimeout(()=>{
@@ -4376,27 +4457,82 @@ function motionSampling() {
     previous = now;
     if (!(dt > 0 && dt < 250)) {
       if (dt > 5000) scale = 1;
-      samples = slow = total = fast = 0;
+      clearWindow();
       return scale;
     }
     total += dt;
-    if (dt > 20) slow++;
+    if (dt > budget * 1.09) slow++;
     if (++samples === 6) {
-      if (slow >= 4) {
-        scale = Math.max(.4, scale * (total > 180 ? 2/3 : .84));
+      // On a synchronised display a missed refresh can alternate with a
+      // normal one. Require two such windows before reacting to that case.
+      const missed = slow >= 2 && total > 6 * budget * 1.06;
+      if (slow >= 4 || (strained && missed)) {
+        scale = Math.max(.4, scale * (total > 6 * budget * 1.8 ? 2/3 : .84));
         fast = 0;
-      } else if (total < 76 && !slow && scale < 1) {
-        // Recover gradually on entering a less demanding room.
+        strained = false;
+      } else if (total < 6 * budget * .93 && !slow && scale < 1) {
+        // Require some headroom before increasing the sample count.
+        // Hitting vsync alone doesn't mean the next scale will hold.
+        strained = false;
         if (++fast >= 16) {
           scale = Math.min(1, scale / .84);
           fast = 0;
         }
-      } else fast = 0;
+      } else {
+        strained = missed;
+        fast = 0;
+      }
       samples = slow = total = 0;
     }
     return scale;
   }
-  return { update, reset };
+  return { update, reset, measure };
+}
+
+// Cache only the smooth lighting during an idle gap, off the entry path.
+// Keep the same texture object on unit 11 so bloom can restore it. Without
+// a filterable half-float target the original shading stays active.
+const floorLightStep = 12;
+function floorLighting(gl, u, texture, bind, neutral) {
+  const light = texture(11,null,false,false);
+  const w = Math.ceil(width/floorLightStep), h = Math.ceil(foyer.back/floorLightStep);
+  let surface, hour, unavailable = !light;
+  function bake(localHour) {
+    if (unavailable || hour === localHour || gl.isContextLost()) return;
+    if (!surface) {
+      if (!gl.getExtension('EXT_color_buffer_float') || !(surface=gl.createFramebuffer())) {
+        unavailable = true;
+        return;
+      }
+      bind(11,light);
+      gl.texStorage2D(gl.TEXTURE_2D,1,gl.RGBA16F,w,h);
+      // If allocation failed, the original 1 × 1 placeholder could still
+      // form a complete framebuffer. Never use it for lighting.
+      if (!gl.getTexParameter(gl.TEXTURE_2D,gl.TEXTURE_IMMUTABLE_FORMAT)) {
+        unavailable = true;
+        return;
+      }
+      gl.bindFramebuffer(gl.FRAMEBUFFER,surface);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,light,0);
+      if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) {
+        gl.bindFramebuffer(gl.FRAMEBUFFER,null);
+        unavailable = true;
+        return;
+      }
+    } else gl.bindFramebuffer(gl.FRAMEBUFFER,surface);
+    // The next scene pass always sets its own viewport and projection.
+    bind(11,neutral);
+    gl.viewport(0,0,w,h);
+    gl.uniform1f(u.mirror,0);
+    gl.drawArrays(gl.TRIANGLES,0,3);
+    gl.bindFramebuffer(gl.FRAMEBUFFER,null);
+    bind(11,light);
+    hour = localHour;
+  }
+  return { bake, current:localHour=>hour!==undefined && hour===localHour, dispose(){
+    gl.deleteFramebuffer(surface);
+    gl.deleteTexture(light);
+  }};
 }
 
 function makeInterior() {
@@ -4405,10 +4541,13 @@ function makeInterior() {
   const touchDevice = navigator.maxTouchPoints > 0;
   const touchScreen = matchMedia('(pointer: coarse)').matches || touchDevice && innerWidth < 900;
   const mobileGPU = touchScreen || navigator.deviceMemory <= 2;
-  const { program, u } = createProgram(gl);
+  // Start both links before building the room so the driver can compile
+  // while the CPU assembles the geometry. Only check results at first use.
+  const sceneProgram = createProgram(gl);
+  const groundProgram = createProgram(gl,true);
   const model = architecture();
   const hallFloor=model.faces.find(q=>q.type===7 && q.bake>0);
-  gl.uniform2f(gl.getUniformLocation(program,'goldOrigin'),hallFloor.x+.5,hallFloor.y+.5);
+  const { program, u } = setupProgram(gl,sceneProgram,hallFloor);
   const { bind, texture, neutral, sensor, refreshWall, ready, dispose } = loadMaterials(gl, changedWallLights(model.faces), hallFloor);
   gl.uniform4fv(gl.getUniformLocation(program,'wallSensor'),sensor);
   blockers.length = 0;
@@ -4429,7 +4568,12 @@ function makeInterior() {
   const scene = uploadGeometry(gl, model);
   const prints = adaptivePrints(gl, texture, mobileGPU);
   const still = stillRenderer(gl, mobileGPU);
-  const sails=sculptureGeometry(gl,program,bind,still.bandHeight);
+  // The floor and the two glass draws are consecutive, with distinct
+  // sampling needs from walls, paintings and lettering.
+  const ground = setupProgram(gl,groundProgram,hallFloor);
+  const sails=sculptureGeometry(gl,ground.program,bind,still.bandHeight);
+  const lighting = floorLighting(gl,ground.u,texture,bind,neutral);
+  gl.useProgram(program);
   const glow=!mobileGPU && window.bloomPass ? window.bloomPass(gl) : null;
   // Keep direct arrivals synchronous and share the same cache with idle work.
   let gear;
@@ -4466,7 +4610,7 @@ function makeInterior() {
   // Resolve uniforms and upload compact models one at a time after
   // the first stop. Direct arrivals can also use them immediately.
   prep.add(()=>exhibits().prepareProgram());
-  let firstView=true, disposed=false;
+  let firstView=true, disposed=false, requestedHour;
   function upgradeWalls() {
     if (!asset('detail')) return; // Local files already contain the entire sheet.
     // Share one download across WebGL context restorations. The idle queue
@@ -4492,6 +4636,11 @@ function makeInterior() {
   }
   const quality = $('quality'), resolution = $('resolution');
   const sampling = motionSampling();
+  function measureRefresh() {
+    sampling.reset();
+    if (!document.hidden && quality.value === 'auto') sampling.measure();
+  }
+  document.addEventListener('visibilitychange',measureRefresh);
   const bufferLimit = Math.min(8192, gl.getParameter(gl.MAX_RENDERBUFFER_SIZE));
   const limits = mobileGPU ? {
     auto: 2500000,
@@ -4503,7 +4652,7 @@ function makeInterior() {
     light: 2400000
   };
   quality.onchange = ()=>{
-    sampling.reset();
+    measureRefresh();
     lastView = null;
     sizeBuffers();
     schedule();
@@ -4529,10 +4678,13 @@ function makeInterior() {
     lastView = null;
     canvas.width = w;
     canvas.height = h;
+    if (mode === 'auto') sampling.measure();
     resolution.textContent = w + ' × ' + h + ' px';
     const baseScale = Math.min(.48, 660 / Math.max(w, h));
     const f = mobileGPU ? Math.min(baseScale, 432 / Math.max(w, h)) : baseScale;
-    gl.uniform1f(u.reflectionBias, Math.log2(f / baseScale));
+    gl.useProgram(ground.program);
+    gl.uniform1f(ground.u.reflectionBias, Math.log2(f / baseScale));
+    gl.useProgram(program);
     rw = Math.max(32, Math.round(w * f));
     rhPixels = Math.max(32, Math.round(h * f));
     bind(6, reflection);
@@ -4614,6 +4766,14 @@ function makeInterior() {
     const local=new Date(), hour=local.getHours();
     const lightingChanged=!old || hour!==old.hour;
     if(!hourTimer || lightingChanged)nextHour(local);
+    if (requestedHour !== hour) {
+      requestedHour = hour;
+      prep.add(()=>{
+        gl.useProgram(ground.program);
+        lighting.bake(requestedHour);
+        gl.useProgram(program);
+      });
+    }
     const lifted=landingCaption.hidden || visit.active ? null : captionPrint;
     const changed = lightingChanged || lifted!==old.lifted || hiddenLabels!==old.hiddenLabels ||
       x !== old.x || z !== old.z || eyeHeight !== old.height ||
@@ -4647,15 +4807,22 @@ function makeInterior() {
       else {
         v.closePrints = walls.update(v, prints);
       }
-      gl.uniform3f(u.eyePos,x,eyeHeight,z);
-      gl.uniform3f(u.sunAngle,...gallerySun(hour));
+      const sun=gallerySun(hour);
+      function project(loc) {
+        gl.uniform3f(loc.eyePos,x,eyeHeight,z);
+        gl.uniform3f(loc.sunAngle,...sun);
+        gl.uniform4f(loc.turn, v.s, v.c, v.sp, v.cp);
+        gl.uniform2f(loc.focal, 1 / v.w, 1 / v.h);
+      }
+      gl.useProgram(ground.program);
+      project(ground.u);
+      gl.useProgram(program);
+      project(u);
       const motion=motionEnabled();
       gl.uniform1f(u.lightPhase,motion?(x+z)*.0009:0);
       // The R5 coating follows the viewing angle even with system Reduce Motion.
       gl.uniform1f(u.sensorMotion,motion?1:0);
       gl.uniform1f(u.glassMotion,motion&&!reducedMotion.matches?1:0);
-      gl.uniform4f(u.turn, v.s, v.c, v.sp, v.cp);
-      gl.uniform2f(u.focal, 1 / v.w, 1 / v.h);
       if (lifted?.darkInk && captionWash) gl.uniform4fv(u.captionWash,captionWash);
       else gl.uniform4f(u.captionWash,0,0,0,0);
     }
@@ -4744,8 +4911,16 @@ function makeInterior() {
       const visible=v.gear.filter(g=>lens.visible(g,mirror)).map(g=>g.display);
       if (visible.length) exhibits().draw(v,mirror,visible,false,finish);
       gl.enable(gl.CULL_FACE);
-      if (!reflected) drawRange(scene.floor.first, scene.floor.first + scene.floor.count);
+      gl.useProgram(ground.program);
+      gl.uniform1f(ground.u.mirror,mirror);
+      gl.uniform3f(ground.u.pixel,1/w,1/h,row);
+      if (!reflected) {
+        const cached = traveling && quality.value !== 'high' && lighting.current(hour);
+        gl.uniform1i(ground.u.cachedLight,cached ? 1 : 0);
+        drawRange(scene.floor.first, scene.floor.first + scene.floor.count);
+      }
       sails.draw(lens,mirror,w,h,row,dest,strip);
+      gl.useProgram(program);
       if (reflected) return;
       // Lettering is the last pass. Transparent texels blend without writing depth,
       // so the opaque walls and photographs can use early depth rejection.
@@ -4800,6 +4975,7 @@ function makeInterior() {
   render.dispose = ()=>{
     disposed=true;
     canvas.style.transform = '';
+    document.removeEventListener('visibilitychange',measureRefresh);
     sampling.reset();
     ripplingPrints.clear();
     clearTimeout(hourTimer);
@@ -4811,6 +4987,8 @@ function makeInterior() {
     studies.dispose();
     glass.dispose();
     glow?.dispose();
+    lighting.dispose();
+    gl.deleteProgram(ground.program);
     sails.dispose();
     still.dispose();
     prints.dispose();

@@ -61,18 +61,24 @@ vec3 caustic(vec3 p){
  glint+=crossLight*(.82+.54*glint);
  return .055*focus*glint*tint*(1.-smoothstep(.38,1.,aa))*(1.-smoothstep(.46,1.,reach));
 }
-vec3 sailStone(vec3 stone,vec3 baked,float seam){
- float day=sunAngle.z, transmission=1., ambient=1.;
+vec4 sailPools(){
+ vec2 q=P.xz-centre;
+ float ambient=1.;
+ for(int i=0;i<2;i++){
+   float slab=length(max(abs(P.xz-benches[i])-seatHalf,0.));
+   ambient*=1.-.47*exp(-slab/121.)-.15*exp(-slab/235.);
+ }
+ float well=exp(-abs(aperture(P.xz,0.))*.0016);
+ float edgeWash=smoothstep(1400.,2010.,max(abs(q.y),abs(q.x)-2790.));
+ return vec4(ambient,well,edgeWash,skylight(P));
+}
+vec3 sailStone(vec3 stone,vec3 baked,float seam,vec4 pools){
+ float day=sunAngle.z, transmission=1., ambient=pools.x;
  vec2 topShadow=sunSlope()*${b.top}.;
  vec2 underside=sunSlope()*${b.top-b.slab}.;
  vec2 shadowBounds=seatHalf+abs(topShadow)+11.;
- vec2 q=P.xz-centre;
- float well=exp(-abs(aperture(P.xz,0.))*.0016);
  for(int i=0;i<2;i++){
    vec2 d=P.xz-benches[i];
-   vec2 outside=max(abs(d)-seatHalf,0.);
-   float slab=length(outside);
-   ambient*=1.-.47*exp(-slab/121.)-.15*exp(-slab/235.);
    // The seat bounds include both feet and the entire projected slab.
    // Past the outer penumbra both smoothsteps are identically one.
    if(all(lessThan(abs(d),shadowBounds))){
@@ -87,12 +93,11 @@ vec3 sailStone(vec3 stone,vec3 baked,float seam){
  }
  // Keep the original wall wash at the perimeter. The centre of the old
  // baked floor belonged to the drum and circular seating.
- float edgeWash=smoothstep(1400.,2010.,max(abs(q.y),abs(q.x)-2790.));
- vec3 base=mix(vec3(.62,.57,.56),clamp(baked,vec3(.51),vec3(1.04)),edgeWash);
- vec3 bounce=vec3(.245,.217,.19)*day+vec3(.153,.106,.074)*well;
+ vec3 base=mix(vec3(.62,.57,.56),clamp(baked,vec3(.51),vec3(1.04)),pools.z);
+ vec3 bounce=vec3(.245,.217,.19)*day+vec3(.153,.106,.074)*pools.y;
  vec3 indirect=stone*(base+bounce)*ambient;
  if(day==0.)return indirect;
- vec3 direct=.21*sunlight()*stone*skylight(P)+caustic(P)*(1.-.7*seam);
+ vec3 direct=.21*sunlight()*stone*pools.w+caustic(P)*(1.-.7*seam);
  return indirect+direct*day*transmission;
 }
 
@@ -322,7 +327,30 @@ window.createSails = function(gl,program,bind,bandHeight) {
   gl.texParameteri(target,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
   gl.texImage2D(target,0,gl.RGBA8,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
   let width=0,rows=0;
-  function backdrop(w,h,row,dest,strip){
+  // Bound the part of the opaque image the glass can read. Perspective
+  // extrema are at box corners as long as the box is in front of the eye.
+  // sailGlass projects a displacement of at most 8/.55 world units. Add a
+  // texel on each edge for filtering, in the reduced copy's coordinates.
+  function footprint(v,visible,w,h){
+    let left=w,right=0,bottom=h,top=0;
+    const sx=w/(2*v.w), sy=h/(2*v.h);
+    for(const p of visible)for(let i=0;i<8;i++){
+      const dx=p.x-v.x+(i&1?p.rx:-p.rx);
+      const dy=p.y-v.height+(i&2?p.ry:-p.ry);
+      const dz=p.z-v.z+(i&4?p.rz:-p.rz);
+      const ahead=dx*v.s-dz*v.c;
+      const depth=ahead*v.cp+dy*v.sp;
+      if(!(depth>24))return null;
+      const across=dx*v.c+dz*v.s, up=dy*v.cp-ahead*v.sp;
+      left=Math.min(left,w/2+sx*(across-15)/depth);
+      right=Math.max(right,w/2+sx*(across+15)/depth);
+      bottom=Math.min(bottom,h/2+sy*(up-15)/depth);
+      top=Math.max(top,h/2+sy*(up+15)/depth);
+    }
+    return [Math.max(0,Math.floor(left)-1),Math.max(0,Math.floor(bottom)-1),
+      Math.min(w,Math.ceil(right)+1),Math.min(h,Math.ceil(top)+1)];
+  }
+  function backdrop(v,visible,w,h,row,dest,strip){
     const band=bandHeight(w,h);
     gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER,copy);
     if(width!==w || rows!==band){
@@ -331,11 +359,23 @@ window.createSails = function(gl,program,bind,bandHeight) {
       gl.texImage2D(target,0,gl.RGBA8,width,rows,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
       gl.framebufferTexture2D(gl.DRAW_FRAMEBUFFER,gl.COLOR_ATTACHMENT0,target,tex,0);
     }
-    // Multisampled stills resolve one band at a time. In motion, reuse
-    // the same storage for a reduced copy of the complete viewport.
+    // Multisampled stills resolve one band at a time. In motion keep the
+    // original sampling grid, even when the band isn't an integer divisor.
     const n=strip ? Math.min(h-row,rows) : h;
     const height=strip ? n : rows;
-    gl.blitFramebuffer(0,0,w,n,0,0,w,height,gl.COLOR_BUFFER_BIT,strip ? gl.NEAREST : gl.LINEAR);
+    const clip=strip ? null : footprint(v,visible,w,height);
+    if(clip && n%height===0){
+      const [l,b,r,t]=clip, ratio=n/height;
+      gl.blitFramebuffer(l,b*ratio,r,t*ratio,l,b,r,t,gl.COLOR_BUFFER_BIT,gl.LINEAR);
+    }else{
+      if(clip){
+        const [l,b,r,t]=clip;
+        gl.enable(gl.SCISSOR_TEST);
+        gl.scissor(l,b,r-l,t-b);
+      }
+      gl.blitFramebuffer(0,0,w,n,0,0,w,height,gl.COLOR_BUFFER_BIT,strip ? gl.NEAREST : gl.LINEAR);
+      if(clip)gl.disable(gl.SCISSOR_TEST);
+    }
     gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER,dest);
     gl.uniform4f(scale,1/w,strip?1/rows:1/h,height/rows,strip?h/rows:1);
   }
@@ -346,7 +386,7 @@ window.createSails = function(gl,program,bind,bandHeight) {
     if(!visible.length)return;
     const first=visible[0].first, last=visible[visible.length-1];
     const end=last.first+last.count;
-    if(mirror>0)backdrop(w,h,row,dest,strip);
+    if(mirror>0)backdrop(v,visible,w,h,row,dest,strip);
     gl.bindVertexArray(vao);
     gl.vertexAttrib1f(5,66);
     gl.depthMask(false);

@@ -488,7 +488,19 @@ vec3 goldLight(){
  return apricot*bounce*.345+
     (vec3(.185,.179,.192)+mix(vec3(.42,.225,.16),vec3(.36,.31,.27),day)*sky)*day;
 }
-vec3 goldFloor(vec3 stone,vec3 reflected,float gloss){
+vec4 goldPools(){
+ vec2 local=P.xz-vec2(${fixture.x}.,${fixture.z}.);
+ // Short pools at either end of the stone, a soft glow below Half Dome
+ // and two overlapping pools along the north side beneath the bridge pair.
+ vec2 crossing=abs(local)-vec2(${fixture.rx}.,${fixture.rz}.);
+ float lens=poolAt((crossing-vec2(130.,-92.))/vec2(416.,498.));
+ float slip=poolAt((vec2(abs(local.x),local.y)-vec2(622.,-${fixture.rz+195}.))/vec2(841.,377.));
+ float frame=poolAt((local-vec2(0.,${fixture.rz+190}.))/vec2(790.,398.));
+ vec3 fill=vec3(.391,.368,.415)+goldLight();
+ fill+=vec3(1.,.492,.174)*(.45*lens+.19*slip+.21*frame);
+ return vec4(fill,lens);
+}
+vec3 goldFloor(vec3 stone,vec3 reflected,float gloss,vec4 pools,float wall){
  float ao=1.;
  vec2 local=P.xz-vec2(${fixture.x}.,${fixture.z}.);
  if(abs(local.x)<${fixture.rx+800}. && abs(local.y)<${fixture.rz+760}.){
@@ -511,16 +523,8 @@ vec3 goldFloor(vec3 stone,vec3 reflected,float gloss){
    ao*=1.-.55*exp(-max(foot,0.)/14.);
    ao*=1.-.33*sunAngle.z*(1.-smoothstep(-10.,28.,castGap));
  }
- // Short pools at either end of the stone, a soft glow below Half Dome
- // and two overlapping pools along the north side beneath the bridge pair.
- vec2 crossing=abs(local)-vec2(${fixture.rx}.,${fixture.rz}.);
- float lens=poolAt((crossing-vec2(130.,-92.))/vec2(416.,498.));
- float slip=poolAt((vec2(abs(local.x),local.y)-vec2(622.,-${fixture.rz+195}.))/vec2(841.,377.));
- float frame=poolAt((local-vec2(0.,${fixture.rz+190}.))/vec2(790.,398.));
- vec3 fill=vec3(.391,.368,.415)+goldLight();
- fill+=vec3(1.,.492,.174)*(.45*lens+.19*slip+.21*frame);
- vec3 col=mix(stone*fill,reflected,gloss*(1.28+.49*lens));
- return col*ao*mix(1.,contact(1.7*hallFloorGap()),.81);
+ vec3 col=mix(stone*pools.rgb,reflected,gloss*(1.28+.49*pools.a));
+ return col*ao*mix(1.,wall,.81);
 }
 // Broken edges of overlapping trowel passes, lit from the cove side.
 // Sample the relief in room space so that even the steep returns have grain.
@@ -890,7 +894,14 @@ float seatDistance(vec2 p,vec4 seat){
  d.x=max(0.,abs(d.x)-seat.z);
  return length(d)-seat.w;
 }
-vec3 flightStone(vec3 stone,vec3 reflected,float gloss,float seam){
+vec4 flightPools(){
+ vec2 wall=min(P.xz-vec2(0.,4440.),vec2(6300.,8440.)-P.xz);
+ float wash=1.-smoothstep(0.,1100.,edge(wall));
+ vec3 fill=mix(vec3(.44,.412,.423),vec3(.89,.775,.691),sunAngle.z);
+ fill+=vec3(.113,.086,.071)*wash;
+ return vec4(fill,flightBeam(P));
+}
+vec3 flightStone(vec3 stone,vec3 reflected,float gloss,float seam,vec4 pools){
  // The recessed foot keeps its contact shadow after sunset. The upper
  // edge throws a separate, short shadow in the direction of the sun.
  vec2 offset=sunSlope()*${height}.;
@@ -901,14 +912,10 @@ vec3 flightStone(vec3 stone,vec3 reflected,float gloss,float seam){
  }
  float shadow=smoothstep(0.,7.,min(gap,castGap));
  float ambient=.27+.44*smoothstep(-14.,25.,gap)+.29*smoothstep(-17.,154.,gap);
- vec2 wall=min(P.xz-vec2(0.,4440.),vec2(6300.,8440.)-P.xz);
- float wash=1.-smoothstep(0.,1100.,edge(wall));
- vec3 fill=mix(vec3(.44,.412,.423),vec3(.89,.775,.691),sunAngle.z);
- fill+=vec3(.113,.086,.071)*wash;
- float beam=flightBeam(P)*shadow;
- vec3 col=mix(stone*fill,reflected,gloss*1.14);
+ float beam=pools.a*shadow;
+ vec3 col=mix(stone*pools.rgb,reflected,gloss*1.14);
  col+=stone*sunColour()*beam*(.763-.196*seam);
- return col*ambient*mix(1.,contact(1.7*hallFloorGap()),.74);
+ return col*ambient;
 }
 vec3 flightFinish(int type){
  vec3 n=normalize(N);

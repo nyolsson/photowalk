@@ -45,6 +45,89 @@ test('a fast stretch of movement recovers supersampling without toggling every f
   assert.equal(sample.update(now+=10,true),1);
 });
 
+test('Auto measures refresh independently of movement and targets up to 75 frames per second',()=>{
+  for(const hz of [30,60,75,120,144]){
+    let pending, serial=0, now=0;
+    const document={hidden:false};
+    const sample=runInNewContext(section('function motionSampling()', 'const floorLightStep')+'motionSampling()',{
+      document, clearTimeout(){},
+      requestAnimationFrame(fn){assert(!pending);pending=fn;return ++serial;},
+      cancelAnimationFrame(id){assert.equal(id,serial);pending=null;}
+    });
+    sample.measure();
+    sample.measure();
+    for(let i=0;i<=12;i++){
+      const tick=pending;
+      pending=null;
+      tick(now);
+      now+=i===2 ? 100 : 1000/hz;
+    }
+    assert(!pending,'the probe must stop scheduling callbacks');
+    const move=ms=>sample.update(now+=ms,true);
+    const period=1000/Math.min(75,hz);
+    assert.equal(move(0),1);
+    for(let i=0;i<12;i++)assert.equal(move(period),1);
+    // One bad window and normal timestamp jitter should not lower detail.
+    for(const d of [2,1,1,2,1,1,1.12,.88,1,1.12,.88,1])assert.equal(move(d*period),1);
+    for(let i=0;i<5;i++)assert.equal(move(1000/60),1);
+    assert.equal(move(1000/60),hz>=75 ? .84 : 1);
+    sample.reset();
+    move(0);
+    for(let i=0;i<11;i++)assert.equal(move((i%3===0 ? 2 : 1)*period),1);
+    assert.equal(move(period),.84,'two repeated windows of missed frames');
+    for(let i=0;i<102;i++)assert.equal(move(period),.84,'avoid oscillation at vsync');
+    sample.measure();
+    sample.reset();
+    assert(!pending,'disposal cancels calibration');
+  }
+});
+
+test('the motion light cache follows local time and falls back to full shading on unsupported GPUs',()=>{
+  const make=runInNewContext(section('const floorLightStep', 'function makeInterior()')+'floorLighting',{
+    width:9600,foyer:{back:15060}
+  });
+  for(const mode of ['normal','no extension','allocation failed','incomplete']){
+    const light={}, neutral={}, surface={}, u={mirror:{}};
+    let target=null, active, draws=0, allocations=0, deleted=false;
+    const gl={
+      isContextLost:()=>false, getExtension:()=>mode!=='no extension',
+      createFramebuffer:()=>surface, bindFramebuffer(_,f){target=f;},
+      texStorage2D(_,levels,format,w,h){
+        assert.equal(active,light);
+        assert.deepEqual([levels,w,h],[1,800,1255]);
+        allocations++;
+      },
+      getTexParameter:()=>mode!=='allocation failed',
+      framebufferTexture2D(){assert.equal(target,surface);},
+      FRAMEBUFFER_COMPLETE:1,checkFramebufferStatus:()=>mode==='incomplete' ? 0 : 1,
+      viewport(){},uniform1f(loc,value){assert.equal(loc,u.mirror);assert.equal(value,0);},
+      drawArrays(_,first,count){
+        assert.equal(target,surface);
+        assert.equal(active,neutral,'avoid reading the active render target');
+        assert.deepEqual([first,count],[0,3]);
+        draws++;
+      },
+      deleteTexture(tex){assert.equal(tex,light);deleted=true;},
+      deleteFramebuffer(f){if(f)assert.equal(f,surface);}
+    };
+    const cache=make(gl,u,()=>light,(unit,tex)=>{assert.equal(unit,11);active=tex;},neutral);
+    assert(!cache.current(10));
+    cache.bake(10);
+    cache.bake(10);
+    assert.equal(cache.current(10),mode==='normal');
+    assert(!cache.current(11));
+    cache.bake(11);
+    assert(!cache.current(10));
+    assert.equal(cache.current(11),mode==='normal');
+    assert.equal(target,null);
+    assert.equal(allocations,mode==='no extension' ? 0 : 1);
+    assert.equal(draws,mode==='normal' ? 2 : 0);
+    if(draws)assert.equal(active,light);
+    cache.dispose();
+    assert(deleted);
+  }
+});
+
 test('dialogs start on static titles and the welcome shortcut leaves controls to the browser',()=>{
   const html=read('index.html');
   for (const id of ['guideTitle','indexHeading','caption']) {
