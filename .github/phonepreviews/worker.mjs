@@ -1,6 +1,6 @@
 // A read-only window into one open PR. Never forward visitor credentials or
 // execute server-side code from the branch. No production bindings.
-import { crawlers } from '../cloudflare/requests.mjs';
+import { crawlers, filmRange } from '../cloudflare/requests.mjs';
 import { walks } from '../cloudflare/routes.mjs';
 
 const repo = 'nyolsson/photowalk';
@@ -29,7 +29,7 @@ async function revision(origin, number, prefix, cache, send) {
   if (cached) return cached.text();
   const res = await send('https://api.github.com/repos/' + repo + '/pulls/' + number, {
     headers: { 'User-Agent': 'PhotowalkPhonePreviews', Accept: 'application/vnd.github+json' },
-    redirect: 'error'
+    redirect: 'manual'
   });
   if (res.status === 404) return null;
   if (!res.ok) throw Error('GitHub lookup failed');
@@ -64,26 +64,34 @@ export async function preview(request, cache, send) {
   // Mirror the clean walk URLs from the museum build, keeping relative asset links valid.
   file = file.replace(/^3d\/([^/]+)\//, (part, slug) => folders.has(slug) ? '3d/' + folders.get(slug) + '/' : part);
   const headers = { 'User-Agent': 'PhotowalkPhonePreviews' };
-  const range = request.headers.get('Range');
-  if (ext === 'mp4' && /^bytes=(?:\d+-\d*|-\d+)$/.test(range)) headers.Range = range;
+  const range = ext === 'mp4' && request.method === 'GET' &&
+    request.headers.get('Range')?.match(/^bytes=(\d*)-(\d*)$/i);
+  if (range && (range[1] || range[2])) headers.Range = range[0];
   const asset = await send('https://raw.githubusercontent.com/' + repo + '/' + sha + '/' + file, {
-    method: request.method, headers, redirect: 'error'
+    method: request.method, headers, redirect: 'manual'
   });
-  if (!asset.ok) return message(asset.status === 404 ? 404 : 502, 'Preview file unavailable');
   const out = new Headers({ ...policy, 'Content-Type': types[ext], 'X-Photowalk-Revision': sha });
+  if (asset.status === 416 && headers.Range) {
+    out.set('Accept-Ranges', 'bytes');
+    if (asset.headers.has('Content-Range')) out.set('Content-Range', asset.headers.get('Content-Range'));
+    return new Response(null, { status: 416, headers: out });
+  }
+  if (!asset.ok) return message(asset.status === 404 ? 404 : 502, 'Preview file unavailable');
   if (ext !== 'html') out.set('Cache-Control', 'private, max-age=3600');
-  if (file === '3d/registry.js' && request.method === 'GET') {
-    return new Response(await asset.text() + '\nwindow.walkPaths = ' + JSON.stringify(walks) + ';\n', { headers: out });
+  if (file === '3d/registry.js') {
+    const body = request.method === 'HEAD' ? null : await asset.text() + '\nwindow.walkPaths = ' + JSON.stringify(walks) + ';\n';
+    return new Response(body, { headers: out });
   }
   for (const key of ['Content-Range', 'Accept-Ranges', 'Content-Length']) {
     if (asset.headers.has(key) && !asset.headers.has('Content-Encoding')) out.set(key, asset.headers.get(key));
   }
-  return new Response(asset.body, { status: asset.status, headers: out });
+  const response = new Response(asset.body, { status: asset.status, headers: out });
+  return headers.Range && asset.status === 200 ? filmRange(request, response, range) : response;
 }
 
 export default {
   async fetch(request) {
-    try { return await preview(request, caches.default, fetch); }
+    try { return await preview(request, caches.default, (url, options) => fetch(url, options)); }
     catch { return message(503, 'GitHub is temporarily unavailable. Try the preview again shortly.'); }
   }
 };

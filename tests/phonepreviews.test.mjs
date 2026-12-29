@@ -9,7 +9,7 @@ const repo = 'nyolsson/photowalk';
 const origin = 'https://phonepreviews.nyolsson.workers.dev';
 const url = origin + '/12/' + sha.slice(0, 10) + '/';
 
-function setup(ref = 'feature/phonepreviews') {
+function setup(ref = 'feature/phonepreviews', video) {
   const pr = { state: 'open', base: { ref: 'main' }, head: { sha, ref, repo: { full_name: repo } } };
   const hits = [], entries = new Map();
   const cache = {
@@ -18,11 +18,12 @@ function setup(ref = 'feature/phonepreviews') {
   };
   const send = async (target, options) => {
     hits.push({ target, options });
-    assert.equal(options.redirect, 'error');
+    assert.equal(options.redirect, 'manual');
     if (target === 'https://api.github.com/repos/' + repo + '/pulls/12') return Response.json(pr);
     assert(target.startsWith('https://raw.githubusercontent.com/' + repo + '/' + pr.head.sha + '/'));
+    if (options.headers.Range && video) return video();
     if (options.headers.Range) return new Response('xx', {status:206, headers:{'Content-Range':'bytes 0-1/500'}});
-    return new Response(options.method === 'HEAD' ? null : 'content');
+    return new Response(options.method === 'HEAD' ? null : 'content', {headers: {'Content-Length':'7'}});
   };
   const get = (path, headers = {}, method = 'GET') => preview(new Request(new URL(path, url), {
     method, headers: { 'User-Agent': 'Mobile Safari', ...headers }
@@ -97,4 +98,21 @@ test('serve current public files, short walk links, registry, and mobile video r
   assert.equal(movie.status, 206);
   assert.equal(movie.headers.get('Content-Range'), 'bytes 0-1/500');
   assert(readFileSync('portals/activity.js', 'utf8').includes('includes(location.origin)'));
+});
+
+test('Safari can probe and seek even if the preview source sends the entire film', async () => {
+  const path = 'gallery/motion/50-meadow.mp4';
+  const {get} = setup('fix/video', () => new Response('123456789', {headers:{'Content-Length':'9'}}));
+  const first = await get(path, {Range:'bytes=0-1'});
+  assert.equal(first.status, 206);
+  assert.equal(first.headers.get('Content-Range'), 'bytes 0-1/9');
+  assert.equal(await first.text(), '12');
+  assert.equal(await (await get(path, {Range:'bytes=-3'})).text(), '789');
+  const invalid = setup('fix/video', () => new Response(null, {status:416, headers:{'Content-Range':'bytes */9'}}));
+  const outside = await invalid.get(path, {Range:'bytes=10-'});
+  assert.equal(outside.status, 416);
+  assert.equal(outside.headers.get('Content-Range'), 'bytes */9');
+  const registry = await get('3d/registry.js', {}, 'HEAD');
+  assert.equal(registry.headers.get('Content-Length'), null);
+  assert.equal(registry.body, null);
 });

@@ -2,19 +2,22 @@ name: Phone preview
 on:
   pull_request:
     branches: [main]
-    types: [opened, reopened, synchronize, ready_for_review]
+    types: [opened, reopened, synchronize, ready_for_review, edited]
 
 # No checkout, repository secrets, or deployment rights. The preview service
 # independently checks the PR against GitHub before serving any file.
 permissions:
   pull-requests: write
-concurrency:
-  group: phonepreviews-${{ github.event.pull_request.number }}
-  cancel-in-progress: true
 
 jobs:
   link:
-    if: github.repository == 'nyolsson/photowalk' && github.event.pull_request.head.repo.full_name == github.repository
+    if: >-
+      github.repository == 'nyolsson/photowalk' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      (github.event.action != 'edited' || github.event.changes.base)
+    concurrency:
+      group: phonepreviews-${{ github.event.pull_request.number }}
+      cancel-in-progress: true
     runs-on: ubuntu-latest
     timeout-minutes: 4
     steps:

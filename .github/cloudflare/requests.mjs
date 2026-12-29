@@ -54,7 +54,7 @@ function filmSlice(body, start, end) {
     slice.pipeThrough(new FixedLengthStream(end - start + 1));
 }
 
-async function filmRange(request, response, range) {
+export async function filmRange(request, response, range) {
   if (response.status !== 200 || !response.body) return response;
   const headers = new Headers(response.headers);
   const validator = request.headers.get('If-Range');
