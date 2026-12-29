@@ -11,7 +11,7 @@ const $ = (id)=>document.getElementById(id);
 const width = 9600, run = 4000, thick = 440, depth = 3 * run + 2 * thick, entry = depth + thick;
 const partitionHeight = 795, eye = 330, door = 420, left = 1200, middleWidth = 6300, right = middleWidth - left;
 const hallHeight = 1400, radius = 100;
-// Match the lower rail of Under the Red Cover in Human Geometry, measured from the floor.
+// Keep the original lower rail for walk entrances and as a minimum clearance.
 const frameBottom = galleryLighting.frameBottom;
 const bands = [run, run * 2 + thick, depth];
 const finishKit = {
@@ -84,13 +84,71 @@ function spans(z){
     [[0,left-door],[left+door,right-door],[right+door,width]];
 }
 const hangings = [];
-function placeFrame({number,width,height}, row, wall, x, z, n) {
+// Permanent print number → [long edge of the image, height of its centre], in cm.
+// Read across each wall. Keep a common sightline through related photographs.
+const stillSizes = {
+  // Human Geometry. Let the ceiling open out after the three verticals.
+  1:[135,160], 3:[155,160], 20:[165,160], 19:[230,160],
+  // Two rows of car details, with the wider views at their centres.
+  5:[110,150], 4:[155,150], 6:[95,150],
+  8:[80,150], 9:[175,150], 7:[115,150],
+  10:[140,158], 12:[170,158], 11:[160,158],
+  40:[195,162], 31:[130,162], 32:[235,162],
+
+  // The Moving City. The flag and the crowd sit closer than the skyline.
+  13:[150,156], 15:[100,156], 14:[130,156],
+  71:[240,165], 17:[235,165], 16:[265,165],
+
+  // In Passing. Open up the flight path, keep the bird portraits small.
+  24:[135,152], 25:[165,152], 26:[110,152], 27:[90,152],
+  28:[210,162], 29:[125,155],
+  // A low line through the companions. Give the light stand and palm room.
+  34:[90,148], 36:[90,148], 35:[135,148], 68:[90,148], 37:[110,148],
+  38:[155,150], 33:[80,145], 21:[115,154],
+  69:[105,150], 70:[105,150], 39:[265,165],
+
+  // Land and Tide. The lone figure asks for a closer look than the storm.
+  43:[180,158], 45:[130,158], 44:[200,158],
+  51:[195,163], 47:[160,163], 48:[285,166], 49:[210,163], 50:[170,163],
+  64:[260,165], 65:[220,165], 54:[215,165], 52:[300,182],
+  53:[260,165], 67:[240,165],
+  55:[155,155], 56:[295,165], 72:[190,158],
+  58:[205,158], 59:[90,150], 60:[170,158],
+  61:[155,158], 62:[225,158], 63:[185,158]
+};
+const stillCaptionScale=.75;
+function sizeStills(frames,length) {
+  for (const f of frames) {
+    const size=stillSizes[f.number];
+    if (!size || window.exhibits.some(e=>e.print===f.number)) continue;
+    // Two scene units per cm. Fit the photograph inside the Studio slot,
+    // leaving the same 21-unit mat on every side, even for a small print.
+    const [edge,centre]=size;
+    const fit=galleryFrames.fit(displaySizes[f.number-1],Math.min(2*edge,f.width-42),Math.min(2*edge,f.height-42));
+    Object.assign(f,fit,{still:true,y:Math.max(2*centre,frameBottom+fit.height/2)});
+    f.captionWidth*=stillCaptionScale;
+  }
+  // Space the resized frames by their edges, including the lettering.
+  // Keep Studio's stations for solos and any group containing a walk.
+  if (frames.length<2 || !frames.every(f=>f.still)) return;
+  const span=f=>f.width+galleryFrames.captionGap+f.captionWidth;
+  // Balance a pair across its panel. Pull longer series together, leaving
+  // two and a half gaps of clear wall at the ends, near the doorways.
+  const end=frames.length===2 ? 1 : 2.5;
+  const gap=(length-frames.reduce((sum,f)=>sum+span(f),0))/(frames.length-1+2*end);
+  let left=end*gap;
+  for (const f of frames) {
+    f.centre=left+f.width/2;
+    left+=span(f)+gap;
+  }
+}
+function placeFrame({number,width,height,y=frameBottom+height/2,still=false}, row, wall, x, z, n) {
   const p = photos[number - 1];
   if (!p || p.n) throw Error('Check unique place of print '+number);
   // Studio edits the east bay as part of the middle row. Visitors and
   // rendering use the physical room, including its numbered centre print.
   if(row===1 && x>middleWidth)row=4;
-  Object.assign(p, {row,wall,x,y:frameBottom+height/2,z,n,width,height});
+  Object.assign(p, {row,wall,x,y,z,n,width,height,still});
   hangings.push(p);
   return p;
 }
@@ -111,6 +169,7 @@ function hang(row, wall, numbers, x0,z0, x1,z1, maxSize=535, maxHeight=368, moun
     } else displays.push({row,x:X,z:Z,n,ux,uz,length:L,mount});
   }
   const frames=galleryFrames.arrange(numbers,displaySizes,L,maxSize,maxHeight);
+  sizeStills(frames,L);
   for (const frame of frames) {
     const p=placeFrame(frame,row,wall,x0+frame.centre*ux,z0+frame.centre*uz,n);
     p.mount=mount;
@@ -212,11 +271,12 @@ for (const p of hangings) {
   p.overhead=overheadTitle(p);
   // Human Geometry's pale plaster needs dark ink on both walls and panels.
   p.darkInk=p.row===2;
-  const w=p.captionWidth;
+  const scale=p.still ? stillCaptionScale : 1;
+  const w=p.captionWidth, foot=labelFoot*scale;
   p.captionLines=p.overhead ? [] : wallCaptionLines(p);
   // Grow upwards to keep the gap to the 3D invitation unchanged.
-  const h=p.captionLines.length>1 ? 119 : 96;
-  p.labelBox=p.overhead || {x:p.width/2+galleryFrames.captionGap+w/2,y:(h-p.height)/2-labelFoot,depth:3,w,h};
+  const h=(p.captionLines.length>1 ? 119 : 96)*scale;
+  p.labelBox=p.overhead || {x:p.width/2+galleryFrames.captionGap+w/2,y:(h-p.height)/2-foot,depth:3,w,h,foot};
   // Measure the clear wall on either side, including across catalogue groups.
   // Use the local tangent so this still works after a rehang or on a diagonal.
   const [nx,,nz]=p.n;
@@ -775,22 +835,23 @@ function viewingSpot(p, guided = true) {
   // Leave room for the map even when a narrow wall needs its painted label.
   const inset = wide && innerHeight < 1020 ? mapWidth + 42 :
     innerWidth>=innerHeight ? 78 : margin;
-  // Frames share a lower rail, so their centres can sit above or below eye
-  // level. Reserve the actual clearance to each edge on a short phone.
+  // Reserve the actual clearance to each edge on a short phone.
   const headroom = shortLandscape ? Math.max(innerHeight*.25, innerHeight/2-(wide ? 70 : 64)) :
     Math.max(innerHeight*.3, innerHeight/2-(wide ? 76 : 67));
   const footroom = Math.max(innerHeight*.255, innerHeight/2-(innerHeight<=340 ? 68 : 78));
   const vertical = shortLandscape ? Math.max((p.y-eye+p.height/2)/headroom,
     (eye-p.y+p.height/2)/footroom) : 0;
-  // On broad walls let the physical hang set the rhythm. The switch and
-  // the bucket are small details even though their frames match the series.
+  // Keep some of the wall in view around a small print. Moving closer
+  // should still feel different from arriving at a large vista.
   const broad = guided && wideLanding();
   const compose = broad && !p.overhead;
   const keyhole = broad && p.row===4;
-  const study = p.height<=410 || p.id+1===8 || p.id+1===59;
+  const longEdge = Math.max(p.width,p.height)-42;
+  const study = p.still ? longEdge<=300 : p.height<=410;
   const rowEnd = compose && study && p.nextGap===Infinity && p.previousGap<p.width/2;
   let fraction = .54;
-  if (compose) fraction = study ? (rowEnd ? .44 : .42) : (p.height>500 ? .60 : .53);
+  if (compose) fraction = p.still ? Math.min(.53,.23+longEdge/2000)
+    : study ? (rowEnd ? .44 : .42) : (p.height>500 ? .60 : .53);
   // Ease back to 55% at 5:4 so both light wells remain in view.
   if (keyhole) fraction = Math.min(.56, .44*innerWidth/innerHeight);
   const pictureFit = 20 + Math.max(p.width / (innerWidth * .82), p.height / (innerHeight * fraction), vertical) * lens;
@@ -3529,7 +3590,7 @@ function uploadSigns(gl, texture, model) {
       const rows=ctx.measureText(title).width>available && cut ? [title.slice(0,cut),title.slice(cut+1)] : [title];
       block(rows,rows.length>1?30:69,39,38,630,p.darkInk?'#151d22':ink,1,inset);
       ctx.textBaseline='alphabetic';
-      const baseline=h*(1-labelFoot/p.labelBox.h);
+      const baseline=h*(1-p.labelBox.foot/p.labelBox.h);
       block(p.captionLines,baseline-34*(p.captionLines.length-1),34,29,530,p.darkInk?'#502907':'#f5dfbd',.65,inset);
     } else if (t.destination) {
       // Unlit passage walls stay dark even in the pale gallery.

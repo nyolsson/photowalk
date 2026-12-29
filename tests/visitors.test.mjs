@@ -108,7 +108,10 @@ test('looking down a side wall through the doorway keeps distant visitors in vie
   visible();
   const pair=run('guests.byRoom[1].find(g=>g.from.id===28).people');
   const before=pair.map(p=>p.canvas.style.opacity);
-  run('yaw+=.39');
+  // Aim through the doorway at the centre of On Stilts after rehanging.
+  run(`const stilt=photos[26];
+    yaw=Math.atan2(stilt.x-x,z-stilt.z);
+    pitch=Math.atan2(stilt.y-eye,Math.hypot(stilt.x-x,stilt.z-z));`);
   assert.equal(run('pickPhoto(rayAt(innerWidth/2,innerHeight/2))'),26);
   for (const offset of [-220,0,110,220]) {
     run('z=run+thick/2+'+offset);
@@ -238,14 +241,15 @@ test('the sloped edge of the folded foyer clips the family as the sightline chan
   }
   look(1610);
   assert(family.every(p=>!p.canvas.hidden && !p.canvas.style.clipPath));
-  look(1700);
+  // The family now stands farther along the wall at Double Helix.
+  look(1680);
   assert.match(family[0].canvas.style.clipPath,/^path\(/);
-  look(1740);
+  look(1700);
   env.familyAnchor=family[0];
   assert(!run('visibleTo({dx:familyAnchor.x-x,dy:familyAnchor.height/2-cameraHeight,dz:familyAnchor.z-z},1,.0001)'));
   assert(family[1].canvas.hidden && family[2].canvas.hidden);
   assert(!family[0].canvas.hidden && family[0].canvas.style.clipPath);
-  look(1740,11000);
+  look(1700,11000);
   assert(family.every(p=>p.canvas.hidden));
   look(1610);
   assert(family.every(p=>!p.canvas.hidden && !p.canvas.style.clipPath));
@@ -308,7 +312,7 @@ test('a family across the foyer cannot paint over the foreground telephoto lens'
   }
   assert(exposed(638,341),'head visible');
   assert(exposed(638,387),'leg visible just above the lens');
-  for(const y of [390,393,396,399]) {
+  for(const y of [392,395,398,401]) {
     assert(y<oy+adult.height*scale,'pixel inside the visitor canvas');
     assert.equal(run('pickGear(rayAt(638,'+y+'))?.model'),'rf70');
     assert(!exposed(638,y),'guest hidden by display at y='+y);

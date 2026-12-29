@@ -151,7 +151,8 @@ test('Around the Bend and the paired portraits face the open approaches under th
   assert.equal(a.height,b.height);
   const panel=JSON.parse(read('content/catalog.json')).walls.find(w=>w.ids.includes(69));
   assert.equal(panel.scale,.85);
-  assert(Math.abs(a.height-(panel.h*panel.scale+42))<.01,'portrait height includes the frame and mat');
+  assert.equal(a.height,105*2+42,'a 105 cm portrait plus the frame and mat');
+  assert.equal(a.y,300);
   const end=p=>p.labelBox.x+p.labelBox.w/2;
   const space=[
     Math.hypot(a.x-panel.x,a.z-panel.z)-a.width/2,
@@ -166,19 +167,20 @@ test('Around the Bend and the paired portraits face the open approaches under th
   assert(clearSegment({x:left,z:south-660},{x:right,z:south-660}));
 });
 
-for (const number of [39,70,71]) test(`the landscape caption for print ${number} stays on the panel`,()=>{
+for (const number of [22,39,42,70,71]) test(`the landscape caption for print ${number} stays on the panel`,()=>{
   const p=gallery.hangings.find(p=>p.id+1===number);
   const panel=JSON.parse(read('content/catalog.json')).walls.find(w=>w.ids.includes(number));
   const end=Math.hypot(panel.X-p.x,panel.Z-p.z);
   for(const [w,h] of [[568,320],[844,390],[932,430]]){
     const {sideX,sideWidth,offset,distance,lens}=gallery.landing(p,w,h);
-    if(h===320 && number!==71) assert.equal(sideX,undefined,'keep the painted caption when space is tight');
+    if(h===320 && [22,42].includes(number)) assert.equal(sideX,undefined,'keep the painted caption when space is tight');
     else assert(sideX+sideWidth < w/2+(end-offset)*lens/distance,'leave space before the edge');
   }
 });
 
-test('wide guided stops distinguish studies, ordinary photographs and major works',()=>{
-  const bands=[[[33,37,68,8,59],40,44],[[5,6],52,54],[[42,48],58,62]];
+test('wide guided stops retain the scale of details, portraits, landscapes and walks',()=>{
+  const bands=[[[33,8,59],27,30],[[37,68,5,6],30,35],[[35,4,9],36,41],
+    [[58,28],43,45],[[39,48,56],49,53],[[18,22,23,30,42,46],58,62]];
   for(const [numbers,min,max] of bands) for(const number of numbers) {
     const p=gallery.hangings.find(p=>p.id+1===number);
     for(const [w,h] of [[1440,900],[1920,1080]]) {
@@ -269,13 +271,13 @@ test('landscape labels in every room clear the print and stop before the end of 
 test('the three Street and Circumstance frames leave equal clear wall between their edges',()=>{
   const frames=gallery.hangings.filter(p=>p.wall==='Street and Circumstance').sort((a,b)=>a.x-b.x);
   assert.deepEqual(Array.from(frames,p=>p.id+1),[13,15,14]);
+  assert.deepEqual(Array.from(frames,p=>(p.height-42)/2),[150,100,130]);
   const gaps=frames.slice(1).map((p,i)=>p.x-frames[i].x-(frames[i].width+p.width)/2);
   assert(Math.abs(gaps[0]-gaps[1])<.01);
   const [left,right]=gallery.city.doors;
   for (const [i,p] of frames.entries()) {
     assert.equal(p.z,gallery.city.front);
     assert.equal(p.y,frames[0].y);
-    assert.equal(p.height,frames[0].height);
     const next=frames[i+1];
     const end=next ? next.x-next.width/2 : right-gallery.door;
     assert(p.x-p.width/2>left+gallery.door && p.x+p.labelBox.x+p.labelBox.w/2<end);

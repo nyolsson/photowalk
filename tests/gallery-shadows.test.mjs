@@ -4,6 +4,7 @@ import { runInNewContext } from 'node:vm';
 import { catalogPath, collectionFor, renderWalls } from '../scripts/catalog-core.mjs';
 import { read } from '../scripts/catalog.mjs';
 import { exhibition } from './exhibition.mjs';
+import galleryFrames from '../gallery/frames.js';
 
 const museum = read('gallery/museum.js');
 const footprints = read('gallery/light-afterlight.js');
@@ -337,12 +338,13 @@ test('photo titles and 3D prompts get extra detail on 4K sheets and fit the 2048
     },model);
     const labels=model.faces.filter(q=>q.text?.label!=null);
     assert.equal(new Set(labels.map(q=>q.letter)).size,labels.length);
+    const lines=new Map(model.faces.filter(q=>q.hanging).map(q=>[q.hanging.id,q.hanging.captionLines.length]));
     for(const {text,letter:[x,y,w,h],r,d} of model.faces.filter(q=>q.text)) {
       assert(x>=4 && y>=4 && x+w+4<=model.letterWidth && y+h+4<=model.letterHeight);
       if (text.feature) assert.equal(w,limit===4096 ? 1940 : 776);
       if (text.label!=null) {
         const density=limit===4096?1.5:1;
-        assert.equal(h,(Math.hypot(...d)>100?176:142)*density);
+        assert.equal(h,(lines.get(text.label)===2?176:142)*density);
         assert(Math.abs(w-h*Math.hypot(...r)/Math.hypot(...d))<=2*density,
           'match the physical dimensions of caption '+(text.label+1));
       }
@@ -604,7 +606,42 @@ test('both faces of optional Human Geometry panels get separate tiles without di
   }
 });
 
-test('every frame and the final place and year baseline share the Human Geometry clearance',()=>{
+test('walks retain their full Studio slots while stills keep the whole photograph and mat',()=>{
+  const catalog=exhibition();
+  const {model:{faces}}=gallery(false,catalog);
+  const prints=new Map(faces.filter(q=>q.hanging).map(q=>[q.hanging.id+1,q.hanging]));
+  const sizes=catalog.prints.map(p=>p.size);
+  const walks=new Set(catalog.walks.map(w=>w.print));
+  for(const {ids,w,h,scale,x,z,X,Z} of catalog.walls) {
+    const length=Math.hypot(X-x,Z-z);
+    let edge=0;
+    for(const slot of galleryFrames.arrange(ids,sizes,length,w*scale,h*scale)) {
+      const p=prints.get(slot.number), [sw,sh]=sizes[slot.number-1];
+      const centre=Math.hypot(p.x-x,p.z-z);
+      assert(Math.abs((p.width-42)/(p.height-42)-sw/sh)<1e-6,p.title);
+      assert(centre-p.width/2>=edge,p.title+' has clear wall before the frame');
+      edge=centre+(p.overhead?p.width/2:p.labelBox.x+p.labelBox.w/2);
+      assert(edge<=length,p.title+' fits the wall');
+      // The reference hang includes the retired print 57, which has no custom size.
+      if(walks.has(slot.number) || slot.number===57){
+        assert.equal(p.width,slot.width,p.title);
+        assert.equal(p.height,slot.height,p.title);
+        assert(Math.abs(centre-slot.centre)<.001,p.title);
+        assert.equal(p.y,111+p.height/2,p.title);
+      }else{
+        assert(p.width<slot.width && p.height<slot.height,p.title+' is smaller than its slot');
+        assert(p.y>=290 && p.y<=365,p.title+' centre height');
+      }
+    }
+  }
+  const edge=n=>Math.max(prints.get(n).width,prints.get(n).height)-42;
+  assert(edge(33)<edge(38),'resting cat and running dogs');
+  assert(edge(8)<edge(9),'switch and garage');
+  assert(edge(59)<edge(58) && edge(59)<edge(60),'bucket between larger coastal views');
+  assert(edge(51)<edge(48),'a glimpse of light and the wide valley');
+});
+
+test('each place and year baseline follows the lower edge of its own frame',()=>{
   const {model:{faces},document,uploadSigns,printCaption}=gallery();
   const frames=faces.filter(q=>q.hanging);
   const labels=faces.filter(q=>q.text?.label!=null);
@@ -624,7 +661,8 @@ test('every frame and the final place and year baseline share the Human Geometry
   uploadSigns({pixelStorei(){}},()=>{},{faces:labels});
   for (const frame of frames) {
     const p=frame.hanging;
-    assert(Math.abs(frame.c[1]+frame.d[1]/2-111)<.001,p.title);
+    const bottom=frame.c[1]+frame.d[1]/2;
+    assert(bottom>=111-.001,p.title);
     const caption=catalog.prints[p.id].caption;
     if(caption || p.id>=71) assert.equal(printCaption(p),caption??'',p.title);
     else assert.match(printCaption(p),/^.+ (?:19|20)\d{2}$/,p.title);
@@ -633,7 +671,7 @@ test('every frame and the final place and year baseline share the Human Geometry
     const label=labels.find(q=>q.text.label===p.id);
     const [x,y,,height]=label.letter;
     const baseline=baselines.get(x+','+y);
-    assert(Math.abs(label.c[1]+(baseline/height-.5)*label.d[1]-111)<.001,p.title);
+    assert(Math.abs(label.c[1]+(baseline/height-.5)*label.d[1]-bottom)<.001,p.title);
   }
 });
 
