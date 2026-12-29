@@ -1,0 +1,70 @@
+import assert from 'node:assert/strict';
+import { randomBytes } from 'node:crypto';
+import { createRequire } from 'node:module';
+import test from 'node:test';
+import { checkTransfer, compactAtlas } from './atlas.mjs';
+
+const sharp = createRequire(import.meta.url)('sharp');
+const width = 1008, row = 504;
+const first = {id:71, tile:[12,12,480,320]};
+const portrait = {id:72, tile:[516,12,320,480]};
+const landscape = {id:73, tile:[12,516,480,320]};
+const url = image => 'data:image/webp;base64,' + image.toString('base64');
+const script = image => JSON.stringify({atlas:url(image), finish:'unchanged'}, null, 2);
+const bytes = data => Buffer.from(data.split(',')[1], 'base64');
+
+// Give the initial WebP enough detail to reproduce the growth caused by
+// encoding previously compressed previews a second time in lossless mode.
+const pixels = Buffer.alloc(width*row*3, 34);
+for (let y=12; y<332; y++) for (let x=12; x<492; x++) {
+  const at = (y*width+x)*3;
+  pixels[at] = x*y;
+  pixels[at+1] = x+y;
+  pixels[at+2] = x^y;
+}
+const base = await sharp(pixels, {raw:{width,height:row,channels:3}}).webp({quality:75}).toBuffer();
+function append(sheet, {tile:[left,top,w,h]}, extra = 0) {
+  const image = sharp(sheet);
+  if (extra) image.extend({bottom:extra,background:'#222'});
+  const create = {width:w,height:h,channels:3,background:extra?'#379681':'#d98032'};
+  return image.composite([{input:{create},left,top}]).webp({lossless:true,effort:2}).toBuffer();
+}
+
+test('successive Studio imports preserve the previous print and extend the sheet pixel for pixel', async () => {
+  let sheet = base;
+  const prints = [first];
+  for (const [print,extra] of [[portrait,0],[landscape,row]]) {
+    prints.push(print);
+    sheet = await append(sheet, print, extra);
+    const catalog = {atlas:{width,height:row+extra},prints};
+    const source = script(sheet);
+    const compact = await compactAtlas(source, base, catalog);
+    assert(checkTransfer(compact) < checkTransfer(source));
+    const pack = JSON.parse(compact);
+    assert.equal(pack.finish, 'unchanged');
+    assert.ok(bytes(pack.atlas).equals(base));
+    assert.deepEqual(Object.keys(pack.atlasTiles), prints.slice(1).map(p=>String(p.id)));
+    const result = sharp(bytes(pack.atlas));
+    if (extra) result.extend({bottom:extra,background:'#222'});
+    result.composite(prints.slice(1).map(({id,tile:[left,top]}) =>
+      ({input:bytes(pack.atlasTiles[id]),left,top})));
+    const rgb = await result.removeAlpha().raw().toBuffer();
+    assert(rgb.equals(await sharp(sheet).raw().toBuffer()));
+  }
+});
+
+test('a stale editor, changed gutters or an invalid layout stop publication', async () => {
+  const catalog = {atlas:{width,height:row},prints:[first,portrait]};
+  await assert.rejects(compactAtlas(script(base), base, catalog), /Missing preview for print 72/);
+  const sheet = await append(base, portrait);
+  const gutter = await append(sheet, {tile:[0,0,1,1]});
+  await assert.rejects(compactAtlas(script(gutter), base, catalog), /outside the known tiles/);
+  await assert.rejects(compactAtlas(script(sheet), base, {...catalog,atlas:{width,height:row*2}}), /does not match/);
+  const compact = await compactAtlas(script(sheet), base, catalog);
+  await assert.rejects(compactAtlas(compact, base, catalog), /complete wall sheet/);
+});
+
+test('the startup budget is enforced on compressed bytes', () => {
+  assert(checkTransfer(Buffer.alloc(5_000_000)) < 10_000);
+  assert.throws(() => checkTransfer(randomBytes(4_100_000)), /limit 4000000/);
+});

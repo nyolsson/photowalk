@@ -49,6 +49,7 @@ jobs:
             exit 1
           fi
           npm ci --ignore-scripts --no-fund --no-audit
+          node --test atlas.test.mjs
           node build.mjs
 
       - name: Publish to the photowalk Worker

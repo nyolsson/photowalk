@@ -1,6 +1,11 @@
+// Studio reads the unversioned script and verifies its exact Git bytes.
+// The visitor's versioned URL selects the smaller, build-only file.
+export const materials = '/gallery/materials.js';
+export const visitorMaterials = '/gallery/wall-materials.js';
+
 // The Worker route list, request filter and robots.txt must cover the same packs.
 export const galleryPhotoPacks = [
-  '/gallery/materials.js', '/gallery/light-afterlight.js',
+  materials, visitorMaterials, '/gallery/light-afterlight.js',
   '/gallery/foyer-art.js', '/gallery/foyer-photos.js', '/gallery/filmstrip.js'
 ];
 

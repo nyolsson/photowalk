@@ -1,4 +1,4 @@
-import { galleryPhotoPacks, redirectPath } from './routes.mjs';
+import { galleryPhotoPacks, materials, visitorMaterials, redirectPath } from './routes.mjs';
 import { collect } from './counts.mjs';
 
 // All named agents are denied photographic assets. Search tools may read layout.
@@ -112,6 +112,12 @@ export default {
       return Response.redirect(url.href, 308);
     }
     if (pathname === '/counts') return collect(request, env, ctx);
+    // The Studio service binding always requests the bare path. Keep the
+    // edition and cache revision intact when selecting the visitor bundle.
+    if (pathname === materials && url.searchParams.has('v')) {
+      url.pathname = visitorMaterials;
+      return env.ASSETS.fetch(new Request(url.href, request));
+    }
     // The viewer requests a single file per print. Keep the burst limit off
     // the gallery, previews, film range requests and walks.
     if (request.method === 'GET' && pathname.startsWith('/gallery/prints/')) {

@@ -40,7 +40,7 @@ test('visitors, normal search, and link previews reach static assets', async () 
 test('search and social bots cannot fetch photos or films, but visitors can', async () => {
   const env = { ASSETS: { fetch: req => req } };
   const policy = await (await worker.fetch(request('/robots.txt', 'Googlebot'))).text();
-  for (const path of ['/gallery/materials.js', '/gallery/light-afterlight.js', '/gallery/foyer-photos.js',
+  for (const path of ['/gallery/materials.js', '/gallery/wall-materials.js', '/gallery/light-afterlight.js', '/gallery/foyer-photos.js',
     '/gallery/foyer-art.js', '/gallery/splash/01.avif', '/gallery/motion/01.mp4', '/3d/pantheon/assets/cars.webp',
     '/gallery/prints/01.js', '/3d/parapet/textures.js', '/3d/keyhole/assets/entry.js', '/3d/thumbs/a.webp']) {
     assert.ok(policy.split('\n').some(line => line.startsWith('Disallow: /') && line.length > 11 &&
@@ -50,6 +50,19 @@ test('search and social bots cannot fetch photos or films, but visitors can', as
     }
     const req = request(path, 'Mozilla/5.0');
     assert.equal(await worker.fetch(req, env), req);
+  }
+});
+
+test('gallery editions get compact materials while Studio keeps the original source', async () => {
+  const env = { ASSETS: { fetch: req => req } };
+  const bare = new Request('https://example.com/gallery/materials.js');
+  assert.equal(await worker.fetch(bare, env), bare);
+  for (const query of ['?v=1', '?v=edition-73&rev=6', '?rev=7&v=edition-74']) {
+    const req = request('/gallery/materials.js' + query, 'Mozilla/5.0');
+    req.headers.set('If-None-Match', '"previous"');
+    const asset = await worker.fetch(req, env);
+    assert.equal(asset.url, 'https://example.com/gallery/wall-materials.js' + query);
+    assert.equal(asset.headers.get('If-None-Match'), '"previous"');
   }
 });
 

@@ -9,7 +9,7 @@ import { walks } from './routes.mjs';
 import { publishPaths, writeSitemap } from './paths.mjs';
 import {packTerrain} from './terrain.mjs';
 import {prepareSplash} from './splash.mjs';
-import {packAtlas} from './atlas.mjs';
+import {checkMaterials, packAtlas} from './atlas.mjs';
 
 // Keep server modules separate from the public museum files.
 const root = process.cwd();
@@ -17,7 +17,7 @@ const bundle = getWorkerBundleDir(root);
 const mainModule = 'worker.mjs';
 const modules = [mainModule, 'requests.mjs', 'counts.mjs', 'routes.mjs'];
 await packTerrain(join(root, 'public'));
-await packAtlas(join(root, 'public'));
+const packed = await packAtlas(join(root, 'public'));
 await prepareSplash(join(root, 'public'));
 await publishPaths(join(root, 'public'));
 await writeSitemap(join(root, 'public'));
@@ -45,6 +45,7 @@ await writeWorkerConfig({
 // Check what will ship, after URL rewrites and the final asset copy.
 const { assets } = JSON.parse(await readFile(getWorkerConfigPath(root), 'utf8'));
 const { default: handler } = await import(pathToFileURL(join(bundle, 'requests.mjs')));
+await checkMaterials(getWorkerAssetsDir(root), handler, packed);
 const checked = await checkPhotoPolicy(getWorkerAssetsDir(root), assets.runWorkerFirst, handler);
 console.log('Checked photographic asset policy for', checked, 'files.');
 await writeRootConfig({ root, buildContext: { isPreview: false } });

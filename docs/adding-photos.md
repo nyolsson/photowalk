@@ -13,6 +13,8 @@
 
 Studio assigns the next ID, encodes its AVIF, appends the preview tile, updates atlas dimensions and placement, and writes the catalogue and browser files together. Expect a new `gallery/prints/NN.js`, updated `content/catalog.json`, `gallery/collection.js`, `gallery/materials.js`, `gallery/museum.js` and edition references in `index.html`. The first unused ID follows the last catalogue record, regardless of wall order. Keep the old preview rectangles and numbered files intact.
 
+The complete Studio sheet can be large. Each [release build](../.github/cloudflare/atlas.mjs) measures the separate gallery download after compression. It warns at 3.5 MB and stops before deployment above 4 MB or if a preview is missing. If the build stops, the previous museum stays live and GitHub may be one edition ahead. Resolve the failed check and deploy that edition before publishing another draft. Keep the original display exports and the complete Studio sheet.
+
 The [publication build](../.github/cloudflare/splash.mjs) generates missing welcome photos from eligible display exports. It preserves the crop and caps the long edge at 1,440 pixels. For a local copy, run `node .github/cloudflare/splash.mjs` from the site root with the Cloudflare build dependencies installed. It keeps existing files. If a display export is revised, refresh its `gallery/splash/NN.avif` too.
 
 Studio saves the short caption on the catalogue print record. Use the place and capture year, with a space between them. Prefer a recognizable location such as Big Sur, McWay Falls or Yosemite. Otherwise use the US state or the city abroad. Leave out missing information. Keep full dates and camera settings in `notes` in [editorial.js](../gallery/editorial.js).
