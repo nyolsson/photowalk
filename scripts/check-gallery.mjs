@@ -111,22 +111,32 @@ export function checkGallery(catalog, read) {
   assert.equal(get('guide').welcome,true,'Fresh visits show the welcome screen');
   assert.equal(get('mapLocation').textContent,'The Photographer’s Study','Arrival gallery');
   const studyArrival=run('foyer.back-radius');
+  const studyPose=run('[x,z,yaw,pitch]');
   for (const [w,h] of [[1280,720],[1024,768],[390,844],[844,390]]) {
     context.innerWidth=w;
     context.innerHeight=h;
     run('refitRoom()');
     assert(run('clear(x,z) && clearSegment({x:x-360,z},{x,z})'),'Obstructed entrance');
-    assert(run(`x===left && yaw===0 && pitch===0 && foyer.tables.every(t=>z>t.z+t.rz) &&
-      foyer.displays.every(d=>{
-        const turn=innerWidth<innerHeight;
-        if(turn) yaw=Math.atan2(d.x-x,z-d.z);
-        const scale=focalLength()/(turn?Math.hypot(d.x-x,z-d.z):z-d.z);
-        const X=innerWidth/2+(turn?0:(d.x-x)*scale);
+    // Sample the R5 and the open aisle at their offsets from the lens centre.
+    assert(run(`(() => {
+      const f=focalLength(), cx=innerWidth/2, cy=innerHeight/2;
+      const hall=rayAt(cx+.42*f,cy-.096*f);
+      return x===left && z===foyer.back-radius && foyer.tables.every(t=>z>t.z+t.rz) &&
+        pickGear(rayAt(cx-.14*f,cy+.035*f))===foyer.displays[0] &&
+        hall.dz<0 && Math.abs(hall.dx)<.02 && Math.abs(hall.dy)<.02;
+    })()`),'Opening sightline must frame the R5 on the left and the hall on the right at '+w+'×'+h);
+    assert(run(`(() => {
+      const start=yaw, tilt=pitch;
+      const reachable=foyer.displays.every(d=>{
+        yaw=Math.atan2(d.x-x,z-d.z);
+        pitch=0;
+        const scale=focalLength()/Math.hypot(d.x-x,z-d.z);
         const Y=innerHeight/2+(eye-d.top-d.height*d.scale/2)*scale;
-        const visible=X>0 && X<innerWidth && Y>0 && Y<innerHeight && pickGear(rayAt(X,Y))===d;
-        yaw=0;
-        return visible;
-      })`),'Opening sightline must reach all four instruments at '+w+'×'+h);
+        return Y>0 && Y<innerHeight && pickGear(rayAt(innerWidth/2,Y))===d;
+      });
+      yaw=start; pitch=tilt;
+      return reachable;
+    })()`),'All four instruments must be reachable by turning at '+w+'×'+h);
   }
   context.innerWidth=1280;
   context.innerHeight=720;
@@ -165,13 +175,17 @@ export function checkGallery(catalog, read) {
     const name=names[button.dataset.room];
     run('pitch=.4; galleryZoom=2');
     button.onclick({detail,clientX});
-    assert(run('pitch===0 && galleryZoom===1'),'Level, unzoomed map view in '+name);
+    run('map()');
+    assert.equal(get('mapLocation').textContent,name,'Map destination for '+name);
+    const pose=run('[x,z,yaw,pitch]');
+    if (Number(button.dataset.room)===3) assert.deepEqual(pose,studyPose,'Study map restores the opening view');
+    else assert.equal(run('pitch'),0,'Level map view in '+name);
+    assert.equal(run('galleryZoom'),1,'Unzoomed map view in '+name);
     // A rapid repeat must also restore the same position and heading after manual input.
-    const pose=run('[x,z,yaw]');
     run('x+=20; z-=10; yaw+=.3; pitch=-.25; galleryZoom=.8');
     button.onclick({detail:detail ? detail+1 : 0,clientX});
-    assert.deepEqual(run('[x,z,yaw]'),pose,'Repeat map arrival in '+name);
-    assert(run('pitch===0 && galleryZoom===1'),'Repeat map reset in '+name);
+    assert.deepEqual(run('[x,z,yaw,pitch]'),pose,'Repeat map arrival in '+name);
+    assert.equal(run('galleryZoom'),1,'Repeat map reset in '+name);
   }
   const floors=drawing.children.filter(node=>node.tag==='polygon');
   assert.equal(floors.length,names.length);
@@ -291,11 +305,12 @@ export function checkGallery(catalog, read) {
   context.innerWidth=1280;
   context.innerHeight=720;
   run('yaw+=.1;refitRoom()');
-  assert(run('yaw===.1 && z===foyer.back-radius'),'Resizing preserves a manual view');
-  run('yaw=0; galleryZoom=1.1; refitRoom()');
+  assert.equal(run('yaw'),studyPose[2]+.1,'Resizing preserves a manual view');
+  assert.equal(run('z'),studyArrival);
+  run('yaw=roomLanding.yaw; galleryZoom=1.1; refitRoom()');
   assert(run('galleryZoom===1.1 && z===foyer.back-radius'),'Resizing preserves a zoomed view');
   run('galleryZoom=1;refitRoom()');
-  assert.equal(run('z'),studyArrival,'Return to the wide Study view');
+  assert.deepEqual(run('[x,z,yaw,pitch]'),studyPose,'Return to the wide Study view');
   const ids = catalog.prints.map(p => p.id).filter(id => !catalog.offDisplay?.includes(id));
   const walls = run('walls');
   checkLinks(catalog,read,walls);

@@ -537,19 +537,21 @@ test('the 24 mm section shows 21 elements in 15 groups and one straight optical 
 
 test('the foyer landing picks each model and its tabletop placard, leaving the aisle clear',()=>{
   for (const [innerWidth,innerHeight] of [[1280,720],[1024,768],[390,844]]) {
-    const {foyer,x,z,eye,focalLength,rayAt,pickGear,look} = runInNewContext([
+    const {foyer,x,z,yaw,pitch,eye,focalLength,rayAt,pickGear,look} = runInNewContext([
       plan,section('const blockers =','function pickPhoto('),
       section('function mapRoom(', 'function roomStart('),
       section('function pickGear(', 'function inspectGear('),
       'let x,z,yaw,pitch,selectedPhoto; function stopInput(){} function schedule(){}',
-      'mapRoom(3); ({foyer,x,z,eye,focalLength,rayAt,pickGear,look:X=>{yaw=X;}})'
+      'mapRoom(3); ({foyer,x,z,yaw,pitch,eye,focalLength,rayAt,pickGear,look:X=>{yaw=X;}})'
     ].join('\n'),{innerWidth,innerHeight});
     function pick(X,Y,Z) {
-      // Portrait visitors turn to look at either side. Both displays fit in landscape.
-      const portrait=innerWidth<innerHeight;
-      if(portrait) look(Math.atan2(X-x,z-Z));
-      const f=focalLength()/(portrait?Math.hypot(X-x,z-Z):z-Z);
-      const u=innerWidth/2+(portrait?0:(X-x)*f), v=innerHeight/2+(eye-Y)*f;
+      // Pick the R5 and its sign from the opening view, then turn to the other table.
+      const angle=X<x?yaw:Math.atan2(X-x,z-Z);
+      look(angle);
+      const forward=(X-x)*Math.sin(angle)+(z-Z)*Math.cos(angle);
+      const across=(X-x)*Math.cos(angle)-(z-Z)*Math.sin(angle);
+      const f=focalLength()/(forward*Math.cos(pitch)+(Y-eye)*Math.sin(pitch));
+      const u=innerWidth/2+across*f, v=innerHeight/2+(forward*Math.sin(pitch)-(Y-eye)*Math.cos(pitch))*f;
       assert(u>=0 && u<innerWidth && v>=0 && v<innerHeight,'Off-screen target at '+innerWidth);
       return pickGear(rayAt(u,v));
     }

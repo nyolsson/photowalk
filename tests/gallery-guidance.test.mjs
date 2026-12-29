@@ -134,6 +134,18 @@ test('help follows the active input and joystick',()=>{
   const nodes={}, context={window:{},guide:{classList:{contains:()=>false}},joystickEnabled:true,
     controlsToggle:{hidden:true},stopInput(){},
     $:id=>nodes[id]??={setAttribute(name,value){this[name]=value;}}, describeTouch(){}};
+  const steps = ['Open a photo','Walk','Look around'];
+  const moveOpen = (step, index)=>{
+    assert.equal(step,nodes.guideOpenStep);
+    const [open]=steps.splice(steps.indexOf('Open a photo'),1);
+    steps.splice(index,0,open);
+  };
+  nodes.guideBasics = {prepend:step=>moveOpen(step,0)};
+  nodes.guideLookStep = {after:step=>moveOpen(step,2)};
+  const checkTouch = ()=>{
+    assert.deepEqual(steps,['Walk','Look around','Open a photo']);
+    assert.equal(nodes.guideOpenTip.textContent,'Tap a photo to get closer. Tap again for full screen.');
+  };
   const describe=runInNewContext([
     section('function describeControls(', '// Request fullscreen'),
     section("$('stickSetting').onclick =", '// Reuse the early welcome'),
@@ -153,19 +165,21 @@ test('help follows the active input and joystick',()=>{
   assert.deepEqual(cue(),['guideJoystick']);
   assert.match(nodes.guideWalkTip.textContent,/left.*joystick.*double-tap/);
   assert.doesNotMatch(nodes.view['aria-label'],/WASD/);
-  assert.match(nodes.guideOpenTip.textContent,/right side/);
+  checkTouch();
   nodes.stickSetting.onclick();
   assert.equal(context.joystickEnabled,false);
   assert.equal(nodes.stickSetting['aria-pressed'],'false');
   assert.equal(nodes.lookGesture.textContent,'Drag anywhere');
   assert.deepEqual(cue(),['guideFloor']);
-  assert.doesNotMatch(nodes.guideOpenTip.textContent,/right side/);
+  checkTouch();
   assert.match(nodes.guideLookTip.textContent,/anywhere/);
   assert.match(nodes.guideWalkTip.textContent,/Double-tap/);
   assert.doesNotMatch(nodes.guideWalkTip.textContent,/joystick|WASD/);
   assert.doesNotMatch(nodes.view['aria-label'],/joystick|WASD/);
   describe(false);
   assert(!context.controlsToggle.hidden,'A hybrid device keeps the restore button after keyboard help');
+  assert.deepEqual(steps,['Open a photo','Walk','Look around']);
+  assert.equal(nodes.guideOpenTip.textContent,'Click a photo to get closer. Click again to open it.');
   assert.deepEqual(cue(),['guideWalkKeys']);
   assert.match(nodes.guideWalkTip.textContent,/WASD/);
 });

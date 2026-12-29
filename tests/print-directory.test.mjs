@@ -15,17 +15,22 @@ function directory(hash = '#index', host) {
     addEventListener() {}, replaceChildren() {}, setAttribute() {}, removeAttribute() {},
     querySelectorAll: () => [], querySelector: key => key === '.extra' ? {} : null
   };
+  const museum = {...node, dataset: {}, getAttribute: () => null,
+    href: read('gallery/index.html').match(/class="museum" href="([^"]+)"/)[1]};
+  const listeners = {};
   const window = { addEventListener() {}, walkPaths: publicPaths, frameElement: {museumDirectory: host} };
   const context = createContext({
-    window, location: {hash, protocol: 'https:'}, history: {replaceState() {}},
-    document: {...node, body: {}, querySelector: () => node}, matchMedia: () => ({matches: false}),
+    window, innerWidth: 1280, innerHeight: 720, location: {hash, protocol: 'https:'}, history: {replaceState() {}},
+    document: {...node, body: {}, querySelector: key => key === '.museum' ? museum : node,
+      addEventListener(type, listener) { listeners[type] = listener; }},
+    matchMedia: () => ({matches: false}),
     IntersectionObserver: class { disconnect() {} observe() {} unobserve() {} }, clearTimeout() {}, scrollTo() {}
   });
   for (const path of ['gallery/collection.js', '3d/registry.js', '3d/partners.js',
     'gallery/editorial.js', 'gallery/films.js', 'gallery/directory-data.js', 'gallery/directory.js']) {
     runInContext(read(path), context, {filename: path});
   }
-  return {window, html: node.innerHTML, run: code => runInContext(code, context)};
+  return {window, museum, listeners, html: node.innerHTML, run: code => runInContext(code, context)};
 }
 
 test('the Index sequences each displayed print once and keeps its films', () => {
@@ -73,6 +78,62 @@ test('walk markers and public addresses match the registry, and only reciprocal 
     assert.equal(P[print].walk, id);
     assert.ok(roomLink(print).includes('href="../3d/' + (publicPaths[id] || id) + '/"'));
     assert.equal(P[print].partner, catalog.walks.find(w => w.id === partner)?.print);
+  }
+});
+
+test('Museum goes directly to the highlighted print in the active collection', () => {
+  const arrivals = [];
+  const {run, museum, listeners} = directory('#index', {resume: (...args) => arrivals.push(args)});
+  const first = run('selected[0]');
+  assert.equal(museum.href, '../index.html#print=' + first);
+  run('preview = () => {}; mast.getBoundingClientRect = () => ({bottom: 70}); mast.offsetHeight = 70');
+  const section = {dataset: {set: '1'}, querySelector: () => ({setAttribute() {}})};
+  const id = run('groups[1][1][1]');
+  const row = {dataset: {act: 'choose', id}, closest: key => key === '.set' ? section : row,
+    getAttribute: () => null, setAttribute() {}};
+  listeners.click({target: row});
+  assert.equal(run('location.hash'), '#index');
+  assert.equal(museum.href, '../index.html#print=' + id);
+  listeners.click({target: {closest: () => museum}, preventDefault() {}});
+  assert.deepEqual(arrivals, [[id, false]]);
+  const scrollToSet = run(`i => {
+    document.elementFromPoint = () => ({closest: () => ({dataset: {set: i}})})
+    followCollection()
+  }`);
+  scrollToSet(0);
+  assert.equal(museum.href, '../index.html#print=' + first);
+  scrollToSet(1);
+  assert.equal(museum.href, '../index.html#print=' + id);
+});
+
+test('Museum follows each slide and keeps its highlight on return to either list', () => {
+  for (const embedded of [false, true]) {
+    const arrivals = [];
+    const host = embedded ? {resume: (...args) => arrivals.push(args)} : undefined;
+    const {run, museum, listeners} = directory('#index', host);
+    // Exercise the real slide and click handlers without decoding images or starting a timer.
+    run(`
+      const part = {...pages, children: [], classList: {toggle() {}}, style: {setProperty() {}}, focus() {},
+        querySelector() {return this}, scrollIntoView() {}, getBoundingClientRect: () => ({top: 10, bottom: 300})}
+      pages.querySelector = () => part
+      paint = play = () => {}
+    `);
+    for (const walksOnly of [false, true]) {
+      run(`fromWalks = ${walksOnly}; setMode('cinema'); showFrame(sequence()[0])`);
+      const ids = Array.from(run('sequence()'));
+      const step = run('step');
+      for (const [i, id] of ids.entries()) {
+        if (i) step(1, i % 2 === 1);
+        assert.equal(museum.href, '../index.html#print=' + id);
+        let prevented = false;
+        listeners.click({target: {closest: () => museum}, preventDefault() { prevented = true; }});
+        assert.equal(prevented, embedded);
+        if (embedded) assert.deepEqual(arrivals.pop(), [id, false]);
+      }
+      run('directory')(walksOnly, true);
+      assert.equal(museum.href, '../index.html#print=' + ids.at(-1));
+      assert.equal(museum.dataset.wall, String(ids.at(-1)));
+    }
   }
 });
 

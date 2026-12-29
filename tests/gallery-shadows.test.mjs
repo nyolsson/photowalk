@@ -44,7 +44,7 @@ function gallery(addPanels = false, catalog = JSON.parse(read(catalogPath))) {
     section('function mapRoom(', 'function roomStart('),
     'let selectedPhoto; function stopInput(){} function schedule(){}',
     'let innerWidth,innerHeight;',
-    'function landing(room,w=1280,h=720){innerWidth=w;innerHeight=h;mapRoom(room,false);return {x,z,f:focalLength()};}',
+    'function landing(room,w=1280,h=720){innerWidth=w;innerHeight=h;mapRoom(room,false);return {x,z,yaw,pitch,f:focalLength()};}',
     'function muralView(w,h){innerWidth=w;innerHeight=h;return {eye,z:foyer.front+radius,f:normalLens()};}',
     section('function architecture()', 'function createProgram('),
     section('const atlasWidth = 2048, atlasHeight','function sculptureGeometry('),
@@ -235,7 +235,7 @@ test('the Study tables are centred around a straight aisle with walking space on
   assert.equal(r5.x,camera.x);
   assert.equal(r5.z,camera.z);
   assert.deepEqual(Array.from(foyer.displays,d=>d.table===camera),[true,false,false,false]);
-  // The wide view includes the displays. In portrait the door fills the view.
+  // Facing straight down the aisle, a wide view still fits both tables.
   for (const [width,height] of [[1280,720],[1024,768],[390,844]]) {
     const eye = landing(3,width,height);
     assert.equal(eye.f,muralView(width,height).f,'Study uses the normal walking lens');
@@ -418,15 +418,22 @@ test('foyer studies use their own album, fit their walls and cast separate shado
     assert((p.c[0]-left)*side-p.r[0]/2>foyer.fold.outer,'frame '+p.param+' clears the folded doorway');
     assert(p.c[2]>foyer.front && p.c[2]<foyer.fold.lip,'frame '+p.param+' is on the entrance wall');
   }
-  // In portrait turn towards each group of frames from the same landing.
+  // The eight prints above the R5 fit at arrival. Turn to see the opposite group.
   for (const [width,height] of [[1280,720],[1024,768],[390,844]]) {
     const camera=landing(3,width,height), {eye}=muralView(width,height);
     for (const p of prints) {
       const distance=camera.z-p.c[2], centre=(p.c[0]-camera.x)/distance;
       const half=p.r[0]/(2*distance), bottom=(p.c[1]+p.d[1]/2-eye)/distance;
-      const turn=width<height ? Math.atan2(Math.sign(centre)*(left+foyer.fold.outer)/2,distance) : 0;
-      for(const edge of [centre-half,centre+half])
-        assert(Math.abs(Math.tan(Math.atan(edge)-turn))*camera.f<width/2,'frame '+p.param+' fits at '+width);
+      const turn=p.param<=8 ? camera.yaw : Math.atan2((left+foyer.fold.outer)/2,distance);
+      for(const edge of [centre-half,centre+half]) {
+        const forward=Math.cos(turn)+edge*Math.sin(turn), side=edge*Math.cos(turn)-Math.sin(turn);
+        for(const y of [bottom,bottom-p.d[1]/distance]) {
+          const depth=forward*Math.cos(camera.pitch)+y*Math.sin(camera.pitch);
+          const up=y*Math.cos(camera.pitch)-forward*Math.sin(camera.pitch);
+          assert(Math.abs(side)*camera.f<width/2*depth && Math.abs(up)*camera.f<height/2*depth,
+            'frame '+p.param+' fits at '+width);
+        }
+      }
       for (const d of foyer.displays) {
         const near=camera.z-d.z;
         if (Math.abs(centre-(d.x-camera.x)/near)>half+d.rx/near) continue;

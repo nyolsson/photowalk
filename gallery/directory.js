@@ -4,6 +4,9 @@
 // A visit already in progress can lend the page its camera and walk controls.
 const host=window.frameElement?.museumDirectory
 const museumLink=document.querySelector('.museum')
+const mast=document.querySelector('.mast')
+const museumEntry=museumLink.href
+const wallURL=n=>`../index.html#print=${n}`
 if(host){
  museumLink.querySelector('.extra').textContent='Return to '
  museumLink.setAttribute('aria-label','Return to museum')
@@ -178,6 +181,19 @@ function clear(){
  pages.replaceChildren()
 }
 function focus(el){el?.focus({preventScroll:true})}
+function setMuseumLink(n){
+ // Use the same landing as Print notes, in a new page or the open museum.
+ if(+museumLink.dataset.wall===n)return
+ museumLink.href=n?wallURL(n):museumEntry
+ if(n)museumLink.dataset.wall=String(n)
+ else delete museumLink.dataset.wall
+}
+function followCollection(){
+ // Each collection has its own highlight. Follow the one centred below the header.
+ if(mode!=='index')return
+ const section=document.elementFromPoint(innerWidth/2,(innerHeight+mast.offsetHeight)/2)?.closest('.set')
+ if(section)setMuseumLink(selected[section.dataset.set])
+}
 function setMode(next){
  document.body.className=mode=next
  home.innerHTML=mode==='cinema'?svg('back',19)+'Index':'Index'
@@ -197,6 +213,7 @@ function directory(asWalks=false,restore=false){
  if(mode===existing){scrollTo({top:0,behavior:'instant'});return}
  clear()
  setMode(existing)
+ setMuseumLink(asWalks?walking:restore&&wasCinema?current:selected[0])
  const heading=asWalks?'Photo walks':'Photograph Index'
  document.title=heading+' · Nathan Olsson'
  pages.innerHTML=`<h1 class="reader">${heading}</h1>`+(asWalks?[[heading,walks]]:groups).map(([name,ids],i)=>{
@@ -260,6 +277,7 @@ function choose(el,openSelected=true){
  const section=el.closest('.set'),i=+section.dataset.set,n=+el.dataset.id
  if(mode==='walks')walking=n
  else selected[i]=n
+ setMuseumLink(n)
  if(el.getAttribute('aria-pressed')==='true'){
   if(openSelected){entering=true;location.hash='print-'+n}
   return
@@ -269,9 +287,9 @@ function choose(el,openSelected=true){
  preview(section,n)
  announce(P[n].title+' selected. '+(P[n].walk?'Explore in 3D or view the print.':'View the print for a larger image.'))
  const pic=section.querySelector('.picture')
- const mast=document.querySelector('.mast').getBoundingClientRect().bottom
- if(mobile.matches&&pic.getBoundingClientRect().bottom<mast+Math.min(145,pic.offsetHeight*.7)){
-  const y=Math.max(0,scrollY+el.getBoundingClientRect().top-mast-section.querySelector('figure').offsetHeight-6)
+ const head=mast.getBoundingClientRect().bottom
+ if(mobile.matches&&pic.getBoundingClientRect().bottom<head+Math.min(145,pic.offsetHeight*.7)){
+  const y=Math.max(0,scrollY+el.getBoundingClientRect().top-head-section.querySelector('figure').offsetHeight-6)
   scrollTo({top:y,behavior:reduced.matches?'instant':'smooth'})
  }
 }
@@ -280,6 +298,7 @@ function goSection(i){
  dialog('contents').close()
  const el=dialog('set-'+i)
  if(!el)return
+ setMuseumLink(selected[i])
  el.scrollIntoView({block:'start',behavior:viaContents||reduced.matches?'instant':'smooth'})
  focus(el.querySelector('h2'))
  const box=el.querySelector('.picture')
@@ -367,6 +386,7 @@ function showFrame(n,auto=false,initial=false){
  const p=P[n],seq=sequence(),i=seq.indexOf(n)
  if(i<0)return
  current=n
+ setMuseumLink(n)
  if(fromWalks)walking=n
  selected[groupOf(n)]=n
  document.title=p.title+' · Nathan Olsson'
@@ -411,7 +431,7 @@ function details(){
  el.innerHTML=`<header><span>Print ${pad(current)}</span>${closeButton}</header><h2 id="detailsTitle">${title(current)}</h2>
  <p>${[note.place||p.place,note.date||p.year].filter(Boolean).join(' · ')}</p>
  ${text?'<p>'+text+'</p>':''}${note.capture?'<p>'+note.capture+'</p>':''}
- <a class="hanging" data-wall="${current}" href="../index.html#print=${current}"><span>Visit this print in the museum →</span>${p.room||''}${p.wall!==p.room?' &nbsp;/&nbsp; '+p.wall:''}</a>
+ <a class="hanging" data-wall="${current}" href="${wallURL(current)}"><span>Visit this print in the museum →</span>${p.room||''}${p.wall!==p.room?' &nbsp;/&nbsp; '+p.wall:''}</a>
  ${p.walk?roomLink(current,'Explore in 3D','view'):''}`
  el.showModal()
 }
@@ -526,7 +546,8 @@ pages.addEventListener('pointerup',e=>{
 pages.addEventListener('click',e=>{if(Date.now()-lastSwipe<350&&e.target.closest('.backdrop')){e.preventDefault();e.stopPropagation()}},true)
 document.addEventListener('visibilitychange',()=>{if(document.hidden)play(false)})
 window.addEventListener('hashchange',route)
-window.addEventListener('resize',()=>{if(mode==='cinema')centerThumb(false)})
+window.addEventListener('scroll',followCollection,{passive:true})
+window.addEventListener('resize',()=>{if(mode==='cinema')centerThumb(false);else followCollection()})
 history.scrollRestoration='manual'
 const state=()=>mode==='cinema'?{area:6,read:slideTimer?0:current}:{area:5}
 const hit=target=>+target.dataset.indexPrint*10+(mode==='cinema'?1:2)

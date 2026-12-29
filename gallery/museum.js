@@ -985,10 +985,8 @@ function refitRoom() {
 }
 function frameRoom(room,east,farRight) {
   x = east && room !== 3 ? right : left;
-  // Look down the open aisle, with both tables in the wide view.
   z = room === 3 ? foyer.back - radius
                  : room * (run + thick) + run - 540;
-  // Each map destination sets its own heading and keeps the horizon level.
   yaw = pitch = 0;
   if (room === 0) {
     // The centre of the plan and #quiet share the same straight-on view.
@@ -1021,6 +1019,11 @@ function frameRoom(room,east,farRight) {
     } else {
       x=1880; z=9520; yaw=2.105;
     }
+  }
+  if (room === 3) {
+    // Look across the R5 toward the eight prints, with the hall on the right.
+    yaw = -.396;
+    pitch = -.096;
   }
   if (room===5) {
     // Frame Spanish Steps alone in portrait and with the Colosseum in landscape.
@@ -4818,8 +4821,12 @@ function describeControls(touch) {
   $('photoGesture').textContent = action + ' a photo to approach. ' + again + ' to open it. ' + action + ' a rippling photo to enter 3D.';
   $('guideKeys').hidden = touch;
   $('guideTouchTips').hidden = !touch;
-  $('guideOpenTip').textContent = action + ' a photo to get closer. ' +
-    (touch && joystickEnabled ? 'Then tap its right side' : action + ' again') + ' to open it.';
+  // Keep the reading order in sync when a visitor switches input methods.
+  if (touch) $('guideLookStep').after($('guideOpenStep'));
+  else $('guideBasics').prepend($('guideOpenStep'));
+  $('guideOpenTip').textContent = touch
+    ? 'Tap a photo to get closer. Tap again for full screen.'
+    : 'Click a photo to get closer. Click again to open it.';
   $('guideLookTip').textContent = touch
     ? joystickEnabled ? 'Drag on the right to turn.' : 'Drag anywhere to turn.'
     : 'Click and drag to turn.';
@@ -5538,7 +5545,7 @@ if (arrival || printView || roomView || darkroomView || romeView) {
   }
   view.focus({ preventScroll: true });
 } else {
-  // Use the same responsive view of the gear as the Study map button and #foyer.
+  // Share the Study opening view with its map button and #foyer.
   frameRoom(3);
   showGuide(true);
 }
