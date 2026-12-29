@@ -4,14 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 
-<title>An Interactive Photography Portfolio by Nathan Olsson</title>
+<title>Nathan Olsson · Step inside my photos</title>
 <meta name="description" content="Explore Nathan Olsson’s photography in a virtual museum. Browse the print index, watch a slideshow or step through a frame to walk inside the photograph.">
 <link rel="canonical" href="https://nathanolsson.com/">
 <link rel="icon" type="image/png" sizes="32x32" href="gallery/no-icon.png?v=8">
 <link rel="icon" type="image/png" sizes="512x512" href="gallery/no-512.png?v=8">
 <link rel="icon" type="image/svg+xml" sizes="any" href="gallery/no-icon.svg?v=8">
 <link rel="apple-touch-icon" sizes="180x180" href="gallery/no-touch.png?v=7">
-<link rel="stylesheet" href="gallery/museum.css?v=80">
+<link rel="stylesheet" href="gallery/museum.css?v=85">
 <link rel="stylesheet" href="portals/portals.css?v=25">
 <link rel="stylesheet" href="portals/navigation.css?v=4">
 <link rel="stylesheet" href="gallery/type.css?v=6">
@@ -19,8 +19,8 @@
 </head>
 <body>
 <main id="museum">
-<h1 id="museumTitle">Nathan Olsson’s Interactive Photography Portfolio</h1>
-<canvas id="view" tabindex="-1" aria-label="An Interactive Photography Portfolio"></canvas>
+<h1 id="museumTitle">Nathan Olsson · Step inside my photos</h1>
+<canvas id="view" tabindex="-1" aria-label="Nathan Olsson’s photography museum"></canvas>
 <div id="cursorLabel" aria-hidden="true" hidden></div>
 <button id="wallFilm" class="pill" type="button" hidden>Play film</button>
 <button id="landingCaption" type="button" hidden>
@@ -167,7 +167,6 @@
         <figcaption><strong><span id="plateName"></span></strong> <span><span id="plateRoom"></span></span></figcaption>
       </figure>
       <div class="guidePage">
-        <div id="byline">by Nathan Olsson</div>
         <div class="guideHead">
           <div id="guideLocation">
             <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
@@ -179,11 +178,13 @@
             <svg width="18" height="16" viewBox="0 0 20 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M19 8H2l7-7M2 8l7 7"/></svg>
             Back to guide
           </button>
-          <h2 id="guideTitle" tabindex="-1" autofocus>An Interactive Photography Portfolio</h2>
+          <h2 id="guideTitle" tabindex="-1" autofocus>Nathan Olsson</h2>
           <button id="closeGuide" aria-label="Close guide">
             <svg width="19" height="19" viewBox="0 0 20 20" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M4 4l12 12M4 16L16 4"/></svg>
           </button>
         </div>
+        <div id="byline">Step inside my photos</div>
+        <p id="museumIntro">I’ve hung my photos in an interactive 3D&nbsp;museum. Walk through my portfolio one room at a time.</p>
         <button id="guideDestination">
           <span id="guideImage"></span>
           <span class="destinationCaption">
@@ -281,13 +282,6 @@
           </div>
         </div>
         <div id="touchGuide" hidden></div>
-        <div id="landscapeTip">
-          <svg width="26" height="22" viewBox="0 0 26 22" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <rect x="3" y="9" width="20" height="12" rx="2.5"/>
-            <path d="M20 14v2M6 6a9 9 0 0 1 15 0m-5-1 5 1 1-5"/>
-          </svg>
-          Best in landscape
-        </div>
         <div id="controlDetails">
           <div id="touchFloor" hidden>Double-tap the floor to glide there. These controls also work inside photos.</div>
           <div class="lesson">
@@ -412,6 +406,6 @@
   <video data-print="67" src="gallery/motion/67-headlights-under-stars.mp4" data-auto="1" data-viewer="1" data-delay="800"></video>
 </template>
 <script src="gallery/living-prints.js?v=1f128e45-d937-4e25-a5ad-73f15a60f412"></script>
-<script src="gallery/museum.js?type=5&amp;v=1f128e45-d937-4e25-a5ad-73f15a60f412&amp;rev=173"></script>
+<script src="gallery/museum.js?type=5&amp;v=1f128e45-d937-4e25-a5ad-73f15a60f412&amp;rev=176"></script>
 </body>
 </html>

@@ -4743,7 +4743,7 @@ function describeControls(touch) {
   $('guideWalkTip').textContent = !touch ? 'Double-click the floor or use the WASD keys.'
     : joystickEnabled ? 'Drag on the left to use the joystick, or double-tap the floor.'
     : 'Double-tap a spot on the floor.';
-  $('view').setAttribute('aria-label', 'An Interactive Photography Portfolio. ' +
+  $('view').setAttribute('aria-label', 'Nathan Olsson’s photography museum. ' +
     $('guideWalkTip').textContent + ' ' + $('guideLookTip').textContent);
   $('guideStickTip').textContent = joystickEnabled
     ? 'Touch the left side, then slide the joystick. Lift to stop.'
@@ -5002,6 +5002,7 @@ function stepEntrance(now) {
   }
 }
 $('showControls').onclick = () => {
+  $('guideTitle').textContent = 'Controls';
   guide.classList.remove('cover');
   describeControls(!$('touchGuide').hidden);
   $('closeGuide').setAttribute('aria-label', 'Back to welcome');
@@ -5011,6 +5012,7 @@ $('showControls').onclick = () => {
 $('closeGuide').onclick = () => {
   if (guide.classList.contains('welcome') && !guide.classList.contains('cover')) {
     guide.classList.add('cover');
+    $('guideTitle').textContent = welcomeTitle;
     $('moreGuide').open = false;
     describeControls(!$('touchGuide').hidden);
     guide.scrollTop = 0;
@@ -5058,6 +5060,7 @@ function prepareGuidePhoto() {
   guidePhoto = photos[window.museumSplash.photo()];
   const { id, title } = guidePhoto;
   const image = $('guidePrint'), [width, height] = displaySizes[id];
+  guide.style.setProperty('--plate-ratio',width/height);
   guide.classList.toggle('widePrint', width > height);
   $('plateName').textContent = title;
   $('plateRoom').textContent = printCaption(guidePhoto);
@@ -5476,7 +5479,7 @@ if (!linked) {
   guide.classList.add('welcome', 'cover');
   $('guideTitle').textContent = 'The gallery couldn’t load';
   $('guideAction').textContent = 'Retry gallery';
-  $('showControls').hidden = true;
+  $('welcomeFoot').hidden = true;
   $('guideIndex').removeAttribute('aria-haspopup');
   $('guideIndexAction').textContent = 'Photo index';
   $('guideIndex').onclick = () => location.assign(location.protocol === 'file:' ? 'gallery/index.html' : 'gallery/');

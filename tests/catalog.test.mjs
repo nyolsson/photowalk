@@ -99,7 +99,7 @@ test('the welcome photo gets one 1440px request, with the same print and caption
     const context = {
       window:{museumCollection:config}, ...config, photos, location:{hash}, sheet,
       Math:Object.assign(Object.create(Math), {random:()=>{choices++;return draw}}),
-      $, guide:{classList:{toggle(){}}}, printCaption:p=>'Place '+p.id,
+      $, guide:{style:{setProperty(key,value){this[key]=value;}},classList:{toggle(){}}}, printCaption:p=>'Place '+p.id,
       document:{getElementById:$,createElement:()=>({getContext:()=>({drawImage(){}}),toDataURL:()=>'preview'})}
     };
     runInNewContext(read('gallery/splash.js'), context);
@@ -110,6 +110,8 @@ test('the welcome photo gets one 1440px request, with the same print and caption
     assert.equal(nodes.guidePrint.src,'gallery/splash/'+String(expected+1).padStart(2,'0')+'.avif');
     assert.equal(Math.max(nodes.guidePrint.width,nodes.guidePrint.height),1440);
     assert.equal(nodes.guidePrint.alt,photos[expected].title);
+    const [width,height]=config.displaySizes[expected];
+    assert.equal(context.guide.style['--plate-ratio'],width/height);
     assert.equal(nodes.plateName.textContent,photos[expected].title);
     assert.equal(nodes.plateRoom.textContent,'Place '+expected);
     assert.equal(load,undefined,'A working splash never waits on the wall sheet');
