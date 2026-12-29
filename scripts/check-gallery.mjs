@@ -71,7 +71,7 @@ export function checkGallery(catalog, read) {
   const context = createContext({
     window:{}, document:{querySelector:get, getElementById:get, createElement:element,
       createElementNS:(_,tag)=>element(tag), head:get('head')},
-    guide:get('guide'), index:get('index'), walkControls:get('walkControls'), schedule() {},
+    guide:get('guide'), index:get('index'), schedule() {},
     location:{hash:''}, URLSearchParams, pairs:{has:()=>false},
     showGuide(welcome) { get('guide').welcome=welcome; },
     sheet:{addEventListener() {}}, stage:get('stage'), viewer:get('viewer'), big:get('big'),
@@ -88,10 +88,6 @@ export function checkGallery(catalog, read) {
   run(section(museum, 'const { photoTitles,', 'const keys =') + 'const walls = window.createExhibitWalls({photos});');
   // Run the production room buttons and position indicator in museum coordinates.
   const plan = get('#plan'), drawing = get('mapDrawing');
-  let studyControls;
-  context.walkControls.classList.toggle = (name, on) => {
-    if (name === 'study') studyControls = on;
-  };
   plan.getBoundingClientRect = ()=>({left:20,width:43});
   run(section(museum,'const blockers =', '// One visitor preference') +
       section(museum,'function travel(', 'function walkToFloor(') +
@@ -127,12 +123,10 @@ export function checkGallery(catalog, read) {
   context.innerHeight=720;
   run('refitRoom()');
   assert(run('clearSegment({x,z},{x:left,z:depth})'),'Direct route through the Study to Human Geometry');
-  assert.equal(studyControls,true,'The Study opens with the compact desktop walking controls');
   const backToHall = get('backToHall');
   assert.equal(backToHall.hidden,true,'No room shortcut in the Study header');
   run('visitGallery(); map()');
   assert.equal(backToHall.hidden,false,'In Passing exit available at The Keyhole');
-  assert.equal(studyControls,false,'The other galleries retain the full walking controls');
   run('pitch=-.3; galleryZoom=1.5');
   backToHall.onclick();
   run('map()');

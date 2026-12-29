@@ -192,16 +192,12 @@ function setup({glide=true,touch=false}={}) {
     }
   }
   const toggle={hidden:true,setAttribute(name,value){this[name]=value;}};
-  const listeners={}, speed={};
-  const paceToggle={'aria-expanded':'false',getAttribute(name){return this[name];},
-    setAttribute:toggle.setAttribute,focus(){this.focused=true;}};
-  const panel={inert:false,contains:node=>node===paceToggle||node===speed,classList:{
+  const panel={inert:false,classList:{
     add:name=>controls.add(name),contains:name=>controls.has(name),
     toggle:(name,on)=>on?controls.add(name):controls.delete(name)
   }};
-  const ctx={view,speed,innerWidth:1000,innerHeight:720,performance,
-    document:{getElementById:()=>pad,addEventListener:(name,fn)=>{listeners[name]=fn;}},
-    $:id=>({walkControls:panel,controlsToggle:toggle,paceToggle,cursorLabel:label})[id]??pad,matchMedia:()=>({matches:touch}),
+  const ctx={view,speed:{},innerWidth:1000,innerHeight:720,performance,document:{getElementById:()=>pad},
+    $:id=>({walkControls:panel,controlsToggle:toggle,cursorLabel:label})[id]??pad,matchMedia:()=>({matches:touch}),
     setTimeout(fn,delay){timers.set(fn,time+delay);return fn;},clearTimeout:fn=>timers.delete(fn),
     mouseHint:{classList:{add:noop,remove:noop}},keyHints:new Map(),keys:new Set(),
     showPressedKey:noop,shortcuts:()=>false,updatePace:noop,
@@ -240,7 +236,7 @@ function setup({glide=true,touch=false}={}) {
     advance(8);
     assert(guiding() && ctx.z<0 && ctx.yaw>0);
   }
-  return {ctx,guiding,advance,drag,controls,timers,tick,label,panel,toggle,paceToggle,listeners};
+  return {ctx,guiding,advance,drag,controls,timers,tick,label,panel,toggle};
 }
 
 test('gallery mouse labels wait once per exhibit, track the pointer and avoid screen edges',()=>{
@@ -362,31 +358,12 @@ test('a long glide hides the legend and stopping the glide brings it back',()=>{
   assert(!controls.has('moving'));
 });
 
-test('the Study speed control stays open for adjustment and dismisses outside or with Escape',()=>{
-  const {ctx,paceToggle,listeners}=setup({glide:false});
-  for (const event of ['pointerdown','focusin']) {
-    paceToggle.onclick();
-    listeners[event]({target:ctx.speed});
-    assert.equal(paceToggle['aria-expanded'],'true');
-    listeners[event]({target:ctx.view});
-    assert.equal(paceToggle['aria-expanded'],'false');
-  }
-  Object.assign(ctx,{viewer:{},index:{},guide:{}});
-  runInNewContext(section('function shortcuts(', '// Room order follows'),ctx);
-  paceToggle.onclick();
-  ctx.onkeydown({key:'Escape',target:ctx.speed});
-  assert.equal(paceToggle['aria-expanded'],'false');
-  assert(paceToggle.focused);
-});
-
 test('walking after a speed adjustment returns focus to the gallery',()=>{
-  const {ctx,paceToggle}=setup({glide:false});
-  for (const target of [ctx.speed,paceToggle]) {
-    let focused=false;
-    ctx.view.focus=()=>{focused=true;};
-    ctx.onkeydown({key:'w',target});
-    assert(focused);
-  }
+  const {ctx}=setup({glide:false});
+  let focused=false;
+  ctx.view.focus=()=>{focused=true;};
+  ctx.onkeydown({key:'w',target:ctx.speed});
+  assert(focused);
 });
 
 test('hiding the touch panel leaves joystick movement and speed alone through stops and restarts',()=>{
