@@ -2741,6 +2741,11 @@ vec3 engraving(vec3 col,bool camera,float tooth){
 
 // The reeded uprights and their spill share a dimmer. The doorway stays lit.
 const float uprightLight=.5;
+// Enrich the chamber's amber and violet light without raising its luma.
+vec3 keyholeLight(vec3 color){
+ float luma=dot(color,vec3(.2126,.7152,.0722));
+ return mix(vec3(luma),color,1.18);
+}
 vec3 sunsetGlass(float y){
  vec3 light=mix(vec3(.94,.48,.26),vec3(1.,.82,.59),smoothstep(.02,.31,y));
  return mix(light,vec3(.60,.42,.62),smoothstep(.32,1.,y));
@@ -2969,11 +2974,11 @@ void main(){
  if(type==41){
    float gap=keyholeGap(false);
    float grain=texture(plaster,P.xz/420.).r-.5;
-   vec3 paint=C*(.86+.58*grain)+vec3(.19,.125,.078)*exp(-gap/164.);
+   vec3 paint=C*(.86+.58*grain)+keyholeLight(vec3(.19,.125,.078))*exp(-gap/164.);
    outputColor=vec4(paint*contact(gap),1.);return;
  }
  if(type==43){
-   vec3 light=uprightLight*sunsetGlass(P.y/${interactive.ceiling}.);
+   vec3 light=uprightLight*keyholeLight(sunsetGlass(P.y/${interactive.ceiling}.));
    float rib=(P.z-${interactive.z0}.)*.46;
    float glass=(.065*sin(rib)+.048*cos(2.*rib))*(1.-smoothstep(.6,3.,fwidth(rib)));
    float edgeFade=smoothstep(0.,.075,edge(min(UV,1.-UV)));
@@ -3197,7 +3202,7 @@ void main(){
    float glow=front ? .17*lip : .42*lip;
    vec3 wash=vec3((front?.76:.55)+.14*smoothstep(0.,235.,P.y))+vec3(1.,.92,.81)*(1.21*spot+glow);
    vec3 bounce=vec3(1.,.55,.32)*(uprightLight*.46*rake+.085*rim+.035*base+.10*glow);
-   col=(C*wash+bounce)*shadow*(.99+.75*grit+.42*fine);
+   col=keyholeLight(C*wash+bounce)*shadow*(.99+.75*grit+.42*fine);
    if(afterDark)col*=.82;
   }
   if(abs(normal.y)<.01)col=readingLight(col);
@@ -3242,9 +3247,9 @@ void main(){
    vec3 ref=stoneReflection(vec2(vein)*.011,2.54+vein*2.-.62*fresnel,theta);
    vec3 tint=afterDark?vec3(.20,.21,.23):vec3(.54,.46,.37);
    float poolLight=.072*a;
-   col=mix(tint*brightness+poolLight*vec3(.98,.75,.48),ref,(.125+.22*fresnel)*(1.-.76*seam));
+   col=mix(tint*brightness+poolLight*keyholeLight(vec3(.98,.75,.48)),ref,(.125+.22*fresnel)*(1.-.76*seam));
    vec2 toLight=keyholeEdges()-vec2(0.,${interactive.upright.inset}.);
-   col+=uprightLight*vec3(.17,.079,.045)*poolAt(toLight/vec2(960.,325.))*(1.+vein-.24*seam);
+   col+=uprightLight*keyholeLight(vec3(.17,.079,.045))*poolAt(toLight/vec2(960.,325.))*(1.+vein-.24*seam);
    col*=mix(1.,contact(2.*edgeDist),.75);
   }else col=floorFinish(light,theta);
  }else if(type==13){
