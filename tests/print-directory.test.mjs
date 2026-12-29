@@ -41,6 +41,11 @@ test('the Index sequences each displayed print once and keeps its films', () => 
 
 test('walk markers and public addresses match the registry, and only reciprocal walks get a route', () => {
   const {html, run} = directory('#walks');
+  assert.match(html, /<h1 class="reader">Photo walks<\/h1>/);
+  assert.equal(run('document.title'), 'Photo walks · Nathan Olsson');
+  assert.match(read('3d/index.html'), /<h1>Photo walks<\/h1>/);
+  assert.match(read('gallery/index.html'), /href="#walks">Photo walks<\/a>/);
+  assert.match(run("fromWalks=true; setMode('cinema'); home.innerHTML"), /Photo walks$/);
   assert.deepEqual(sorted(run('walks')), sorted(catalog.walks.map(w => w.print)));
   assert.equal(html.match(/class="mark"/g).length, catalog.walks.length);
   const routes = catalog.walks.filter(w => w.partner);

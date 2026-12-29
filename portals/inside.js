@@ -132,6 +132,43 @@ window.MuseumVisit = (() => {
     if (!signal?.aborted) WalkMaps.showPrint(src);
   }
 
+  // Once per tab, on the still or the embedded walk's first camera pose.
+  // A hidden museum preload must never spend the hint or start its timer.
+  function offerOrientation() {
+    const portrait = matchMedia('(orientation: portrait)');
+    const dock = document.getElementById('dock');
+    if (!portrait.matches || !dock?.hasAttribute('data-orientation')) return;
+    const key = 'photoWalks.orientationSeen';
+    try {
+      if (sessionStorage.getItem(key)) return;
+      sessionStorage.setItem(key, '1');
+    } catch { /* File URLs and private browsing can disable storage. */ }
+
+    const tip = document.createElement('div');
+    tip.id = 'orientationTip';
+    tip.innerHTML = `<span role="status">Turn sideways for a wider view.</span>
+      <button type="button" aria-label="Dismiss orientation tip">×</button>`;
+    dock.prepend(tip);
+    const controller = new AbortController();
+    const options = {capture:true, passive:true, signal:controller.signal};
+    const timer = setTimeout(dismiss, 6000);
+    function dismiss() {
+      clearTimeout(timer);
+      controller.abort();
+      tip.remove();
+    }
+    // Leave the controls anchored and the original input free to continue.
+    window.addEventListener('pointerdown', e => {
+      if (!dock.contains(e.target)) dismiss();
+    }, options);
+    window.addEventListener('keydown', e => {
+      if (!e.altKey && !e.ctrlKey && !e.metaKey &&
+          /^(Key[WASDQEOHGR]|Arrow(Up|Down|Left|Right)|Page(Up|Down)|Enter|Escape)$/.test(e.code)) dismiss();
+    }, options);
+    for (const name of ['click','wheel','pagehide']) window.addEventListener(name, dismiss, options);
+    portrait.addEventListener('change', dismiss, options);
+  }
+
   function directEntry(start) {
     showControls();
     const button = document.getElementById('enter');
@@ -140,6 +177,7 @@ window.MuseumVisit = (() => {
     document.body.classList.remove('opening');
 
     showPrint();
+    offerOrientation();
 
     function keyboard(event) {
       if (event.key !== 'Enter' || event.repeat || event.altKey || event.metaKey || event.ctrlKey ||
@@ -207,7 +245,10 @@ window.MuseumVisit = (() => {
       document.documentElement.classList.toggle('motion-off', !motion);
       activate();
       if (!loading) begin();
-      if (await loading !== false) send('live');
+      if (await loading !== false) {
+        send('live');
+        offerOrientation();
+      }
     });
     send('ready');
   }

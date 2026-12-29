@@ -694,27 +694,10 @@ const originalPose=()=>({x:0,d:0,yaw:0,pitch:0,zoom:1})
 let state=originalPose(),walking=false,go=null
 let vel=[0,0],hintTimer,clean=false,frame=0,dtAvg=0,prevDraw=0,walkStart=0,clock=0,quality=1,dirty=1,mp=0
 let vw=innerWidth,vh=innerHeight,density=1
-const tip=$('orientation')
-let portrait=false,dismissed=false,tipTimer,hideTimer
-function hideTip(){
- clearTimeout(tipTimer);tip.classList.add('closing')
- hideTimer=setTimeout(()=>{tip.hidden=true},360)
-}
-function checkOrientation(){
- const next=vh>vw
- if(!ready||body.classList.contains('arriving')||next===portrait)return
- portrait=next
- clearTimeout(tipTimer);clearTimeout(hideTimer)
- if(!portrait||dismissed){tip.hidden=true;return}
- tip.classList.remove('closing');tip.hidden=false
- tipTimer=setTimeout(hideTip,8500)
-}
-$('dismiss').onclick=()=>{dismissed=true;hideTip()}
 
 // Fade in at the photograph's camera position. Only visitor input moves the lens.
 function finishEntrance(){
  body.classList.remove('arriving')
- checkOrientation()
 }
 $('dock').addEventListener('animationend',e=>{
  if(e.target===$('dock')&&e.animationName==='arrive')finishEntrance()
@@ -732,7 +715,6 @@ function cameraSetup(){
 }
 function size(){
  vw=innerWidth;vh=innerHeight
- checkOrientation()
  let maxpix=coarse?2120000:4160000
  density=min(devicePixelRatio,coarse?1.85:2,sqrt(maxpix/(vw*vh)))*quality
  renderer?.setSize(Math.round(vw*density),Math.round(vh*density),false)
@@ -955,7 +937,6 @@ async function load(){
  if(pending)enter(pending===true)
  else draw()
  body.classList.add('loaded');body.classList.remove('opening')
- checkOrientation()
  frame=requestAnimationFrame(animate)
  WalkMaps.detail(tex,()=>{dirty=3},{sources,print:atlas.maps.print.src})
  }catch(e){

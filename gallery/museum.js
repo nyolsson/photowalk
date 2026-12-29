@@ -5123,7 +5123,7 @@ function buildList() {
     button.onclick = () => approachWalk(featured);
   }
   const mainWalks = mainSequence.filter(p => p !== featured && walls.has(p.id));
-  $('allWalks').textContent = 'All ' + window.exhibits.length + ' walks →';
+  $('walkCount').textContent = 'View all ' + window.exhibits.length + ' →';
   for (const p of mainWalks) {
     const tile = document.createElement('button');
     tile.setAttribute('aria-label', 'Approach ' + p.title + ', ' + printCaption(p));

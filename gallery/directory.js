@@ -227,8 +227,8 @@ function setMode(next){
  document.body.className=mode=next
  home.innerHTML=mode==='cinema'?svg('back',19)+'Index':'Index'
  home.href=mode==='cinema'&&fromWalks?'#walks':'#index'
- home.setAttribute('aria-label',mode==='cinema'?(fromWalks?'Back to photo walks':'Back to index'):'Index')
- if(mode==='cinema'&&fromWalks)home.innerHTML=svg('back',19)+'Walks'
+ home.setAttribute('aria-label',mode==='cinema'?(fromWalks?'Back to Photo walks':'Back to index'):'Index')
+ if(mode==='cinema'&&fromWalks)home.innerHTML=svg('back',19)+'Photo walks'
  walksTab.hidden=mode==='cinema'&&fromWalks
  home.removeAttribute('aria-current')
  walksTab.removeAttribute('aria-current')
@@ -242,8 +242,9 @@ function directory(asWalks=false,restore=false){
  if(mode===existing){scrollTo({top:0,behavior:'instant'});return}
  clear()
  setMode(existing)
- document.title=(asWalks?'Photo Walks':'Photograph Index')+' · Nathan Olsson'
- pages.innerHTML=`<h1 class="reader">${asWalks?'Photo Walks':'Photograph Index'}</h1>`+(asWalks?[['Photo Walks',walks]]:groups).map(([name,ids],i)=>{
+ const heading=asWalks?'Photo walks':'Photograph Index'
+ document.title=heading+' · Nathan Olsson'
+ pages.innerHTML=`<h1 class="reader">${heading}</h1>`+(asWalks?[[heading,walks]]:groups).map(([name,ids],i)=>{
   const n=asWalks?walking:selected[i]
   const list=ids.map((k,j)=>{
    const join=P[k].partner&&ids[j+1]===P[k].partner

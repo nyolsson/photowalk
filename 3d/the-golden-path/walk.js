@@ -15,23 +15,6 @@ const originalPose=()=>({x:0,d:0,yaw:0,pitch:0,zoom:1})
 let departure=0,state=originalPose(),walking=false,go=null
 let vel=[0,0],dtAvg=0,prevDraw=0,walkStart=0,clock=0,quality=1,dirty=1,mp=0
 let vw=innerWidth,vh=innerHeight,density=1
-const tip=$('orientation')
-let portrait,dismissed=false,tipTimer,hideTimer
-function hideTip(){
- clearTimeout(tipTimer);tip.classList.add('closing')
- hideTimer=setTimeout(()=>{tip.hidden=true},360)
-}
-function checkOrientation(){
- const next=vh>vw
- if(!player.ready||!walking||next===portrait)return
- portrait=next
- clearTimeout(tipTimer);clearTimeout(hideTimer)
- if((!coarse&&!portrait)||dismissed){tip.hidden=true;return}
- if(coarse)tip.querySelector('span').textContent=portrait?'Double-tap the path to walk. Rotate for a wider view.':'Double-tap the path to walk.'
- tip.classList.remove('closing');tip.hidden=false
- tipTimer=setTimeout(hideTip,8500)
-}
-$('dismiss').onclick=()=>{dismissed=true;hideTip()}
 
 function lens(){
  return {scale:vh/FH*mix(.306,.472,sm(.55,1.7,vw/vh)),center:774}
@@ -51,7 +34,6 @@ function cameraSetup(){
 }
 function size(){
  vw=innerWidth;vh=innerHeight
- checkOrientation()
  let maxpix=coarse?2120000:4160000
  density=min(devicePixelRatio,coarse?1.85:2,sqrt(maxpix/(vw*vh)))*quality
  player.renderer?.setSize(Math.round(vw*density),Math.round(vh*density),false)
@@ -75,7 +57,6 @@ function home(){
  player.want=false;walking=false;clearMotion();player.toggleClean(false);state=originalPose();departure=0
  body.classList.remove('walk','opening')
  player.moment('print')
- if(!tip.hidden)hideTip()
  $('dist').textContent='Camera position'
  if(player.ready)draw()
 }
@@ -202,7 +183,7 @@ function target(x,y){
 }
 
 player.mount({
-  id:'the-golden-path', scene,camera,tex,size,draw,animate,checkOrientation,enter,home,
+  id:'the-golden-path', scene,camera,tex,size,draw,animate,enter,home,
   interrupt,target,clearMotion,
   get state(){return state},
   get walking(){return walking},

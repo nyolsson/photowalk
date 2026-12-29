@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Step Inside the Photo · Nathan Olsson</title>
+<title>Photo walks · Nathan Olsson</title>
 <meta name="description" content="Choose a photograph by Nathan Olsson and explore it on foot, from the rocks of Pfeiffer Beach to the streets of Orvieto and the piazzas of Rome.">
 <link rel="canonical" href="https://nathanolsson.com/3d/">
 <link rel="icon" type="image/png" sizes="32x32" href="../gallery/no-icon.png?v=8">
@@ -12,15 +12,23 @@
 <link rel="apple-touch-icon" sizes="180x180" href="../gallery/no-touch.png?v=7">
 <style>
 *{box-sizing:border-box}
-body{margin:auto;max-width:1440px;padding:clamp(18px,4vw,68px);background:#2b2d30;color:#cbd0d4;font:14px/1.4 system-ui,sans-serif}
+body{margin:auto;max-width:1440px;padding:clamp(18px,4vw,68px);background:#2b2d30;color:#cbd0d4;font:var(--type-action)/1.4 var(--museum-type)}
 header,figcaption{display:flex;align-items:center;justify-content:space-between;gap:12px}
 header{border-bottom:1px solid #fff2;padding-bottom:21px}
-header span{font-weight:600;text-transform:uppercase;letter-spacing:.17em;font-size:11px}
+header>span{font-weight:600;letter-spacing:.035em;font-size:var(--type-action)}
 a{color:inherit;text-decoration:none}
-header a,figcaption span{color:#b5c1cb}
-h1{font:normal clamp(36px,5vw,74px)/1.06 var(--museum-type, system-ui, sans-serif);letter-spacing:-.045em;margin:clamp(30px,5vw,70px) 0 15px}
-p{color:#a7adb3;margin:0 0 clamp(26px,3vw,52px)}
-main{display:grid;gap:clamp(18px,2.5vw,35px);grid-template-columns:repeat(3,minmax(0,1fr))}
+header a,figcaption span,time{color:#b5c1cb}
+h1{font:normal clamp(36px,5vw,74px)/1.06 var(--museum-type, system-ui, sans-serif);letter-spacing:-.045em;margin:clamp(24px,3.5vw,50px) 0 clamp(16px,2vw,30px)}
+main{display:grid;gap:clamp(18px,2.5vw,35px);grid-template-columns:repeat(6,minmax(0,1fr))}
+main a{grid-column:span 2}
+main a.paired{grid-column:span 3;container-type:inline-size}
+#rome{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 16px;margin-bottom:18px}
+#rome[hidden]{display:none}
+h2{margin:0;font-size:var(--type-title);letter-spacing:.03em;font-weight:500;color:#d6b991}
+#rome p{margin:0;font-size:var(--type-reading);line-height:var(--reading-leading);color:#bdc4cb;text-wrap:pretty}
+time{font-size:var(--type-action);letter-spacing:.025em;white-space:nowrap}
+.paired figcaption{justify-content:flex-start}
+.paired figcaption span{margin-left:auto}
 figure{margin:0}
 img{display:block;width:100%;aspect-ratio:3/2;object-fit:cover;border-radius:4px;transition:filter .2s}
 figcaption{font:normal clamp(20px,1.85vw,30px)/1.25 var(--museum-type, system-ui, sans-serif);padding:13px 0 7px;letter-spacing:-.02em}
@@ -28,17 +36,27 @@ a:hover img{filter:brightness(1.14)}
 a:hover,a:focus-visible{color:#a9bfd2}
 a:focus-visible{outline:2px solid #a9bfd2;outline-offset:4px}
 a:active{color:#bfd1df}
-@media(max-width:960px){main{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:960px){main{grid-template-columns:repeat(2,minmax(0,1fr))}main a,main a.paired{grid-column:auto}}
 @media(max-width:580px){main{grid-template-columns:1fr}}
+@media(max-width:365px){header a span{display:none}}
+@container (max-width:320px){
+ .paired figcaption{display:grid;grid-template-columns:1fr auto;gap:4px 8px}
+ .paired figcaption span{grid-area:1/2}
+ time{grid-row:2}
+}
 </style>
-<link rel="stylesheet" href="../gallery/type.css?v=5">
+<link rel="stylesheet" href="../gallery/type.css?v=6">
 </head>
 <body>
-<header><span>Nathan Olsson</span><a href="../">Visit the museum ↗</a></header>
-<h1>Step Inside the Photo</h1>
-<p>Choose a photograph to explore it on foot.</p>
+<header><span>Nathan Olsson</span><a href="../"><span>Visit the </span>museum ↗</a></header>
+<h1>Photo walks</h1>
+<div id="rome" hidden>
+  <h2>Rome at dawn</h2>
+  <p>Walk either way between two views of the Colosseum, taken five and a half minutes apart.</p>
+</div>
 <main></main>
 <script src="registry.js?v=15"></script>
+<script src="partners.js?v=1"></script>
 <script>
 const disk=location.protocol==='file:'
 if(disk)document.querySelector('header a').href='../index.html'
@@ -53,7 +71,14 @@ function warm(id,slug){
  link.href=slug+'/assets/entry.js?v='+revision
  document.head.append(link)
 }
-for(const {id,photo} of window.exhibits){
+// Feature the two exposures together only while both ends of the route exist.
+const arches=window.exhibits.find(w=>w.print===2)
+const blue=window.exhibits.find(w=>w.print===41)
+const rome=arches&&blue&&arches.partner===blue.id&&blue.partner===arches.id
+  ? new Map([[arches,'5:55 AM'],[blue,'6:01 AM']]) : new Map()
+document.querySelector('#rome').hidden=!rome.size
+for(const entry of [...rome.keys(),...window.exhibits.filter(w=>!rome.has(w))]){
+ const {id,photo}=entry
  const a=document.createElement('a')
  const slug=window.walkPaths?.[id]||id
  a.href=slug+'/'+(disk?'index.html':'')
@@ -62,7 +87,16 @@ for(const {id,photo} of window.exhibits){
  image.src='thumbs/'+id+'.webp';image.alt=''
  const arrow=document.createElement('span')
  arrow.textContent='↗';arrow.setAttribute('aria-hidden','true')
- caption.append(photo,arrow);figure.append(image,caption);a.append(figure)
+ caption.append(photo)
+ if(rome.has(entry)){
+  a.className='paired'
+  const time=document.createElement('time')
+  time.textContent=rome.get(entry)
+  time.dateTime=entry===arches?'05:55:30':'06:01:00'
+  caption.append(time)
+ }
+ a.setAttribute('aria-label',rome.has(entry)?photo+' · '+rome.get(entry):photo)
+ caption.append(arrow);figure.append(image,caption);a.append(figure)
  document.querySelector('main').append(a)
 }
 </script>

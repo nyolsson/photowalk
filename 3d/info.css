@@ -11,6 +11,28 @@
 }
 #info :is(summary,a):focus-visible{outline:2px solid var(--walk-focus);outline-offset:2px}
 #aboutTitle{color:#e2e0db;text-wrap:balance}
+/* The hint shares the dock. The buttons stay put when it disappears. */
+#orientationTip {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  padding-left:var(--inset);
+  border-bottom:1px solid #ffffff2e;
+  color:var(--walk-accent);
+  font:var(--type-meta)/1.3 var(--museum-type);
+}
+#orientationTip button {width:44px;height:44px;font-size:22px}
+body:has(#orientationTip) #title {margin-bottom:45px}
+@media (orientation:portrait) and (pointer:fine), (orientation:portrait) and (pointer:none) {
+  :root:has(#dock[data-orientation]) { --bar:48px }
+  #dock[data-orientation] {
+    transform:none;
+    min-width:0;
+    max-width:calc(100% - var(--left) - 8px);
+    --inset:14px;
+  }
+  #dock[data-orientation]:has(#glide) { width:364px }
+}
 #info .photoMeta{font-size:13px;line-height:1.55;color:var(--walk-muted)}
 #info .photoPlace{font-size:14px;font-weight:500;color:#9dbed6}
 #info .photoDate{color:#afb4bd}

@@ -6,6 +6,23 @@
   /* gallery/museum.js reads both values when it draws the sign atlas. */
   --museum-type: -apple-system, BlinkMacSystemFont, system-ui, "Helvetica Neue", Arial, sans-serif;
   --museum-caps: small-caps;
+
+  /* Visitor interface. Keep the controls at their actual rendered size.
+     Wall lettering and display headings have their own optical sizes. */
+  --type-meta: .875rem;
+  --type-caption: .9375rem;
+  --type-action: 1rem;
+  --type-reading: 1.0625rem;
+  --type-title: 1.125rem;
+  --reading-leading: 1.5;
+}
+@media (max-width: 760px), (max-height: 540px) {
+  :root {
+    --type-caption: var(--type-meta);
+    --type-action: .9375rem;
+    --type-reading: 1rem;
+    --type-title: 1.0625rem;
+  }
 }
 
 /* Keep the same small caps in the museum, walks and controls even where

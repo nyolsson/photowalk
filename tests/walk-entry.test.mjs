@@ -359,3 +359,54 @@ test('a second Back to an unmarked museum opens the wall without changing other 
     }
   }
 });
+
+test('portrait advice belongs to the first visible frame, once per tab across direct and embedded walks', async () => {
+  const source = readFileSync(new URL('../portals/inside.js',import.meta.url),'utf8');
+  const storage = new Map();
+  const sessionStorage = { getItem:key=>storage.get(key), setItem:(key,value)=>storage.set(key,value) };
+  function open({embedded=false,portrait=true}={}) {
+    const events = new Map(), tips = [], messages = [];
+    const listen = (name,fn,options) => {
+      if (!events.has(name)) events.set(name,new Set());
+      const handlers = events.get(name);
+      handlers.add(fn);
+      options?.signal?.addEventListener('abort',()=>handlers.delete(fn));
+    };
+    const window = { addEventListener:listen, removeEventListener:(name,fn)=>events.get(name)?.delete(fn) };
+    const parent = embedded ? {postMessage:m=>messages.push(m.museumVisit)} : window;
+    const location = new URL('https://museum.invalid/3d/bend/'+(embedded?'#museum':''));
+    const dock = { hasAttribute:key=>key==='data-orientation', prepend:tip=>tips.push(tip), contains:()=>false };
+    const node = {replaceChildren(){},cloneNode:()=>({childNodes:[]}),classList:{toggle(){},remove(){}}};
+    const document = {
+      currentScript:{dataset:{}},body:{...node,append(){}},documentElement:node,
+      getElementById:id=>id==='dock'?dock:node,
+      createElement:()=>({remove(){tips.pop()}})
+    };
+    const media = {matches:portrait,addEventListener:listen};
+    runInNewContext(source,{window,parent,document,location,sessionStorage,AbortController,
+      matchMedia:q=>q.includes('portrait')?media:{matches:false},
+      setTimeout:fn=>listen('timeout',fn),clearTimeout:()=>events.delete('timeout')});
+    window.MuseumVisit.connect(()=>true);
+    return {tips,messages,fire:(type,e={})=>{for (const fn of events.get(type)??[]) fn(e)},
+      visit:action=>[...events.get('message')][0]({source:parent,origin:location.origin,data:{museumVisit:action}})};
+  }
+  assert.equal(open({portrait:false}).tips.length,0);
+  const embedded = open({embedded:true});
+  await embedded.visit('prepare');
+  assert.equal(storage.size,0);
+  assert.equal(embedded.tips.length,0);
+  await embedded.visit('start');
+  assert.deepEqual(embedded.messages,['ready','live']);
+  assert.equal(embedded.tips.length,1);
+  embedded.fire('pointerdown');
+  assert.equal(embedded.tips.length,0);
+  assert.equal(open().tips.length,0);
+  for (const [event,detail] of [['keydown',{code:'KeyW'}],['wheel'],['change'],['click'],['timeout']]) {
+    storage.clear();
+    const direct = open();
+    assert.equal(direct.tips.length,1);
+    direct.fire(event,detail);
+    assert.equal(direct.tips.length,0,event);
+    assert.equal(open().tips.length,0,event+' cannot rearm the advice');
+  }
+});

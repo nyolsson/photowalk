@@ -6,8 +6,8 @@
   const mobile=matchMedia('(pointer:coarse)').matches, keys=new Set(), info=$('info');
   const {min,max,sin,cos,hypot,exp,atan2}=Math, clamp=(x,a,b)=>min(b,max(a,x));
   const mix=(a,b,t)=>a+(b-a)*t;
-  let coast,renderer,ready=false,active=false,clean=false,dismissed=false;
-  let state,glide=null,goal=null,raf,last=0,seconds=0,dirty=1,quality=1,slow=0,fast=0,tipTimer,hintTimer;
+  let coast,renderer,ready=false,active=false,clean=false;
+  let state,glide=null,goal=null,raf,last=0,seconds=0,dirty=1,quality=1,slow=0,fast=0,hintTimer;
   let sink=0,tripod=false;
   // Fit the complete 31 mm photograph, including in a tall panel. The
   // registered screenshot crop is an optional camera, never the entry.
@@ -36,9 +36,6 @@
     resolution();
     camera.aspect=w/h;
     if(framed&&state)state.zoom=frameZoom(camera.aspect);
-    clearTimeout(tipTimer);
-    $('orientation').hidden=dismissed||w>h||!active;
-    if(!$('orientation').hidden)tipTimer=setTimeout(()=>$('orientation').hidden=true,6500);
   }
   function frame(){
     const {x,d,yaw,pitch,zoom,lift}=state;
@@ -102,7 +99,6 @@
     cancel();clear();controls(false);active=false;
     if(info.open)info.close();
     body.classList.remove('walk','opening');
-    $('orientation').hidden=true;
     printWindow=fullFrame;
     if(coast)state=origin();
   }
@@ -197,7 +193,7 @@
     sink=coast.tracks.update(seconds,dt,state.d-coast.shore(state.x),MuseumVisit.motionEnabled);
     // Undo a temporary resolution drop after the GPU catches up. Count
     // rendered frames only, with separate thresholds to avoid oscillation.
-    // A new pixel budget never moves the lens or restarts the rotate tip.
+    // A new pixel budget never moves the lens.
     if(MuseumVisit.motionEnabled||dirty>0){
       slow=dt>.036?slow+1:max(0,slow-1);
       fast=dt<.022?fast+1:max(0,fast-4);
@@ -225,7 +221,6 @@
   $('fs').onclick=full;$('glide').onclick=tour;$('home').onclick=home;
   $('enter').onclick=()=>enter();$('clean').onclick=()=>controls();
   $('help').onclick=$('close').onclick=help;$('cover').onclick=()=>controls();
-  $('dismiss').onclick=()=>{$('orientation').hidden=dismissed=true};
   info.onclick=e=>{if(e.target===info){
     const r=info.getBoundingClientRect();
     if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)info.close();
@@ -317,7 +312,7 @@
     if(e.persisted||signal.aborted)return;
     ready=active=false;
     lifetime.abort();
-    clearTimeout(tipTimer);clearTimeout(hintTimer);
+    clearTimeout(hintTimer);
     cancelAnimationFrame(raf);coast?.dispose();
     Object.values(tex).forEach(map=>map.dispose());renderer?.dispose();
   });

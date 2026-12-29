@@ -1530,12 +1530,13 @@ dialog::backdrop {
 #featuredWalk strong { display:block; margin-top:4px; font:normal clamp(20px,4vw,30px)/1.1 Arial, sans-serif; }
 #featuredWalk span+span { color:var(--ui-accent); margin-left:auto; white-space:nowrap; font-size:clamp(12px,2.4vw,14px); }
 #featuredWalk:hover strong { color:var(--ui-accent); }
-#indexWalks {
+#allWalks {
+  color:inherit; text-decoration:none;
   display:flex; align-items:center; justify-content:space-between; width:100%;
   min-height:48px; gap:10px; text-align:left;
 }
 #roomName { margin:0; text-align:left; font:600 clamp(16px,4.6vw,22px)/1.25 Arial; letter-spacing:.055em; text-transform:uppercase; }
-#allWalks { font-size:14px; line-height:44px; color:var(--ui-accent); white-space:nowrap; text-decoration:none; }
+#walkCount { font:400 var(--type-action)/44px var(--museum-type); letter-spacing:normal; color:var(--ui-accent); white-space:nowrap; }
 #allWalks:hover,#allWalks:focus-visible { text-decoration:underline; }
 #walkStrip { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:16px 12px; }
 #walkStrip button { display:grid; grid-template-columns:minmax(0,1fr); align-content:start; gap:8px; font-size:13px; line-height:1.32; text-align:left; }
@@ -1551,9 +1552,6 @@ dialog::backdrop {
 @media(max-width:400px) {
   header .row { gap:6px; }
   header .pill { padding:0 10px; font-size:13px; gap:6px; }
-}
-@media(max-width:350px) {
-  #allWalks { font-size:12px; }
 }
 
 

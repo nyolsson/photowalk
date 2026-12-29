@@ -16,22 +16,6 @@ const originalPose=()=>({x:0,d:0,yaw:0,pitch:0,zoom:1})
 let departure=0,state=originalPose(),walking=false,entrance=null,go=null
 let vel=[0,0],dtAvg=0,prevDraw=0,walkStart=0,clock=0,quality=1,dirty=1,mp=0
 let vw=innerWidth,vh=innerHeight,density=1
-const tip=$('orientation')
-let portrait=false,dismissed=false,tipTimer,hideTimer
-function hideTip(){
- clearTimeout(tipTimer);tip.classList.add('closing')
- hideTimer=setTimeout(()=>{tip.hidden=true},360)
-}
-function checkOrientation(){
- const next=vh>vw
- if(!player.ready||entrance||next===portrait)return
- portrait=next
- clearTimeout(tipTimer);clearTimeout(hideTimer)
- if(!portrait||dismissed){tip.hidden=true;return}
- tip.classList.remove('closing');tip.hidden=false
- tipTimer=setTimeout(hideTip,8500)
-}
-$('dismiss').onclick=()=>{dismissed=true;hideTip()}
 
 // Keep the museum timing while crossing eight metres of the piazza. The dolly offsets only the rendered camera,
 // leaving the visitor's movement and look controls live during the reveal.
@@ -39,7 +23,6 @@ function finishEntrance(){
  entrance=null
  body.classList.remove('arriving')
  dirty=3
- checkOrientation()
 }
 function stepEntrance(now){
  if(!entrance)return
@@ -72,7 +55,6 @@ function cameraSetup(remaining=0){
 }
 function size(){
  vw=innerWidth;vh=innerHeight
- checkOrientation()
  let maxpix=coarse?2120000:4160000
  density=min(devicePixelRatio,coarse?1.85:2,sqrt(maxpix/(vw*vh)))*quality
  player.renderer?.setSize(Math.round(vw*density),Math.round(vh*density),false)
@@ -239,7 +221,7 @@ function target(x,y){
 }
 
 player.mount({
-  id:'spanish-steps', scene,camera,tex,size,draw,animate,checkOrientation,enter,home,
+  id:'spanish-steps', scene,camera,tex,size,draw,animate,enter,home,
   interrupt,target,clearMotion,
   get state(){return state},
   get walking(){return walking},

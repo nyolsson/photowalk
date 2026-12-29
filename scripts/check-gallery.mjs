@@ -46,10 +46,17 @@ function checkLinks(catalog, read, walls) {
     const visit = run('window.createMuseumVisit({})','portals/visit.js');
     assert.equal(main.children.length,catalog.walks.length,'3d/index.html — walk count');
     if (protocol==='https:') run("document.querySelector('main').children.forEach(link=>link.onfocus())",'3d/index.html');
-    for (const [i,{id,print}] of catalog.walks.entries()) {
+    const first = catalog.walks.find(w=>w.print===2), second = catalog.walks.find(w=>w.print===41);
+    const pair = first && second && first.partner===second.id && second.partner===first.id ? [first,second] : [];
+    const order = [...pair,...catalog.walks.filter(w=>!pair.includes(w))];
+    for (const [i,{id,print}] of order.entries()) {
       const link = main.children[i], [image,caption] = link.firstElementChild.children;
       const destination = id + '/' + (protocol==='file:'?'index.html':'');
       assert.equal(link.href,destination,'Walk directory link for '+id);
+      if (i<pair.length) {
+        assert.equal(link.className,'paired');
+        assert.equal(caption.children[1].textContent,i===0?'5:55 AM':'6:01 AM');
+      }
       const wall = walls.bySlug(id);
       assert.equal(wall?.p.id,print-1,'Return photograph for '+id);
       assert.equal(walls.byPrint(print-1),wall,'Walk registration for '+id);
@@ -342,8 +349,8 @@ export function checkGallery(catalog, read) {
   assert.deepEqual(get('walkStrip').children.map(row => row.children[0].dataset.print), strip, 'Index walk order');
   assert.deepEqual(get('walkStrip').children.map(row => row.children[1].textContent),
     strip.map(id=>catalog.prints[id-1].title), 'Index walk titles');
-  assert.equal(get('allWalks').textContent, 'All '+catalog.walks.length+' walks →', 'Index walk count');
-  assert.match(read('index.html'), /<a\b[^>]*id="allWalks"[^>]*href="3d\/index\.html"/, 'Index walk directory link');
+  assert.equal(get('walkCount').textContent, 'View all '+catalog.walks.length+' →', 'Index walk count');
+  assert.match(read('index.html'), /<a\b[^>]*id="allWalks"[^>]*href="3d\/index\.html"><span>Photo walks<\/span>/, 'Index walk directory link');
   assert.equal(get('featuredWalk').firstElementChild?.dataset.print, featured?.print, 'Featured shortcut');
   assert.deepEqual(get('walkStrip').children.map(row=>row.children[2].textContent),
     strip.map(id=>captions[id-1]),'Index walk locations');
