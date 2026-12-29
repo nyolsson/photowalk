@@ -23,7 +23,13 @@
 #dock .actions{flex-wrap:wrap}
 #info summary{cursor:pointer;padding:12px 0;font-size:14px;color:var(--walk-accent)}
 
-/* Use the original walk dimensions, including on the walk with Glide. */
+@media (min-width: 761px) and (min-height: 541px) {
+  #dock .actions button, #returnToMuseum { letter-spacing: .101em; }
+  /* Keep the extra Glide action on the same line as the other controls. */
+  .walk #dock:has(#glide) .actions :is(#home,#glide) { padding-inline: 2px; }
+  .walk #dock:has(#glide) .divide { margin-inline: 2px; }
+}
+
 @media (pointer: fine), (pointer: none) {
   #dock {
     width: 334px;
