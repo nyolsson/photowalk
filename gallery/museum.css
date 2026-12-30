@@ -2194,3 +2194,121 @@ html:has(body.scrollRoom)::-webkit-scrollbar { display: none; }
 @media (max-width:360px) and (pointer:fine) {
   #walkControls { transform:scale(.64); max-width:calc((100% - 96px) / .64); }
 }
+
+/* Options in the visit guide. The welcome spread keeps its compact controls. */
+#guide:not([data-page]) :is(.optionIcon,.optionHint,#guideTouchTips,.stickTrack,#viewOptions),
+#guide[data-page] :is(#stickLabel,#renderSettings),
+#guide[data-page] #guideReference:has(#guideKeys[hidden]) { display: none; }
+@media (orientation:portrait) {
+  #guide[data-page] #toolbarHint { display: none; }
+}
+#guide[data-page="controls"]:has(#guideKeys[hidden]) {
+  width: 424px;
+  --gap: 19px;
+}
+#guide[data-page="controls"]:has(#guideKeys[hidden]) .guidePage {
+  grid-template-columns: minmax(0,1fr);
+  grid-template-areas: "head" "body" "actions";
+  padding: 16px clamp(14px,5.3vw,24px) 20px;
+}
+#guide[data-page] #controlDetails {
+  display: grid;
+  gap: 18px;
+  padding-bottom: 20px;
+  border-bottom: 1px solid var(--line);
+}
+#guide[data-page] .guideTools, #guide[data-page] .guideSwitches {
+  grid-template-columns: minmax(0,1fr);
+  display: grid;
+  gap: 16px;
+  padding: 0;
+  border: 0;
+}
+#guide[data-page] .guideTools {
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--line);
+}
+#guide[data-page] #guidePace, #guide[data-page] #viewOptions,
+#guide[data-page="controls"]:has(#touchGuide) #stickSetting:not([hidden]), #guide[data-page] .guideSwitches label {
+  display: grid;
+  grid-template-columns: 33px minmax(0,1fr);
+  gap: 13px;
+  color: var(--ink);
+  font-size: 17px;
+  line-height: 1.24;
+  text-align: left;
+}
+#guide[data-page="controls"]:has(#touchGuide) #stickSetting:not([hidden]), #guide[data-page] .guideSwitches label {
+  grid-template-columns: 33px minmax(0,1fr) auto;
+  align-items: center;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+.optionIcon {
+  width: 33px;
+  fill: none;
+  color: var(--accent);
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+#guide[data-page] #pace {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0;
+  font-size: 17px;
+  padding-top: 5px;
+}
+#guide[data-page] #rate { grid-area: 1 / 2; }
+#guide[data-page] #speed {
+  grid-area: 2 / 1 / 3 / -1;
+  width: 100%;
+  margin-bottom: -10px;
+  --track: linear-gradient(90deg,var(--accent) var(--fill),#505154 var(--fill));
+}
+#guide[data-page] #speed::-webkit-slider-thumb { background: var(--ui-button); }
+#guide[data-page] #speed::-moz-range-thumb { background: var(--ui-button); }
+#guide[data-page] #controlDetails strong { font-weight: 600; }
+.optionHint {
+  display: block;
+  margin-top: 3px;
+  color: var(--copy);
+  font-size: 15.5px;
+  font-weight: 400;
+  line-height: 1.29;
+}
+.stickTrack { width: 38px; height: 22px; padding: 3px; background: #626262; border-radius: 20px; }
+.stickTrack::before {
+  content: "";
+  display: block;
+  width: 16px;
+  height: 16px;
+  background: var(--ink);
+  border-radius: 50%;
+}
+#stickSetting[aria-pressed="true"] .stickTrack, #guide[data-page] .guideSwitches input:checked { background: var(--ui-button); }
+#stickSetting[aria-pressed="true"] .stickTrack::before { transform: translateX(16px); background: #171717; }
+#viewModes {
+  display: grid;
+  grid-template-columns: .85fr 1.1fr 1.15fr;
+  margin: 5px 0 3px;
+  padding: 2px;
+  border: 1px solid #ffffff47;
+  border-radius: 24px;
+}
+#viewModes label { position: relative; cursor: pointer; }
+#viewModes input { position: absolute; inset: -3px 0; margin: 0; width: 100%; height: 44px; opacity: 0; cursor: pointer; }
+#viewModes span {
+  display: block;
+  text-align: center;
+  border-radius: 22px;
+  font-size: clamp(13px,3.8vw,15px);
+  font-weight: 600;
+  line-height: 36px;
+  color: var(--copy);
+}
+#viewModes input:checked + span { background: var(--ui-button); color: var(--ui-button-text); }
+#viewModes input:focus-visible + span { outline: 2px solid var(--ui-focus); outline-offset: 2px; }

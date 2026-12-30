@@ -256,6 +256,7 @@ test('the guide returns the live plan, keyboard order and focus on Back',()=>{
   assert.equal(plan.parentElement,planHome);
   assert(buttons.every(b=>!('tabIndex' in b)));
   nodes.openSettings.onclick();
+  assert.equal(nodes.guideTitle.textContent,'Options');
   assert.equal(guide.dataset.page,'controls');
   nodes.guideBack.onclick();
   assert.equal(focus,'openSettings');
@@ -275,7 +276,7 @@ test('help follows the active input and joystick',()=>{
   nodes.guideLookStep = {after:step=>moveOpen(step,2)};
   const checkTouch = ()=>{
     assert.deepEqual(steps,['Walk','Look around','Open a photo']);
-    assert.equal(nodes.guideOpenTip.textContent,'Tap a photo to get closer. Tap again for full screen.');
+    assert.equal(nodes.guideOpenTip.textContent,'Tap to get closer. Tap again for full screen.');
   };
   const describe=runInNewContext([
     section('function describeControls(', '// Request fullscreen'),
@@ -294,7 +295,7 @@ test('help follows the active input and joystick',()=>{
   assert.equal(nodes.stickSetting['aria-pressed'],'true');
   assert(nodes.guideKeys.hidden && !nodes.guideTouchTips.hidden);
   assert.deepEqual(cue(),['guideJoystick']);
-  assert.match(nodes.guideWalkTip.textContent,/left.*joystick.*double-tap/);
+  assert.match(nodes.guideWalkTip.textContent,/left.*double-tap/);
   assert.doesNotMatch(nodes.view['aria-label'],/WASD/);
   checkTouch();
   nodes.stickSetting.onclick();

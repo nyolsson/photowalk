@@ -5290,7 +5290,7 @@ function describeControls(touch) {
   $('touchGuide').hidden = $('touchTips').hidden = $('stickSetting').hidden = !touch;
   if (touch) describeTouch($('touchGuide'), joystickEnabled, guide.classList.contains('cover'));
   if (touch) controlsToggle.hidden = false;
-  $('stickSetting').textContent = joystickEnabled ? 'Joystick on' : 'Joystick off';
+  $('stickLabel').textContent = joystickEnabled ? 'Joystick on' : 'Joystick off';
   $('walkGesture').textContent = joystickEnabled ? 'Slide on the left' : 'Double-tap floor';
   $('lookGesture').textContent = joystickEnabled ? 'Drag on the right' : 'Drag anywhere';
   $('stickSetting').setAttribute('aria-pressed', String(joystickEnabled));
@@ -5304,7 +5304,7 @@ function describeControls(touch) {
   if (touch) $('guideLookStep').after($('guideOpenStep'));
   else $('guideBasics').prepend($('guideOpenStep'));
   $('guideOpenTip').textContent = touch
-    ? 'Tap a photo to get closer. Tap again for full screen.'
+    ? 'Tap to get closer. Tap again for full screen.'
     : 'Click a photo to get closer. Click again to open it.';
   $('guideLookTip').textContent = touch
     ? joystickEnabled ? 'Drag on the right to turn.' : 'Drag anywhere to turn.'
@@ -5313,13 +5313,13 @@ function describeControls(touch) {
   $('guideJoystick').hidden = !touch || !joystickEnabled;
   $('guideFloor').hidden = !touch || joystickEnabled;
   $('guideWalkTip').textContent = !touch ? 'Double-click the floor or use the WASD keys.'
-    : joystickEnabled ? 'Drag on the left to use the joystick, or double-tap the floor.'
+    : joystickEnabled ? 'Drag on the left or double-tap the floor.'
     : 'Double-tap a spot on the floor.';
   $('view').setAttribute('aria-label', 'Nathan Olsson’s photography museum. ' +
     $('guideWalkTip').textContent + ' ' + $('guideLookTip').textContent);
   $('guideStickTip').textContent = joystickEnabled
-    ? 'Touch the left side, then slide the joystick. Lift to stop.'
-    : 'The joystick is off. Drag anywhere to look around.';
+    ? 'Drag on the left to walk.'
+    : 'Double-tap the floor to walk. Drag anywhere to look around.';
 }
 
 // Request fullscreen in the tap handler, while the browser still grants
@@ -5494,7 +5494,7 @@ function guidePage(page, focus) {
   guide.dataset.page = page;
   moveGuideMap(page === 'rooms' ? $('guideMap') : planHome);
   $('guideTitle').textContent = page === 'rooms' ? 'Choose a room' :
-    page === 'controls' ? 'Controls & settings' : 'How to explore';
+    page === 'controls' ? 'Options' : 'How to explore';
   if (page === 'start') guide.setAttribute('aria-describedby', 'guideLocation');
   else guide.removeAttribute('aria-describedby');
   if (guide.open) {
@@ -5506,6 +5506,22 @@ function guidePage(page, focus) {
 $('chooseRoom').onclick = ()=>guidePage('rooms');
 $('openSettings').onclick = ()=>guidePage('controls');
 $('guideBack').onclick = ()=>guidePage('start',guide.dataset.page === 'rooms' ? 'chooseRoom' : 'openSettings');
+
+function describeOptions() {
+  const mode = $('quality').value;
+  for (const radio of $('viewModes').querySelectorAll('input')) radio.checked = radio.value === mode;
+  $('viewHint').textContent = mode === 'high' ? 'More detail. Movement may slow down.'
+    : mode === 'light' ? 'Less detail for smoother walking.' : 'Adjusts detail as you walk.';
+  const gesture = $('touchGuide').hidden ? 'Double-click' : 'Double-tap';
+  $('motionHint').textContent = gesture + (motionEnabled() ? ' to glide.' : ' to move instantly.');
+  $('visitorsHint').textContent = !motionEnabled() ? 'Turn on motion effects to see visitors.'
+    : simulatedVisitors.checked ? 'Visitors stroll through the rooms.' : 'You’re the only one here.';
+}
+$('viewModes').onchange = event=>{
+  $('quality').value = event.target.value;
+  $('quality').dispatchEvent(new Event('change'));
+};
+$('controlDetails').onchange = describeOptions;
 
 function showGuide(welcome = false, touch = primaryTouch()) {
   stopInput();
@@ -5521,6 +5537,7 @@ function showGuide(welcome = false, touch = primaryTouch()) {
   $('closeGuide').setAttribute('aria-label', 'Close guide');
   $('moreGuide').querySelector('summary').textContent = welcome ? 'More tips' : 'More controls';
   describeControls(touch);
+  describeOptions();
   $('moreGuide').open = false;
   guide.classList.toggle('welcome', welcome);
   if (welcome || location.protocol === 'file:') $('guideIndex').removeAttribute('aria-haspopup');
@@ -5574,7 +5591,7 @@ function stepEntrance(now) {
   }
 }
 $('showControls').onclick = () => {
-  $('guideTitle').textContent = 'Controls';
+  $('guideTitle').textContent = 'Options';
   guide.classList.remove('cover');
   describeControls(!$('touchGuide').hidden);
   $('closeGuide').setAttribute('aria-label', 'Back to welcome');
