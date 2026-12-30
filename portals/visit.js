@@ -22,7 +22,7 @@ window.createMuseumVisit = function ({ stop, redraw, land, motionEnabled, joysti
     document.head.prepend(anchor);
   }
   let mode = 'gallery', item = null, child = null, ready = false;
-  let timer, transition, deadline, handshake, clickedAt, firstPaint;
+  let timer, slowTimer, transition, deadline, handshake, clickedAt, firstPaint;
   let progress = 0, lastFrame, crossing = false;
   let fade, settleFrame, blackAt, drawnAt;
   // Retain the existing timing diagnostic for on-demand visits.
@@ -31,6 +31,7 @@ window.createMuseumVisit = function ({ stop, redraw, land, motionEnabled, joysti
 
   function clearTimers() {
     clearTimeout(timer);
+    clearTimeout(slowTimer);
     clearTimeout(transition);
     clearTimeout(deadline);
     clearTimeout(handshake);
@@ -82,6 +83,7 @@ window.createMuseumVisit = function ({ stop, redraw, land, motionEnabled, joysti
 
   function showStatus(message) {
     status.textContent = message;
+    direct.hidden = false;
     waiting.hidden = false;
     cancel.focus({ preventScroll: true });
   }
@@ -92,7 +94,6 @@ window.createMuseumVisit = function ({ stop, redraw, land, motionEnabled, joysti
     target.classList.remove('live');
     mode = 'error';
     crossing = false;
-    direct.hidden = false;
     showStatus('Couldn’t open “' + item.p.title + '”. Return to the museum and try again in a moment.');
     unload();
   }
@@ -204,7 +205,6 @@ window.createMuseumVisit = function ({ stop, redraw, land, motionEnabled, joysti
     if (onDisk && next.entry.id === 'pantheon') {
       crossing = false;
       mode = 'error';
-      direct.hidden = false;
       showStatus('Pantheon at Dawn is available online. You can still view the photograph here.');
       return;
     }
@@ -223,13 +223,21 @@ window.createMuseumVisit = function ({ stop, redraw, land, motionEnabled, joysti
       }));
     }
     load(next);
-    // Keep a way back if an asset fails to arrive.
-    deadline = setTimeout(fail, 20000);
     timer = setTimeout(() => {
-      direct.hidden = false;
-      status.textContent = 'Opening “' + item.p.title + '”…';
-      waiting.hidden = false;
+      showStatus('Opening “' + item.p.title + '”…');
+      // The waiting panel covers the ripple. Stop drawing it but keep
+      // the curtain in place for the usual reveal when the walk arrives.
+      if (crossing && mode === 'entering') {
+        crossing = false;
+        blackAt = performance.now();
+        curtain.style.opacity = '1';
+      }
     }, 1500);
+    // A large scene can take longer than 20 seconds on a slow link.
+    slowTimer = setTimeout(() => {
+      status.textContent = 'Still loading “' + item.p.title + '”…';
+    }, 20000);
+    deadline = setTimeout(fail, 120000);
     launch();
   }
 

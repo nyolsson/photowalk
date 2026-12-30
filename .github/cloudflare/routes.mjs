@@ -3,11 +3,12 @@
 export const materials = '/gallery/materials.js';
 export const visitorMaterials = '/gallery/wall-materials.js';
 export const wallDetail = '/gallery/wall-detail.json';
+export const muralDetail = '/gallery/mural-detail.json';
 
 // The Worker route list, request filter and robots.txt must cover the same packs.
 export const galleryPhotoPacks = [
   materials, visitorMaterials, wallDetail, '/gallery/light-afterlight.js',
-  '/gallery/foyer-art.js', '/gallery/foyer-photos.js', '/gallery/filmstrip.js'
+  '/gallery/foyer-art.js', muralDetail, '/gallery/foyer-photos.js', '/gallery/filmstrip.js'
 ];
 
 // Public addresses only. Scene IDs, Studio folders and analytics stay stable.

@@ -167,6 +167,43 @@ test('wall detail is optional, low priority and replaces the preview only after 
   }
 });
 
+test('a partial mural upgrade leaves both previews in place',async()=>{
+  for (const broken of [false,true]) {
+    const window={}, attempts=[];
+    runInNewContext(read('gallery/splash.js'),{
+      window, location:{hash:'#darkroom'}, document:{getElementById(){}},
+      Image:class {async decode(){if (broken && this.src==='wet') throw Error();this.done=true;}},
+      setTimeout(fn){fn();},
+      async fetch(url,opts){
+        attempts.push([url,opts.priority]);
+        return {ok:true,json:async()=>({darkroom:'silver',bath:'wet'})};
+      }
+    });
+    const result=await window.museumSplash.loadDetail('mural',true);
+    assert.deepEqual(attempts,Array(broken?2:1).fill(['mural','low']));
+    if (broken) assert.equal(result,null);
+    else assert(result.darkroom.done && result.bath.done);
+  }
+});
+
+test('entry speed uses the actual transfer when available and ignores cached or tiny responses',async()=>{
+  const timing={transferSize:500300,encodedBodySize:500000,responseStart:100,responseEnd:2100};
+  for (const [entry,slow] of [
+    [timing,true],[{...timing,responseEnd:500},false],[{...timing,transferSize:0},false],
+    [{...timing,encodedBodySize:5000},false],[undefined,false]
+  ]) {
+    const window={performance:{getEntriesByName:src=>src.endsWith('/materials.js?v=4')?[entry]:[]}};
+    const assets={content:{querySelectorAll:()=>[{getAttribute:()=>'gallery/materials.js?v=4'}]}};
+    runInNewContext(read('gallery/splash.js'),{
+      window, location:{hash:'#city'},document:{head:{append:s=>s.onload()},createElement:()=>({}),
+        getElementById:id=>id==='view'?{getContext:()=>({})}:assets}
+    });
+    assert.equal(window.museumSplash.constrained(),false);
+    await window.museumSplash.loadGallery();
+    assert.equal(window.museumSplash.constrained(),slow);
+  }
+});
+
 test('the gallery starts after the splash has a frame, skips the wait on deep links and survives a stalled image', async () => {
   for (const mode of ['splash','direct','stalled','failed','tiles','disabled']) {
     const frames = [], scripts = [];

@@ -1,8 +1,13 @@
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import test from 'node:test';
+import { runInNewContext } from 'node:vm';
 import { checkTransfer, compactAtlas, splitAtlas } from './atlas.mjs';
+import { packStudy } from './study.mjs';
 
 const sharp = createRequire(import.meta.url)('sharp');
 const width = 1008, row = 504;
@@ -29,6 +34,42 @@ function append(sheet, {tile:[left,top,w,h]}, extra = 0) {
   const create = {width:w,height:h,channels:3,background:extra?'#379681':'#d98032'};
   return image.composite([{input:{create},left,top}]).webp({lossless:true,effort:2}).toBuffer();
 }
+
+test('Study previews keep Studio proportions, version changes and both original mural layers', async t => {
+  const root=await mkdtemp(join(tmpdir(),'study-pack-'));
+  t.after(()=>rm(root,{recursive:true}));
+  const original={darkroom:url(base),bath:url(await append(base,portrait))};
+  const mural=Object.entries(original).map(([key,value])=>"window.galleryMaterials."+key+" = '"+value+"';").join('\n');
+  const photos=Array(15).fill(original.darkroom);
+  const index='<script src="gallery/foyer-art.js?v=1"></script>';
+  const stage=async name=>{
+    const dir=join(root,name);
+    await mkdir(join(dir,'gallery'),{recursive:true});
+    const album='window.foyerPhotos = '+JSON.stringify(photos)+';\n';
+    await writeFile(join(dir,'index.html'),index);
+    await writeFile(join(dir,'gallery/foyer-photos.js'),album);
+    await writeFile(join(dir,'gallery/foyer-art.js'),mural);
+    await packStudy(dir);
+    assert.equal(await readFile(join(dir,'gallery/foyer-photos.js'),'utf8'),album);
+    const window={galleryMaterials:{atlas:'preserved'}};
+    runInNewContext(await readFile(join(dir,'gallery/foyer-art.js'),'utf8'),{window});
+    const entry=window.galleryMaterials;
+    assert.equal(entry.atlas,'preserved');
+    assert.equal(entry.studies.length,15);
+    assert.equal(entry.studies[0].ratio,width/row);
+    assert.equal((await sharp(bytes(entry.studies[0].src)).metadata()).width,144);
+    assert.notEqual(entry.darkroom,original.darkroom);
+    assert.notEqual(entry.bath,original.bath);
+    assert.deepEqual(JSON.parse(await readFile(join(dir,entry.muralDetail.split('?')[0]),'utf8')),original);
+    return readFile(join(dir,'index.html'),'utf8');
+  };
+  const initial=await stage('initial');
+  assert.notEqual(initial,index);
+  photos[0]=original.bath;
+  assert.notEqual(await stage('replacement'),initial);
+  photos.pop();
+  await assert.rejects(stage('incomplete'),/fifteen Study photographs/);
+});
 
 test('successive Studio imports preserve the previous print and extend the sheet pixel for pixel', async () => {
   let sheet = base;

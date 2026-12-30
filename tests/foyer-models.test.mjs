@@ -618,6 +618,17 @@ test('the walls and R5 mural load behind the splash and the Study album waits fo
   }
 });
 
+test('the wide mural behind the starting camera only needs its originals after a turn',()=>{
+  const visible=runInNewContext(section('function muralInView(', 'function foyerStudies(')+'muralInView');
+  const view=yaw=>({s:Math.sin(yaw),c:Math.cos(yaw),sp:Math.sin(-.096),cp:Math.cos(-.096),
+    w:1.2,h:.675,visible:()=>true});
+  assert(!visible(view(-.396),{},true));
+  assert(visible(view(Math.PI),{},false));
+  const reflected={...view(Math.PI),visible:(_,mirror)=>mirror===-1};
+  assert(!visible(reflected,{},false));
+  assert(visible(reflected,{},true));
+});
+
 test('foyer studies follow a changing view during decode and reuse uploaded photos',async()=>{
   const requests=[], pending=[], uploads=[], frames=[0,1,2].map(slot=>({slot,z:13400}));
   let redraws=0;
@@ -670,6 +681,32 @@ test('foyer studies follow a changing view during decode and reuse uploaded phot
   pending.shift().resolve();
   await tick();
   assert.deepEqual(uploads,[2],'no late upload after disposal');
+
+  // The first photograph gets its preview. The second full photo wins
+  // the decoding race against its preview and must never be replaced.
+  window.galleryMaterials={studies:['A','B','C'].map(src=>({src,ratio:2/3}))};
+  delete window.foyerPhotos;
+  uploads.length=0;
+  const staged=create(gl,{},()=>{});
+  staged.update(view,frames,true);
+  assert.equal(pending[0].id,'A');
+  pending.shift().resolve();
+  await tick();
+  assert.deepEqual(uploads,[0]);
+  const late=pending.shift();
+  assert.equal(late.id,'C');
+  window.foyerPhotos=['a','b','c'];
+  requests.at(-1).onload();
+  await tick();
+  for (const id of ['a','c']) {
+    assert.equal(pending[0].id,id);
+    pending.shift().resolve();
+    await tick();
+  }
+  late.resolve();
+  await tick();
+  assert.deepEqual(uploads,[0,0,2]);
+  staged.dispose();
 });
 
 test('gear builds on demand and shares the studio light across models after a failed request',async()=>{

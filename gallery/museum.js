@@ -3413,6 +3413,15 @@ function loadMaterials(gl, wallLights, hallFloor) {
     unit: 4
   }, {id:'darkroom', unit:9}, {id:'bath', unit:13});
   let pending = assets.length, wallTexture, refreshWall;
+  const mural = new Map();
+  function refreshMural(layers) {
+    if (disposed || gl.isContextLost()) return;
+    for (const [unit, previous] of mural) {
+      const image = unit === 9 ? layers.darkroom : layers.bath;
+      mural.set(unit, texture(unit, image));
+      gl.deleteTexture(previous);
+    }
+  }
   for (const { id, unit } of assets){
     let image = unit === 4 ? sheet : new Image();
     const upload = ()=>{
@@ -3440,6 +3449,7 @@ function loadMaterials(gl, wallLights, hallFloor) {
         }
       }
       const tex = texture(unit, source, unit === 2 || unit === 3, unit > 0);
+      if (unit === 9 || unit === 13) mural.set(unit,tex);
       if (unit === 0 && source) {
         if(hallFloor){
           const {w,h,pixels}=window.foldedGold.field();
@@ -3476,7 +3486,7 @@ function loadMaterials(gl, wallLights, hallFloor) {
     });
     if (unit !== 4) image.src = asset(id);
   }
-  return { texture, neutral, bind, sensor, refreshWall, ready: ()=>!pending, dispose: ()=>{ disposed = true; } };
+  return { texture, neutral, bind, sensor, refreshWall, refreshMural, ready: ()=>!pending, dispose: ()=>{ disposed = true; } };
 }
 
 const atlasWidth = 2048, atlasHeightLimit = 4096;
@@ -3896,9 +3906,12 @@ function uploadGeometry(gl, model) {
     });
   }
   // Keep the actual mat bounds and album slot, including Studio replacements.
-  const studies = walls.filter(q=>q.type===8).map(q=>({
+  const frameBounds = q=>({
     x:q.c[0], y:q.c[1], z:q.c[2], rx:Math.abs(q.r[0])/2, ry:-q.d[1]/2, rz:0, slot:q.param-1
-  }));
+  });
+  const studies = walls.filter(q=>q.type===8).map(frameBounds);
+  const muralFace = walls.find(q=>q.type===14);
+  const mural = muralFace && frameBounds(muralFace);
   // Compact in place. An index still addresses the
   // original triangle stream, so the section and print offsets stay valid.
   // Check every attribute before sharing a corner across a material seam.
@@ -3937,7 +3950,7 @@ function uploadGeometry(gl, model) {
     byte += size * 4;
   });
   const bytes = elements.BYTES_PER_ELEMENT;
-  return { halls, floor, captions, studies, bytes, type: bytes === 2 ? gl.UNSIGNED_SHORT : gl.UNSIGNED_INT };
+  return { halls, floor, captions, studies, mural, bytes, type: bytes === 2 ? gl.UNSIGNED_SHORT : gl.UNSIGNED_INT };
 }
 
 // A box is outside the lens only when one clip plane excludes every corner.
@@ -4145,6 +4158,14 @@ function stillRenderer(gl, mobile) {
   return { paint, dispose, bandHeight };
 }
 
+function muralInView(v, mural, reflect) {
+  // The rear wall is always at greater z than the visitor. The wide frame
+  // can straddle every lens plane even behind the eye at the entrance.
+  // Check the largest z direction of any corner ray (also for the floor).
+  const towardRear = -v.c*v.cp + Math.abs(v.c*v.sp)*v.h + Math.abs(v.s)*v.w;
+  return towardRear>0 && (v.visible(mural) || (reflect && v.visible(mural,-1)));
+}
+
 // The template keeps this small album off the main visit's network path.
 // A classic script also works from disk and inside a private Studio preview.
 function foyerStudies(gl, program, redraw) {
@@ -4165,8 +4186,8 @@ function foyerStudies(gl, program, redraw) {
   if(aniso)gl.texParameterf(target,aniso.TEXTURE_MAX_ANISOTROPY_EXT,Math.min(4,gl.getParameter(aniso.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
   const w=560,h=840,ratios=new Float32Array(15);
   const ratioUniform=gl.getUniformLocation(program,'studyRatio[0]');
-  let wanted=[], loading=false, disposed=false, retry=0, allocated=false;
-  const next=()=>wanted.find(i=>!ratios[i]);
+  const previews=window.galleryMaterials?.studies, full=new Set();
+  let wanted=[], loading=false, previewing=false, disposed=false, retry=0, allocated=false;
   async function upload() {
     if (!window.foyerPhotos) {
       const tag=$('foyerAlbum').content.querySelector('script');
@@ -4178,6 +4199,10 @@ function foyerStudies(gl, program, redraw) {
         document.head.append(script);
       });
     }
+    await paint(false);
+  }
+  async function paint(preview) {
+    const next=()=>wanted.find(i=>!full.has(i) && (!preview || !ratios[i]));
     if (disposed || gl.isContextLost() || next()===undefined) return;
     // One channel per texel, separate mipmaps per frame. Decode sequentially
     // so phones need only one temporary photo and a reusable drawing surface.
@@ -4190,10 +4215,10 @@ function foyerStudies(gl, program, redraw) {
       // A turn can change the queue even while decode() is pending.
       for (let i=next();i!==undefined;i=next()) {
         const photo=new Image();
-        photo.src=window.foyerPhotos[i];
+        photo.src=preview ? previews[i].src : window.foyerPhotos[i];
         await photo.decode();
         if (disposed || gl.isContextLost()) return;
-        if (!wanted.includes(i)) continue;
+        if (!wanted.includes(i) || full.has(i)) continue;
         ctx.drawImage(photo,0,0,w,h);
         const {data}=ctx.getImageData(0,0,w,h);
         for (let j=0;j<pixels.length;j++) pixels[j]=data[j*4];
@@ -4204,7 +4229,8 @@ function foyerStudies(gl, program, redraw) {
           allocated=true;
         }
         gl.texSubImage3D(target,0,0,0,i,w,h,1,gl.RED,gl.UNSIGNED_BYTE,pixels);
-        ratios[i]=photo.naturalWidth/photo.naturalHeight;
+        ratios[i]=preview ? previews[i].ratio : photo.naturalWidth/photo.naturalHeight;
+        if (!preview) full.add(i);
         dirty=true;
       }
     } finally {
@@ -4223,7 +4249,13 @@ function foyerStudies(gl, program, redraw) {
       // The salon faces into the foyer. Its back cannot be seen from the hall.
       wanted=[];
       if (v) for (const g of frames) {
-        if (!ratios[g.slot] && v.z>g.z && (v.visible(g) || (reflect && v.visible(g,-1)))) wanted.push(g.slot);
+        if (!full.has(g.slot) && v.z>g.z && (v.visible(g) || (reflect && v.visible(g,-1)))) wanted.push(g.slot);
+      }
+      // Fill visible frames from the entry pack while the original album
+      // travels. Never overwrite a full photo if its decode wins the race.
+      if (previews && !window.foyerPhotos && !previewing && wanted.some(i=>!ratios[i])) {
+        previewing=true;
+        paint(true).catch(()=>{}).finally(()=>{previewing=false;});
       }
       if(loading || !wanted.length || performance.now()<retry)return;
       loading=true;
@@ -4548,7 +4580,7 @@ function makeInterior() {
   const model = architecture();
   const hallFloor=model.faces.find(q=>q.type===7 && q.bake>0);
   const { program, u } = setupProgram(gl,sceneProgram,hallFloor);
-  const { bind, texture, neutral, sensor, refreshWall, ready, dispose } = loadMaterials(gl, changedWallLights(model.faces), hallFloor);
+  const { bind, texture, neutral, sensor, refreshWall, refreshMural, ready, dispose } = loadMaterials(gl, changedWallLights(model.faces), hallFloor);
   gl.uniform4fv(gl.getUniformLocation(program,'wallSensor'),sensor);
   blockers.length = 0;
   overlayBlockers.length = 0;
@@ -4611,8 +4643,21 @@ function makeInterior() {
   // the first stop. Direct arrivals can also use them immediately.
   prep.add(()=>exhibits().prepareProgram());
   let firstView=true, disposed=false, requestedHour;
+  let wallsRequested=false, muralRequested=false;
+  function upgradeMural() {
+    muralRequested=true;
+    muralDetail ??= window.museumSplash.loadDetail(asset('muralDetail'), true);
+    muralDetail.then(layers=>{
+      if (disposed || !layers) return;
+      prep.add(()=>{
+        refreshMural(layers);
+        invalidateView();
+      });
+      schedule();
+    });
+  }
   function upgradeWalls() {
-    if (!asset('detail')) return; // Local files already contain the entire sheet.
+    wallsRequested=true;
     // Share one download across WebGL context restorations. The idle queue
     // pauses during navigation, including when a decode finishes mid-turn.
     wallDetail ??= window.museumSplash.loadDetail(asset('detail'));
@@ -4708,7 +4753,6 @@ function makeInterior() {
     if (!ready() || document.hidden) return;
     if(firstView){
       firstView=false;
-      upgradeWalls();
       // Wait for each worker result before queuing its upload. A slow
       // worker must not cause the idle task to rebuild the same model.
       if(!guide.open || !exhibits().build(foyer.displays,queueModel)){
@@ -4797,7 +4841,11 @@ function makeInterior() {
       v.pixels = F * canvas.width / innerWidth;
       v.halls = scene.halls.filter(g=>v.visible(g));
       v.reflect = scene.floor.slabs.some(g=>v.visible(g));
-      studies.update(v,scene.studies,v.reflect);
+      // The Moving City shares the Study's z range behind a solid wall.
+      const inStudy = currentRoom()===3;
+      studies.update(inStudy ? v : null,scene.studies,v.reflect);
+      if (inStudy && !muralRequested && scene.mural && asset('muralDetail') &&
+          muralInView(v,scene.mural,v.reflect)) upgradeMural();
       v.bixby=z<depth && (v.visible(foyer.bixby) || (v.reflect && v.visible(foyer.bixby,-1)));
       // Turning on the spot only changes the frustum. Passage sightlines
       // stay fixed until the visitor moves.
@@ -4828,10 +4876,15 @@ function makeInterior() {
     }
     const v = lastView;
     const repaint = prints.update(v, changed, now);
+    // The Study has a separate album. Leave the connection to those photos
+    // and to any selected close-up before requesting the other rooms' sheet.
+    if (!wallsRequested && asset('detail') && currentRoom()!==3 && !guide.open &&
+        !visit.active && !viewer.open && !index.open && !entrance &&
+        (!window.museumSplash.constrained() || prints.settled)) upgradeWalls();
     // Anticipate a turn at the door, but a distant sweep alone should
     // never fetch the full print or start an upload.
     const nearDoor=z>=bands[1]+thick && z<depth && x<2*left;
-    if((v.bixby || (nearDoor && !navigator.connection?.saveData)) && quiet())glass.load();
+    if((v.bixby || (nearDoor && !window.museumSplash.constrained())) && quiet())glass.load();
     prep.update();
     // The wave clock wakes only for a visible, unoccluded moving print.
     // Leave the museum's idle multisample pass and cached reflections intact.
@@ -4997,7 +5050,7 @@ function makeInterior() {
   return render;
 }
 const asset = id => window.galleryMaterials[id];
-let sheet = new Image(), wallDetail;
+let sheet = new Image(), wallDetail, muralDetail;
 let render = ()=>{};
 render.ready = ()=>false;
 function startInterior() {
@@ -5032,7 +5085,7 @@ const living = window.createLivingPrints({
   allowed: () => !document.hidden && !entrance && !inspector.current && !visit.active &&
     !guide.open && !index.open && !viewer.open,
   // System Reduce Motion skips the fade but still lets the selected film play.
-  autoplay: () => motionEnabled() && !navigator.connection?.saveData
+  autoplay: () => motionEnabled() && !window.museumSplash.constrained()
 });
 window.addEventListener('pagehide', stopFilm);
 view.addEventListener('webglcontextlost', (event)=>{

@@ -40,13 +40,15 @@ function setup(width=1280,height=720) {
     $:id=>({landingCaption:caption,landingTitle:title,landingPlace:place,landingDetail:detail,plan,wallFilm})[id] ??
       {content:{querySelectorAll:()=>entries}},view:{after:v=>shown.add(v)},
     printCaption:p=>p.location || '',selectPhoto:slot=>choices.push(slot),
-    setTimeout(fn,ms){timers.set(fn,ms);return fn;},clearTimeout:fn=>timers.delete(fn),
+    setTimeout(fn,ms){const id=()=>fn();timers.set(id,ms);return id;},clearTimeout:id=>timers.delete(id),
     innerWidth:width,innerHeight:height,eye:330,x:0,z:0,yaw:0,pitch:0,end:15820,left:1200,clear:()=>true,
     route:[],travel(point,yaw){ctx.route=[{...point,yaw}];},photos:{[meadow.slot]:meadow,[stars.slot]:stars},
     interactive:{wall:{height:1080}},navigation:{},jumpStart:null,render:{ready:()=>true},selectedPhoto:-1,
     entrance:null, inspector:{}, visit:{}, guide:{}, index:{}, viewer:{},
     navigator:{connection:{}},MuseumArt:{url:async()=>{}},motionEnabled:()=>true,reducedMotion:{}
   };
+  ctx.window.navigator=ctx.navigator;
+  runInNewContext(read('gallery/splash.js'),{window:ctx.window,location:{hash:'#print=50'},document:{getElementById(){}}});
   const api = runInNewContext([
     read('gallery/living-prints.js'), section('function normalLens()', 'let walkOverview'),
     section('function overheadTitle(','for (const p of hangings)'),
@@ -434,9 +436,9 @@ test('an offset print on a side wall stays registered through a resize and stops
   assert.equal(s.shown.size+s.timers.size,0);
 });
 
-test('gallery motion off, data saver, hidden views, overlays and jumps suppress automatic requests',()=>{
+test('gallery motion off, slow links, data saver, hidden views, overlays and jumps suppress automatic requests',()=>{
   for(const block of [
-    c=>c.motionEnabled=()=>false,c=>c.navigator.connection.saveData=true,
+    c=>c.motionEnabled=()=>false,c=>c.navigator.connection.saveData=true,c=>c.navigator.connection.downlink=2,
     c=>c.document.hidden=true,c=>c.viewer.open=true,c=>c.index.open=true,c=>c.guide.open=true,
     c=>c.jumpStart=0,c=>c.visit.active=true,c=>c.inspector.current={},c=>c.render.ready=()=>false
   ]) {
@@ -463,10 +465,16 @@ test('a stale autoplay rejection cannot interrupt an explicit film and a stall r
   await Promise.resolve();
   s.update(meadow);
   assert(old.released && s.shown.has(v) && s.shown.size===1);
+  assert.equal(old.onprogress,null);
   v.onplaying();
+  assert.equal(v.onprogress,null);
   v.onwaiting();
+  const [firstDeadline]=s.timers.keys();
+  v.onprogress();
+  assert(!s.timers.has(firstDeadline),'new data extends a slow download');
   s.tick(10000);
   assert(error && v.released && !s.shown.size);
+  assert.equal(v.onprogress,null);
 });
 
 test('blocked autoplay keeps the still and offers a direct wall retry until departure',async()=>{
@@ -491,8 +499,9 @@ test('blocked autoplay keeps the still and offers a direct wall retry until depa
   assert.equal(s.films.length,3);
 });
 
-test('gallery motion off and data saver still require explicit play with system Reduce Motion',()=>{
-  for (const block of [c=>c.motionEnabled=()=>false,c=>c.navigator.connection.saveData=true]) {
+test('gallery motion off, slow links and data saver still allow explicit play with system Reduce Motion',()=>{
+  for (const block of [c=>c.motionEnabled=()=>false,c=>c.navigator.connection.saveData=true,
+    c=>c.navigator.connection.effectiveType='3g']) {
     const s=setup(390,844);
     s.ctx.reducedMotion.matches=true;
     block(s.ctx);

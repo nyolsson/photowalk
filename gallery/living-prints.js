@@ -20,7 +20,7 @@ window.createLivingPrints = function({view, template, project, allowed, autoplay
     if (!video) return;
     const old = video;
     video = null;
-    old.onplaying = old.onwaiting = old.onended = old.onerror = null;
+    old.onplaying = old.onwaiting = old.onprogress = old.onended = old.onerror = null;
     old.pause();
     old.removeAttribute('src');
     old.load();
@@ -48,15 +48,20 @@ window.createLivingPrints = function({view, template, project, allowed, autoplay
     const failed = () => finish(true);
     function waiting() {
       clearTimeout(timer);
+      // Count ten seconds without new data. A film can take much longer
+      // to buffer even when the connection is making steady progress.
+      clip.onprogress = waiting;
       timer = setTimeout(failed, 10000);
     }
     clip.onerror = failed;
     clip.onwaiting = waiting;
     clip.onplaying = () => {
+      clip.onprogress = null;
       clearTimeout(timer);
       if (!approaching) clip.style.opacity = '1';
     };
     clip.onended = () => {
+      clip.onprogress = null;
       clearTimeout(timer);
       clip.style.opacity = '0';
       timer = setTimeout(() => finish(false), 1500);

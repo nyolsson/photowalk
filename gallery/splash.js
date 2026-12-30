@@ -2,6 +2,12 @@
 window.museumSplash = (() => {
   'use strict';
   const image = document.getElementById('guidePrint');
+  let slowTransfer = false;
+  function constrained() {
+    const link = window.navigator?.connection;
+    return slowTransfer || !!link?.saveData || ['slow-2g','2g','3g'].includes(link?.effectiveType) ||
+      (link?.downlink > 0 && link.downlink <= 3);
+  }
   let selected;
   function photo() {
     if (selected !== undefined) return selected;
@@ -44,7 +50,17 @@ window.museumSplash = (() => {
       const script = document.createElement('script');
       script.async = false;
       script.src = source.getAttribute('src');
-      script.onload = resolve;
+      script.onload = () => {
+        // The same-origin entry sheet is large enough to estimate throughput
+        // on browsers without connection hints. Ignore disk and cached reads.
+        if (script.src.split('?')[0].endsWith('/materials.js')) {
+          const timing = window.performance?.getEntriesByName?.(script.src).at(-1);
+          if (timing?.transferSize > 0 && timing.encodedBodySize >= 100000) {
+            slowTransfer = timing.encodedBodySize * 8 <= 3000 * (timing.responseEnd - timing.responseStart);
+          }
+        }
+        resolve();
+      };
       script.onerror = () => reject(new Error('Failed to load ' + script.src));
       document.head.append(script);
     })));
@@ -63,12 +79,18 @@ window.museumSplash = (() => {
 
   // A slow or unavailable upgrade must never prevent entry or hide the first
   // sheet. Decode every update before handing the replacement to the renderer.
-  async function loadDetail(url) {
+  async function loadDetail(url, mural = false) {
     for (let attempt = 0; attempt < 2; attempt++) {
       try {
         const response = await fetch(url, {priority:'low'});
         if (!response.ok) throw Error('Wall detail unavailable');
-        const {atlas, atlasTiles} = await response.json();
+        const data = await response.json();
+        if (mural) {
+          const layers = {darkroom:data.darkroom, bath:data.bath};
+          await decodeTiles(layers);
+          return layers;
+        }
+        const {atlas, atlasTiles} = data;
         const sheet = new Image();
         sheet.src = atlas;
         await Promise.all([sheet.decode(), decodeTiles(atlasTiles)]);
@@ -81,5 +103,5 @@ window.museumSplash = (() => {
     return null;
   }
 
-  return { photo, loadGallery, loadDetail };
+  return { photo, loadGallery, loadDetail, constrained };
 })();

@@ -27,7 +27,15 @@ function setup(motion=false, exhibits, href='https://museum.invalid/', walkPaths
   const photos=window.exhibits.map(({photo,print},id)=>({title:photo,id:print===undefined?id:print-1,
     x:id*5000,z:0,n:[0,0,1],width:500,height:400}));
   const walls=window.createExhibitWalls({photos,eye:330,visibleTo:()=>true,closeDistance:()=>900});
-  return {events,frames,nodes,timers,visit,walls,history,timeline,photos};
+  const fire=ms=>{
+    const fn=[...timers].find(timer=>timer.delay===ms);
+    assert.ok(fn,'missing '+ms+' ms timer');
+    timers.delete(fn);
+    fn();
+  };
+  const send=museumVisit=>events.message({
+    source:frames.at(-1).contentWindow,origin:location.origin,data:{museumVisit}});
+  return {events,frames,nodes,timers,fire,send,visit,walls,history,timeline,photos};
 }
 
 test('opening Pantheon from disk offers its photograph without starting a walk or timeout',()=>{
@@ -103,14 +111,11 @@ test('a missing ready message or an unexpected navigation stops the walk',()=>{
 });
 
 test('entry starts once and reveals even if all animation callbacks stall',()=>{
-  const {events,frames,walls,nodes,timers,visit}=setup(true);
+  const {frames,walls,nodes,timers,fire,send,visit}=setup(true);
   const wall=walls.bySlug('pantheon');
   visit.start(wall);
   const frame=frames[0], sent=[];
   frame.contentWindow.postMessage=data=>sent.push(data.museumVisit);
-  const send=event=>events.message({source:frame.contentWindow,origin:'https://museum.invalid',
-    data:{museumVisit:event}});
-  const fire=ms=>[...timers].find(fn=>fn.delay===ms)();
   send('ready');
   fire(650);
   fire(400);
@@ -124,6 +129,67 @@ test('entry starts once and reveals even if all animation callbacks stall',()=>{
   assert.equal(visit.inside,true);
   assert.equal(nodes.waiting.hidden,true);
   assert.equal(timers.size,0);
+});
+
+test('a slow walk can finish after 20 seconds without drawing the hidden gallery or retrying',()=>{
+  for(const lateReady of [true,false]) {
+    const {frames,walls,nodes,timers,fire,send,visit,history}=setup(true);
+    const wall=walls.bySlug('arches-after-dark');
+    visit.start(wall);
+    const frame=frames[0], sent=[];
+    frame.contentWindow.postMessage=data=>sent.push(data.museumVisit);
+    fire(650);
+    if(!lateReady) {
+      send('ready');
+      fire(400);
+    }
+    fire(1500);
+    visit.advance(performance.now());
+    assert.equal(visit.advance(performance.now()),false);
+    assert.equal(visit.progress,0);
+    fire(20000);
+    assert.equal(nodes.waiting.hidden,false);
+    assert.match(nodes.progress.textContent,/Still loading/);
+    assert.equal(nodes.directWalk.href,visit.url(wall.entry));
+    assert.equal(nodes.directWalk.hidden,false);
+    assert.equal(nodes.cancelWalk.focused,true);
+    assert.ok(!frame.removed);
+    assert.equal(history.state,undefined);
+    if(lateReady) send('ready');
+    assert.deepEqual(sent,['start']);
+    send('live');
+    fire(350);
+    assert.equal(visit.inside,true);
+    assert.equal(history.state.photoWalk,wall.entry.id);
+    assert.equal(frames.length,1);
+    assert.equal(timers.size,0);
+  }
+});
+
+test('Back, Escape, failure and the final timeout each release a pending walk',()=>{
+  for(const end of ['back','escape','failed','timeout']) {
+    const {events,frames,walls,nodes,timers,fire,send,visit}=setup();
+    visit.start(walls.bySlug('arches-after-dark'));
+    const frame=frames[0];
+    send('ready');
+    fire(1500);
+    fire(20000);
+    assert.ok(!frame.removed);
+    if(end==='back') nodes.cancelWalk.onclick();
+    else if(end==='escape') events.keydown({key:'Escape',preventDefault(){}});
+    else if(end==='failed') send('failed');
+    else fire(120000);
+    assert.equal(frame.removed,true);
+    assert.equal(timers.size,0);
+    send('live');
+    assert.equal(visit.inside,false);
+    if(end==='failed' || end==='timeout') {
+      assert.match(nodes.progress.textContent,/Couldn’t open/);
+      nodes.cancelWalk.onclick();
+    }
+    assert.equal(visit.active,false);
+    assert.equal(nodes.museum.inert,false);
+  }
 });
 
 test('numbered walks distinguish photographs with the same title',()=>{
