@@ -5296,9 +5296,21 @@ function whenReady(action) {
     waiting ? 'Loading gallery…' : 'Enter gallery';
   if (!waiting) action();
 }
+function dismissGuide() {
+  if (guide.classList.contains('welcome') && !guide.classList.contains('cover')) {
+    delete guide.dataset.page;
+    guide.classList.add('cover');
+    walkControls.append($('pace'));
+    $('guideTitle').textContent = welcomeTitle;
+    $('moreGuide').open = false;
+    describeControls(!$('touchGuide').hidden);
+    guide.scrollTop = 0;
+    $('showControls').focus({preventScroll:true});
+  } else whenReady(() => guide.close());
+}
 guide.oncancel = e => {
   e.preventDefault();
-  whenReady(() => guide.close());
+  dismissGuide();
 };
 
 function describeControls(touch) {
@@ -5520,8 +5532,16 @@ function guidePage(page, focus) {
   }
 }
 $('chooseRoom').onclick = ()=>guidePage('rooms');
-$('openSettings').onclick = ()=>guidePage('controls');
-$('guideBack').onclick = ()=>guidePage('start',guide.dataset.page === 'rooms' ? 'chooseRoom' : 'openSettings');
+// Both entry points use the same controls, including the live walk speed.
+$('showControls').onclick = $('openSettings').onclick = () => {
+  guide.classList.remove('cover');
+  $('guidePace').append($('pace'));
+  guidePage('controls');
+};
+$('guideBack').onclick = () => {
+  if (guide.classList.contains('welcome')) return dismissGuide();
+  guidePage('start',guide.dataset.page === 'rooms' ? 'chooseRoom' : 'openSettings');
+};
 
 function describeOptions() {
   const mode = $('quality').value;
@@ -5550,7 +5570,8 @@ function showGuide(welcome = false, touch = primaryTouch()) {
     guidePage('start');
   }
   guide.classList.toggle('cover', welcome);
-  $('closeGuide').setAttribute('aria-label', 'Close guide');
+  $('guideBackLabel').textContent = welcome ? 'Back to welcome' : 'Back to guide';
+  $('closeGuide').setAttribute('aria-label', welcome ? 'Back to welcome' : 'Close guide');
   $('moreGuide').querySelector('summary').textContent = welcome ? 'More tips' : 'More controls';
   describeControls(touch);
   describeOptions();
@@ -5560,9 +5581,6 @@ function showGuide(welcome = false, touch = primaryTouch()) {
   else $('guideIndex').setAttribute('aria-haspopup', 'dialog');
   updateScreenControl();
   $('guideAction').textContent = welcome ? 'Enter gallery' : 'Resume visit';
-  $('guidePace').hidden = welcome;
-  $('guidePace').parentElement.hidden = welcome && $('stickSetting').hidden;
-  if (!welcome) $('guidePace').append($('pace'));
   guide.showModal();
   $('guideTitle').focus({preventScroll:true});
   guide.scrollTop = 0;
@@ -5606,24 +5624,7 @@ function stepEntrance(now) {
     guide.close();
   }
 }
-$('showControls').onclick = () => {
-  $('guideTitle').textContent = 'Options';
-  guide.classList.remove('cover');
-  describeControls(!$('touchGuide').hidden);
-  $('closeGuide').setAttribute('aria-label', 'Back to welcome');
-  guide.scrollTop = 0;
-  $('closeGuide').focus({preventScroll:true});
-};
-$('closeGuide').onclick = () => {
-  if (guide.classList.contains('welcome') && !guide.classList.contains('cover')) {
-    guide.classList.add('cover');
-    $('guideTitle').textContent = welcomeTitle;
-    $('moreGuide').open = false;
-    describeControls(!$('touchGuide').hidden);
-    guide.scrollTop = 0;
-    $('showControls').focus({preventScroll:true});
-  } else whenReady(() => guide.close());
-};
+$('closeGuide').onclick = dismissGuide;
 $('done').onclick = (e)=>{
   if (!guide.classList.contains('welcome')) return resumeGallery();
   if (offerRetry) return location.reload();
@@ -5975,7 +5976,7 @@ function shortcuts(e) {
   if (index.open) return true;
   if (e.key === '?') {
     e.preventDefault();
-    if (guide.open) whenReady(() => guide.close());
+    if (guide.open) dismissGuide();
     else showGuide();
     return true;
   }
@@ -6082,6 +6083,7 @@ if (!linked) {
   const guide = $('guide');
   const unavailable = error.name === 'NotSupportedError';
   if (location.hash) window.museumSplash?.photo();
+  delete guide.dataset.page;
   guide.classList.add('welcome', 'cover');
   $('byline').textContent = unavailable ? '3D gallery unavailable' : 'The gallery couldn’t load';
   $('museumIntro').textContent = unavailable

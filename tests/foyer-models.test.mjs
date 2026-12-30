@@ -15,7 +15,7 @@ test('entering the Study and walking to the tables preserves the chosen focal le
   const noop=()=>{}, classList={add:noop,remove:noop};
   const visit=runInNewContext([
     plan,section('function normalLens()', 'function rayAt('),
-    section('function finishEntrance()', "$('showControls').onclick"),
+    section('function finishEntrance()', "$('closeGuide').onclick"),
     'let x=left,z=foyer.back-radius,pitch=0;',
     'entrance={start:0};',
     '({stepEntrance,view:()=>[x,z,pitch,focalLength()],walk:Z=>{z=Z;return focalLength();}})'

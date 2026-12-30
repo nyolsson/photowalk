@@ -235,9 +235,9 @@ test('the guide returns the live plan, keyboard order and focus on Back',()=>{
   const buttons=Array.from({length:6},()=>({removeAttribute(key){if(key==='tabindex') delete this.tabIndex;}}));
   const holder=()=>({append(node){node.parentElement=this;}});
   const planHome=holder(), plan={parentElement:planHome,querySelectorAll:()=>buttons};
-  const guide={dataset:{},open:true,setAttribute(){},removeAttribute(){}};
+  const guide={dataset:{},open:true,classList:{remove(){},contains:()=>false},setAttribute(){},removeAttribute(){}};
   let focus;
-  const nodes={guideMap:holder()};
+  const nodes={guideMap:holder(),guidePace:holder()};
   const $=id=>nodes[id]??={focus:()=>{focus=id;}};
   runInNewContext(section('function moveGuideMap(', 'function showGuide('),{guide,$,plan,planHome});
   nodes.chooseRoom.onclick();
@@ -253,6 +253,73 @@ test('the guide returns the live plan, keyboard order and focus on Back',()=>{
   assert.equal(guide.dataset.page,'controls');
   nodes.guideBack.onclick();
   assert.equal(focus,'openSettings');
+});
+
+test('splash and in-gallery Options share the same page, settings and speed control',()=>{
+  for (const touch of [true,false]) {
+    const classes=new Set(),nodes={},noop=()=>{};
+    let focus;
+    const $=id=>nodes[id]??={
+      focus(){focus=id;},append(child){child.parentElement=this;},setAttribute:noop,removeAttribute:noop,
+      after:noop,prepend:noop,querySelector:()=>({}),click(){this.onclick({});}
+    };
+    const guide={
+      dataset:{},classList:{contains:k=>classes.has(k),add:k=>classes.add(k),remove:k=>classes.delete(k),
+        toggle:(k,on)=>on?classes.add(k):classes.delete(k)},
+      setAttribute:noop,removeAttribute:noop,showModal(){this.open=true;},close(){this.open=false;this.onclose();}
+    };
+    const radios=['auto','high','light'].map(value=>({value}));
+    $('viewModes').querySelectorAll=()=>radios;
+    $('quality').value='auto';
+    $('quality').dispatchEvent=e=>assert.equal(e.type,'change');
+    const planHome={},walkControls=$('walkControls');
+    const showGuide=runInNewContext([
+      section('let pendingEntry =','// Request fullscreen'),
+      section('function moveGuideMap(', '// Anchor the shrinking splash'),
+      section("$('closeGuide').onclick =", "$('moreGuide').ontoggle ="),
+      'showGuide'
+    ].join('\n'),{
+      $,guide,planHome,plan:{parentElement:planHome},walkControls,location:{protocol:'https:'},
+      stopInput:noop,guidePhoto:{},prepareDestination:noop,describeTouch:noop,updateScreenControl:noop,
+      welcomeTitle:'Nathan Olsson',joystickEnabled:true,controlsToggle:{},motionEnabled:()=>false,
+      simulatedVisitors:{checked:false},Event,render:{ready:()=>true},primaryTouch:()=>touch,
+      enterScreen:noop,finishEntrance:noop,makeScrollRoom:noop,schedule:noop,edgePhone:false,clearTimeout:noop
+    });
+    showGuide(true,touch);
+    for(const back of ['guideBack','closeGuide','escape']){
+      $('showControls').click();
+      assert.equal(guide.dataset.page,'controls');
+      assert(!classes.has('cover') && classes.has('welcome'));
+      assert.equal($('guideTitle').textContent,'Options');
+      assert.equal($('guideBackLabel').textContent,'Back to welcome');
+      assert.equal($('guideAction').textContent,'Enter gallery');
+      assert.equal($('guideKeys').hidden,touch);
+      assert.equal($('stickSetting').hidden,!touch);
+      assert.equal($('pace').parentElement,$('guidePace'));
+      assert.equal(focus,'guideTitle');
+      if(back==='escape')guide.oncancel({preventDefault:noop});
+      else $(back).click();
+      assert(guide.open && classes.has('cover'));
+      assert.equal(guide.dataset.page,undefined);
+      assert.equal($('guideTitle').textContent,'Nathan Olsson');
+      assert.equal($('pace').parentElement,walkControls);
+      assert.equal(focus,'showControls');
+    }
+    $('showControls').click();
+    $('viewModes').onchange({target:radios[2]});
+    $('controlDetails').onchange();
+    assert.match($('viewHint').textContent,/smoother/);
+    $('done').click();
+    assert(!guide.open);
+    assert.equal($('pace').parentElement,walkControls);
+    showGuide(false,touch);
+    $('openSettings').click();
+    assert.equal(guide.dataset.page,'controls');
+    assert.equal($('guideBackLabel').textContent,'Back to guide');
+    assert.equal($('guideAction').textContent,'Resume visit');
+    assert.equal($('pace').parentElement,$('guidePace'));
+    assert(radios[2].checked);
+  }
 });
 
 test('help follows the active input and joystick',()=>{
