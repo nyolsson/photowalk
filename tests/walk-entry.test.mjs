@@ -92,8 +92,8 @@ test('each photograph starts its registered walk once and blocked frames never r
 
 test('a missing ready message or an unexpected navigation stops the walk',()=>{
   for(const navigate of [false,true]) {
-    const {frames,walls,visit,timers,nodes}=setup();
-    visit.start(walls.bySlug('pantheon'));
+    const {frames,walls,visit,timers,nodes,fire}=setup();
+    visit.start(walls.bySlug(navigate?'pantheon':'arches-after-dark'));
     const frame=frames[0];
     const load=()=>{
       frame.contentDocument={URL:frame.src,documentElement:{classList:{contains:()=>true}}};
@@ -102,11 +102,55 @@ test('a missing ready message or an unexpected navigation stops the walk',()=>{
     load();
     assert.ok(!frame.removed);
     if(navigate) load();
-    else [...timers].at(-1)();
+    else fire(2500);
     assert.equal(frame.removed,true);
     assert.equal(nodes.waiting.hidden,false);
     assert.equal(timers.size,0);
     assert.equal(frames.length,1);
+  }
+});
+
+test('Pantheon may connect after load while its module and maps arrive',()=>{
+  for(const outcome of ['ready','failed','timeout']) {
+    const {visit,walls,frames,timers,fire,send,nodes}=setup();
+    visit.start(walls.bySlug('pantheon'));
+    const frame=frames[0];
+    frame.contentDocument={URL:frame.src,documentElement:{classList:{contains:()=>true}},querySelector:()=>null};
+    frame.onload();
+    assert.ok(![...timers].some(t=>t.delay===2500));
+    fire(1500);
+    fire(20000);
+    assert.ok(!frame.removed);
+    if(outcome==='ready') {
+      send('ready');
+      send('live');
+      assert.equal(visit.inside,true);
+    } else {
+      if(outcome==='failed') send('failed');
+      else fire(120000);
+      assert.equal(frame.removed,true);
+      assert.match(nodes.progress.textContent,/Couldn’t open/);
+    }
+    assert.equal(timers.size,0);
+  }
+});
+
+test('Pantheon import failure restores the standalone print or reports a failed visit',async()=>{
+  const html=readFileSync(new URL('../3d/pantheon/index.html',import.meta.url),'utf8');
+  const script=html.split('<script>').at(-1).split('</script>')[0].replace('import(','load(');
+  const location=new URL('https://museum.invalid/3d/pantheon/');
+  for(const embedded of [false,true]) {
+    const calls=[];
+    const document={
+      body:{classList:{remove:name=>calls.push(name)}},
+      createElement:()=>({style:{}}),
+      getElementById:()=>({style:{},replaceChildren:link=>calls.push(link.href)})
+    };
+    await runInNewContext(script,{document,location,console:{error(){}},
+      load:async()=>{throw Error('offline');},
+      MuseumVisit:{embedded,showPrint:()=>calls.push('still')},
+      parent:{postMessage:data=>calls.push(data.museumVisit)}});
+    assert.deepEqual(calls,embedded?['failed']:['opening',location.href,'still']);
   }
 });
 
@@ -283,6 +327,25 @@ test('old and short Rome bookmarks open the same walk and return to the short pa
       env.events.popstate({state:null});
       assert.deepEqual(edits,[page+'#walk='+walks[end]]);
       assert.equal(env.timeline[0],env.walls.bySlug(end).p.title);
+    }
+  }
+});
+
+test('a Rome crossing retargets only the matching numbered print on Back',()=>{
+  for(const [from,to] of [[2,41],[41,2]]) {
+    const page='https://museum.invalid/?preload=off';
+    for(const n of [from,42]) {
+      const env=setup(false,undefined,page+'#print='+n,walks);
+      const edits=[];
+      env.history.replaceState=(state,_,url)=>edits.push([state,url]);
+      const send=openDoor(env,from-1);
+      send('arrive',env.walls.byPrint(to-1).entry.id);
+      send('return');
+      assert.deepEqual(edits,[]);
+      env.history.state={room:1};
+      env.events.popstate({state:env.history.state});
+      assert.deepEqual(edits,n===from?[[{room:1},page+'#print='+to]]:[]);
+      assert.equal(env.timeline[0],env.walls.byPrint(to-1).p.title);
     }
   }
 });

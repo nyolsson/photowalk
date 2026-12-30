@@ -11,8 +11,8 @@
 <link rel="icon" type="image/png" sizes="512x512" href="gallery/no-512.png?v=8">
 <link rel="icon" type="image/svg+xml" sizes="any" href="gallery/no-icon.svg?v=8">
 <link rel="apple-touch-icon" sizes="180x180" href="gallery/no-touch.png?v=7">
-<link rel="stylesheet" href="gallery/museum.css?v=88">
-<link rel="stylesheet" href="portals/portals.css?v=25">
+<link rel="stylesheet" href="gallery/museum.css?v=89">
+<link rel="stylesheet" href="portals/portals.css?v=26">
 <link rel="stylesheet" href="portals/navigation.css?v=4">
 <link rel="stylesheet" href="gallery/type.css?v=6">
 <link rel="stylesheet" href="gallery/foyer-inspect.css?v=7">
@@ -150,6 +150,11 @@
     <small id="res"></small>
   </div>
 </dialog>
+  <dialog id="linkDelay" aria-labelledby="linkStatus">
+    <p id="linkStatus">The gallery is still loading. You can wait here or browse the photographs in the Index.</p>
+    <button type="button" class="pill">Retry gallery</button>
+    <a class="pill" href="gallery/index.html">Photo index</a>
+  </dialog>
   <dialog id="guide" aria-labelledby="guideTitle">
     <div class="guideSpread">
       <figure id="guidePlate">
@@ -330,7 +335,7 @@
             <summary>More controls</summary>
             <p id="shortcuts">Click a room on the map to go there and level the view. Use ← and → to walk between prints, Enter to open one, and Esc to return. In the slideshow, use A and D or the arrow keys to change photos.</p>
             <p id="touchTips" hidden>Tap a room on the map to go there. Swipe between photos in the slideshow.</p>
-            <p>Open <b>Photo walks</b> in the Index to see all nine walks. Choose a print, then <b>Explore in 3D</b>. In the museum, a rippling photograph is ready to enter.</p>
+            <p>Open <b>Photo walks</b> in the Index to see all the walks. Choose a print, then <b>Explore in 3D</b>. In the museum, a rippling photograph is ready to enter.</p>
           </details>
           <button id="screenMode" class="pill" hidden>Enter full screen</button>
           <p id="toolbarHint" hidden>If browser bars are in the way, try swiping up on the <b>Walk speed</b> label in the gallery.</p>
@@ -369,11 +374,11 @@
 
 <script src="gallery/collection.js?v=f1aef987-9510-4e13-9299-ac4423d307bb&amp;rev=2"></script>
 <script src="gallery/splash.js?v=4"></script>
-<script src="3d/registry.js?v=15"></script>
-<script src="3d/partners.js?v=1"></script>
+<script src="3d/registry.js?v=16.9"></script>
+<script src="3d/partners.js?v=2.9"></script>
 <script src="portals/shimmer.js?v=2"></script>
 <script src="portals/walls.js?v=29"></script>
-<script src="portals/visit.js?v=36"></script>
+<script src="portals/visit.js?v=37"></script>
 <script src="gallery/art.js?v=6"></script>
 <script src="gallery/afterlight.js?v=44"></script>
 <template id="foyerAlbum"><script src="gallery/foyer-photos.js?v=f1aef987-9510-4e13-9299-ac4423d307bb"></script></template>
@@ -401,7 +406,7 @@
 <script src="gallery/editorial.js?v=1"></script>
 <script src="gallery/interactive.js?type=4&amp;v=36"></script>
 <script src="portals/activity.js?v=4.9"></script>
-<script src="portals/print-view.js?v=2"></script>
+<script src="portals/print-view.js?v=3"></script>
 <script src="portals/navigation.js?v=5"></script>
 <template id="livingPrints">
   <video data-print="16" src="gallery/motion/16-gran-via-in-motion.mp4" data-auto="1" data-viewer="1" data-delay="800"></video>
@@ -409,6 +414,6 @@
   <video data-print="67" src="gallery/motion/67-headlights-under-stars.mp4" data-auto="1" data-viewer="1" data-delay="800"></video>
 </template>
 <script src="gallery/living-prints.js?v=1f128e45-d937-4e25-a5ad-73f15a60f412&amp;rev=2"></script>
-<script src="gallery/museum.js?type=5&amp;v=f1aef987-9510-4e13-9299-ac4423d307bb&amp;rev=187"></script>
+<script src="gallery/museum.js?type=5&amp;v=f1aef987-9510-4e13-9299-ac4423d307bb&amp;rev=188"></script>
 </body>
 </html>

@@ -153,36 +153,30 @@ test('dialogs start on static titles and the welcome shortcut leaves controls to
 
 test('an early choice runs once after the first complete frame, including with reduced motion',()=>{
   const noop=()=>{};
-  for (const choice of ['enter','index','escape','delayed','retry']) {
+  for (const choice of ['enter','escape','delayed','retry']) {
     const events=[], nodes={}, $=id=>nodes[id]??={};
     let ready=false, timeout;
     const guide={classList:{contains:()=>true},close:()=>events.push('close')};
     const render=()=>events.push('frame');
     render.ready=()=>ready;
-    const {draw,whenReady,openList}=runInNewContext([
+    const {draw}=runInNewContext([
       section('function draw(eyeHeight)', 'window.onresize ='),
       section('let pendingEntry =', 'function describeControls('),
       section("$('done').onclick =", 'guide.onclose ='),
-      '({draw,whenReady,openList})'
+      '({draw})'
     ].join('\n'),{$,guide,render,primaryTouch:()=>false,motionEnabled:()=>false,
       setTimeout(fn,ms){assert.equal(ms,15000);timeout=fn;return 1;},
       clearTimeout(){timeout=null;},location:{reload:()=>events.push('reload')},
-      openList:()=>events.push('index'),photos:[],selectedPhoto:-1,guideView:false,
+      photos:[],selectedPhoto:-1,guideView:false,
       refitPrint:noop,map:noop,updateCaption:noop,living:{update:noop}});
     $('done').onclick({});
     assert.equal($('guideAction').textContent,'Loading gallery…');
-    if (choice==='index') {
-      whenReady(openList);
-      assert.equal($('guideIndexAction').textContent,'Loading…');
-      assert.equal($('guideAction').textContent,'Enter gallery');
-    }
     if (choice==='escape') guide.oncancel({preventDefault:noop});
     draw();
     assert.deepEqual(events,['frame']);
     if (choice==='delayed' || choice==='retry') {
       timeout();
       assert.equal($('guideAction').textContent,'Retry gallery');
-      assert.equal($('guideIndexAction').textContent,'Photo index');
       if (choice==='retry') {
         $('done').onclick({});
         assert.deepEqual(events,['frame','reload']);
@@ -192,10 +186,9 @@ test('an early choice runs once after the first complete frame, including with r
     ready=true;
     draw();
     draw();
-    assert.deepEqual(events,['frame','frame',choice==='index'?'index':'close','frame']);
+    assert.deepEqual(events,['frame','frame','close','frame']);
     assert.equal($('guideAction').textContent,'Enter gallery');
     assert.equal(timeout,null);
-    assert.equal($('guideIndexAction').textContent,'Photo index');
   }
 });
 
@@ -719,5 +712,51 @@ test('the left thumb and each movement key interrupt a glide immediately',()=>{
     assert(!guiding(),key);
     advance(2);
     assert.notDeepEqual([ctx.x,ctx.z],before,key);
+  }
+});
+
+test('the welcome Index opens immediately without a rendered frame',()=>{
+  for (const [protocol,url] of [['https:','gallery/'],['file:','gallery/index.html']]) {
+    const calls=[],button={};
+    runInNewContext(section('function openList()', "$('openIndex').onclick ="),{
+      $:id=>{assert.equal(id,'guideIndex');return button;},
+      location:{protocol,assign:s=>calls.push(s)},
+      guide:{open:true,classList:{contains:name=>name==='welcome'}}
+    });
+    button.onclick();
+    assert.deepEqual(calls,[url]);
+  }
+});
+
+test('direct links offer a retry and still accept late arrivals, clearing the timer on every exit',async()=>{
+  for (const result of ['fast','slow','failure']) {
+    let timer,reloads=0;
+    const button={},delay={
+      open:false,showModal(){this.open=true;},close(){this.open=false;},
+      querySelector:()=>button
+    };
+    const pending=Promise.withResolvers();
+    const visit=runInNewContext(section('async function loadLinkedGallery()', 'const { photoTitles,')+'loadLinkedGallery()',{
+      window:{museumSplash:{loadGallery:()=>pending.promise}},
+      setTimeout(fn,ms){assert.equal(ms,15000);timer=fn;return 1;},
+      clearTimeout(){timer=null;},location:{reload(){reloads++;}},
+      document:{getElementById:id=>{assert.equal(id,'linkDelay');return delay;}}
+    });
+    assert.equal(delay.open,false);
+    if(result!=='fast'){
+      timer();
+      assert.equal(delay.open,true);
+      button.onclick();
+      assert.equal(reloads,1);
+    }
+    if(result==='failure'){
+      pending.reject(new Error('offline'));
+      await assert.rejects(visit,/offline/);
+    }else{
+      pending.resolve('ready');
+      assert.equal(await visit,'ready');
+    }
+    assert.equal(timer,null);
+    assert.equal(delay.open,false);
   }
 });

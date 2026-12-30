@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import assert from 'node:assert/strict';
 import { catalogPath, formatCatalog, printPath, validSlug } from './catalog-core.mjs';
-import { changes, read, root } from './catalog.mjs';
+import { changes, read, root, scriptPages } from './catalog.mjs';
 import { checkPrint, checkWalkPaths, webpSize } from './validate.mjs';
 
 const escapeHTML = text => text.replaceAll('&','&amp;').replaceAll('<','&lt;')
@@ -56,7 +56,7 @@ if (import.meta.main) {
     const dir = join(root,'3d',id);
     assert(!existsSync(dir),'Walk directory already exists: '+dir);
     const update = new Set([catalogPath,'3d/registry.js','portals/activity.js','.github/cloudflare/counts.mjs',
-      'index.html', ...JSON.parse(read(catalogPath)).walks.map(w => '3d/'+w.id+'/index.html')]);
+      ...scriptPages(JSON.parse(read(catalogPath)))]);
     for (const name of Object.keys(output)) {
       if (!update.has(name)) assert(!existsSync(join(root,name)),'Refusing to overwrite '+name);
       console.log((update.has(name) ? 'Update ' : 'Create ') + name);

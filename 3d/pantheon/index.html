@@ -14,7 +14,6 @@
 <link rel="stylesheet" href="../../portals/inside.css?v=6">
 <link rel="stylesheet" href="../../portals/navigation.css?v=4">
 <link rel="stylesheet" href="../../gallery/type.css?v=6">
-<style>#loading{position:fixed;inset:45% 0 auto;text-align:center}.loaded #loading,body:has(#notice[style*="block"]) #loading{display:none}</style>
 <script type="importmap">{"imports":{"three":"../../vendor/three-bridge.mjs","three/addons/postprocessing/Pass.js":"../../vendor/Pass.js","@sparkjsdev/spark":"../../vendor/spark.js"}}</script>
 <link rel="preload" href="../../vendor/three.min.js?v=188" as="script">
 <link rel="modulepreload" href="spark-walk.js?v=frame11">
@@ -95,9 +94,8 @@
 <a href="https://360stories.com/rome/point/pantheon-4" target="_blank" rel="noopener noreferrer">360Stories</a> · <a href="https://www.getyourguide.com/rome-l33/rome-pantheon-self-guided-audio-tour-with-pre-reservations-t1399695/" target="_blank" rel="noopener noreferrer">GetYourGuide</a> · <a href="https://www.mpiwg-berlin.mpg.de/project/pantheon" target="_blank" rel="noopener noreferrer">Digital Pantheon</a> · <a href="https://www.turismoroma.it/en/node/1000" target="_blank" rel="noopener noreferrer">Turismo Roma</a> · <a href="https://www.360cities.net/it/image/roma-piazza-della-rotonda-fontana-del-pantheon" target="_blank" rel="noopener noreferrer">360Cities</a> · <a href="https://sovraintendenzaroma.it/i_luoghi/roma_medioevale_e_moderna/fontane/fontana_di_piazza_della_rotonda" target="_blank" rel="noopener noreferrer">Roma Capitale</a> · <a href="https://www.senato.it/relazioni-con-i-cittadini/biblioteca/pubblicazioni-testi/minervaweb/la-fontana-di-piazza-della" target="_blank" rel="noopener noreferrer">Senato</a></p>
   </details>
 </dialog>
-<div id="loading" role="alert"></div>
 <script src="../../portals/activity.js?v=4.9"></script>
-<script src="../../portals/print-view.js?v=2"></script>
+<script src="../../portals/print-view.js?v=3"></script>
 <script src="../../portals/navigation.js?v=5"></script>
 <script src="../../gallery/art.js?v=6"></script>
 <script src="../../portals/inside.js?v=17" data-print="42"></script>
@@ -105,23 +103,25 @@
 <script src="../../portals/geometry.js?v=1"></script>
 <script src="../../portals/piazza.js?v=dawn1"></script>
 <script src="assets/entry.js?v=1"></script>
-<script src="../../portals/maps.js?v=5"></script>
+<script src="../../portals/maps.js?v=6"></script>
 <script>
-  if (location.protocol === 'file:') {
-    // The print still opens from disk. The walk uses modules and fetched maps.
+  function showStill(href, label) {
     document.body.classList.remove('opening')
     const link = document.createElement('a')
-    link.href = 'https://nathanolsson.com/3d/pantheon/'
-    link.textContent = 'Explore the walk online ↗'
+    link.href = href
+    link.textContent = label
     link.style.cssText = 'display:block;color:inherit;text-align:center;padding:16px'
     document.getElementById('dock').replaceChildren(link)
     document.getElementById('cover').style.cursor = 'default'
     MuseumVisit.showPrint()
+  }
+  if (location.protocol === 'file:') {
+    showStill('https://nathanolsson.com/3d/pantheon/', 'Explore the walk online ↗')
   } else {
     import('./spark-walk.js?v=frame11').catch(error => {
       console.error(error)
-      document.getElementById('loading').textContent = 'The piazza could not load. Refresh to try again.'
       if (MuseumVisit.embedded) parent.postMessage({museumVisit:'failed'}, location.origin)
+      else showStill(location.href, 'The piazza could not load. Try again.')
     })
   }
 </script>

@@ -36,8 +36,27 @@ window.WalkMaps = (() => {
   }
   // A failed preview request falls back to the original assets on entry.
   const prepared = entry && prepare(entry).catch(() => null);
+  // External surfaces have no counterpart in the full pack. Start them
+  // alongside the previews and recover each one independently on entry.
+  const surfaces = Object.entries(window.walkSurfaces || {}).map(([key, [src, color]]) => ({
+    key, color, image: decode(src).catch(error => { console.warn('Using neutral surface', key, error); })
+  }));
+
+  function solid(color) {
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 1;
+    const context = canvas.getContext('2d');
+    context.fillStyle = color;
+    context.fillRect(0, 0, 1, 1);
+    return canvas;
+  }
+
   async function first(sources) {
-    return await prepared || prepare(sources || await fullPack());
+    const images = await prepared || await prepare(sources || await fullPack());
+    if (!surfaces.length) return images;
+    const result = images.slice();
+    for (const {key, image, color} of surfaces) result.push([key, await image || solid(color)]);
+    return result;
   }
 
   function fit(image, limit, width = limit) {

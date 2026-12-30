@@ -88,15 +88,30 @@
   <div class="meta" id="dist">Camera position</div>
 </dialog>
 <script src="../../portals/activity.js?v=4.9"></script>
-<script src="../../portals/print-view.js?v=2"></script>
+<script src="../../portals/print-view.js?v=3"></script>
 <script src="../../portals/navigation.js?v=5"></script>
 <script src="../../gallery/art.js?v=6"></script>
 <script src="../../portals/inside.js?v=17" data-print="30"></script>
 <script src="../../vendor/three.min.js?v=188"></script>
 <script src="../../portals/geometry.js?v=1"></script>
 <script src="assets/entry.js?v=2"></script>
-<script>Object.assign(window.walkEntry,{patina:"assets/surfaces/lime.jpg",market:"assets/surfaces/goods.jpg"},{"asphalt_02_arm": "assets/surfaces/asphalt_02_arm.jpg", "asphalt_02_diff": "assets/surfaces/asphalt_02_diff.jpg", "asphalt_02_nor_gl": "assets/surfaces/asphalt_02_nor_gl.jpg", "castle_wall_slates_arm": "assets/surfaces/castle_wall_slates_arm.jpg", "castle_wall_slates_diff": "assets/surfaces/castle_wall_slates_diff.jpg", "castle_wall_slates_nor_gl": "assets/surfaces/castle_wall_slates_nor_gl.jpg", "castle_wall_varriation_arm": "assets/surfaces/castle_wall_varriation_arm.jpg", "castle_wall_varriation_diff": "assets/surfaces/castle_wall_varriation_diff.jpg", "castle_wall_varriation_nor_gl": "assets/surfaces/castle_wall_varriation_nor_gl.jpg"})</script>
-<script src="../../portals/maps.js?v=5" data-pack="textures.js?v=4"></script>
+<script>
+// Keep a usable material if an individual scan is unavailable.
+window.walkSurfaces = {
+  patina: ['assets/surfaces/lime.jpg','#cebfae'],
+  market: ['assets/surfaces/goods.jpg','#b39c82'],
+  asphalt_02_arm: ['assets/surfaces/asphalt_02_arm.jpg','#ffcc00'],
+  asphalt_02_diff: ['assets/surfaces/asphalt_02_diff.jpg','#595959'],
+  asphalt_02_nor_gl: ['assets/surfaces/asphalt_02_nor_gl.jpg','#8080ff'],
+  castle_wall_slates_arm: ['assets/surfaces/castle_wall_slates_arm.jpg','#ffeb00'],
+  castle_wall_slates_diff: ['assets/surfaces/castle_wall_slates_diff.jpg','#858585'],
+  castle_wall_slates_nor_gl: ['assets/surfaces/castle_wall_slates_nor_gl.jpg','#8080ff'],
+  castle_wall_varriation_arm: ['assets/surfaces/castle_wall_varriation_arm.jpg','#ffeb00'],
+  castle_wall_varriation_diff: ['assets/surfaces/castle_wall_varriation_diff.jpg','#858585'],
+  castle_wall_varriation_nor_gl: ['assets/surfaces/castle_wall_varriation_nor_gl.jpg','#8080ff']
+};
+</script>
+<script src="../../portals/maps.js?v=6" data-pack="textures.js?v=4"></script>
 <script src="materials.js?v=parapet2a"></script>
 <script src="terrace.js?v=steady2"></script>
 <script src="casa.js?v=parapet2a"></script>

@@ -50,7 +50,7 @@ function gallery(addPanels = false, catalog = JSON.parse(read(catalogPath))) {
     section('function architecture()', 'function createProgram('),
     section('const atlasWidth = 2048, atlasHeight','function sculptureGeometry('),
     section('function uploadGeometry(', 'function camera('),
-    '({model:architecture(),hallTour,interactive,city,changedWallLights,wallLightPixels,uploadSigns,uploadGeometry,document,printCaption,',
+    '({model:architecture(),hallTour,interactive,city,hangings,roomName,changedWallLights,wallLightPixels,uploadSigns,uploadGeometry,document,printCaption,',
     '  foyer,previews,landing,muralView,clear,clearSegment,depth,left,right,radius,door,run,thick,partitionHeight,museumLettering})'
   ].join('\n'),{window:{museumCollection:collection},document,atob,matchMedia:()=>({matches:false})});
 }
@@ -1091,5 +1091,16 @@ test('the published wall sheet applies changed prints before filtering, includin
       assert.equal(canvas.height,previews.height*scale);
       assert.deepEqual(calls,[['scale',scale,scale],['base',0,0],['tile',2028,y],['upload canvas'],['filter']]);
     }
+  }
+});
+
+test('published Index room and wall labels agree with the actual hanging',()=>{
+  const {hangings,roomName}=gallery(),window={};
+  runInNewContext(read('gallery/directory-data.js'),{window});
+  for(const p of hangings){
+    const label=window.printDirectoryData.labels[p.id+1];
+    if(!label)continue; // New prints can appear before their editorial labels.
+    assert.equal(label.room,roomName(p),'Room for print '+(p.id+1));
+    assert.equal(label.wall,p.wall,'Wall for print '+(p.id+1));
   }
 });

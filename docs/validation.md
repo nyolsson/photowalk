@@ -30,7 +30,7 @@ Before deployment, the build checks the files in the final asset directory again
 
 ### Walk counters
 
-Every walk needs a permanent area. The original six use 7–12 and The Keyhole uses 13. A new starter takes the next number. The generator updates the client, the Worker’s list of prints and the activity script revision on the gallery and walk pages. Commit these together. Never reuse a number or change it when moving a print. Studio gets its walk list and path endpoints from the Worker’s private report.
+Every walk needs a permanent area. The original six use 7–12 and The Keyhole uses 13. A new starter takes the next number. The generator updates the client, the Worker’s list of prints and the shared script revisions across the museum, Photo Index, walk directory, walk pages and starter. Commit these together. Never reuse a number or change it when moving a print. Studio gets its walk list and path endpoints from the Worker’s private report.
 
 The analytics tests exercise the client with a local clock and a mock receiver. They cover direct and embedded visits, privacy settings, preloads, historical paths and future area numbers. Run `zsh test-local.sh --api` from the sibling `Studio/hosted` folder for the private report. Strict validation also flags an unfinished demonstration scene before release.
 
@@ -52,7 +52,7 @@ For a room review, open [Half Dome](http://127.0.0.1:4350/#quiet), [In Passing](
 ## Release only when requested
 
 1. Check the intended branch, remote `nyolsson/photowalk` and diff. Include new assets, catalogue changes, generated files and shared scripts in the same change. Keep unrelated local edits separate. Never include Studio secrets or camera sources.
-2. Review cache revisions on changed scripts, including both registry consumers. The `v` parameter on `gallery/museum.js` identifies a Studio edition. Preserve it for unrelated renderer changes, using `rev` to refresh the renderer. Coordinate a new edition when main layout or catalogue changes could invalidate an active private draft.
+2. Review cache revisions on changed scripts. For shared walk scripts, update `versionScripts` in `scripts/catalog.mjs` and run `node scripts/catalog.mjs --write`. The `v` parameter on `gallery/museum.js` identifies a Studio edition. Preserve it for unrelated renderer changes, using `rev` to refresh the renderer. Coordinate a new edition when main layout or catalogue changes could invalidate an active private draft.
 3. Recheck the exact revision to release. A merge or push to `main` and **Publish live** in Studio both trigger [production deployment](../.github/workflows/cloudflare.yml). Use only the requested path.
 4. Check the validation and publish jobs in the same **Deploy Photowalk to Cloudflare** run for the intended commit. If publication fails, distinguish a deploy error from a later verification failure before retrying. Once the run succeeds, finish local cleanup and stop. Only check the live gallery if explicitly requested.
 5. Record the released commit, changed prints and walks, checks, warnings and remaining work. A local preview alone does not establish a successful release.

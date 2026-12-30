@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createContext, runInContext } from 'node:vm';
+import { createContext, runInContext, runInNewContext } from 'node:vm';
 import { filmListScript } from '../scripts/films.mjs';
 import { read } from '../scripts/catalog.mjs';
 import { galleryPhotoPacks, walks as publicPaths } from '../.github/cloudflare/routes.mjs';
@@ -274,4 +274,19 @@ test('the film list follows replacements and removals and rejects inconsistent p
   assert.throws(() => filmListScript(template(video+video)), /print 2/);
   assert.throws(() => filmListScript(template(video.replace('02-', '03-'))), /print 2/);
   assert.throws(() => filmListScript(''), /Missing/);
+});
+
+test('embedded print holds reach the museum with the Index or viewer code',()=>{
+  const museum=read('gallery/museum.js');
+  const start=museum.indexOf('(target, clientX, clientY) => {');
+  const end=museum.indexOf('\n});',start);
+  assert(start>=0 && end>start);
+  const hits=[],host={activity:{wake(){},menu(kind,target){hits.push([kind,identify(target)]);}}};
+  const identify=runInNewContext(museum.slice(start,end+2),{index:{open:true},directory:host});
+  const {window,run}=directory('#index',host);
+  const target={dataset:{indexPrint:'66'}};
+  window.PortfolioActivity.menu('hold',target);
+  run("mode='cinema'");
+  window.PortfolioActivity.menu('menu',target);
+  assert.deepEqual(hits,[['hold',662],['menu',661]]);
 });
