@@ -1,4 +1,4 @@
-import { mkdir, copyFile, readdir, readFile } from 'node:fs/promises';
+import { mkdir, copyFile, readdir, readFile, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -9,6 +9,8 @@ import { walks } from './routes.mjs';
 import { publishPaths, writeSitemap } from './paths.mjs';
 import {packTerrain} from './terrain.mjs';
 import {prepareSplash} from './splash.mjs';
+import {releaseDirectory} from './directory.mjs';
+import {read} from '../../scripts/catalog.mjs';
 import {checkMaterials, packAtlas} from './atlas.mjs';
 import {packStudy} from './study.mjs';
 
@@ -21,6 +23,9 @@ await packTerrain(join(root, 'public'));
 const packed = await packAtlas(join(root, 'public'));
 await packStudy(join(root, 'public'));
 await prepareSplash(join(root, 'public'));
+const directory = releaseDirectory(read);
+await writeFile(join(root, 'public/gallery/directory-data.js'), directory.script);
+await writeFile(join(root, 'public/gallery/index.html'), directory.html);
 await publishPaths(join(root, 'public'));
 await writeSitemap(join(root, 'public'));
 for (const id of Object.keys(walks)) {

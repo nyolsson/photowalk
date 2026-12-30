@@ -73,7 +73,9 @@ window.createMuseumVisit = function ({ stop, redraw, land, motionEnabled, joysti
       }
       loadedDocument = doc;
       // A blocked script can leave a valid shell without a ready message.
-      if (!ready) handshake = setTimeout(() => {
+      // Pantheon's module awaits calibration and maps after document load.
+      // Import failures report directly. The overall deadline still applies.
+      if (!ready && next.entry.id !== 'pantheon') handshake = setTimeout(() => {
         if (frame === child && !ready) fail();
       }, 2500);
     };
@@ -258,9 +260,11 @@ window.createMuseumVisit = function ({ stop, redraw, land, motionEnabled, joysti
     if (wasLive && destination !== item) {
       // A standalone walk can leave a museum bookmark at the original wall.
       // Retarget that bookmark after Back without adding a history entry.
-      if (fromHistory && !onDisk && !preview && (location.hash === '#walk=' + item.entry.id || location.hash === '#walk=' + slug(item.entry))) {
+      const print = location.hash === '#print=' + (item.p.id + 1);
+      const walk = location.hash === '#walk=' + item.entry.id || location.hash === '#walk=' + slug(item.entry);
+      if (fromHistory && !onDisk && !preview && (print || walk)) {
         const wall = new URL(location.href);
-        wall.hash = 'walk=' + slug(destination.entry);
+        wall.hash = print ? 'print=' + (destination.p.id + 1) : 'walk=' + slug(destination.entry);
         history.replaceState(history.state, '', wall.href);
       }
       progress = 0;

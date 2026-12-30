@@ -27,8 +27,14 @@ test('the starter adds a doorway without changing the number of prints or the ro
   assert.deepEqual(next.walks.at(-1),{id:input.id,print:photo.id,area:7+base.walks.length});
   assert(output['portals/activity.js'].includes("'"+input.id+"': "+photo.id));
   assert(output['.github/cloudflare/counts.mjs'].includes(','+photo.id+'];'));
-  for (const file of ['index.html', ...next.walks.map(w => '3d/'+w.id+'/index.html')]) {
+  for (const file of ['index.html','gallery/index.html','templates/walk/index.html', ...next.walks.map(w => '3d/'+w.id+'/index.html')]) {
     assert(output[file].includes('portals/activity.js?v=4.'+next.walks.length+'"'),file);
+  }
+  for (const file of ['index.html','gallery/index.html','3d/index.html','3d/arches-after-dark/index.html','3d/colosseum-at-blue-hour/index.html']) {
+    for (const script of ['registry','partners']) {
+      assert(output[file].includes(script+'.js?v='),file);
+      assert.equal(output[file].split(script+'.js?v=')[1].split(/[&"]/)[0].split('.').at(-1),String(next.walks.length),file);
+    }
   }
   const files = inventory(root);
   for (const file of Object.keys(output)) if (file.startsWith('3d/')) files.add(file);

@@ -3,7 +3,25 @@
 // Direct links need the room geometry before choosing a landing position.
 const linked = !!location.hash;
 let graphics;
-if (linked) graphics = await window.museumSplash.loadGallery();
+if (linked) graphics = await loadLinkedGallery();
+
+// Linked visits skip the welcome screen. Keep the original request alive
+// so a slow transfer can still land the visitor at the requested print.
+async function loadLinkedGallery() {
+  const delay = document.getElementById('linkDelay');
+  const timer = setTimeout(() => {
+    delay.oncancel = event => event.preventDefault();
+    delay.querySelector('button').onclick = () => location.reload();
+    delay.showModal();
+  }, 15000);
+  try {
+    return await window.museumSplash.loadGallery();
+  } finally {
+    clearTimeout(timer);
+    if (delay.open) delay.close();
+  }
+}
+
 const { photoTitles, previews, displaySizes } = window.museumCollection;
 const view = document.querySelector('#view'), plan = document.querySelector('#plan');
 const $ = (id)=>document.getElementById(id);
@@ -2034,7 +2052,6 @@ function architecture() {
   // One continuous stone field under the three galleries.
   flat([width / 2, 0, depth / 2], width, depth, true, stone, 7, 14);
 
-  const roomCenter=run*1.5+thick;
   const galleryWall=(x1,x2,z,n,h=partitionHeight)=>wall([(x1+x2)/2,h/2,z],n,x2-x1,h);
   function gearEntrance(){
     // Keep the entire original opening clear, including the floor at the sill.
@@ -5259,7 +5276,7 @@ let pendingEntry = null;
 let retryTimer = 0, offerRetry = false;
 
 // Keep the welcome photo in place through the first complete frame, even
-// when the visitor skips the entrance animation or opens the index first.
+// when the visitor skips the entrance animation.
 function whenReady(action) {
   if (!guide.classList.contains('welcome')) return action();
   const waiting = render.ready && !render.ready();
@@ -5276,8 +5293,7 @@ function whenReady(action) {
   }
   pendingEntry = waiting ? action : null;
   $('guideAction').textContent = offerRetry ? 'Retry gallery' :
-    waiting && action !== openList ? 'Loading gallery…' : 'Enter gallery';
-  $('guideIndexAction').textContent = waiting && action === openList ? 'Loading…' : 'Photo index';
+    waiting ? 'Loading gallery…' : 'Enter gallery';
   if (!waiting) action();
 }
 guide.oncancel = e => {
@@ -6009,6 +6025,7 @@ window.PortfolioActivity?.museum(() => {
   return { area, x, z, frame };
 }, (target, clientX, clientY) => {
   // Last digit distinguishes the wall, viewer, index, welcome and walk.
+  if (index.open && target.dataset.indexPrint) return directory?.hit?.(target);
   if (target === big) return (current + 1) * 10 + 1;
   if (target.dataset.print) return Number(target.dataset.print) * 10 + 2;
   if (target === $('guidePrint') && guidePhoto) return (guidePhoto.id + 1) * 10 + 3;

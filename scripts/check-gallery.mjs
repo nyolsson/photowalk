@@ -68,7 +68,7 @@ function checkLinks(catalog, read, walls) {
   }
 }
 
-export function checkGallery(catalog, read) {
+function loadGallery(read) {
   const nodes = new Map();
   const entered = [];
   const get = id => {
@@ -94,6 +94,18 @@ export function checkGallery(catalog, read) {
   }
   const museum = read('gallery/museum.js');
   run(section(museum, 'const { photoTitles,', 'const keys =') + 'const walls = window.createExhibitWalls({photos});');
+  return { run, get, entered, context, museum };
+}
+
+// Use the renderer’s physical room assignment, including rooms that share
+// a Studio row. No second mapping from catalogue coordinates to room names.
+export function galleryLocations(read) {
+  const { run } = loadGallery(read);
+  return run('hangings.map(p => [p.id + 1, roomName(p), p.wall])');
+}
+
+export function checkGallery(catalog, read) {
+  const { run, get, entered, context, museum } = loadGallery(read);
   // Run the production room buttons and position indicator in museum coordinates.
   const plan = get('#plan'), drawing = get('mapDrawing');
   plan.getBoundingClientRect = ()=>({left:20,width:43});

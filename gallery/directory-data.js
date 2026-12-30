@@ -79,7 +79,7 @@ window.printDirectoryData = {
   63: {"place":"McWay Falls, Big Sur","room":"Land and Tide","wall":"Along the Tide Line","tone":"#181117"},
   64: {"place":"Yosemite, California","room":"Land and Tide","wall":"The Sierra","tone":"#13111a"},
   65: {"room":"Land and Tide","wall":"The Sierra","tone":"#281914"},
-  66: {"place":"Big Sur, California","room":"In Passing","wall":"Big Sur","tone":"#281214"},
+  66: {"place":"Big Sur, California","room":"Through the Frame","wall":"Big Sur","tone":"#281214"},
   67: {"place":"Big Sur, California","room":"Land and Tide","wall":"Pacific Dusk","tone":"#101425"},
   68: {"room":"In Passing","wall":"In Good Company","tone":"#121214"},
   69: {"room":"In Passing","wall":"In Good Company","tone":"#212014"},

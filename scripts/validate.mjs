@@ -69,6 +69,7 @@ export function checkPage(page, html, paths, catalog) {
       if (/\btype=["']importmap["']/.test(attrs)) Object.values(JSON.parse(body).imports).forEach(local);
       // A preload alone does not execute the renderer.
       if (tag === 'script') {
+        for (const [,ref] of body.matchAll(/['"](assets\/surfaces\/[\w.-]+\.jpg)['"]/g)) local(ref);
         for (const [,kind,ref] of body.matchAll(/\b(load|import)\s*\(\s*['"]([^'"]+)['"]\s*\)/g)) {
           const path = local(ref);
           if (kind === 'import') imports.add(path);

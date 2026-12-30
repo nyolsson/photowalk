@@ -431,7 +431,7 @@ function details(){
  el.innerHTML=`<header><span>Print ${pad(current)}</span>${closeButton}</header><h2 id="detailsTitle">${title(current)}</h2>
  <p>${[note.place||p.place,note.date||p.year].filter(Boolean).join(' · ')}</p>
  ${text?'<p>'+text+'</p>':''}${note.capture?'<p>'+note.capture+'</p>':''}
- <a class="hanging" data-wall="${current}" href="${wallURL(current)}"><span>Visit this print in the museum →</span>${p.room||''}${p.wall!==p.room?' &nbsp;/&nbsp; '+p.wall:''}</a>
+ <a class="hanging" data-wall="${current}" href="${wallURL(current)}"><span>Visit this print in the museum →</span>${escapeHTML(p.room||'')}${p.wall&&p.wall!==p.room?' &nbsp;/&nbsp; '+escapeHTML(p.wall):''}</a>
  ${p.walk?roomLink(current,'Explore in 3D','view'):''}`
  el.showModal()
 }
@@ -553,6 +553,11 @@ const state=()=>mode==='cinema'?{area:6,read:slideTimer?0:current}:{area:5}
 const hit=target=>+target.dataset.indexPrint*10+(mode==='cinema'?1:2)
 if(host){
  host.state=state
- if(activity)for(const event of ['pointerdown','keydown','wheel'])document.addEventListener(event,activity.wake,{passive:true,capture:true})
+ host.hit=hit
+ // Share the museum's counters without starting another timer in this frame.
+ if(activity){
+  window.PortfolioActivity=activity
+  for(const event of ['pointerdown','keydown','wheel'])document.addEventListener(event,activity.wake,{passive:true,capture:true})
+ }
 }else activity?.museum(state,hit)
 route()

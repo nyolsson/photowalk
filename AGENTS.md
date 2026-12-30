@@ -15,7 +15,7 @@ This is the public museum in `nyolsson/photowalk`. Start at the repository root.
 ## Protect the collection
 
 - Edit `content/catalog.json` for catalogue changes. Keep each print number permanently attached to its photograph. Append new numbers. Change the wall order to move a print. Preserve existing walk slugs and analytics assignments.
-- Each print hangs once. A walk in Through the Frame occupies a room slot. A walk on a main wall keeps its main placement. The featured card is an extra link to a main wall print.
+- Each print hangs once. Every walk hangs on a wall. Through the Frame holds only The Keyhole (66), on the east end of Studio row 1. The featured card is an extra link to a main wall print.
 - Use `node scripts/catalog.mjs` to check generated data and `node scripts/catalog.mjs --write` to update it after an intentional catalogue edit. Inspect the diff. Preserve the Studio layout marker, the script version used for drafts and unrelated renderer changes.
 - Keep originals, sidecars, private drafts, credentials and temporary renders out of the public repository. Use approved display exports. Never delete source media as part of a build or cleanup.
 

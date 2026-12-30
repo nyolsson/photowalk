@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { runInNewContext } from 'node:vm';
 import { catalogPath, collectionFor, renderWalls } from '../scripts/catalog-core.mjs';
 import { read } from '../scripts/catalog.mjs';
+import { releaseDirectory } from '../.github/cloudflare/directory.mjs';
 import { exhibition } from './exhibition.mjs';
 import galleryFrames from '../gallery/frames.js';
 
@@ -50,7 +51,7 @@ function gallery(addPanels = false, catalog = JSON.parse(read(catalogPath))) {
     section('function architecture()', 'function createProgram('),
     section('const atlasWidth = 2048, atlasHeight','function sculptureGeometry('),
     section('function uploadGeometry(', 'function camera('),
-    '({model:architecture(),hallTour,interactive,city,changedWallLights,wallLightPixels,uploadSigns,uploadGeometry,document,printCaption,',
+    '({model:architecture(),hallTour,interactive,city,hangings,roomName,changedWallLights,wallLightPixels,uploadSigns,uploadGeometry,document,printCaption,',
     '  foyer,previews,landing,muralView,clear,clearSegment,depth,left,right,radius,door,run,thick,partitionHeight,museumLettering})'
   ].join('\n'),{window:{museumCollection:collection},document,atob,matchMedia:()=>({matches:false})});
 }
@@ -1092,4 +1093,36 @@ test('the published wall sheet applies changed prints before filtering, includin
       assert.deepEqual(calls,[['scale',scale,scale],['base',0,0],['tile',2028,y],['upload canvas'],['filter']]);
     }
   }
+});
+
+test('published Index room and wall labels agree with the actual hanging',()=>{
+  const {hangings,roomName}=gallery(),window={};
+  const {script,html}=releaseDirectory(read);
+  runInNewContext(script,{window});
+  assert.match(html,/directory-data\.js\?v=\d+&amp;rev=[0-9a-f]{12}"/);
+  for(const p of hangings){
+    const label=window.printDirectoryData.labels[p.id+1];
+    assert.ok(label,'Missing location for print '+(p.id+1));
+    assert.equal(label.room,roomName(p),'Room for print '+(p.id+1));
+    assert.equal(label.wall,p.wall,'Wall for print '+(p.id+1));
+  }
+});
+
+test('publishing replaces stale labels and supplies missing ones without changing editorial choices',()=>{
+  const released=releaseDirectory(read),before={},after={};
+  runInNewContext(released.script,{window:before});
+  const [a,b]=gallery().hangings.map(p=>p.id+1).filter(id=>before.printDirectoryData.labels[id].tone);
+  const changed=releaseDirectory(path=>{
+    if(path==='gallery/directory-data.js')return read(path)+
+      '\nwindow.printDirectoryData.labels['+a+'].room="Old room";'+
+      '\ndelete window.printDirectoryData.labels['+b+'];';
+    return read(path);
+  });
+  runInNewContext(changed.script,{window:after});
+  const original=before.printDirectoryData,updated=after.printDirectoryData;
+  assert.equal(JSON.stringify(updated.groups),JSON.stringify(original.groups));
+  assert.equal(JSON.stringify(updated.labels[a]),JSON.stringify(original.labels[a]));
+  assert.equal(updated.labels[b].room,original.labels[b].room);
+  assert.equal(updated.labels[b].wall,original.labels[b].wall);
+  assert.notEqual(changed.html,released.html);
 });

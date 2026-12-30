@@ -6,15 +6,29 @@ import { catalogPath, generatedFiles } from './catalog-core.mjs';
 export const root = resolve(import.meta.dirname, '..');
 export const read = path => readFileSync(resolve(root, path), 'utf8');
 
+// Every entry point, including the walk starter, must use the same
+// shared scripts. Preserve deployment-specific parameters after the version.
+export const scriptPages = catalog => ['index.html','gallery/index.html','3d/index.html',
+  'templates/walk/index.html', ...catalog.walks.map(w => '3d/'+w.id+'/index.html')];
+
+function versionScripts(html, page, count) {
+  const versions = {
+    'portals/activity': '4.'+count, 'portals/maps': '6', 'portals/walk': '7',
+    'portals/print-view': '3', registry: '16.'+count, partners: '2.'+count
+  };
+  const activity = /portals\/activity\.js\?v=[\d.]+(?=")/g;
+  if (page !== '3d/index.html' && html.match(activity)?.length !== 1) {
+    throw new Error('Check the activity script in ' + page);
+  }
+  return html.replace(/(portals\/(?:activity|maps|walk|print-view)|\bregistry|\bpartners)\.js\?v=[\d.]+/g,
+    (_,key) => key+'.js?v='+versions[key]);
+}
+
 export function changes(catalog, load = read) {
   const files = generatedFiles(catalog, load);
   files[filmListPath] = filmListScript(load('index.html'));
-  // Invalidate cached counter maps on both sides of an embedded visit.
-  for (const page of ['index.html', ...catalog.walks.map(w => '3d/'+w.id+'/index.html')]) {
-    const html = load(page);
-    const pattern = /portals\/activity\.js\?v=[\d.]+(?=")/g;
-    if (html.match(pattern)?.length !== 1) throw new Error('Check the activity script in ' + page);
-    files[page] = html.replace(pattern, 'portals/activity.js?v=4.' + catalog.walks.length);
+  for (const page of scriptPages(catalog)) {
+    files[page] = versionScripts(load(page), page, catalog.walks.length);
   }
   return Object.entries(files).filter(([file, next]) => load(file) !== next);
 }

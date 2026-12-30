@@ -9,19 +9,11 @@
   border: none;
 }
 #crossing { z-index: 10; touch-action: none; }
-/* A preloaded frame needs the real viewport to compile the correct view. */
-#crossing[hidden]:has(iframe) { display: block !important; visibility: hidden; pointer-events: none; }
 #destination { opacity: 0; pointer-events: none; background: #05070b; }
 /* Swap the layers under solid black. Only the return crossfades directly. */
 #destination.live { opacity: 1; pointer-events: auto; }
 html:not(.motion-off) #destination:not(.live) { transition: opacity .34s ease-in-out; }
 #curtain { background: #000; opacity: 0; pointer-events: none; }
-#waiting:has(#progress:empty) {
-  inset: max(12px, env(safe-area-inset-top)) auto auto max(12px, env(safe-area-inset-left));
-  background: transparent;
-  padding: 0;
-}
-#progress:empty { display: none; }
 #waiting {
   position: absolute;
   inset: 0;
