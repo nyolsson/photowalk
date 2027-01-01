@@ -127,6 +127,29 @@ test('Spanish Steps restores the photo after walking back to the camera', () => 
   assert.equal(fixture.departure,1);
 });
 
+test('Beyond the Parapet holds a partial lens opening when doubling back', () => {
+  const {walk,nodes,events}=setup('beyond-the-parapet',1280,720,false,{embedded:true});
+  const {camera,state}=walk;
+  state.d=2;
+  walk.draw();
+  const partial=camera.projectionMatrix.clone(), pitch=camera.rotation.x;
+  for (const d of [1,.1,0,-.1,-1,-2]) {
+    state.d=d;
+    walk.draw();
+    assert(camera.projectionMatrix.equals(partial), 'lens changed at '+d+' m');
+    assert.equal(camera.rotation.x,pitch);
+  }
+  nodes.view.onwheel({deltaY:-100,preventDefault:noop});
+  walk.draw();
+  assert(camera.projectionMatrix.elements[0]>partial.elements[0]);
+  events.keydown({code:'KeyR'});
+  walk.draw();
+  assert(camera.projectionMatrix.equals(partial));
+  state.d=-3;
+  walk.draw();
+  assert(camera.projectionMatrix.elements[0]<partial.elements[0]);
+});
+
 for (const id of ['spanish-steps','around-the-bend','the-golden-path','split-decision','beyond-the-parapet']) {
   test(id+' rests with motion off and refreshes for late assets', () => {
     const fixture=setup(id,1280,720,false);
@@ -145,7 +168,7 @@ for (const id of ['spanish-steps','around-the-bend','the-golden-path','split-dec
   const [w,h]=catalog.prints.find(p=>p.id===print).size;
   for (const [vw,vh] of [[1280,720],[390,844],[2560,960]]) {
     test(`${id} Original Frame to Explore and walking lens at ${vw}×${vh}`, () => {
-      const {walk,grid:{F,CX,CY,FW,FH},target}=setup(id,vw,vh);
+      const {walk,grid:{F,CX,CY,FW,FH},target,events,nodes}=setup(id,vw,vh);
       const {camera,state}=walk;
       const fit=Math.min(vw/w,vh/h);
       for (const [u,v,d] of [[0,0,6],[0,1,22],[1,0,40],[1,1,12],[.5,.5,18]]) {
@@ -191,6 +214,12 @@ for (const id of ['spanish-steps','around-the-bend','the-golden-path','split-dec
       assert(camera.projectionMatrix.equals(walking));
       state.x=0;
       walk.draw();
+      if (id==='beyond-the-parapet') {
+        assert(camera.projectionMatrix.equals(walking));
+        assert(Math.abs(camera.rotation.x+.047)<1e-8);
+        events.keydown({code:'KeyO'});
+        nodes.enter.onclick();
+      }
       assert(camera.projectionMatrix.equals(original));
     });
   }

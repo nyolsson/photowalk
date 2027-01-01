@@ -22,7 +22,7 @@ const stations={
 }
 const originalPose=()=>{
  const [x,d,yaw,pitch=0]=Object.hasOwn(stations,location.hash.slice(1))?stations[location.hash.slice(1)]:[0,0,0]
- return {x,d,yaw,pitch,zoom:1,departure:0}
+ return {x,d,yaw,pitch,zoom:1,departure:0,lensDistance:0}
 }
 let state=originalPose(),walking=false,go=null
 let vel=[0,0],dtAvg=0,prevDraw=0,walkStart=0,clock=0,quality=1,dirty=1,mp=0
@@ -43,14 +43,14 @@ function checkOrientation(){
 }
 $('dismiss').onclick=hideTip
 
-// Align the print at the tripod and recover the original walking lens with distance.
 function cameraSetup(){
  const {x,d,yaw,pitch,zoom}=state
  const atWall=sm(D-3.3,D-.08,d)*(world?sm(world.casa.right,world.casa.right+1.65,x):1)
  const face=sm(.42,1,cos(yaw))*sm(.92,.15,abs(pitch))
  const lean=atWall*face
  const turn=abs(sin(yaw/2))*2+abs(pitch)
- const travel=max(hypot(x,d),turn*5,max(0,-Math.log(zoom))*4)
+ const distance=hypot(x,d)
+ const travel=max(distance,turn*5,max(0,-Math.log(zoom))*4)
  // Finish the print fade even after a short step.
  const now=performance.now()
  if(travel>.04&&!state.departure){
@@ -59,8 +59,10 @@ function cameraSetup(){
  }
  const fade=!state.departure?0:player.motionEnabled?sm(0,560,now-state.departure):1
  if(state.departure&&fade<1)dirty=max(dirty,2)
+ // Open the lens once. Crossing the tripod again must not restore the print framing.
+ state.lensDistance=max(state.lensDistance,distance)
  const walk=max(vh*.52,min(vw*.78,vh*1.095))
- const {scale,free}=MuseumVisit.frameLens(vw,vh,FW,FH,walk/F,CX,hypot(x,d))
+ const {scale,free}=MuseumVisit.frameLens(vw,vh,FW,FH,walk/F,CX,state.lensDistance)
  const f=F*scale*zoom
  const o=vw*.5,top=vh*.5+(CY-FH/2)*scale*zoom*(1-free)
  const q=.04/f
